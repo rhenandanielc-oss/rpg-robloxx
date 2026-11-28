@@ -17,14 +17,32 @@ local function animator()
 end
 M.animator = animator
 
+-- 23/11 PODERES MONTADO: com M.parcial = true (cavaleiro montado, poder de cabeca), os clipes tocam numa copia que so
+-- mexe cabeca/pescoco/boca/olhos (as outras poses com Weight 0), por cima da LOCOMOCAO, que toca em camada propria
+-- (M.loco, prioridade Movement, nao e parada por M.parar). Os clipes de repouso nao tocam no modo parcial (a locomocao manda).
+M.parcial = false
+local CABECA = {Pescoco = true, Pescoco2 = true, Cabeca = true, Mandibula = true, OlhoD = true, OlhoE = true,
+	PalpebraInfD = true, PalpebraInfE = true, PalpebraSupD = true, PalpebraSupE = true}
+local REPOUSO = {Crocodilo_Repouso = true, Crocodilo_Espreita = true, Crocodilo_NadoParado = true}
+local function parcialDe(nome)
+	local pasta = PASTA:FindFirstChild("AnimacoesParciais")
+	if not pasta then pasta = Instance.new("Folder"); pasta.Name = "AnimacoesParciais"; pasta.Parent = PASTA end
+	local k = pasta:FindFirstChild(nome); if k then return k end
+	local src = PASTA.Animacoes:FindFirstChild(nome); if not src then return nil end
+	k = src:Clone()
+	for _, p in ipairs(k:GetDescendants()) do if p:IsA("Pose") and not CABECA[p.Name] then p.Weight = 0 end end
+	k.Priority = Enum.AnimationPriority.Action; k.Parent = pasta
+	return k
+end
 function M.faixa(nome)
-	if estado.faixas[nome] then return estado.faixas[nome] end
-	local kfs = PASTA.Animacoes:FindFirstChild(nome)
+	local chave = M.parcial and (nome .. "#cabeca") or nome
+	if estado.faixas[chave] then return estado.faixas[chave] end
+	local kfs = M.parcial and parcialDe(nome) or PASTA.Animacoes:FindFirstChild(nome)
 	assert(kfs, "clipe nao montado: " .. nome)
-	estado.ids[nome] = estado.ids[nome] or ACP:RegisterAnimationClip(kfs)
-	local a = Instance.new("Animation"); a.AnimationId = estado.ids[nome]
-	estado.faixas[nome] = animator():LoadAnimation(a)
-	return estado.faixas[nome]
+	estado.ids[chave] = estado.ids[chave] or ACP:RegisterAnimationClip(kfs)
+	local a = Instance.new("Animation"); a.AnimationId = estado.ids[chave]
+	estado.faixas[chave] = animator():LoadAnimation(a)
+	return estado.faixas[chave]
 end
 
 function M.parar()
@@ -32,8 +50,32 @@ function M.parar()
 	estado.atual = nil
 end
 
+estado.loco = {}
+function M.vincular(novo)                                     -- 27/11 robustez: crocodilo novo (as faixas antigas morrem com o Animator antigo)
+	modelo = novo; estado.faixas = {}; estado.loco = {}; estado.atual = nil
+end
+function M.loco(nome)                                       -- camada de locomocao (montado): clipe inteiro, prioridade Movement
+	if estado.loco[nome] then return estado.loco[nome] end
+	local kfs = PASTA.Animacoes:FindFirstChild(nome); assert(kfs, "clipe nao montado: " .. nome)
+	estado.ids[nome] = estado.ids[nome] or ACP:RegisterAnimationClip(kfs)
+	local a = Instance.new("Animation"); a.AnimationId = estado.ids[nome]
+	local f = animator():LoadAnimation(a); f.Priority = Enum.AnimationPriority.Movement
+	estado.loco[nome] = f
+	return f
+end
+function M.tocarLoco(nome, fade, vel)
+	local f = M.loco(nome)
+	for _, o in pairs(estado.loco) do if o ~= f and o.IsPlaying then o:Stop(fade or 0.25) end end
+	if not f.IsPlaying then f:Play(fade or 0.25, 1, vel or 1) elseif vel then f:AdjustSpeed(vel) end
+	return f
+end
+function M.pararLoco(fade)
+	for _, o in pairs(estado.loco) do if o.IsPlaying then o:Stop(fade or 0.2) end end
+end
+
 function M.tocar(nome, misturar, vel)
 	M.parar()
+	if M.parcial and REPOUSO[nome] then return nil end      -- montado: o repouso vem da locomocao
 	local f = M.faixa(nome)
 	f:Play(misturar or 0, 1, vel or 1)
 	estado.atual = f

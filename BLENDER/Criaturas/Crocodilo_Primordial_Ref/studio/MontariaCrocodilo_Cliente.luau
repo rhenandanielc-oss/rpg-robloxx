@@ -4,7 +4,7 @@
 -- crocodilo; a cada quadro cada osso da sela copia o osso animado do crocodilo (mesmo metodo da sela do Urso: ossos de
 -- mesmo nome no MESMO Model fariam a pele do crocodilo usar os da sela). (2) Se o jogador local e o cavaleiro, manda ao
 -- servidor a direcao pedida (Humanoid.MoveDirection, ja relativa a camera) e se quer correr, ~15 Hz; E/botao = descer.
--- O servidor decide tudo (velocidade, giro, chao, agua, montar/descer). Celular: botoes Correr (alterna) e Descer.
+-- O servidor decide tudo (velocidade, giro, chao, agua, montar/descer). HUD responsivo (27/11): ver secao (2).
 local Players = game:GetService("Players"); local RS = game:GetService("RunService"); local UIS = game:GetService("UserInputService")
 local lp = Players.LocalPlayer
 local lab = workspace:WaitForChild("Teste_Crocodilo")
@@ -123,36 +123,616 @@ RS.PreSimulation:Connect(function()
 	end
 end)
 
--- (2) cavaleiro: intencao -> servidor -------------------------------------------------------------------------------
-local CELULAR = UIS.TouchEnabled and not UIS.KeyboardEnabled
+-- (2) cavaleiro: intencao -> servidor + HUD da montaria -------------------------------------------------------------
+-- 27/11 INTERFACE responsiva: layout pela AREA SEGURA (ScreenInsets = CoreUISafeInsets) e pelo tamanho real dela;
+-- recalcula ao mudar tamanho/orientacao/entrada. Celular: Mordida grande no canto inferior direito + arco (Emboscada,
+-- Submersao/Emergir, Cauda); Correr ao lado; Descer no alto a direita. PC: barra compacta com teclas 1-4, Shift e E.
+-- 28/11 INTERFACE VIBRANTE (pedido do usuario: "mais vibrante, mais emocao, bonito de se ver"): fantasia aquatica com
+-- esmeralda, turquesa/ciano e ambar dourado; cada poder com sua cor (linguagem de interface, nao muda elemento/dano);
+-- botoes com gradiente, relevo (brilho em cima), borda trabalhada, sombra curta e ICONES desenhados (mascaras do
+-- ModuleScript IconesCrocodilo -> EditableImage; se nao houver, cai nos tracos simples). Feedback: aperto imediato,
+-- anel girando so no poder que o SERVIDOR confirma em andamento (PoderAtivo), acendimento ao voltar ao pronto, tremida
+-- curta + cor no botao recusado (sem tremer camera nem piscar a tela). Sem recarga no servidor = sem anel de recarga.
+-- "Reduzir movimento" do Roblox (GuiService.ReducedMotionEnabled) desliga tremida e giro.
+-- 28/11 HUD COMPACTO (usuario jogou no celular fisico: tela poluida): arte dos poderes -25% (area de toque >= 48 mantida,
+-- folga transparente pequena), base escura leve + icone colorido (cor cheia so apertado/em uso), nomes como etiqueta
+-- (ajuda aberta ou breve ao acionar), Correr redondo acima do analogico, Descer/? menores, indicador fino so quando
+-- importa (agua/submerso/energia), presa ao alcance some sozinha. Mecanica intocada.
+local TS = game:GetService("TweenService")
+local GS = game:GetService("GuiService")
+local okIc, ICONES = pcall(function() return require(script:WaitForChild("IconesCrocodilo", 5)) end)
+if not okIc then ICONES = nil end
+local function ehCelular()
+	if not UIS.TouchEnabled then return false end
+	if not UIS.KeyboardEnabled then return true end
+	local ok, pi = pcall(function() return UIS.PreferredInput end)
+	return ok and pi == Enum.PreferredInput.Touch
+end
+local function menosMovimento() local ok, v = pcall(function() return GS.ReducedMotionEnabled end); return ok and v == true end
+local C3 = Color3.fromRGB
+local COR = {
+	fundo = C3(10, 22, 26), fundo2 = C3(16, 40, 46), creme = C3(255, 248, 232), sec = C3(186, 214, 210),
+	ouro = C3(255, 200, 84), ouro2 = C3(214, 140, 36), esmeralda = C3(62, 214, 128), turquesa = C3(56, 214, 208),
+	ciano = C3(84, 196, 255), terra = C3(214, 160, 70), alerta = C3(255, 104, 72), sombra = C3(0, 0, 0),
+}
+-- cor de cada poder: topo, base, borda (gradiente vertical + borda clara)
+local PALETA = {
+	agarrao = {C3(255, 196, 88), C3(206, 82, 22), C3(255, 232, 160)},     -- ambar/laranja (acao principal)
+	emboscada = {C3(84, 232, 140), C3(12, 120, 78), C3(176, 255, 206)},   -- esmeralda
+	submersao = {C3(70, 222, 216), C3(10, 104, 134), C3(166, 252, 246)},  -- turquesa
+	cauda = {C3(96, 194, 255), C3(22, 78, 172), C3(178, 224, 255)},       -- ciano/azul
+}
+local PODERES = {
+	{id = "agarrao", nome = "Mordida", icone = "mordida", tecla = "1"},
+	{id = "emboscada", nome = "Emboscada", icone = "bote", tecla = "2"},
+	{id = "submersao", nome = "Submersão", icone = "mergulho", tecla = "3"},
+	{id = "cauda", nome = "Cauda", icone = "cauda", tecla = "4"},
+}
+local DO_SERVIDOR = {Agarrao = "agarrao", Emboscada = "emboscada", Submersao = "submersao", CaudaDeMare = "cauda", Giro = "agarrao"}
+local TECLA_PODER = {[Enum.KeyCode.One] = "agarrao", [Enum.KeyCode.Two] = "emboscada", [Enum.KeyCode.Three] = "submersao", [Enum.KeyCode.Four] = "cauda"}
 local correrToque = false
-local gui
+local CELULAR = false
+local gui, ui = nil, nil                  -- ui: elementos e conexoes do HUD atual (limpos juntos ao desmontar)
+local ajudaVista = false
 local function souCavaleiro() return croc:GetAttribute("CavaleiroUserId") == lp.UserId end
 local function montado() return souCavaleiro() and croc:GetAttribute("FaseMontaria") == "montado" end
+
+-- pecas basicas ----------------------------------------------------------------------------------------------------------
+local function novo(classe, props, pai)
+	local o = Instance.new(classe)
+	for k, v in pairs(props) do o[k] = v end
+	if pai then o.Parent = pai end
+	return o
+end
+local function cantos(o, r) novo("UICorner", {CornerRadius = r}, o) end
+local function contorno(o, cor, esp, transp) return novo("UIStroke", {Color = cor, Thickness = esp, Transparency = transp or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o) end
+local function gradiente(o, a, b, rot) return novo("UIGradient", {Color = ColorSequence.new(a, b), Rotation = rot or 90}, o) end
+local function texto(pai, props)
+	local t = novo("TextLabel", {BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextColor3 = COR.creme, TextSize = 14}, pai)
+	for k, v in pairs(props) do t[k] = v end
+	return t
+end
+-- icone desenhado (mascara -> EditableImage branco) com sombra curta; se o recurso faltar, um traco simples
+local function icone(nome, pai, cor, sombra)
+	local q = novo("Frame", {Name = "Icone", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5)}, pai)
+	novo("UIAspectRatioConstraint", {AspectRatio = 1}, q)
+	local c = ICONES and ICONES.conteudo(nome)
+	if c then
+		if sombra ~= false then
+			novo("ImageLabel", {Name = "Sombra", BackgroundTransparency = 1, ImageContent = c, ImageColor3 = COR.sombra, ImageTransparency = 0.45,
+				Size = UDim2.fromScale(1, 1), Position = UDim2.new(0, 0, 0.045, 0), ZIndex = 2}, q)
+		end
+		novo("ImageLabel", {Name = "Img", BackgroundTransparency = 1, ImageContent = c, ImageColor3 = cor or COR.creme, Size = UDim2.fromScale(1, 1), ZIndex = 3}, q)
+	else
+		local f = novo("Frame", {Name = "Img", BackgroundColor3 = cor or COR.creme, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.6, 0.6), ZIndex = 3}, q)
+		cantos(f, UDim.new(0.3, 0))
+	end
+	return q
+end
+local function trocarIcone(q, nome, cor)                       -- Submersao <-> Emergir
+	local c = ICONES and ICONES.conteudo(nome); if not c then return end
+	for _, o in ipairs(q:GetChildren()) do if o:IsA("ImageLabel") then o.ImageContent = c end end
+	if cor and q:FindFirstChild("Img") and q.Img:IsA("ImageLabel") then q.Img.ImageColor3 = cor end
+end
+
+-- botao com resposta imediata ao toque; o envio e pelo Activated (um por gesto, toque ou clique)
+local function botaoBase(props, aoAtivar, aoApertar)
+	local b = novo("TextButton", {AutoButtonColor = false, Text = "", BackgroundColor3 = C3(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0, Selectable = true}, nil)
+	for k, v in pairs(props) do b[k] = v end
+	-- 28/11: o "afundar" encolhe so a ARTE; encolher o botao inteiro tirava a borda de baixo do dedo e o toque na borda se perdia
+	local function aperta(v)
+		local a = b:FindFirstChild("Arte")
+		local esc = a and (a:FindFirstChild("Aperto") or novo("UIScale", {Name = "Aperto", Scale = 1}, a))
+		if esc then TS:Create(esc, TweenInfo.new(v and 0.06 or 0.12, Enum.EasingStyle.Quad), {Scale = v and 0.92 or 1}):Play() end
+		if aoApertar then aoApertar(v) end
+	end
+	table.insert(ui.cons, b.InputBegan:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then aperta(true) end
+	end))
+	table.insert(ui.cons, b.InputEnded:Connect(function() aperta(false) end))
+	table.insert(ui.cons, b.Activated:Connect(function() aperta(false); aoAtivar(b) end))
+	return b
+end
+-- 28/11 HUD COMPACTO: a area de toque (o botao, transparente) pode passar um pouco da ARTE visivel (filha "Arte")
+local function arte(b, raio)
+	local a = novo("Frame", {Name = "Arte", BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.3, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1)}, b)
+	cantos(a, raio)
+	return a
+end
+
+-- aviso unico no alto (substitui o anterior; tipo pela cor E pelo icone; texto simples) ------------------------------------
+local TIPOS = {recusa = {COR.alerta, "alerta"}, alcance = {COR.ouro, "alvo"}, espera = {COR.ouro, "espera"}, info = {COR.turquesa, "info"}}
+local function classificar(txt)
+	local t = string.lower(tostring(txt))
+	if t:find("recusado: so o cavaleiro") then return "Só o cavaleiro controla", "recusa" end
+	if t:find("aguarde") then return "Aguarde um instante", "espera" end
+	if t:find("ocupado") then return "Aguarde: um poder já está em andamento", "espera" end
+	if t:find("obst") then return "Obstáculo à frente", "recusa" end
+	if t:find("raso demais") then return "Água rasa demais para submergir", "recusa" end
+	if t:find("raso à frente") or t:find("raso a frente") then return "Água rasa à frente — use Emergir", "info" end
+	if t:find("sem água") or t:find("sem agua") or t:find("fora_da_agua") or t:find("precisa sair da") then return "Precisa estar na água", "recusa" end
+	if t:find("fora_da_janela") or t:find("só até") then return "Emboscada: no raso ou logo após emergir", "recusa" end
+	if t:find("sem_energia") or t:find("energia") and t:find("sem") then return "Sem energia", "recusa" end
+	if t:find("no vazio") and t:find("da boca") then
+		local nome = tostring(txt):match("vazio: ([%w_]+) a") or "a presa"
+		return "Fora de alcance: " .. string.gsub(nome, "_", " "), "alcance"
+	end
+	if t:find("nenhuma presa") or t:find("sem_alvo") or t:find("sem alvo") then return "Nenhuma presa à frente", "recusa" end
+	if t:find("a boca não alcança") or t:find("a boca nao alcanca") then return "Fora de alcance", "alcance" end
+	if t:find("iniciado") or t:find("emergindo") or t:find("bote") or t:find("mordida andando") then return nil end   -- confirmado pelo servidor
+	if t:find("cancelado") then return nil end
+	return (#tostring(txt) > 60) and (string.sub(tostring(txt), 1, 57) .. "...") or tostring(txt), "info"
+end
+local function recusaNoBotao(id)                                  -- tremida curta + borda vermelha so no botao pedido
+	local r = ui and ui.poderes[id]; if not r then return end
+	r.st.Color = COR.alerta; r.st.Thickness = 2.5; r.st.Transparency = 0
+	if not menosMovimento() then
+		local p0 = UDim2.fromScale(0.5, 0.5); local dx = math.max(3, math.floor(r.arte.AbsoluteSize.X * 0.05))
+		task.spawn(function()
+			for _, k in ipairs({1, -1, 0.6, -0.6, 0}) do
+				if not (ui and ui.poderes[id] == r) then return end
+				r.arte.Position = p0 + UDim2.fromOffset(dx * k, 0); task.wait(0.045)
+			end
+		end)
+	end
+	task.delay(0.45, function() if ui and ui.poderes[id] == r then ui.reatualizar() end end)
+end
+local function abaTestes()                                         -- aba do painel de teste (so existe no place de teste)
+	local pc = lp.PlayerGui:FindFirstChild("PainelCrocodilo"); local ab = pc and pc:FindFirstChild("Aba")
+	return (ab and ab.Visible and pc.Enabled) and ab or nil
+end
+local function aviso(txt, tipo)
+	if not ui or not txt then return end
+	local a = ui.aviso; local agora = os.clock()
+	if ui.ultAviso == txt and agora - (ui.tAviso or 0) < 1.2 then return end      -- mesma mensagem (resposta + efeito) = uma so
+	ui.ultAviso = txt; ui.tAviso = agora; ui.nAviso += 1; local meu = ui.nAviso
+	local t = TIPOS[tipo] or TIPOS.info
+	a.Faixa.BackgroundColor3 = t[1]; a.Texto.Text = txt; a.Contorno.Color = t[1]
+	if a.Selo:FindFirstChild("Icone") then a.Selo.Icone:Destroy() end
+	local ic = icone(t[2], a.Selo, t[1], false); ic.Position = UDim2.fromScale(0.5, 0.5); ic.Size = UDim2.fromScale(1, 1)
+	-- no alto, entre o status (se visivel) e o grupo do alto a direita; se nao couber, logo abaixo
+	local A, base = gui.AbsoluteSize, gui.AbsolutePosition
+	local esq = ui.status.Visible and (ui.status.AbsolutePosition.X + ui.status.AbsoluteSize.X - base.X) or (ui.margem or 12)
+	local dir = ui.btnAjuda.AbsolutePosition.X - base.X
+	local ab = abaTestes(); if ab then dir = math.min(dir, ab.AbsolutePosition.X - base.X) end
+	local larg = math.min(esq, A.X - dir) * 2
+	local livre = A.X - larg - 16
+	local e = ui.escala or 1
+	local y
+	if livre >= 200 then
+		y = ui.margem and ui.margem * 0.6 or 8; a.Texto.UISizeConstraint.MaxSize = Vector2.new((math.min(380 * e, livre) - 44 * e) / e, 200)
+	else
+		y = (ui.status.Visible and (ui.status.AbsolutePosition.Y + ui.status.AbsoluteSize.Y - base.Y) or (ui.btnAjuda.AbsolutePosition.Y + ui.btnAjuda.AbsoluteSize.Y - base.Y)) + 6
+		a.Texto.UISizeConstraint.MaxSize = Vector2.new((math.min(380 * e, A.X - 32) - 44 * e) / e, 200)
+	end
+	local ap = a:FindFirstChild("Aparecer")
+	if menosMovimento() or not ap then a.Position = UDim2.new(0.5, 0, 0, y); ap = nil
+	else a.Position = UDim2.new(0.5, 0, 0, y - 6); TS:Create(a, TweenInfo.new(0.14, Enum.EasingStyle.Quad), {Position = UDim2.new(0.5, 0, 0, y)}):Play() end
+	a.Visible = true
+	task.delay(math.clamp(1.6 + #txt * 0.04, 2.2, 3.6), function() if ui and ui.nAviso == meu then a.Visible = false end end)
+	if tipo == "recusa" or tipo == "alcance" then if ui.pedido and os.clock() - (ui.tPedido or 0) < 1.5 then recusaNoBotao(ui.pedido) end end
+end
+
+-- aparencia dos poderes: base escura leve + icone colorido; cor cheia SO apertado ou em uso -------------------------------
+local function pintar(r)
+	local cheio = r.apertado or r.destaque
+	r.arte.BackgroundColor3 = cheio and C3(255, 255, 255) or COR.fundo
+	r.arte.BackgroundTransparency = cheio and 0 or 0.3
+	r.cor.Enabled = cheio == true
+	local im = r.ic:FindFirstChild("Img"); if im and im:IsA("ImageLabel") then im.ImageColor3 = cheio and COR.fundo or r.pal[1] end
+end
+local function mostrarNome(r)                                      -- celular: nome breve sobre o botao ao acionar
+	if not CELULAR then return end
+	r.nTag = (r.nTag or 0) + 1; local n = r.nTag
+	r.nome.Visible = true
+	task.delay(1.1, function() if ui and r.nTag == n and not ui.ajuda.Visible then r.nome.Visible = false end end)
+end
+
+-- montagem ---------------------------------------------------------------------------------------------------------------
+local function construir()
+	CELULAR = ehCelular()
+	ui = {cons = {}, poderes = {}, nAviso = 0}
+	gui = novo("ScreenGui", {Name = "HUD_MontariaCrocodilo", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5})
+	-- indicador fino (alto a esquerda): so aparece na agua/submerso/energia gasta, ou alguns segundos quando surge presa
+	local st = novo("Frame", {Name = "Status", BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.3, AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(0, 0), Visible = false}, gui)
+	cantos(st, UDim.new(0, 10)); contorno(st, COR.turquesa, 1, 0.55)
+	novo("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 9)}, st)
+	novo("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, st)
+	local l1 = novo("Frame", {Name = "Estado", BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = 1}, st)
+	novo("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, l1)
+	local chIc = icone("mergulho", l1, COR.turquesa, false); chIc.Size = UDim2.fromOffset(16, 16); chIc.LayoutOrder = 1
+	texto(l1, {Name = "Texto", Text = "", TextSize = 12, Font = Enum.Font.GothamBlack, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 16), LayoutOrder = 2,
+		TextStrokeTransparency = 0.6})
+	local trilho = novo("Frame", {Name = "Trilho", BackgroundColor3 = C3(4, 12, 14), BorderSizePixel = 0, Size = UDim2.fromOffset(64, 6), LayoutOrder = 3, Visible = false}, l1)
+	cantos(trilho, UDim.new(0.5, 0)); contorno(trilho, C3(60, 120, 120), 1, 0.4)
+	local barra = novo("Frame", {Name = "Barra", BackgroundColor3 = COR.turquesa, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1)}, trilho); cantos(barra, UDim.new(0.5, 0))
+	texto(l1, {Name = "Valor", Text = "", TextSize = 12, Font = Enum.Font.GothamBlack, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 16), LayoutOrder = 4, Visible = false})
+	local presa = novo("Frame", {Name = "Presa", BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = 2, Visible = false}, st)
+	novo("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, presa)
+	local pa = icone("alvo", presa, COR.ouro, false); pa.Size = UDim2.fromOffset(15, 15); pa.LayoutOrder = 1
+	local pt = texto(presa, {Name = "Texto", Text = "", TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = COR.ouro, AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.new(0, 0, 0, 16), LayoutOrder = 2, TextTruncate = Enum.TextTruncate.AtEnd, TextStrokeTransparency = 0.6})
+	novo("UISizeConstraint", {MaxSize = Vector2.new(190, 16)}, pt)
+	ui.status = st
+	-- aviso unico (alto, centro): faixa colorida + icone + texto
+	local av = novo("Frame", {Name = "Aviso", BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.12, AutomaticSize = Enum.AutomaticSize.XY,
+		AnchorPoint = Vector2.new(0.5, 0), Visible = false, ZIndex = 8}, gui)
+	cantos(av, UDim.new(0, 10))
+	local ac = contorno(av, COR.alerta, 1.5, 0.1); ac.Name = "Contorno"
+	novo("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12)}, av)
+	novo("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, av)
+	local fx = novo("Frame", {Name = "Faixa", BackgroundColor3 = COR.alerta, Size = UDim2.fromOffset(3, 18), LayoutOrder = 0, ZIndex = 8}, av); cantos(fx, UDim.new(0.5, 0))
+	novo("Frame", {Name = "Selo", BackgroundTransparency = 1, Size = UDim2.fromOffset(18, 18), LayoutOrder = 1, ZIndex = 8}, av)
+	texto(av, {Name = "Texto", Text = "", TextSize = 13, Font = Enum.Font.GothamBold, AutomaticSize = Enum.AutomaticSize.XY, TextWrapped = true, LayoutOrder = 2, ZIndex = 8})
+	novo("BoolValue", {Name = "Aparecer"}, av)
+	ui.aviso = av
+	-- poderes: area de toque transparente + arte escura leve, contorno fino e icone na cor do poder
+	for _, p in ipairs(PODERES) do
+		local cor = PALETA[p.id]
+		local r
+		local b = botaoBase({Name = "Poder_" .. p.id}, function()
+			if Cmd then ui.pedido = p.id; ui.tPedido = os.clock(); Cmd:FireServer("poder", p.id) end
+			if r then mostrarNome(r) end
+		end, function(v) if r then r.apertado = v; pintar(r) end end)
+		local a = arte(b, UDim.new(0.3, 0))
+		local g = gradiente(a, cor[1], cor[2], 90); g.Name = "Cor"; g.Enabled = false
+		local stroke = contorno(a, cor[1], 1.5, 0.2)
+		local sg = gradiente(stroke, COR.ouro, C3(255, 255, 255), 90); sg.Name = "Brilho"; sg.Enabled = false
+		local ic = icone(p.icone, a, cor[1], false)
+		local nome = texto(b, {Name = "Nome", Text = p.nome, Font = Enum.Font.GothamBlack, TextSize = 12, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 7,
+			TextStrokeTransparency = 0.45, TextStrokeColor3 = C3(0, 0, 0)})
+		if CELULAR then                                               -- etiqueta sobre o botao (ajuda aberta ou breve ao acionar)
+			nome.BackgroundColor3 = COR.fundo; nome.BackgroundTransparency = 0.2; nome.AutomaticSize = Enum.AutomaticSize.X; nome.Visible = false
+			cantos(nome, UDim.new(0, 6)); novo("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, nome)
+		end
+		local tecla = novo("Frame", {Name = "Tecla", BackgroundColor3 = COR.fundo, Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(4, 4), Visible = false, ZIndex = 5}, a)
+		cantos(tecla, UDim.new(0, 5)); contorno(tecla, COR.ouro, 1, 0.2)
+		texto(tecla, {Name = "T", Text = p.tecla, TextSize = 11, Font = Enum.Font.GothamBlack, TextColor3 = COR.ouro, Size = UDim2.fromScale(1, 1), ZIndex = 5})
+		local selo = novo("Frame", {Name = "Ativo", BackgroundColor3 = COR.ouro, AnchorPoint = Vector2.new(0.5, 0.5), AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 15), Visible = false, ZIndex = 6}, b)
+		cantos(selo, UDim.new(0.5, 0)); contorno(selo, COR.fundo, 1, 0)
+		novo("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, selo)
+		texto(selo, {Name = "Texto", Text = "ATIVO", TextSize = 10, Font = Enum.Font.GothamBlack, TextColor3 = COR.fundo, AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1), ZIndex = 6})
+		local veu = novo("Frame", {Name = "Veu", BackgroundColor3 = COR.fundo, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5}, a)
+		cantos(veu, UDim.new(0.3, 0))
+		r = {b = b, arte = a, st = stroke, stg = sg, cor = g, ic = ic, nome = nome, tecla = tecla, ativo = selo, veu = veu, def = p, pal = cor}
+		ui.poderes[p.id] = r
+		b.Parent = gui
+	end
+	-- Correr: botao redondo pequeno perto do analogico (celular) ou depois da barra (PC); estado por realce + texto ao lado
+	local bc = botaoBase({Name = "Btn_Correr"}, function() correrToque = not correrToque; ui.reatualizar() end)
+	local acr = arte(bc, UDim.new(0.5, 0))
+	local gcr = gradiente(acr, C3(255, 222, 130), COR.ouro2, 90); gcr.Name = "Cor"; gcr.Enabled = false
+	local scr = contorno(acr, COR.ouro, 1.5, 0.2)
+	local icr = icone("correr", acr, COR.ouro, false); icr.Position = UDim2.fromScale(0.5, 0.5); icr.Size = UDim2.fromScale(0.6, 0.6)
+	local tcr = texto(bc, {Name = "Nome", Text = "Correr", TextSize = 12, Font = Enum.Font.GothamBlack, TextColor3 = COR.sec, AnchorPoint = Vector2.new(0, 0.5),
+		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.4})
+	bc.Parent = gui
+	ui.correr = {b = bc, arte = acr, g = gcr, st = scr, ic = icr, t = tcr}
+	-- Descer (pilula curta) e ajuda "?" no alto a direita, longe dos ataques
+	local bd = botaoBase({Name = "Btn_Descer"}, function() if Cmd then Cmd:FireServer("desmontar") end end)
+	local ad = arte(bd, UDim.new(0.5, 0)); contorno(ad, COR.turquesa, 1.5, 0.3)
+	icone("descer", ad, COR.turquesa, false)
+	texto(ad, {Name = "Nome", Text = "Descer", TextSize = 13, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left})
+	bd.Parent = gui; ui.descer = bd
+	local bq = botaoBase({Name = "Btn_Ajuda"}, function() ui.ajuda.Visible = not ui.ajuda.Visible end)
+	local aq = arte(bq, UDim.new(0.5, 0)); contorno(aq, COR.turquesa, 1.5, 0.3)
+	local iq = icone("ajuda", aq, COR.turquesa, false); iq.Position = UDim2.fromScale(0.5, 0.5); iq.Size = UDim2.fromScale(0.58, 0.58)
+	bq.Parent = gui; ui.btnAjuda = bq
+	local aj = novo("Frame", {Name = "Ajuda", BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.08, AutomaticSize = Enum.AutomaticSize.Y,
+		AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 10}, gui)
+	cantos(aj, UDim.new(0, 12)); contorno(aj, COR.turquesa, 1.5, 0.3)
+	novo("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14)}, aj)
+	novo("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, aj)
+	local linhas = CELULAR and {
+		{"Montaria do Crocodilo Primordial", COR.ouro},
+		{"Mover: analógico · Câmera: arraste a tela"},
+		{"Canto: Mordida · esquerda: Emboscada · diagonal: Submersão (de novo = Emergir) · acima: Cauda"},
+		{"Correr: botão redondo acima do analógico · Descer: no alto à direita"},
+		{"Os nomes aparecem sobre os botões enquanto esta ajuda está aberta (?)", COR.sec},
+	} or {
+		{"Montaria do Crocodilo Primordial", COR.ouro},
+		{"Mover: W A S D · Câmera: mouse"},
+		{"1 Mordida · 2 Emboscada · 3 Submersão (de novo = Emergir) · 4 Cauda de Maré"},
+		{"Shift: correr · E: descer"},
+		{"Clique em ? para abrir ou fechar esta ajuda", COR.sec},
+	}
+	for i, l in ipairs(linhas) do
+		texto(aj, {Text = l[1], TextColor3 = l[2] or COR.creme, Font = i == 1 and Enum.Font.GothamBlack or Enum.Font.GothamMedium, TextSize = i == 1 and 15 or 13,
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, ZIndex = 10})
+	end
+	ui.ajuda = aj
+	table.insert(ui.cons, aj:GetPropertyChangedSignal("Visible"):Connect(function()
+		if CELULAR and ui then for _, r in pairs(ui.poderes) do r.nome.Visible = aj.Visible end end
+	end))
+	gui.Parent = lp:WaitForChild("PlayerGui")
+	if not ajudaVista then                                        -- ajuda inicial: so na primeira montaria da sessao, some sozinha
+		ajudaVista = true; aj.Visible = true
+		task.delay(7, function() if ui and ui.ajuda == aj then aj.Visible = false end end)
+	end
+end
+
+-- disposicao pela area segura real (gui.AbsoluteSize ja desconta entalhe/barras/barra do Roblox) -------------------------
+local function caixaDe(o) return {o.AbsolutePosition.X, o.AbsolutePosition.Y, o.AbsolutePosition.X + o.AbsoluteSize.X, o.AbsolutePosition.Y + o.AbsoluteSize.Y} end
+local function dispor()
+	if not gui or not ui then return end
+	local A = gui.AbsoluteSize; local W, H = A.X, A.Y
+	if W < 50 or H < 50 then return end
+	local menor = math.min(W, H)
+	local s = math.clamp(menor / 390, 0.95, 1.3)                   -- escala pelo lado menor (alvo minimo nunca abaixo de 48)
+	local M = math.floor((menor <= 420 and 12 or 22) * s)          -- margem da borda segura (entalhe ja descontado pela area segura)
+	local gap = math.floor(6 * s)
+	local P = math.max(2, math.floor(3 * s))                        -- folga da area de toque em volta da arte
+	local function escala(o) local u = o:FindFirstChild("Escala") or novo("UIScale", {Name = "Escala"}, o); u.Scale = s end
+	escala(ui.status); escala(ui.aviso); escala(ui.ajuda); ui.escala = s; ui.margem = M
+	ui.status.Position = UDim2.fromOffset(M, math.floor(M * 0.6))
+	-- Descer/"?" no alto a direita; em telas altas descem abaixo da faixa onde o Roblox mostra notificacoes
+	local q = math.max(48, math.floor(44 * s))
+	local dW, dH = math.floor(100 * s), math.max(48, math.floor(44 * s))
+	local yDir = math.floor(M * 0.6)
+	if H >= 600 then yDir = yDir + math.floor(84 * s) end
+	ui.descer.Size = UDim2.fromOffset(dW, dH); ui.descer.Position = UDim2.fromOffset(W - M - dW, yDir)
+	local ad = ui.descer.Arte; ad.Size = UDim2.new(1, -2 * P, 1, -2 * P)
+	ad.Icone.Size = UDim2.fromOffset(math.floor(18 * s), math.floor(18 * s)); ad.Icone.Position = UDim2.new(0, math.floor(17 * s), 0.5, 0)
+	ad.Nome.TextSize = math.floor(13 * s); ad.Nome.Position = UDim2.fromOffset(math.floor(31 * s), 0); ad.Nome.Size = UDim2.new(1, -math.floor(33 * s), 1, 0)
+	ui.btnAjuda.Size = UDim2.fromOffset(q, q); ui.btnAjuda.Position = UDim2.fromOffset(W - M - dW - gap - q, yDir + (dH - q) / 2)
+	ui.btnAjuda.Arte.Size = UDim2.new(1, -2 * P - 4, 1, -2 * P - 4)
+	ui.aviso.Texto.TextWrapped = true; ui.aviso.Texto.Size = UDim2.fromOffset(0, 0); ui.aviso.Texto.AutomaticSize = Enum.AutomaticSize.XY
+	if not ui.aviso.Texto:FindFirstChild("UISizeConstraint") then novo("UISizeConstraint", {MaxSize = Vector2.new(340, 200)}, ui.aviso.Texto) end
+	ui.ajuda.Size = UDim2.fromOffset(math.floor(math.min(440 * s, W - 2 * M) / s), 0); ui.ajuda.Position = UDim2.fromScale(0.5, 0.45)
+	-- analogico do Roblox: canto inferior esquerdo (zona reservada, nada nosso entra nela)
+	ui.zonaAnalogico = {0, H - math.min(H * 0.5, 240 * s), math.min(W * 0.42, 250 * s), H}
+	do                                                             -- area REAL onde o analogico dinamico do Roblox pode nascer (se existir)
+		local tg = lp.PlayerGui:FindFirstChild("TouchGui"); local f = tg and tg:FindFirstChild("DynamicThumbstickFrame", true)
+		if f and f.Visible and f.AbsoluteSize.Y > 10 then
+			local z = ui.zonaAnalogico; local o = gui.AbsolutePosition
+			z[2] = math.min(z[2], f.AbsolutePosition.Y - o.Y); z[3] = math.max(z[3], f.AbsolutePosition.X + f.AbsoluteSize.X - o.X)
+		end
+	end
+	for _, r in pairs(ui.poderes) do r.tecla.Visible = not CELULAR end
+	local function poe(r, cx, cy, toque, desenho)
+		r.b.Size = UDim2.fromOffset(toque, toque); r.b.Position = UDim2.fromOffset(cx - toque / 2, cy - toque / 2); r.base = r.b.Position
+		local pad = (toque - desenho) / 2
+		r.arte.Size = UDim2.new(1, -2 * pad, 1, -2 * pad)
+		r.tecla.Size = UDim2.fromOffset(math.floor(15 * s), math.floor(15 * s)); r.tecla.T.TextSize = math.floor(10 * s)
+		r.ativo.Size = UDim2.fromOffset(0, math.floor(15 * s)); r.ativo.Texto.TextSize = math.floor(10 * s)
+		if CELULAR then
+			r.ic.Position = UDim2.fromScale(0.5, 0.5); r.ic.Size = UDim2.fromScale(0.66, 0.66)
+			r.nome.TextSize = math.floor(12 * s); r.nome.Size = UDim2.fromOffset(0, math.floor(18 * s)); r.nome.Position = UDim2.new(0.5, 0, 0, pad - 2)
+			r.nome.Visible = ui.ajuda.Visible
+			r.ativo.Position = UDim2.new(0.5, 0, 1, -pad)              -- selo embaixo (a etiqueta do nome fica em cima)
+		else
+			r.ic.Position = UDim2.fromScale(0.5, 0.42); r.ic.Size = UDim2.fromScale(0.58, 0.58)
+			r.nome.TextSize = math.floor(11 * s); r.nome.Size = UDim2.new(1, -2 * pad - 2, 0, r.nome.TextSize + 2); r.nome.Position = UDim2.new(0.5, 0, 1, -pad - math.floor(3 * s))
+			r.nome.Visible = true
+			r.ativo.Position = UDim2.new(0.5, 0, 0, pad)
+		end
+	end
+	local cr = ui.correr
+	if CELULAR then
+		-- 28/11 compacto: arte 72*s (Mordida) e 56*s (antes 96*s e 74*s = -25%/-24%); toque = arte + folga, nunca < 48
+		local A1, A2 = math.floor(72 * s), math.floor(56 * s)
+		local T1, T2 = A1 + 2 * P, math.max(48, A2 + 2 * P)
+		local cx, cy = W - M - T1 / 2, H - M - T1 / 2                   -- centro da Mordida
+		local R = math.max(T1 / 2 + T2 / 2 + gap, (T2 + gap) / (2 * math.sin(math.rad(22.5))))
+		local pos = {agarrao = {cx, cy, T1, A1}}
+		local Rd = math.max(R, (T1 / 2 + T2 / 2 + gap) / math.cos(math.rad(45)))   -- diagonal: caixas nao se cruzam no canto
+		for id, ang in pairs({emboscada = 180, submersao = 135, cauda = 90}) do
+			local a = math.rad(ang); local r = ang == 135 and Rd or R
+			pos[id] = {cx + math.cos(a) * r, cy - math.sin(a) * r, T2, A2}
+		end
+		for id, v in pairs(pos) do poe(ui.poderes[id], v[1], v[2], v[3], v[4]) end
+		-- Correr: redondo, logo acima da zona do analogico (polegar esquerdo), sem cobrir o analogico
+		local cT = math.max(48, math.floor(46 * s)); local cA = cT - 2 * P
+		local z = ui.zonaAnalogico
+		local y = z[2] - gap - cT; local x = M
+		local topoLivre = math.floor(M * 0.6) + math.floor(34 * s)        -- abaixo do indicador fino do alto
+		if y < topoLivre then x = math.min(z[3] + gap, W / 2 - cT); y = H - M - cT end   -- sem espaco acima: ao lado da zona do analogico
+		cr.b.Size = UDim2.fromOffset(cT, cT); cr.b.Position = UDim2.fromOffset(x, y)
+		cr.arte.Size = UDim2.fromOffset(cA, cA)
+		-- ajuda: no vao entre o Correr (com o texto) e o bloco de poderes, sem cobrir os botoes nem as etiquetas
+		local xl = M + cT + math.floor(76 * s); local xr = pos.emboscada[1] - T2 / 2 - gap
+		local larg = math.min(400 * s, xr - xl)
+		if larg >= 220 * s then
+			ui.ajuda.Size = UDim2.fromOffset(math.floor(larg / s), 0); ui.ajuda.Position = UDim2.fromOffset((xl + xr) / 2, H * 0.42)
+		else                                                       -- retrato/estreito: largura toda, no terco de cima
+			ui.ajuda.Size = UDim2.fromOffset(math.floor((W - 2 * M) / s), 0); ui.ajuda.Position = UDim2.fromOffset(W / 2, H * 0.32)
+		end
+	else
+		local Ad = math.floor(64 * s); local T = Ad + 2 * P; local larg = 4 * T + 3 * gap   -- PC: antes 80*s
+		local x0 = (W - larg) / 2; local y0 = H - M - T
+		for i, p in ipairs(PODERES) do poe(ui.poderes[p.id], x0 + (i - 1) * (T + gap) + T / 2, y0 + T / 2, T, Ad) end
+		local cT = math.max(48, math.floor(44 * s)); local cA = cT - 2 * P
+		cr.b.Size = UDim2.fromOffset(cT, cT); cr.b.Position = UDim2.fromOffset(x0 + larg + gap * 2, y0 + (T - cT) / 2)
+		cr.arte.Size = UDim2.fromOffset(cA, cA)
+	end
+	cr.t.TextSize = math.floor(12 * s); cr.t.Size = UDim2.new(0, 0, 0, math.floor(16 * s)); cr.t.Position = UDim2.new(1, math.floor(4 * s), 0.5, 0)
+	-- autoverificacao: nada fora da area segura nem sobre o analogico/outro controle (aviso no Output) + medidas
+	task.defer(function()
+		if not ui then return end
+		local itens = {descer = ui.descer, ajuda = ui.btnAjuda, correr = ui.correr.b}
+		if ui.status.Visible then itens.status = ui.status end
+		local ab = abaTestes(); if ab then itens.testes = ab end
+		for id, r in pairs(ui.poderes) do itens[id] = r.b end
+		local cx = {}; for n, o in pairs(itens) do cx[n] = caixaDe(o) end
+		local base = gui.AbsolutePosition; local fora = {}
+		for n, c in pairs(cx) do
+			if c[1] < base.X - 1 or c[2] < base.Y - 1 or c[3] > base.X + W + 1 or c[4] > base.Y + H + 1 then table.insert(fora, n .. " fora da area segura") end
+			if CELULAR and n ~= "status" then
+				local z = ui.zonaAnalogico
+				if c[1] < base.X + z[3] and c[4] > base.Y + z[2] then table.insert(fora, n .. " na zona do analogico") end
+			end
+			local w, h = c[3] - c[1], c[4] - c[2]
+			if n ~= "status" and n ~= "testes" and (w < 47.5 or h < 47.5) then table.insert(fora, n .. string.format(" toque %dx%d < 48", w, h)) end
+		end
+		local nomes = {}; for n in pairs(cx) do table.insert(nomes, n) end; table.sort(nomes)
+		for i = 1, #nomes do for j = i + 1, #nomes do
+			local a, b = cx[nomes[i]], cx[nomes[j]]
+			if a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4] then table.insert(fora, nomes[i] .. " x " .. nomes[j]) end
+		end end
+		-- bloco de poderes: caixa da ARTE visivel (o que tapa a cena) e da area de toque
+		local ax, at = {1e9, 1e9, -1e9, -1e9}, {1e9, 1e9, -1e9, -1e9}
+		for _, r in pairs(ui.poderes) do
+			local c1, c2 = caixaDe(r.arte), caixaDe(r.b)
+			for k = 1, 2 do ax[k] = math.min(ax[k], c1[k]); at[k] = math.min(at[k], c2[k]) end
+			for k = 3, 4 do ax[k] = math.max(ax[k], c1[k]); at[k] = math.max(at[k], c2[k]) end
+		end
+		local areaArte = 0; for _, r in pairs(ui.poderes) do areaArte += r.arte.AbsoluteSize.X * r.arte.AbsoluteSize.Y end
+		gui:SetAttribute("Medidas", string.format("bloco arte %dx%d, toque %dx%d, soma arte poderes %.1f%% da tela", ax[3] - ax[1], ax[4] - ax[2], at[3] - at[1], at[4] - at[2],
+			100 * areaArte / (W * H)))
+		gui:SetAttribute("Layout", string.format("%s %dx%d s=%.2f%s", CELULAR and "celular" or "pc", W, H, s, ICONES and " icones" or " sem-icones"))
+		gui:SetAttribute("Problemas", #fora > 0 and table.concat(fora, "; ") or "nenhum")
+		if #fora > 0 then warn("[HUD Crocodilo] " .. table.concat(fora, "; ")) end
+	end)
+end
+
+-- estados vindos do servidor ---------------------------------------------------------------------------------------------
+local giro                                                       -- anel girando no poder em andamento (so ele)
+local function pararGiro() if giro then giro:Disconnect(); giro = nil end end
+local function acender(r)                                          -- volta ao pronto: acendimento breve da borda
+	r.st.Thickness = 3; r.st.Transparency = 0
+	TS:Create(r.st, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {Thickness = 1.5, Transparency = 0.2}):Play()
+end
+local function atualizar()
+	if not ui then return end
+	local sub = croc:GetAttribute("Submerso") == true
+	local chao = croc:GetAttribute("EstadoChao")
+	local agua = chao == "agua"
+	local ativoSrv = croc:GetAttribute("PoderAtivo")
+	local ativo = ativoSrv and DO_SERVIDOR[ativoSrv]
+	-- indicador fino: estado so quando importa (agua/submerso) + energia quando submerso ou gasta
+	local en = croc:GetAttribute("EnergiaSubmersao")
+	local temEn = typeof(en) == "number" and (sub or en < 99.5)
+	local l1 = ui.status.Estado
+	local mostra1 = sub or agua or temEn
+	l1.Visible = mostra1
+	if mostra1 then
+		l1.Texto.Text = sub and "SUBMERSO" or (agua and "NA ÁGUA" or "EM TERRA")
+		l1.Texto.TextColor3 = sub and COR.turquesa or (agua and COR.ciano or COR.terra)
+		l1.Icone.Visible = sub
+		l1.Trilho.Visible = temEn; l1.Valor.Visible = temEn
+		if temEn then
+			local f = math.clamp(en / 100, 0, 1)
+			l1.Trilho.Barra.Size = UDim2.fromScale(math.max(f, 0.04), 1)
+			l1.Trilho.Barra.BackgroundColor3 = f < 0.3 and COR.ouro or COR.turquesa
+			l1.Valor.Text = tostring(math.floor(en)); l1.Valor.TextColor3 = f < 0.3 and COR.ouro or COR.creme
+		end
+	end
+	local pr = croc:GetAttribute("PresaAoAlcance")
+	if pr ~= ui.ultPresa then
+		ui.ultPresa = pr; ui.tPresa = os.clock()
+		if pr then local n = ui.tPresa; task.delay(3.05, function() if ui and ui.tPresa == n then atualizar() end end) end
+	end
+	local presaVis = pr ~= nil and os.clock() - (ui.tPresa or 0) < 3                   -- surge quando aparece e some depois
+	ui.status.Presa.Visible = presaVis
+	if presaVis then ui.status.Presa.Texto.Text = "Ao alcance: " .. string.gsub(tostring(pr), "_", " ") end
+	ui.status.Visible = mostra1 or presaVis
+	-- botoes: ativo (servidor), Submersao vira Emergir, ocupado = outro poder em andamento (o servidor recusaria)
+	local modoSub = sub and ativoSrv == "Submersao"
+	for id, r in pairs(ui.poderes) do
+		local emUso = ativo == id and not (id == "submersao" and modoSub)
+		local liberado = not ativoSrv or ativo == id or (modoSub and (id == "agarrao" or id == "emboscada" or id == "submersao"))
+		if id == "submersao" then
+			local quer = modoSub and "emergir" or "mergulho"
+			if r.tipoIc ~= quer then trocarIcone(r.ic, quer); r.tipoIc = quer end
+			r.nome.Text = modoSub and "Emergir" or "Submersão"
+			r.cor.Color = modoSub and ColorSequence.new(C3(140, 255, 250), C3(14, 140, 170)) or ColorSequence.new(r.pal[1], r.pal[2])
+		end
+		local destaque = emUso or (id == "submersao" and modoSub)
+		r.destaque = destaque
+		r.ativo.Visible = destaque
+		r.ativo.Texto.Text = (id == "submersao" and modoSub) and "EMERGIR" or "ATIVO"
+		r.st.Color = destaque and COR.ouro or r.pal[1]
+		r.st.Thickness = destaque and 2.5 or 1.5; r.st.Transparency = destaque and 0 or 0.2
+		pintar(r)
+		r.veu.BackgroundTransparency = liberado and 1 or 0.5
+		r.nome.TextTransparency = liberado and 0 or 0.35
+		if r.foiAtivo and not emUso then acender(r) end             -- terminou no servidor: volta ao pronto com acendimento
+		r.foiAtivo = emUso
+	end
+	-- anel girando so no poder em andamento (sincronizado com PoderAtivo / modo submerso)
+	local girando = ativo and ui.poderes[ativo] and (ativo ~= "submersao" or modoSub) and not menosMovimento()
+	if girando and not giro then
+		local r = ui.poderes[ativo]
+		r.st.Color = C3(255, 255, 255); r.stg.Enabled = true
+		r.stg.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, COR.ouro), ColorSequenceKeypoint.new(0.5, C3(255, 255, 255)), ColorSequenceKeypoint.new(1, COR.ouro)})
+		giro = RS.RenderStepped:Connect(function(dt) if r.stg.Parent then r.stg.Rotation = (r.stg.Rotation + dt * 240) % 360 end end)
+		ui.girando = ativo
+	elseif (not girando or ui.girando ~= ativo) and giro then
+		pararGiro()
+		for _, r in pairs(ui.poderes) do r.stg.Enabled = false; r.stg.Rotation = 90 end
+		ui.girando = nil
+	end
+	-- Correr: estado com realce E texto
+	local corre = correrToque or (not CELULAR and (UIS:IsKeyDown(Enum.KeyCode.LeftShift) or UIS:IsKeyDown(Enum.KeyCode.RightShift)))
+	do                                                            -- gaveta de testes aberta (so no place de teste): Correr sai da frente
+		local pc = lp.PlayerGui:FindFirstChild("PainelCrocodilo"); local gv = pc and pc:FindFirstChild("Gaveta")
+		ui.correr.b.Visible = not (gv and gv.Visible)
+	end
+	local c = ui.correr
+	c.t.Text = CELULAR and (corre and "CORRENDO" or "Correr") or (corre and "Shift · CORRENDO" or "Shift · Correr")
+	c.t.TextColor3 = corre and COR.ouro or COR.sec
+	c.arte.BackgroundColor3 = corre and C3(255, 255, 255) or COR.fundo; c.arte.BackgroundTransparency = corre and 0 or 0.3; c.g.Enabled = corre
+	local im = c.ic:FindFirstChild("Img"); if im and im:IsA("ImageLabel") then im.ImageColor3 = corre and COR.fundo or COR.ouro end
+	c.st.Color = corre and C3(255, 240, 190) or COR.ouro; c.st.Thickness = corre and 2.5 or 1.5
+	ui.descer.Arte.Nome.Text = CELULAR and "Descer" or "E · Descer"
+end
+
+local function destruir()
+	pararGiro()
+	if ui then for _, c in ipairs(ui.cons) do c:Disconnect() end end
+	if gui then gui:Destroy() end
+	gui, ui = nil, nil; correrToque = false
+end
 local function hud(on)
 	if on and not gui then
-		gui = Instance.new("ScreenGui"); gui.Name = "HUD_MontariaCrocodilo"; gui.ResetOnSpawn = false
-		local dica = Instance.new("TextLabel"); dica.Name = "Dica"; dica.Size = UDim2.new(0, 420, 0, 28); dica.Position = UDim2.new(0.5, -210, 1, -96)
-		dica.BackgroundTransparency = 0.45; dica.BackgroundColor3 = Color3.new(0, 0, 0); dica.TextColor3 = Color3.new(1, 1, 1)
-		dica.Font = Enum.Font.GothamMedium; dica.TextSize = 16; dica.Text = CELULAR and "Analógico: mover  •  Correr  •  Descer" or "WASD: mover  •  Shift: correr  •  E: descer"
-		Instance.new("UICorner", dica).CornerRadius = UDim.new(0, 8); dica.Parent = gui
-		if CELULAR then
-			local function botao(txt, x, fn)
-				local b = Instance.new("TextButton"); b.Size = UDim2.new(0, 96, 0, 56); b.Position = UDim2.new(1, x, 1, -190)
-				b.BackgroundColor3 = Color3.fromRGB(30, 40, 34); b.BackgroundTransparency = 0.2; b.TextColor3 = Color3.new(1, 1, 1)
-				b.Font = Enum.Font.GothamBold; b.TextSize = 18; b.Text = txt; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
-				b.Activated:Connect(function() fn(b) end); b.Parent = gui
-			end
-			botao("Correr", -220, function(b) correrToque = not correrToque; b.BackgroundColor3 = correrToque and Color3.fromRGB(60, 110, 70) or Color3.fromRGB(30, 40, 34) end)
-			botao("Descer", -112, function() if Cmd then Cmd:FireServer("desmontar") end end)
-		end
-		gui.Parent = lp:WaitForChild("PlayerGui")
-	elseif not on and gui then gui:Destroy(); gui = nil; correrToque = false end
+		construir()
+		ui.reatualizar = atualizar
+		table.insert(ui.cons, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(dispor))
+		dispor(); atualizar()
+		task.delay(1, function() if gui then dispor() end end)       -- o analogico do Roblox pode surgir depois: refaz com a area real dele
+	elseif not on and gui then destruir() end
 end
+pcall(function()
+	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		if gui and ehCelular() ~= CELULAR then destruir() end      -- refeito no proximo quadro no outro layout (uma copia so)
+	end)
+end)
 UIS.InputBegan:Connect(function(io, gp)
 	if gp then return end
 	if io.KeyCode == Enum.KeyCode.E and souCavaleiro() and Cmd then Cmd:FireServer("desmontar") end
+	if TECLA_PODER[io.KeyCode] and montado() and Cmd then
+		if ui then ui.pedido = TECLA_PODER[io.KeyCode]; ui.tPedido = os.clock() end
+		Cmd:FireServer("poder", TECLA_PODER[io.KeyCode])
+	end
 end)
+local function confirmar(id)                                      -- execucao confirmada pelo servidor: borda dourada breve
+	local r = ui and ui.poderes[id]; if not r then return end
+	r.st.Color = COR.ouro; r.st.Thickness = 2.5
+	task.delay(0.4, function() if ui and ui.poderes[id] == r then atualizar() end end)
+end
+task.spawn(function()
+	while not Cmd do task.wait(0.5) end
+	Cmd.OnClientEvent:Connect(function(tipo, txt)
+		if tipo ~= "msg" or not ui then return end
+		local t, k = classificar(txt)
+		if t then aviso(t, k) elseif ui.pedido then confirmar(ui.pedido) end
+	end)
+end)
+do                                                               -- recusas que o servidor manda como efeito (ex.: "raso a frente")
+	local fxEv = game:GetService("ReplicatedStorage"):FindFirstChild("Crocodilo_FX")
+	if fxEv then fxEv.OnClientEvent:Connect(function(tipo, _, txt)
+		if tipo == "recusa" and ui then local t, k = classificar(txt); if t then aviso(t, k) end end
+	end) end
+end
+for _, at in ipairs({"Submerso", "EnergiaSubmersao", "PresaAoAlcance", "PoderAtivo", "EstadoChao"}) do
+	croc:GetAttributeChangedSignal(at):Connect(atualizar)
+end
 -- direcao pelo teclado relativa a camera (quando o Humanoid sentado nao da MoveDirection, ex.: place sem PlayerModule)
 local K = Enum.KeyCode
 local function dirTeclado()
@@ -164,9 +744,10 @@ local function dirTeclado()
 	if lk.Magnitude < 0.01 then return nil end
 	local v = lk.Unit * f + rt.Unit * r; return v.Magnitude > 0.01 and v.Unit or nil
 end
-local acc = 0
+local acc, accHud = 0, 0
 RS.Heartbeat:Connect(function(dt)
 	local on = montado(); hud(on)
+	if ui then accHud += dt; if accHud > 0.15 then accHud = 0; atualizar() end end   -- Correr/Shift e estados (barato)
 	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
 	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, not souCavaleiro()) end   -- montado: pular nao derruba
 	if not on or not Ent then return end
@@ -176,5 +757,7 @@ RS.Heartbeat:Connect(function(dt)
 	local correr = correrToque or UIS:IsKeyDown(Enum.KeyCode.LeftShift) or UIS:IsKeyDown(Enum.KeyCode.RightShift)
 	local td = lp:GetAttribute("TESTE_MontariaDir")                    -- SO TESTE (ensaio automatico no Studio): direcao e correr
 	if typeof(td) == "Vector3" then dir = td; correr = lp:GetAttribute("TESTE_MontariaCorrer") == true end
-	Ent:FireServer(dir, correr)
+	local cl = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.LookVector or Vector3.zero   -- 28/11: rumo da camera (Submersao guiada)
+	local tc = lp:GetAttribute("TESTE_MontariaCamera"); if typeof(tc) == "Vector3" then cl = tc end    -- SO TESTE
+	Ent:FireServer(dir, correr, Vector3.new(cl.X, 0, cl.Z))
 end)

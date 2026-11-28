@@ -61,8 +61,16 @@ local function respingo(pos, n, forca, cor)
 	e:Emit(math.max(1, math.floor(n * ESCALA))); Debris:AddItem(a, 1.2)
 end
 -- aviso de recusa (raso / sem agua): texto curto sobre a cabeca por 1,8 s
+local function noToque()                                  -- 27/11 toque: mesma regra do HUD da montaria
+	if not UIS.TouchEnabled then return false end
+	if not UIS.KeyboardEnabled then return true end
+	local ok, pi = pcall(function() return UIS.PreferredInput end)
+	return ok and pi == Enum.PreferredInput.Touch
+end
 local function recusa(pos, texto)
 	local cab = osso("Cabeca"); if not cab then return end
+	if croc:GetAttribute("CavaleiroUserId") == game:GetService("Players").LocalPlayer.UserId then return end   -- 27/11: o cavaleiro ve no HUD
+	if noToque() then texto = string.gsub(tostring(texto), "aperte 3", "toque em Submersão") end
 	local bb = Instance.new("BillboardGui"); bb.Name = "FX_Recusa"; bb.Size = UDim2.fromOffset(260, 40); bb.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
 	bb.Adornee = croc.PrimaryPart or croc:FindFirstChildWhichIsA("BasePart", true); bb.AlwaysOnTop = true
 	local t = Instance.new("TextLabel"); t.Size = UDim2.fromScale(1, 1); t.BackgroundColor3 = Color3.fromRGB(120, 30, 20); t.BackgroundTransparency = 0.2
@@ -97,9 +105,11 @@ end)
 -- Parede de agua REAL em anel: segmentos 3D (vidro esverdeado do pantano; em terra, lama) que nascem abaixo da superficie,
 -- sobem rapido, avancam ate o raio e desabam para a frente, com crista de espuma branca e borrifos saindo da crista.
 -- Sem aneis desenhados e sem brilho (LightEmission 0). O raio/duracao vem do servidor (mesma frente que da o dano).
-local function onda3D(c0, R, dur, naAgua)
+local function onda3D(c0, R, dur, naAgua, dirS, meio)
 	if not perto(c0) then return end
 	local N = CELULAR and 14 or 26
+	local ang0 = dirS and math.atan2(dirS.Z, dirS.X) or 0                         -- 27/11: setor na direcao da varredura
+	if meio then N = math.max(6, math.floor(N * meio / math.pi + 0.5)) end
 	local corA = naAgua and Color3.fromRGB(104, 146, 140) or Color3.fromRGB(92, 72, 50)   -- r2: agua turva clara (o vidro sumia na agua)
 	local corE = naAgua and Color3.fromRGB(232, 238, 234) or Color3.fromRGB(128, 106, 78)
 	local hMax = naAgua and math.clamp(R * 0.22, 1.2, 4.6) or math.clamp(R * 0.14, 0.6, 1.6)   -- r2 usuario: 'a agua subir mais'
@@ -122,7 +132,7 @@ local function onda3D(c0, R, dur, naAgua)
 			em.Speed = NumberRange.new(3, 7); em.SpreadAngle = Vector2.new(30, 30); em.EmissionDirection = Enum.NormalId.Front
 			em.Acceleration = Vector3.new(0, -workspace.Gravity * 0.35, 0); em.Rate = (naAgua and 30 or 14) * ESCALA; em.Parent = e
 		end
-		segs[i] = {a, e, 2 * math.pi * (i - 0.5) / N, em}
+		segs[i] = {a, e, meio and (ang0 - meio + 2 * meio * (i - 0.5) / N) or (2 * math.pi * (i - 0.5) / N), em}
 	end
 	local t = 0
 	local con; con = RS.RenderStepped:Connect(function(dt)
@@ -130,7 +140,7 @@ local function onda3D(c0, R, dur, naAgua)
 		local r = 0.8 + (R - 0.8) * (1 - (1 - u) * (1 - u))                         -- mesma frente que o servidor usa
 		local sobe = math.sin(math.pi * math.min(1, u * 1.1)) ^ 0.7 * (1 - 0.3 * u)   -- sobe rapido, desaba no fim
 		local h = math.max(0.05, hMax * sobe)
-		local arco = 2 * math.pi * r / N * 1.14; local esp = 0.6 + 0.7 * (1 - u)
+		local arco = (meio and 2 * meio or 2 * math.pi) * r / N * 1.14; local esp = 0.6 + 0.7 * (1 - u)
 		local inc = math.rad(18 + 32 * u)                                            -- a crista tomba para a frente
 		local fade = u > 0.7 and (u - 0.7) / 0.3 or 0
 		for _, sg in ipairs(segs) do
@@ -216,8 +226,8 @@ croc:GetAttributeChangedSignal("CaudaVarre"):Connect(function()
 		else respingo(Vector3.new(p.X, nivel, p.Z), 3, 0.5, Color3.fromRGB(120, 100, 72)) end
 	end)
 end)
-local function ondaCauda(pos, raio, dur, naAgua)
-	onda3D(pos, raio, dur, naAgua)
+local function ondaCauda(pos, raio, dur, naAgua, dirS, meio)
+	onda3D(pos, raio, dur, naAgua, dirS, meio)
 	if naAgua then respingo(pos, 70, 2.3) else respingo(pos, 18, 0.9, Color3.fromRGB(110, 90, 64)); lamaBaixa(pos, 10, 0.7) end
 end
 local function escamasPulso(pos)
@@ -225,13 +235,13 @@ local function escamasPulso(pos)
 	respingo(pos, 18, 0.8)                                                           -- borrifo da couraca molhada
 end
 
-ev.OnClientEvent:Connect(function(tipo, a, b, c, d)
+ev.OnClientEvent:Connect(function(tipo, a, b, c, d, e, f)
 	if tipo == "ondulacao" then ondulacao(a, b)
 	elseif tipo == "recusa" then recusa(a, b)
 	elseif tipo == "giro_antes" then embAntes(a)
 	elseif tipo == "emb_saida" then embSaida(a, b, c)
 	elseif tipo == "giro_pouso" then embPouso(a, b, c)
-	elseif tipo == "onda" then ondaCauda(a, b, c, d)
+	elseif tipo == "onda" then ondaCauda(a, b, c, d, e, f)
 	elseif tipo == "escamas_pulso" then escamasPulso(a)
 	elseif tipo == "limpar" then pasta:ClearAllChildren()
 	end

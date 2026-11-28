@@ -739,3 +739,620 @@ Testado em Play. **APROVADO pelo usuário em 20/11.**
   - `peso_alto = 3` em `EncaixeBoca.escolher`: cada stud acima da faixa baixa custa 3 studs → escolhe perna/pata;
   - painel: presa firme (ancorada) enquanto o crocodilo ataca ou gira perto, presa na boca ou caída; volta a andar 0,4 s depois.
 - Testes em Play curto: presa a 60° → virou 52° em 1,2 s, bote frontal, mordeu a Pata1, a presa não se mexeu (HP 100→90); boneco em pé → virou 41° em 0,9 s, bote frontal, região baixa (pose de lado). Sem vídeo (pedido de não pesar o PC).
+
+### Poderes montado — decisões do usuário 23/11/2026 (antes de construir)
+- Pedido: "quero usar os poderes montado".
+- **Controle:** teclas 1-4 + botões na tela (celular), só enquanto montado.
+- **Alvo:** a presa mais perto no **cone à frente do corpo**; o cavaleiro mira virando o crocodilo.
+- **Submersão montada = mergulho raso:** afunda só até olhos/costas na linha d'água; o cavaleiro fica com tronco e cabeça fora; sem oxigênio por enquanto. (Mergulho completo com cavaleiro e capacete aquático continuam pendentes.)
+- **Movimento:** a Mordida sai como camada sobre o andar (atacar em movimento); Emboscada, Cauda e Submersão assumem o corpo e o controle volta no fim.
+- Números: PROVISÓRIOS.
+- **23/11 — implementado no piloto e testado em Play curto (aguarda avaliação do usuário):**
+  - `TestePlayCrocodilo`: modo `parcial` (cópia dos clipes só com cabeça/pescoço/boca/olhos, Action) + camada de locomoção própria (`loco`, prioridade Movement) — a mordida toca por cima do andar.
+  - `PoderesTeste`: `M.poderMontado(plr, nome)` pelo remoto `Crocodilo_Montaria.Comando` ("poder", nome), validado no servidor (só o cavaleiro montado, sem outro poder, recarga 0,3 s).
+    - Mordida: presa no cone (`poder_cone = 25`° por lado, `poder_alcance = 12`, vértice `poder_recuo = 6` atrás da cabeça); o bote sai quando ela entra em `mordida_alcance = 3` da boca dentro de `mordida_janela = 1,5` s; senão morde o vazio. A locomoção só segura o corpo durante a pegada e a sacudida/arremesso.
+    - Emboscada, Cauda e Submersão: assumem o corpo (`mont.corpo`), clipes inteiros; o controle volta ao terminar.
+    - Submersão montada = rasa: `ySubmerso` montado = nado montado − `raso_montado = 0,8`; volta à superfície a `subida_agua = 3` studs/s.
+  - Cliente: barra de 4 botões + teclas 1-4 só montado, aviso do servidor na tela; o painel de teste ignora as teclas quando você é o cavaleiro.
+  - Testes: montou pelo lado E; Mordida andando acertou a Pata4 (HP 100→90) com o crocodilo seguindo em frente (parou ~0,4 s na pegada); fora do alcance = mordida no vazio; Cauda de Maré em terra montado → controle de volta em 1,5 s; Submersão rasa no Canal: pivô 18,27→17,47, quadril do cavaleiro 1,9 acima da água e cabeça 3,5 acima, deslocou 42 studs e emergiu; Emboscada fora da janela recusada (esperado). Cavaleiro sentado o tempo todo.
+  - Não testado: Emboscada montada dentro da janela (salto com cavaleiro), pegada completa + arremesso montado, celular, dois jogadores, vídeo.
+
+### Lago real de teste — 24/11/2026 (só no place de teste)
+- Usuário: "não consigo testar direito nesta água". Causa: a `Agua_Teste` em volta do crocodilo era só uma placa de enfeite (os poderes mediam "fora da água"); a água real era só o Canal ao sul (estreito, 20 de fundo, paredes retas).
+- Decisão do usuário (24/11): **lago real no lugar da placa, fundura média ~12**.
+- Feito no `Crocodilo-testes.rbxl`: lago de terreno (água real) elíptico 80 × 90 centrado em (−300, −305), fundo 12 no meio (placa base), margens em rampa de lama, **prainha rasa de areia ao norte** e barranco de terra/grama por fora (o chão do place é a placa plana, então o lago fica dentro de um barranco baixo de 13).
+  - Crocodilo começa na prainha (−300, −264), de frente para a água; sela junto (mesmo encaixe).
+  - Boneco_Perto e Boneco_Longe boiando na água (y 13); Boneco_Cauda e Boneco_ForaCauda na margem; `PosicaoInicial` atualizada.
+  - `Presa_Viva` passeia na terra firme atrás da prainha (centro (−300, −242), raio 14), com altura do chão por raio.
+  - Placa `Agua_Teste`, terreno anterior da área e posições antigas guardados em `ServerStorage.Crocodilo_ANTES_Lago`.
+- Teste em Play curto: montado, andou para a frente e entrou na água ("ENTROU NA AGUA", superfície 12, fundo 0); Submersão rasa → mergulhou, avançou 11,8 studs e emergiu; Emboscada logo depois → saiu da água com o cavaleiro sentado e o controle voltou.
+
+### Poderes não pegavam nos bonecos — correção 26/11/2026
+- Usuário: "a mordida não está funcionando nos bonecos, os poderes não estão pegando nos bonecos".
+- Causas (log do Play do usuário):
+  - **"Bonecos de pé"** usava o atributo `PosicaoInicial`, que nos 4 bonecos do Canal estava errado (−300, 2, −314): o botão os mandou para o **fundo do lago**, 10 studs debaixo d'água;
+  - o **Boneco_Perto flutuava 8 studs acima do fundo raso** (y 13): a boca do crocodilo passava por baixo ("fora do vão 4,4");
+  - com o alvo **colado no focinho/de lado**, a pegada completa não encaixava e a mordida não dava dano nenhum (`erro_alcance`).
+- Correções:
+  - painel: "Bonecos de pé" volta cada boneco para onde estava no início do teste; `PosicaoInicial` de todos os bonecos regravado em Edit;
+  - Boneco_Perto **em pé no fundo raso** (−300, 9,6, −278; metade fora d'água); Boneco_Longe **boiando com o centro na linha d'água** (y 12);
+  - `PoderesTeste`: **mordida de contato** — se a pegada não encaixa mas a boca está a até `contato_raio = 2,5` [PROVISÓRIO] da superfície do corpo do alvo, conta como mordida (dano de contato, sem prender).
+- Teste em Play curto (montado): Boneco_Perto (raso) → mordida de contato a 1,88 da boca, HP 100→90; Boneco_Longe (fundo) → bote aquático, contato 0,00, HP 100→90; Cauda de Maré em terra acertou Boneco_Cauda (−20) e a onda pegou a Presa_Viva; "Bonecos de pé" manteve os 8 bonecos nos lugares.
+
+### Correção de todos os poderes + teste jogável — 26/11/2026 (pedido do usuário: "nenhuma funciona corretamente")
+Place: `Documents/RPG_Roblox/BACKUPS/Crocodilo-testes.rbxl` (local, salvo). Cópia anterior: `Crocodilo-testes_ANTES_CorrecaoPoderes_2026-11-26.rbxl` + `ServerStorage.Crocodilo_ANTES_CorrecaoPoderes` (scripts antigos). Código instalado = código local (hashes conferidos). Nada commitado.
+
+**Causas encontradas (reproduzidas no log do Play do usuário e em Play próprio):**
+1. Mordida e Emboscada davam dano **sem os dentes encostarem**: o contato era medido do meio da boca até a caixa do alvo (2,5) e, na Emboscada, num ponto fixo 15,5 à frente com raio 4,5 (log do usuário: "dano 24 a 3,7 da superfície").
+2. **Emboscada pousava no FUNDO do lago** (altura do chão ignorando a água): crocodilo e cavaleiro afundavam. Não havia validação de alvo nem de margem/obstáculo.
+3. **Raios de água/chão batiam no chapéu do cavaleiro** (4–5 studs à frente do pivô): Emboscada montada recusada como "margem íngreme" e Submersão montada parando cedo ("fundo acaba", 6,7 studs).
+4. **Emboscada "ocupada"** logo após a emersão: a Submersão continuava ativa ~0,9 s depois de o crocodilo aparecer, e a janela só abria no fim.
+5. Soltura sem pegada levava a presa a **y 2,5 fixo** (dentro do fundo do lago). Após o bote na água, o crocodilo ficava **boiando 3 acima** da espreita. Presa solta na água ficava 0,5 acima da superfície.
+6. O painel media a "cabeça" a 7 studs do pivô (real: 16). O Boneco_Perto ficava **embaixo do pescoço**. "Bonecos de pé" usava `PosicaoInicial` errado (os bonecos do Canal iam para o fundo do lago). Nenhum alvo **cabia** na boca, então a captura era impossível de testar.
+7. Erro meu nesta sessão: um parêntese no painel quebrou o script (corrigido). A checagem de sintaxe passa a usar `luau-lsp analyze --platform=standard`.
+
+**Correções (PoderesTeste / EncaixeBoca / Config / Painel):**
+- `bocaNoCorpo`: contato medido nos **ossos reais** da boca (superfície do corpo dentro do vão entre as arcadas, d 2,5–5,5).
+  - Quando a pegada não encaixa, o corpo se ajusta em passos curtos (`encostarBoca`, sem estalo, para em terreno no caminho).
+  - Só dá **mordida simples** se os dentes encostarem (`contato_raio = 0,3` [PROVISÓRIO]); senão, erro sem dano.
+- A pegada tenta a **2ª região que cabe** antes de desistir.
+  - `EncaixeBoca.escolher` aceita lista de exclusão.
+  - Partes com atributo `NaoMorder` (apoios de boneco) não viram região.
+- **Emboscada**:
+  - valida o alvo no cone de 30° a até 12 do focinho;
+  - o salto tem o comprimento que leva os dentes ao corpo, com pouso na **superfície** em água funda;
+  - degrau > 3 = "margem íngreme" e terreno no caminho = "obstáculo" (recusa clara);
+  - mordida no marcador `morde` do pouso, medida nos dentes (`contato_boca = 0,5`);
+  - sai **direto da emersão** da Submersão (a janela abre na emersão visível).
+- `ignorarMedicao`: as medições de água/chão ignoram o crocodilo, as presas, a sela e todos os personagens.
+- `M.cancelar` na água volta à altura de espreita. A soltura usa o chão real. Presa solta em água funda volta a boiar.
+- Escamas: sem recuo quando montado (brigava com a locomoção).
+- Painel (sem cavaleiro):
+  - cabeça real; presa escolhida pela distância ao corpo;
+  - **gira com as patas até alinhar** (≤2°) e **anda com as patas** (`M.aproximarPara`, Andar/Nado) até a região da pegada ficar ≤0,3 à frente do centro da boca da pose;
+  - botões novos: **Crocodilo: prainha**, **Crocodilo: água** e **Golpear o crocodilo (Escamas)**.
+- Place:
+  - o crocodilo começa na prainha (−300, −250);
+  - Boneco_Perto em pé no raso (−300, −274); Boneco_Longe boiando (−300, −326);
+  - **Presa_Pequena_Terra** (4 patas, corpo a 2,1 do chão, cabe) e **Presa_Pequena_Agua** (boiando, cabe);
+  - a Presa_Viva passeia a oeste (−338, −236).
+
+**Testes em Play** (fluxo: remotos dos botões do painel e da barra/teclas 1–4 montado; cliques/teclas físicas não simulados):
+
+| Poder | Entrada | Pré-condição | Esperado | Resultado |
+|---|---|---|---|---|
+| Mordida (sem cav.) | painel 1 | boneco grande no raso, 8 à frente | anda, encosta, mordida simples | andou 6,3; dentes 0,23; 100→90 ✔ |
+| Agarrão terra (sem cav.) | painel 1 | presa pequena a 36° | gira, anda, captura, segura, arremessa | giro 36° em 0,8 s; andou 8,1; captura (crava 0,29); 3,07 s; arremesso 8,0; queda e levanta ✔ |
+| Agarrão água (sem cav.) | painel 1 | presa pequena boiando | bote aquático, captura, SoltarPresa | captura d 5,06; 3,52 s; solta no marcador ✔ |
+| Agarrão: cancelar | X na pegada | presa presa | solta limpo, reativa | solto (painel); 2ª captura + arremesso ✔ |
+| Agarrão: alvo morre | vida 0 na pegada | presa presa | solta, sem estado preso | `alvo_removido_ou_derrotado`; volta à espreita; olhar liberado; Cauda seguinte ok ✔ |
+| Emboscada (sem cav.) | painel 2 | em terra | recusa clara | `fora_da_agua` ✔ |
+| Emboscada (sem cav.) | painel 2 | presa a 14 do focinho | recusa (fora de alcance) | `sem_alvo` ✔ |
+| Emboscada (sem cav.) | painel 2 | raso, presa a 5,4 | salto, pouso na superfície, mordida nos dentes | salto 4,8; dentes 0,42; dano 24; queda ✔ |
+| Submersão (sem cav.) | painel 3 | 8,3 de fundo | recusa | `raso_insuficiente` (precisa 10,7) ✔ |
+| Submersão (sem cav.) | painel 3 | centro, sem presa | espreita → mergulho → avança → emerge | 16 studs, volta à espreita ✔ |
+| Submersão + bote | painel 3 | presa à frente | detecta e morde | bote, mordida 100→90, volta à espreita ✔ |
+| Cauda (sem cav.) | painel 4 ×2 rápido | bonecos: caminho, onda, fora | 1 execução; golpe direto / onda / nada | 1 só; direto 0,27 (20); onda 5,5 e 19,7 (12); fora a 34: nada ✔ |
+| Mordida andando (montado) | 1 ×2 rápido | andando, boneco à frente | continua andando; mordida | "aguarde" na 2ª; dentes 0,06; 100→90 ✔ |
+| Cauda + descer (montado) | 4 e E | em terra | poder para antes do impacto, desce limpo | sem dano fantasma; desceu; livre ✔ |
+| Submersão rasa + Emboscada (montado) | 3, e 2 na emersão | lago, presa à frente | rasa, emboscada na emersão, cavaleiro fora d'água | 15,7 studs; cabeça do cavaleiro a 15,5 (água 12); salto 10,3 na superfície; dentes 0,00; dano 40; queda; controle volta ✔ |
+| Escamas | botão Golpear | — | físico −15%, uma vez | 20→17 físico; 20→20 não físico ✔ |
+| Vibração | — | presa se mexendo | percebe e mostra ao dono | log "VIBRACAO (agua, raio 40)" ✔ (cliente não filmado) |
+| Bonecos de pé | botão | partida nova | todos no lugar | 8 bonecos nos lugares ✔ |
+
+- **Vídeo** (tempo real, 15 qps, câmera de jogo + closes): `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/correcao_2611/Crocodilo_Poderes_Corrigidos_2611.mp4` (88 s), mais `prancha_quadros.jpg`.
+  - Mostra: captura em terra com arremesso, recusa da Emboscada em terra, captura na água (close), Cauda com golpe direto e onda, Mordida andando montado, e Submersão rasa + Emboscada na emersão montado.
+  - Para isolar o alvo de cada tomada, os outros bonecos foram desligados por atributo, só no Play.
+- **Não testado:**
+  - segundo cliente/rede (a rejeição de comando indevido está só no código: só o cavaleiro);
+  - celular e FPS;
+  - Giro encadeado (removido do contrato em 19/11);
+  - Mordida Esmagadora/finalização (crocodilo de dono poupa);
+  - soltar aliado em PvP;
+  - remoção do crocodilo durante um poder;
+  - obstáculo de terreno real no caminho da Emboscada (lógica pronta, sem cenário de teste).
+
+### Decisões do usuário — 27/11/2026
+- **Escape do agarrão no PvE = tempo por porte** (determinístico, sem sorteio): presa pequena fica os 3,5 s; média escapa em 2,5 s; grande (porte do crocodilo) escapa em 1,5 s se debatendo; colossal = só mordida no membro. Números PROVISÓRIOS.
+- **Submersão rasa montada = bote automático** ao detectar presa à frente (igual ao sem cavaleiro).
+
+### Captura, escape por porte e encostas — 27/11/2026 (pedido do usuário: "Submersão não agarra", "Agarrão não mantém", "movimento duro", "flutua ao descer")
+Place: `Documents/RPG_Roblox/BACKUPS/Crocodilo-testes.rbxl` (local, salvo). Cópia anterior: `Crocodilo-testes_ANTES_Encostas_2026-11-27.rbxl` + `ServerStorage.Crocodilo_ANTES_Encostas` (scripts antigos). Código instalado = código local (hashes conferidos). Nada commitado.
+
+**Reprodução e causas:**
+- **"Submersão/Agarrão não agarram":** no log do Play do usuário, todas as tentativas foram em **alvos que não cabem na boca** (bonecos grandes, presa viva), que por regra só levam mordida simples. Com a presa pequena, a Submersão sem cavaleiro já chegava a capturar e sustentar 3,50 s.
+  - Falha real 1: a Emboscada a partir do raso pousava no fundo e a boca ficava 0,86 abaixo da presa que boia (errava).
+  - Falha real 2: a pegada só tentava 1 região que cabe.
+  - Falha real 3 (introduzida pela correção das encostas e corrigida): em terra, a altura da boca não era corrigida quando o corpo inclinava na encosta.
+- **Tempo de pegada:** conta a partir do CONTATO; terra = 3,07 s segurando + sacudida, soltando aos 3,50 s; água = 3,50 s e solta no marcador. Não havia escape por porte no PvE (contrato pendente).
+- **"Flutua ao descer":** a montaria usava um raio só no centro e o corpo sempre na horizontal.
+  - Antes (módulo antigo, medido nesta pista): o crocodilo não subia a rampa de 20°; pivô travado em y 2,87; patas até 5,1 studs dentro do chão; empacou em x −227.
+  - Na descida, as patas da frente ficavam no ar e as de trás dentro do chão.
+
+**Decisões do usuário (27/11):** escape no PvE = **tempo por porte**; Submersão rasa montada = **bote automático**.
+
+**Correções:**
+- `PoderesTeste`:
+  - escape por porte na sustentação (`escape_porte = {medio 2,5, grande 1,5}`, pequeno fica 3,5, sem sorteio); a presa **se debate** na boca quando vai escapar; log da causa da soltura;
+  - 2ª região que cabe;
+  - em terra a pegada corrige a altura da boca **arfando o corpo em torno das patas** (até 8°);
+  - na Emboscada, encosta a boca antes de medir se pousou a menos de 1,5 do corpo.
+- **Apoio no terreno** (`apoioTerreno`/`alturaPivo`, montado e aproximação do painel):
+  - amostra o chão sob as 4 patas (posições medidas no rig), com arfagem/rolagem do plano das patas (máx. 35°/25°) suavizadas;
+  - a altura usa a inclinação aplicada (nenhuma pata abaixo do chão);
+  - parede = o chão sob uma pata da frente salta mais de 2,6 num passo;
+  - precipício = par de patas sem apoio (mais de 8 abaixo): o corpo fica pelo par apoiado;
+  - sem apoio = **queda com gravidade** (120 studs/s²); atributo `EstadoChao` terra/agua/queda.
+- `PatasNoChao_Cliente` (novo, StarterPlayerScripts): depois do Animator, cada perna sobe/desce pela diferença entre o chão real sob o pé e a altura do pé, preservando a passada; limite ±2,2; desligado na água/submerso/no ar e a mais de 160 studs da câmera.
+- Painel: botões **Porte das presas pequenas** (pequeno → médio → grande) e **Crocodilo: encostas**; mensagem montado atualizada.
+- Place: **pista de encostas** (terreno liso) a leste do lago, em x −236…−148 e z −312…−248.
+  - Faixa A (z ≈ −256): rampa de 20°, crista em 12,4, descida de 34°, plano e degrau de 1 stud (bloco `Pista_Encostas.Degrau_1stud`).
+  - Faixa B (z ≈ −300): crista até a beira, com queda de 11,5.
+
+**Testes em Play** (fluxo: remotos dos botões do painel e da barra/teclas 1–4 montado):
+
+| Caso | Resultado |
+|---|---|
+| Submersão (3), presa pequena | detecta → bote → captura (crava 0,40) → **3,50 s** → SoltarPresa no marcador; presa volta a boiar ✔ |
+| Submersão, alvo grande | mordida simples, sem prender ✔ |
+| Agarrão terra, porte pequeno | captura na encosta da prainha; segura 3,07 s + sacudida, solta aos **3,50 s** (arremesso 8) ✔ |
+| Agarrão terra, porte **médio** | se debate e **escapa aos 2,52 s** ✔ |
+| Submersão, porte **grande** | captura e **escapa aos 1,52 s** ✔ |
+| Montado na pista A, andando (pé-solo do osso; plano = 0,76–1,25) | rampa, crista, descida e degrau: **0,5–1,4**; transições côncavas (pé da rampa e fim da descida): **−1,1…+2,9 por <1 s** ✔ com limitação |
+| Faixa B, beira de queda | nivela, cai 8 com gravidade (~0,3 s), pousa, cavaleiro sentado ✔ |
+| Mordida (1) e Cauda (4) no meio da descida | mordida no vazio sem parar; Cauda segura o corpo no chão (sem congelar no ar) e a locomoção volta sem estalo ✔ |
+| Margem do lago montado | terra → água ("ENTROU NA AGUA") → terra ("SAIU DA AGUA"); altura de nado não fica em terra ✔ |
+| Botões novos | porte alterna 3 estados; "Crocodilo: encostas" posiciona no início da pista ✔ |
+
+- **Vídeo** (tempo real, painel de depuração temporário com cronômetro da pegada, pé-solo, inclinação, velocidade, estado, e marcadores amarelos/verdes nas patas/chão): `review/correcao_2711/Crocodilo_Captura_Escape_Encostas_2711.mp4` (~2 min 45 s) + `prancha_quadros.jpg`.
+- **Limitações:**
+  - nas transições côncavas o corpo rígido ainda deixa uma pata até ~2,9 acima ou ~1,1 abaixo por menos de 1 s (a adaptação de pernas é deslocamento, não IK de 2 ossos);
+  - ~0,8 stud de salto no instante em que a borda é detectada;
+  - o sem cavaleiro só usa o apoio na aproximação do painel (não há IA de locomoção livre);
+  - celular, rede com 2 jogadores e FPS não testados;
+  - comparação lado a lado com a referência não feita (nenhuma pose/deformação de modelo mudou; só altura/inclinação do corpo e deslocamento das pernas).
+
+### Submersão guiada pela câmera (montado) — 28/11/2026
+- Pedido do usuário: "deixe a movimentação da câmera na submersão livre, para que o usuário possa direcionar o crocodilo".
+- Antes: a aproximação submersa seguia sempre reta, para onde o crocodilo apontava ao mergulhar.
+- Agora (montado): durante a aproximação submersa o rumo segue o cavaleiro.
+  - Com WASD, vale a direção relativa à câmera; sem tecla, o crocodilo vai para onde a câmera olha.
+  - Gira a `giro_nado` = 55°/s, sem estalo.
+  - O cliente da montaria manda o rumo da câmera junto com a entrada (15 Hz); o servidor valida e só usa entrada recente (< 0,5 s).
+  - Sem cavaleiro (painel), a aproximação continua reta.
+- Teste em Play (montado, centro do lago, câmera apontada 73° à esquerda): o rumo foi de 0° a 71° em ~1,2 s e o trajeto curvou. A aproximação parou depois de 12,8 studs por "fundo acaba à frente", porque a parte de 12 de fundo do lago é pequena.
+- Observação: a Submersão exige 10,7 de fundura mesmo montada (regra antiga); no lago de teste só o centro tem isso.
+- **28/11 — fundura reduzida (usuário: "Sim, reduzir"):** a Submersão **rasa montada** passa a exigir **6,4** de fundura, em vez de 10,7.
+  - O valor sai do próprio corpo: olhos 5,0 − nado 0,4 + mergulho raso 0,8 + folga do fundo 1,0.
+  - Vale para a recusa inicial e para o "fundo acaba à frente" durante a aproximação.
+  - Sem cavaleiro continua 10,7 (mergulho completo); a regra "raso" da Emboscada não mudou.
+  - Teste em Play (montado, 7,2 de fundura, antes recusado): mergulhou, avançou 19 studs curvando até 59° (rumo da câmera), parou antes da margem e devolveu o controle; cabeça do cavaleiro ~3,5 acima da água.
+
+### Vídeo "teste de tudo" — 28/11/2026 (pedido do usuário: "faça um vídeo testando tudo")
+Nenhum código mudou. Gravado em Play no `Crocodilo-testes.rbxl` pelo fluxo real (remotos do painel e da barra 1–4 montado; montar pelo ProximityPrompt). Só durante o Play, para isolar o alvo de cada tomada, os outros bonecos tiveram o atributo `BonecoTeste` desligado, e o Boneco_Longe foi movido. 15 qps, ffmpeg em 1 thread, quadros brutos apagados.
+- Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/teste_tudo_2811/Crocodilo_Teste_Tudo_2811.mp4` (3 min 11 s, 21 tomadas, títulos numerados) + `prancha_quadros.jpg`.
+- Confirmado no log:
+  - Agarrão em terra: captura 3,07 s + arremesso de 8 (pegada solta aos 3,50 s);
+  - porte médio escapa aos 2,50 s;
+  - alvo grande: só mordida;
+  - Submersão: captura de 3,50 s, e o porte grande escapa aos 1,50 s;
+  - Emboscada recusada em terra (`fora_da_agua`) e em água funda (`fora_da_janela`);
+  - Cauda: golpe direto 20 e onda 8;
+  - Escamas: 20→17 / 20→20;
+  - montar e descer;
+  - Mordida andando montado: 1 dano;
+  - Cauda montado: onda de 8;
+  - encostas, e queda de 8 com cavaleiro sentado;
+  - margem terra→água;
+  - Submersão guiada: curva de 42°;
+  - bote automático na Submersão rasa;
+  - Emboscada no raso com presa boiando: dentes 0,43, dano 24.
+- **Achados (não corrigidos; aguardam decisão):**
+  1. **Emboscada na emersão quase inalcançável com presa à frente.** A Submersão detecta a presa a 12 da cabeça (o focinho fica a 16 do pivô) e dá o bote automático. A Emboscada pede a presa a até 12 do focinho, medidos até a superfície do corpo. A faixa que sobra é só a espessura do alvo (~0,5–1 stud): em 4 tentativas, deu `sem_alvo` ou o bote automático tomou a vez.
+  2. **Emboscada no raso contra presa na praia (mais alta que a água): o salto pousa na superfície e os dentes não chegam** (ficaram a 2,97; sem dano).
+  3. Com a câmera livre, a Submersão montada segue a câmera. Uma câmera de lado vira o crocodilo para a margem, o que é esperado, mas pede atenção do jogador.
+  4. 2º toque rápido na Mordida montada: a mensagem é "cancelado" em vez de "aguarde". O comportamento está certo (um só dano).
+- Não filmado: Emboscada sem cavaleiro no raso (o painel não tem botão para pôr o crocodilo no raso); celular, rede e FPS.
+
+### Auditoria do vídeo "teste de tudo" + correções — 27/11/2026 (pedido colado do usuário "Crocodilo — auditoria do último vídeo e correções")
+**Datas:** pelo relógio do PC, as entradas marcadas "28/11" nesta ficha (Submersão guiada, fundura 6,4 e vídeo `review/teste_tudo_2811/`) foram feitas em 27/11; o vídeo tem data de modificação 27/11 09:58. Os rótulos antigos ficam como estão; esta nota os corrige.
+Place: `Documents/RPG_Roblox/BACKUPS/Crocodilo-testes.rbxl` (local, salvo). Cópia anterior: `Crocodilo-testes_ANTES_Auditoria_2026-11-27.rbxl` + `ServerStorage.Crocodilo_ANTES_Auditoria` (PoderesTeste, ConfigPoderes_Teste, painel servidor/cliente). M0: o código instalado era igual ao local (hashes). Código instalado = código local (hashes conferidos). Nada commitado.
+
+**Decisão do usuário (27/11):** na Submersão, a **tecla 2 vence**. A Emboscada apertada antes da emersão fica guardada e sai no lugar do bote automático; sem apertar, o bote automático continua.
+
+**Causas e correções:**
+1. **Emboscada após a Submersão:**
+   - Causa: apertar 2 submerso dava "ocupado" e a entrada se perdia. Além disso, o bote automático (presa a até 12 da cabeça) e a Emboscada (12 do focinho, que fica no mesmo ponto) disputavam a mesma presa.
+   - Correção: `giroEmboscada` guarda o pedido (`est.embPedida`). Na presa detectada, sai a Emboscada no lugar do bote (se ela recusar, sai o bote). Na emersão sem presa, tenta e avisa.
+   - O montado aceita a tecla durante a Submersão.
+2. **Emboscada contra presa mais alta (margem):**
+   - Causa: o pouso ficava sempre na superfície e na horizontal (dentes a 2,97, sem dano).
+   - Correção: antes do salto, procura a arfagem (0–25°) que leva a ponta do focinho mais perto do corpo, com as 4 solas fora do barranco. O corpo sobe na margem até o degrau (3). Compensa o avanço que o focinho perde ao arfar e prevê onde os dentes vão ficar: acima de 1,5 = recusa "fora do alcance", sem salto.
+   - O voo interpola posição e arfagem, sem teleporte e sem aumentar alcance ou hitbox.
+   - Config: `arfar_margem = 25`, `alcance_previsto = 1,5` [PROVISÓRIO].
+3. **Corpo arfado depois da Emboscada na água (sem cavaleiro):** `cancelar` na água funda passa a nivelar (só o rumo) em 0,4 s.
+4. **Mordida andando montada em presa que CABE virava mordida simples:**
+   - Causa: o bote saía a 3 da boca, e o corpo precisava se ajustar 2,46 (máx. 2,4).
+   - Correção: para presa que cabe, o bote sai quando a região da pegada chega ao centro da boca da pose (mesmo critério da aproximação do painel). Presa que não cabe continua a 3. Nenhum alcance aumentou.
+5. **Repetição rápida no painel (sem cavaleiro):**
+   - Causa: o 2º toque roubava a aproximação do 1º, e nenhuma mordida saía.
+   - Correção: trava no painel; o 2º toque responde "aguarde".
+6. **Painel:**
+   - botões "Crocodilo: diante da presa pequena (terra/água)" (posiciona só o crocodilo, do lado em que aquela presa é a mais perto; as presas não se movem);
+   - dica atualizada.
+7. **Place:**
+   - pista de encostas, faixa A **sem capim** (Grass → Ground só em x −244…−140, z −320…−240);
+   - camada de terra sob a faixa A, que removeu os degraus de voxel de 2,5 no pé da rampa e de 3,2 no fim da descida. O piso da faixa passou a y 2,0, e o bloco do degrau subiu junto (+2);
+   - boneco fixo **Boneco_Margem_Sul** na praia sul (y 16,1).
+
+**Encostas (faixa limpa, montado, pé apoiado = menor pé-solo em janela de 0,8 s; plano 0,80):**
+- Antes do conserto da pista: pé da rampa −0,37 e arfagem 30,5°. Parado no ponto, as 4 patas mediam 0,80; a causa era o degrau de voxel, não o código.
+- Depois: rampa, crista e descida com 0,64–0,85, arfagem acompanhando a rampa (20–23°) e a descida (−32…−35°).
+- Nenhum trecho flutuando (maior pé apoiado 0,85).
+- Restam afundamentos breves de até 0,35 abaixo do apoio (0,45–0,55) no fim da descida e na borda do degrau, por menos de 0,8 s.
+
+**Margem do lago:** andando a 2,7 studs/s, a água entra aos 11,0 s e o nado segue sem parada. No vídeo anterior, o trecho "parado" era intervalo sem comando entre dois blocos do roteiro, não travamento.
+
+**Teste final pelo fluxo real** (painel e barra/teclas 1–4 montado; todos os alvos nos lugares de entrega; só o botão Porte muda o porte, e isso está rotulado):
+
+| Caso | Resultado |
+|---|---|
+| Agarrão, presa pequena | captura (Head 0,68, crava 0,39, deriva 0); 3,07 s + sacudida; arremesso 8 (pegada solta aos 3,50 s) ✔ |
+| Porte médio / grande (água) | escapa aos 2,50 s / 1,50 s ✔ |
+| Submersão, presa pequena | 3,50 s, solta no marcador ✔ |
+| Alvo concorrente (prainha) | vale o mais perto: Boneco_Cauda (grande, atrás), gira 148°, mordida simples ✔ |
+| Interrupção X na pegada | solta limpo ✔ |
+| Repetição rápida | antes: nenhuma mordida (bug); depois: "aguarde" + 1 captura ✔ |
+| Emboscada em terra / água funda | recusa `fora_da_agua` / `fora_da_janela` ✔ |
+| Submersão + 2 (sem cav. e montado) | guardada → Emboscada no lugar do bote (dentes 0,31–0,36, dano 40), nivela depois ✔ |
+| 2 apertado depois de o bote começar | vale o bote (decisão) ✔ |
+| Cauda | direto 20 (cauda a 0,27); onda montado 12 em 3 alvos; ForaCauda intocado ✔ |
+| Escamas | 20 → 17 físico / 20 → 20 não físico ✔ |
+| Montado: alvo em movimento | Presa_Viva 100 → 90 ✔ |
+| Montado: alvo mais perto no cone | Boneco_ForaCauda (parado ao lado da Presa_Viva) leva a mordida ✔ |
+| Montado: fora do cone (77°) | mordida no vazio, sem dano ✔ |
+| Montado: presa que cabe (terra) | captura 3,06 s + arremesso, cavaleiro sentado ✔ (após a correção 4) |
+| Montado: Submersão + presa que cabe | bote automático, 3,52 s, solta ✔ |
+| Montado: Submersão guiada | 70° em 31 studs (fundura 8,4) ✔ |
+| Montado: Emboscada na margem | pouso arfado 16°, dentes 0,29, dano 24 ✔ |
+| Montado: beira | cai 11,5, pousa, sentado ✔ |
+| Montar / descer | ✔ |
+
+- **Vídeo:** `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/auditoria_2711/Crocodilo_Auditoria_Correcoes_2711.mp4` (4 min 57 s, 27 tomadas + 4 em câmera lenta 0,5x) + `prancha_quadros.jpg`.
+  - HUD de teste: estado, arfagem/altura, cronômetro da pegada, vida dos alvos a até 34 studs, pé-solo das 4 patas (apoio/balanço) e marcadores pé/chão.
+  - Câmera de frente para a boca e lateral.
+- **Observações / limites:**
+  - A mordida andando montada só tem 1,5 s de janela: andando (2,7 studs/s), apertar com a presa a mais de ~4 da boca morde o vazio. Valores [PROVISÓRIOS].
+  - A Cauda cobre um arco real de ~74° (o log compara com a proposta de 360°): só registrado.
+  - O HUD mostrou "última pegada 1,07 s" numa tentativa que o log deu como mordida simples. O atributo Agarrado acende durante a tentativa da 2ª região; é só o HUD, a soltura foi limpa.
+  - A Emboscada sem cavaleiro no raso não foi filmada (o painel não posiciona no raso).
+  - Não testados: obstáculo de terreno real na Emboscada, remoção do crocodilo durante um poder, celular, 2º cliente/rede, FPS.
+  - Comparação lado a lado com a referência: nenhuma pose, rig, olho, boca ou sela mudou (só altura, arfagem e momento do bote), então não foi refeita.
+
+### Revisão de controle e realismo — 27/11/2026 (aprovação do usuário: "aceito" às 4 propostas da supervisão)
+**Decisões aprovadas:**
+1. Submersão **montada** = modo de aproximação controlado, **sem bote automático**.
+2. Emboscada = bote direcionado a partir desse modo, **sem janela de emersão**.
+3. Agarrão com **luta visível**.
+4. Cauda com **varredura direcional** (substitui a ideia de 360°).
+
+Sem cavaleiro, a lógica própria continua (bote automático; 2 guardado na Submersão).
+Place: `Crocodilo-testes.rbxl` (local, salvo). Cópias: `Crocodilo-testes_ANTES_Revisao_2026-11-27.rbxl` + `ServerStorage.Crocodilo_ANTES_Revisao`. Código instalado = código local (hashes conferidos). Nada commitado.
+
+**1. Deformação ao montar** (vídeo da auditoria, ~01:50):
+- **Causa:** no `PatasNoChao_Cliente`, a correção das pernas era multiplicada sobre o Transform do quadro, supondo que o Animator o reescreve sempre. Montado e parado, só a camada da cabeça toca, então nenhum clipe reescreve BracoD/BracoE e a correção acumulava (Transform medido: 15,2 studs). A malha esticava até o céu com a arfagem do corpo em só 23°.
+- **Correção:** o script lembra o que escreveu. Se o Animator não reescreveu, parte da pose de animação guardada, mede o pé sem o próprio deslocamento e devolve o osso ao desligar.
+- **Depois** (montar, parado 5 s, andar, descer): margem máx. 2,20 (limite normal), plano 0,72, rampa 0,43.
+- Vídeo: `review/revisao_2711/Montagem_Antes_Depois_2711.mp4` + `prancha_montagem.jpg`.
+
+**2. Submersão montada dirigida** (`PoderesTeste`, `MontariaCrocodilo_Cliente`):
+- **Movimento:** só anda com tecla (WASD relativo à câmera); sem tecla fica parado submerso, gastando energia 5/s. Não avança para o raso: aviso "Raso à frente: aperte 3".
+- **Indicador discreto** "presa ao alcance" (atributo `PresaAoAlcance`, só informativo) + energia.
+- **Comandos:**
+  - **1** = mordida: bote, captura se cabe, mordida simples se não cabe;
+  - **2** = Emboscada daqui (mesma validação de alvo, pouso arfado, alcance previsto e obstáculo); sem alvo, recusa e o modo continua;
+  - **3** = emergir.
+- Energia no fim = emerge. Profundidade rasa aprovada mantida.
+
+**3. Emboscada:**
+- A partir do modo, sai de dentro d'água sem janela.
+- **Defeito antigo corrigido:** o obstáculo só era checado no caminho do pivô, e o bote atravessava uma pedra entre o focinho e a presa. Agora também se checa o trajeto da ponta do focinho até onde os dentes vão parar ("obstáculo à frente", sem saltar).
+- Fora do modo continua: raso, e janela de 1,5 s depois de emergir.
+
+**4. Agarrão com luta** (`CFG.Agarrao.luta` [PROVISÓRIO, só visual]):
+- **Presa pequena:** balança com peso (pêndulo amortecido), patas chutam (giram no quadril; validado nas presas de teste próprias).
+- **Presa que vai escapar:** debate-se e, nos últimos 0,5 s, faz o **esforço final** (torce e puxa para longe da boca). Ao escapar, **foge 3,5 studs em 0,55 s**, descendo ao chão ou à superfície, sem teleporte.
+- **Crocodilo:** sacode de leve o corpo, 1,2° (2,6° se a presa luta).
+- Torções em torno do ponto agarrado: deriva continua 0,000. Tempos aprovados preservados: pequeno 3,07 s + sacudida (solta aos 3,50 s), médio 2,50, grande 1,52.
+
+**5. Cauda direcional** (config `torcao_prep 14`, `torcao_varre 38`, `onda_meio_graus 55` [PROVISÓRIO]):
+- Prepara para o lado oposto; o corpo torce em torno da linha das patas da frente e varre; recupera ao rumo inicial sem estalo (rumo final 0,0°).
+- **Arco real da ponta: 137–139°** (antes ~74°).
+- Golpe direto pela trajetória real dos ossos.
+- A onda nasce na ponta e corre num **setor de 110°** na direção da varredura; o cliente desenha só o setor.
+
+**6. Ferramenta de teste (painel):**
+- "Bonecos de pé" recoloca um boneco **morto** como cópia nova (Humanoid morto não revive).
+- Pontos de partida "teste de obstáculo" e "teste da margem".
+
+**Cenário:**
+- **Boneco_Obstaculo** + pedra de terreno (−326, −302, topo 14,9) no oeste do lago.
+- A pedra provisória da praia sul foi retirada (fundo e água reconstruídos pelas colunas vizinhas).
+
+**Apoio no terreno:**
+- O HUD antigo mostrava a altura do **osso** do pé (0,80 acima da sola), daí "apoio" com valores diferentes. O HUD novo mostra a sola (osso − 0,80).
+- Sem mudança de código nesta etapa (ver auditoria: pé apoiado 0,64–0,85 do osso na faixa limpa).
+
+**Testes pelo fluxo real** (painel sem cavaleiro; barra/teclas montado; todos os alvos nos lugares de entrega; o botão Porte e uma intervenção rotulada):
+
+| Caso | Esperado | Resultado |
+|---|---|---|
+| Montar e ficar parado (margem/plano/rampa) | malha contínua | desloc. máx. 2,20/0,72/0,43 (antes 15,2) ✔ |
+| Agarrão presa pequena | captura, luta, arremesso | crava 0,38–0,40, deriva 0,000, 3,07 s + arremesso ✔ |
+| Porte médio / grande | esforço final, escape, fuga | 2,50 s / 1,52 s; fuga 3,5 em 0,55 s ✔ |
+| Submersão sem cavaleiro | bote automático (lógica própria) | captura 3,50 s ✔ |
+| Concorrente na prainha | vale o mais perto | Boneco_Cauda, mordida simples ✔ |
+| X na pegada / repetição rápida | solta limpo / "aguarde" | ✔ / ✔ |
+| Alvo derrotado na pegada (intervenção) | solta sem estado preso | `alvo_removido_ou_derrotado` ✔ |
+| Emboscada em terra | recusa | `fora_da_agua` ✔ |
+| Sem cavaleiro: Submersão + 2 | Emboscada guardada | dentes 0,29, dano 40 ✔ |
+| Cauda sem cavaleiro | arco direcional, direto, ForaCauda intocado | 139°, direto 20 (0,34) ✔ |
+| Escamas | −15% físico | 20 → 17 / 20 → 20 ✔ |
+| Montado: presa que cabe | captura | 3,07 s + arremesso ✔ |
+| Montado: alvo em movimento | acerto/erro real | 1ª erra (3,6 > 3,0), 2ª 100 → 90 ✔ |
+| Montado: fora do cone | vazio | ✔ |
+| Cauda montado | direto / só onda | direto na Presa_Pequena_Terra; Boneco_Perto só pela onda (100 → 88) ✔ |
+| Encostas / beira / margem | sem salto | pé-solo e queda ok; terra → água ✔ |
+| Modo: parado, 1/2 sem alvo, dirige | parado 0,00; recusas; modo segue | ✔ |
+| Modo: 1 em presa que cabe | captura | 3,52 s ✔ |
+| Modo: 2 no Boneco_Longe / margem | Emboscada daqui | dano 40, dentes 0,28 / pouso arfado 16°, dentes 0,30 ✔ |
+| Modo: 2 com pedra no caminho | recusa | antes: atravessava (bug); depois: "obstáculo" sem saltar, modo continua ✔ |
+| Modo: energia | emerge | 20 s, controle volta ✔ |
+| Descer | livre | ✔ |
+
+- **Vídeo:** `review/revisao_2711/Crocodilo_Revisao_Controle_Realismo_2711.mp4` (5 min 25 s, 30 tomadas + 4 em câmera lenta) + `prancha_quadros.jpg`.
+- **Controles atualizados (montado):**
+  - **1** = mordida andando (presa que cabe: o bote sai no centro da boca);
+  - **2** = Emboscada (raso, depois de emergir ou dentro do modo submerso);
+  - **3** = entra/sai do modo submerso;
+  - **4** = Cauda;
+  - **E** = descer.
+  No modo submerso: WASD dirige pela câmera, sem tecla fica parado.
+- **Limitações / pendentes:**
+  - Alvo em movimento pode escapar da mordida andando (janela 1,5 s, alcance 3).
+  - O texto "Cauda de Maré (terra)" aparece montado em água rasa (rótulo do cliente).
+  - Remoção do crocodilo durante um poder não testada.
+  - A luta foi validada só nas presas de teste próprias (outras criaturas não foram tocadas).
+  - Comparação lado a lado com a referência não refeita (sem mudança de malha, rig, boca, olhos ou sela; só pose procedural de pernas, corpo e presas).
+  - Celular, rede com 2 jogadores e FPS não testados.
+
+### Robustez, dois clientes e toque — 27/11/2026 (pedido `DOCS/pedidos/2026-11-27-crocodilo-robustez-rede-e-toque.md`)
+Decisões do usuário (27/11): 2 clientes abertos pelo usuário; animações = **só documentar o bloqueio** (nada publicado); emulador ligado pelo usuário.
+Place: `Crocodilo-testes.rbxl` (local, salvo). Cópias: `Crocodilo-testes_ANTES_Robustez_2026-11-27.rbxl`, `ServerStorage.Crocodilo_ANTES_Robustez` e `ServerStorage.Crocodilo_ANTES_Toque`. Código instalado = código local (hashes conferidos). Nada commitado, nada publicado.
+
+**Mudanças:**
+- `PoderesTeste`: vigia permanente de remoção por modelo (`aoSairModelo`/`ligarModelo`): cancela o poder, libera o cavaleiro (sem sela, sem âncora), zera a posse, mata tarefas atrasadas (`est.gen`, token da montaria); `M.vincular(novo)` liga um crocodilo novo sem reiniciar o servidor; a onda da Cauda para se o dono sumiu (sem dano atrasado); presa solta por remoção/X cai ao chão ou à superfície pela fuga (antes ficava ancorada no ar); rótulo da Cauda montada usa o cenário real (água/lama/terra).
+- `TestePlayCrocodilo.vincular`, painel (botões de TESTE "remover o crocodilo" / "crocodilo novo"), `ReligarCrocodilo_Cliente` (novo: desliga/religa os scripts do cliente, HUD, pasta de efeitos, pulo e câmera).
+- Toque: `MontariaCrocodilo_Cliente` considera celular também quando o toque é a entrada preferida (emulador, tablet com teclado; antes só "toque sem teclado" → no emulador aparecia o HUD de PC, sem Correr/Descer); texto do modo submerso sem números de tecla no celular. `CrocodiloFX_Cliente`: aviso "aperte 3" vira "toque em Submersão" no celular (instalado; **não visto na tela**).
+
+**P1 — remoção/derrota em cada fase (Play de 1 jogador, logs):**
+
+| Cenário | Fase | Esperado | Resultado |
+|---|---|---|---|
+| Agarrão | sustentação | presa solta em posição válida | solta, base 0,11 do chão ✔ |
+| Crocodilo novo | depois | poderes funcionam sem reiniciar | Agarrão 3,07 s + arremesso ✔ |
+| Agarrão | arremesso | presa no chão | 0,01 do chão ✔ |
+| Montaria | subida | cavaleiro livre | sit/âncora falsos, pulo de volta, HUD fecha ✔ |
+| Modo submerso montado | dirigindo | cavaleiro livre | ✔ |
+| Emboscada | no ar | sem dano atrasado | 100 → 100, cavaleiro livre ✔ |
+| Cauda | antes do impacto | sem dano | 100 → 100 ✔ |
+| Cauda | depois do impacto | só o golpe já dado | direto 20; onda interrompida ✔ |
+| Submersão sem cavaleiro | andando | cancela | ✔ |
+| Cavaleiro morto (intervenção no servidor) | montado | posse livre | livre em 0,1 s; ao renascer monta e usa a Cauda ✔ |
+| Descer | durante a subida | livre | remonta depois ✔ |
+
+**P2 — dois clientes reais (servidor local + 2 jogadores; A cavaleiro, B observa):**
+
+| Cenário | Esperado | Resultado |
+|---|---|---|
+| Animações nos clientes | — | **BLOQUEIO**: faixa do Repouso 4,00 s no servidor e 0,00 s (peso 0) no cliente → crocodilo sem animação nos clientes (id temporário de `RegisterAnimationClip`). Só documentado |
+| B usa poder / desce / move / monta o de A | recusado | "só o cavaleiro montado", "não é o cavaleiro", 20 comandos = 0,00 andado, botão da sela desligado ✔ |
+| A morde andando a presa que cabe | igual nos dois | trajetória igual (atraso 0,1–0,2 s); posição final idêntica no servidor, A e B ✔ |
+| Cauda 4× seguidas | 1 golpe | 1 golpe + 3 "ocupado"; onda recebida igual (instante, origem, direção, setor) ✔ |
+| Pedidos durante o arremesso | sem dano extra | 4 "ocupado" ✔ |
+| Remoção com A montado | A livre; B vê o mesmo | ✔; scripts dos dois religados ao novo, 1 pasta de efeitos ✔ |
+| B monta o novo; A comanda | recusado | ✔ |
+| B desconecta montado | posse livre | livre em 1,1 s; A montou ✔ |
+| Olhos | — | alvo do olhar vem do servidor (igual); piscada sorteada por cliente (não sincroniza, por desenho) |
+
+**P3 — celular (emulador iPhone XR do Studio, tela 801×413):** toques **simulados pelo Studio** (botões pelo caminho da instância chegam como `Touch`; analógico e câmera por arraste). Não é aparelho real.
+
+| Cenário | Esperado | Resultado |
+|---|---|---|
+| HUD de celular | Correr/Descer + poderes sem números | ✔ (depois da correção) |
+| Botões Submersão (entrar/sair), Mordida, Emboscada, Correr, Cauda, Descer | respondem ao toque | todos ✔ (Mordida/Emboscada sem presa = recusa com aviso) |
+| Analógico em terra/superfície | anda, para ao soltar | ~3 st/s (8,5–11 correndo), para em ~1 s ✔ |
+| Modo submerso + analógico | anda | 10 st/s (velocidade do modo) até "raso à frente" ✔ |
+| Modo submerso, analógico solto | para | 0,00 ✔ |
+| Modo submerso, arraste de câmera (~136°) | crocodilo parado | 0,00 ✔ (também 0,00 em terra) |
+| Cauda na água | rótulo "água" | "Cauda de Maré (água)" ✔ |
+| Descer | livre | sem sela, HUD fecha ✔ |
+| Montar tocando no botão da sela | — | **não testado por toque** (o toque simulado não aciona o ProximityPrompt; montado pelo mesmo caminho do botão, `InputHoldBegin`) |
+
+**Desempenho (mesmo PC, 4 Studios abertos, Play de 1 jogador; não é medida de celular):** quadro do cliente ~67 ms (Studio em segundo plano), Heartbeat do servidor 16,7 ms; depois de 10 ciclos de poderes + 2 trocas de crocodilo: instâncias 3186→3174 (cliente) e 3173→3159 (servidor), memória menor, 0 erros no log. Deformação ao montar (regressão): margem 2,20, plano 0,94, rampa 0,29 — sem regressão.
+
+**Vídeo:** `review/robustez_2711/Crocodilo_Robustez_Rede_Toque_2711.mp4` (remoção durante os poderes + crocodilo novo; 2 clientes lado a lado; celular).
+
+**Controles no celular (montado):** analógico = mover (relativo à câmera); arrastar a tela = câmera (não move o crocodilo); botões Mordida, Emboscada, Submersão (entra/sai), Cauda de Maré, Correr (liga/desliga), Descer.
+
+**Pendentes / limitações:**
+- Animações não tocam nos clientes reais (id temporário) — publicar os clipes como Animation ou registrar no cliente; **rede não validada com animação**.
+- Barra de poderes no celular fica no meio da tela (cobre a visão do alvo); proposta: levar os 4 poderes para o canto inferior direito, em volta do pulo — aguarda decisão.
+- Controller Emulator do Studio aberto faz o Roblox preferir gamepad e esconder o analógico.
+- Montar por toque no botão da sela, aviso "toque em Submersão" e aparelho real: não verificados.
+- O painel de teste cobre o analógico (só no place de teste).
+
+**Decisão do usuário 27/11 ("Sim, mover"): poderes no canto inferior direito no celular** (`MontariaCrocodilo_Cliente`, cópia anterior em `ServerStorage.Crocodilo_ANTES_Arco`):
+- **Mordida:** montado o pulo fica desligado e o Roblox esconde o botão de pular. A Mordida, ataque principal, ocupa o lugar dele, maior (76 px).
+- **Arco:** Emboscada (esquerda), Submersão (diagonal) e Cauda de Maré (em cima) ficam em volta da Mordida, 60 px, raio 100 [PROVISÓRIO].
+- **Correr/Descer:** menores (84×40), acima do arco.
+- **Textos no alto da tela:** dica, faixa do modo submerso e aviso. A faixa do modo submerso ficou curta no celular ("● presa ao alcance: X · energia N"), porque a anterior transbordava a caixa.
+- **Teste no emulador iPhone XR:**
+  - os 4 poderes, Correr e Descer responderam a toques simulados como `Touch`;
+  - o aviso aparece no alto;
+  - Descer deixou o crocodilo livre;
+  - o centro da tela ficou livre.
+- **Captura:** `review/robustez_2711/celular_poderes_canto_direito.png`. A faixa submersa foi vista ligando o atributo só no cliente, para ver a tela.
+- **Não verificado:** aparelho real e telas de outros tamanhos. O centro do pulo (−100, −57) foi medido no emulador.
+- **Armadilha da ferramenta:** no emulador o toque simulado cai ~47 px à esquerda (margem do entalhe). Mirar por coordenada + 47.
+
+### Interface bonita, acessível e responsiva — 27/11/2026 (pedido `DOCS/pedidos/2026-11-27-crocodilo-interface-responsiva-celular.md`)
+- **Place:** `Crocodilo-testes.rbxl` (local, SALVO). Código instalado = código local (hashes conferidos). Nada commitado ou publicado.
+- **Cópias anteriores:** `ServerStorage.Crocodilo_ANTES_UI` (Montaria, Painel, FX, PoderesTeste).
+
+**Arquivos:**
+- `MontariaCrocodilo_Cliente.luau`: HUD da montaria refeito.
+- `PainelCrocodilo_Cliente.client.luau`: gaveta de testes.
+- `CrocodiloFX_Cliente.luau`: para o cavaleiro, a placa de recusa sobre a cabeça dá lugar ao aviso do HUD.
+- `PoderesTeste.luau`: publica o atributo `PoderAtivo`, só informativo; a validação continua no servidor.
+- `video/foto_emulador.py` e `video/capturar_celular.py`: ferramentas de captura.
+
+**Como ficou:**
+- **Layout:** calculado pela área segura (`ScreenInsets = CoreUISafeInsets`: entalhe, barras e barra do Roblox de fora) e pelo tamanho real dela.
+  - Escala `s = clamp(lado menor/390, 0,95, 1,3)`.
+  - Refaz ao mudar tamanho, orientação ou entrada.
+  - Autoverificação grava `Layout`/`Problemas` no ScreenGui (fora da área, sobre o analógico, sobreposição).
+- **Celular:**
+  - Mordida 92·s no canto inferior direito.
+  - Emboscada, Submersão/Emergir e Cauda (72·s) em arco, com espaço entre vizinhos; raio maior na diagonal.
+  - Correr ao lado da Emboscada, ou acima da Cauda quando encostaria no analógico (retrato).
+  - Descer + "?" no alto à direita, longe da Mordida. Alvos ≥ 48.
+- **PC:** barra compacta 76·s com teclas 1–4, "Shift · Correr", "E · Descer"; ajuda com comandos de teclado.
+  - Híbrido: começa no layout de PC e troca no primeiro toque, sem duplicar.
+  - Gamepad usa o layout de PC (não validado).
+- **Visual:** ícones vetoriais feitos de Frames (mandíbula, bote, mergulho/emergir, cauda, correr, descer), com nome legível.
+  - Paleta carvão/verde-petróleo, contorno fino, acento âmbar/musgo.
+  - Gotham.
+- **Status (alto à esquerda, não cobre a cabeça):** "CROCODILO PRIMORDIAL", estado (Em terra / Na água / Submerso + poder em andamento), barra de energia (só se `EnergiaSubmersao` existir) e "Alvo: nome" (cortado no fim).
+- **Estados dos botões:**
+  - Em execução: selo ATIVO e contorno âmbar (`PoderAtivo`).
+  - Submersão vira "Emergir" no modo.
+  - Ocupado = esmaecido (o servidor recusaria).
+  - Correr "SIM/não" com cor e texto.
+  - Recarga: não existe no servidor, então nenhum timer foi inventado.
+- **Aviso único no alto:** substitui o anterior, sem repetir.
+  - Tipos com cor + símbolo: sem alvo, fora de alcance, obstáculo, água rasa, precisa de água, "aguarde".
+  - Sucesso confirmado pelo servidor = contorno âmbar breve no botão.
+- **Ajuda:** curta, abre sozinha na 1ª montaria da sessão (7 s) e depois pelo "?".
+- **Gaveta "Testes":**
+  - Fechada por padrão e fecha ao montar.
+  - Paisagem: coluna do meio, entre analógico e poderes. Retrato: abaixo do status, acima do analógico.
+  - Grupos: poderes sem cavaleiro, posição, presas, diagnóstico, e "Avançado" separado em vermelho para remover/recriar.
+  - Respostas técnicas só dentro da gaveta, ou na tela com "Diagnóstico" ligado.
+  - O Correr some enquanto a gaveta está aberta.
+  - O servidor continua autorizando os comandos de teste.
+- **HUD técnico de ossos/distâncias:** não existe nos scripts instalados (os textos técnicos dos vídeos anteriores eram sobreposições das capturas).
+
+**Testes no emulador do Studio** (toques simulados pelo Studio; NÃO é aparelho físico):
+
+| Tela (área útil do jogo) | Layout | Toques | Observação |
+|---|---|---|---|
+| Celular pequeno 666×374 | sem problemas | Correr, Ajuda, 4 poderes ✔ | gaveta cobre o Correr (some ao abrir) |
+| iPhone XR 801×413 | sem problemas | todos + Montar tocando no botão da sela ✔ | sequência completa no vídeo |
+| iPhone 844×390 (útil 749×388) | sem problemas | 4 poderes, Correr, Testes ✔ | gaveta estreita ajustada |
+| iPad 10ª ger. 1179×819 | sem problemas, s = 1,30 | 4 poderes, Correr, Ajuda ✔ | textos escalam |
+| iPad retrato 819×1179 | sem problemas | — | captura cortada pelo painel do Studio (rola) |
+| iPhone XR retrato 413×814 | sem problemas após correção (Correr saía pela borda) | 4 poderes, Correr, Ajuda ✔ | |
+| PC 1736×761 | sem problemas | teclas 4, Shift, 2 ✔ | troca automática ao desligar o emulador |
+
+- **Câmera e analógico:** arrastar a câmera girou 113° sem mover o crocodilo nem disparar poder; o analógico andou e parou ao soltar.
+- **Ciclo de vida:** descer, remover/recriar o crocodilo e a morte do cavaleiro deixam 0 ou 1 HUD, e o pulo volta.
+- **Defeitos achados e corrigidos:**
+  - arco sobreposto;
+  - alvos de 45 px;
+  - nome longo escondia o nome;
+  - gaveta baixa demais na paisagem;
+  - gaveta estreita;
+  - Correr fora da área no retrato;
+  - textos sem escala no iPad.
+- **Evidências** em `review/interface_2711/`:
+  - `comparacao_celular_antes_depois.jpg`;
+  - `comparacao_pc_antes_depois.jpg`;
+  - `prancha_tamanhos.jpg`;
+  - capturas por tamanho;
+  - `Crocodilo_Interface_Toque_2711.mp4` (69 s, 2× mais rápido, gaveta fechada).
+
+**Limites / pendências:**
+- Aparelho físico não testado.
+- Desempenho no celular não medido (emulação não serve).
+- Gamepad não validado.
+- A notificação do próprio Roblox (canto superior direito) pode cobrir o Descer enquanto aparece.
+- As animações seguem sem tocar nos clientes reais (id temporário); a interface não comprova a animação multiplayer.
+- A ajuda reaparece depois de recriar o crocodilo, porque o script do cliente é recriado.
+- **Roteiro para aparelho real** (2 min):
+  1. tocar Montar;
+  2. ver a ajuda e fechar no "?";
+  3. arrastar a câmera;
+  4. analógico até a água;
+  5. Submersão → Emergir;
+  6. Mordida, Emboscada, Cauda;
+  7. Correr liga/desliga;
+  8. Descer;
+  9. girar o aparelho e repetir 1–2 botões.
+
+### Interface vibrante — 28/11/2026 (pedido `DOCS/pedidos/2026-11-28-crocodilo-interface-vibrante.md`) — AGUARDA AVALIAÇÃO VISUAL
+- **Place:** `Crocodilo-testes.rbxl` (local, SALVO). Código instalado = código local (hashes: Montaria 693793852, Painel 161941714, FX 657200053 inalterado). Nada commitado/publicado.
+- **Cópia anterior:** `ServerStorage.Crocodilo_ANTES_Vibrante` (Montaria + Painel da versão responsiva).
+- **Arquivos:** `MontariaCrocodilo_Cliente.luau` (seção do HUD refeita), `PainelCrocodilo_Cliente.client.luau` (aba "Testes" restilizada), `ui/gerar_icones.py` + `ui/IconesCrocodilo.luau` (ModuleScript filho do script da montaria).
+- **Ícones:** 14 máscaras desenhadas em Python (PIL), guardadas como alfa 128×128 comprimido no ModuleScript e criadas em tempo de execução com `AssetService:CreateEditableImage` (sem upload, sem asset externo). Se EditableImage falhar, cai para um quadro simples (o HUD continua funcionando). **Não verificado no jogo publicado** (EditableImage pode depender de configuração da experiência).
+- **Visual:**
+  - paleta aquática: esmeralda, turquesa/ciano, âmbar dourado sobre fundo verde-petróleo escuro;
+  - cada poder com cor própria (Mordida âmbar/laranja, Emboscada esmeralda, Submersão turquesa, Cauda ciano/azul), gradiente, faixa de brilho, borda clara, sombra curta, ícone grande e nome em GothamBlack com contorno;
+  - status: emblema (olho de crocodilo), chip de estado com texto e ícone (EM TERRA / NA ÁGUA / SUBMERSO + "· PODER"), barra de energia em gradiente (dourada abaixo de 30%) com ícone e valor, "ALVO:" em dourado;
+  - Submersão vira "EMERGIR" (turquesa claro + borda dourada) no modo submerso;
+  - Correr = pílula com borda dourada; ligado = dourado cheio "CORRENDO"; Descer/"?" com borda turquesa, abaixo dos poderes na hierarquia.
+- **Retorno:** aperto imediato (UIScale 0,9); poder em execução (pelo atributo `PoderAtivo` do servidor) = selo ATIVO + contorno dourado girando só nesse botão, demais esmaecidos; fim do poder = acende a borda; sucesso confirmado = borda dourada breve; recusa = tremida curta + borda vermelha no botão + aviso com ícone por tipo. Sem tremer câmera, sem flash de tela, sem laço contínuo além do giro do poder ativo. `ReducedMotionEnabled` desliga tremida e giro.
+- **Recarga:** o servidor não tem tempo de recarga → nenhum anel/timer foi criado.
+- **Mecânica, dano, mira, água:** inalterados (o cliente só apresenta estados do servidor).
+
+**Testes no emulador do Studio** (toques simulados; NÃO é aparelho físico):
+
+| Tela | Resultado |
+|---|---|
+| iPhone XR 801×413 | 4 cenas antes/depois + vídeo; todos os comandos chegaram ao servidor (Cauda, Emboscada recusada fora d'água, Mordida no vazio, Submersão terra/água, Emergir, Descer) |
+| Celular pequeno 666×374 | antes/depois, sem problemas |
+| iPhone 844×390 (749×388) | sem problemas |
+| iPad retrato 819×1179 | título não cabia no cartão (s=1,30) → **corrigido** (largura mínima do cartão escala); posições dos botões conferidas por script (captura cortada pelo painel) |
+| PC 1736×761 | antes/depois; tecla 4 = Cauda ATIVA; Shift segurado = "Shift · CORRENDO"; notificação do Roblox não cobre o Descer (rebaixado em telas altas) |
+
+- iPad paisagem não recapturado nesta rodada (mesma largura de cartão que antes da correção).
+- **Evidências** em `review/interface_vibrante_2811/`: `comparacao_celular_XR_cenas.jpg` (cenas 1–4), `comparacao_celular_pequeno.jpg`, `comparacao_pc.jpg`, `prancha_tamanhos_vibrante.jpg`, capturas individuais, `Crocodilo_Interface_Vibrante_2811.mp4` (68 s, velocidade normal). Nome da conta desfocado nas capturas do PC/iPad.
+- **Limites:** aparelho físico não testado; desempenho no celular não medido; EditableImage no jogo publicado não verificado; notificação do Roblox ainda pode cobrir o Descer em celular deitado enquanto aparece; animações seguem sem tocar em clientes reais (id temporário) — pendência anterior preservada.
+
+### HUD compacto — 28/11/2026 (usuário jogou no celular físico: "tela poluída, botões menores, mais espaço") — AGUARDA NOVO TESTE DO USUÁRIO NO CELULAR
+- **Place:** `Crocodilo-testes.rbxl` (local, SALVO). Instalado = local (hashes: Montaria 308631170, Painel 616245442). Nada commitado/publicado.
+- **Cópia anterior (vibrante):** `ServerStorage.Crocodilo_ANTES_Compacto` (Montaria 693793852 + Painel 161941714, desativados).
+- **O que mudou (só interface; mecânica intocada):**
+  - poderes: arte −25% (Mordida 96·s→72·s, demais 74·s→56·s); área de toque = arte + folga de 3·s (nunca < 48); base escura leve, contorno fino e ícone na cor do poder; cor cheia só apertado ou em uso (selo ATIVO / EMERGIR);
+  - nomes: etiqueta sobre o botão enquanto a ajuda está aberta (1ª montaria) ou por 1,1 s ao acionar; PC mantém nome + tecla;
+  - Correr: botão redondo 48 logo acima da área REAL do analógico dinâmico do Roblox (lida do TouchGui), texto "Correr/CORRENDO" ao lado;
+  - Descer (100·s) e "?" (48) menores no alto à direita; aba "Testes" (painel) ao lado do "?", discreta;
+  - indicador do alto: sem emblema/título; aparece só na água/submerso/energia gasta (estado + barra fina + valor); "Ao alcance: presa" some após 3 s;
+  - aviso de recusa menor; ajuda posicionada no vão entre Correr e poderes;
+  - **defeito antigo corrigido:** o "afundar" encolhia o botão inteiro e o toque na borda se perdia → agora encolhe só a arte (tremida de recusa também só na arte).
+- **Medidas (bloco dos 4 poderes):**
+
+| Tela (área útil) | Antes (vibrante) | Depois (arte / toque) | Arte dos poderes na tela |
+|---|---|---|---|
+| Celular pequeno 666×316 | ~197×197 | 142×142 / 146×146 | 10,9% → 6,2% |
+| iPhone XR 801×355 | ~197×197 | 142×142 / 146×146 | 8,1% → 4,6% |
+| iPhone 844 (749×330) | ~197×197 | 142×142 / 146×146 | 9,3% → 5,3% |
+| iPad deitado 1179×761 | — | 194×194 / 200×200 | 2,7% |
+  (antes = calculado pela fórmula do layout anterior; depois = medido no Studio pelo atributo `Medidas`.)
+- **Testes no emulador do Studio** (toque simulado; NÃO é aparelho físico): autoverificação "nenhum" problema em todos os tamanhos acima; toques nos centros, 4 nos vãos (nenhuma ativação), 4 nas bordas (ativam após a correção), arrasto de câmera começando fora e soltando sobre a Mordida (câmera girou 161°, nada ativou); gaveta Testes abre/fecha e esconde o Correr; percurso gravado (câmera, analógico, Mordida, água, Submersão, Emboscada recusada "sem alvo", Cauda na água, Descer) — trecho andando/entrada na água com o movimento de teste do place (o mouse simulado não faz dois toques); HUD some ao descer (0 HUD).
+- **Não testado nesta rodada:** retrato (usuário pediu menos fotos; o layout de retrato usa a mesma regra da área segura, mas não foi conferido de novo), PC, gamepad, aparelho físico, desempenho.
+- **Evidências** em `review/hud_compacto_2811/`: `comparacao_antes_depois_compacto.jpg` (XR terra, XR submerso, celular pequeno — 1:1, mesma câmera), `Crocodilo_HUD_Compacto_2811.mp4` (86 s, velocidade normal), capturas avulsas. A captura "depois" do celular pequeno é anterior à subida do Correr (~50 px acima da área do analógico); o vídeo e o XR mostram a posição final.
+- **Pendência preservada:** animações com id temporário não tocam em clientes reais.
+- **Roteiro para o celular real (2 min):** montar; ver a ajuda (nomes sobre os botões); arrastar a câmera passando por cima dos botões; analógico até a água; Submersão → Emergir; Mordida, Emboscada, Cauda (tocar também perto das bordas); Correr liga/desliga; Descer; dizer se os ícones são reconhecíveis sem nome e se o tamanho está bom para o polegar.
+
+- **28/11 (usuário: "gostei, deixe somente o HUD que aparece ao jogador"):** a aba "Testes" nasce ESCONDIDA; F2 (PC) mostra/esconde para quem testa (no celular não há acesso à gaveta). Conferido em Play: ScreenGuis visíveis = só `HUD_MontariaCrocodilo` (poderes, Correr, Descer, ?) + analógico do Roblox; F2 liga/desliga. Painel instalado = local (hash 789480098); place SALVO. Evidência: `review/hud_compacto_2811/final_so_hud.png` (iPad, nome da conta desfocado). Os nomes/placas no mundo (bonecos, "10 m") são objetos da arena de teste, não HUD.

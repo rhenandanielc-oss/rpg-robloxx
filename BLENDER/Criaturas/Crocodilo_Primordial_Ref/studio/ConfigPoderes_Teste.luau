@@ -11,6 +11,12 @@ return {
 		sustentacao = 3.5,                  -- s segurando antes de soltar (usuario 16/11: 3,5 s por enquanto)
 		dano_contato = 10, dano_por_segundo = 4,
 		cone_frontal = 20, estalo_frontal = 0.38, virar_vel = 45, cone_virar = 30, peso_alto = 3, bote_frontal = 0.9,   -- 20/11 movimento natural [PROVISORIO]: bote frontal ate 20 graus; vira com as patas a 45 graus/s se a presa passar de 30; alvo em pe: +3 de custo por stud acima da faixa baixa
+		alcance_aprox = 0.3,                -- 26/11 (painel sem cavaleiro): anda ate a regiao da pegada ficar no maximo 0,3 a frente do centro da boca da pose de segurar [PROVISORIO]
+		luta = {balanco_rad = 0.12, debate_rad = 0.11, esforco_s = 0.5, esforco_amp = 1.9, esforco_puxa = 0.7, patas_rad = 0.45, patas_forte = 0.8,
+			croc_graus = 1.2, croc_forte_graus = 2.6, fuga_dist = 3.5, fuga_s = 0.55},   -- 27/11 revisao aprovada (luta visivel no Agarrao) [PROVISORIO, so visual]
+		escape_porte = {medio = 2.5, grande = 1.5},   -- 27/11 decisao do usuario: PvE, a presa escapa por TEMPO conforme o porte (pequeno fica os 3,5 s; colossal nao cabe) [PROVISORIO]
+		arfar_max = 8,                      -- 27/11: em terra a pegada corrige a altura da boca arfando o corpo ate 8 graus (encostas) [PROVISORIO]
+		contato_raio = 0.3,                 -- 26/11 r2: dentes (arcadas abertas, ossos reais) a ate 0,3 da superficie = mordida simples (era 2,5 do meio da boca: dano sem encostar) [PROVISORIO]
 		altura_lado = 1.9,                  -- 20/11 encaixe: regiao a ate 1,9 do chao = MORDIDA DE LADO (cabeca baixa e girada); acima = boca normal
 		subir_agua = 5.0,                   -- 20/11: na agua o corpo pode SUBIR ate 5 para a boca alcancar a presa na superficie (bote vindo do fundo)
 		corrigir_agarrao = 1.5, corrigir_final = 3.0,   -- quanto o corpo do croc pode se ajustar para centralizar a boca na regiao (studs)
@@ -53,6 +59,8 @@ return {
 		acel = 5, acel_nado = 4, frear = 9, -- studs/s2
 		giro_parado = 60, giro_andar = 70, giro_corrida = 45, giro_nado = 55,   -- graus/s (vira com peso)
 		nado_extra = 0.4,                   -- nada 0,4 acima da altura de espreita (sela fora d'agua)
+		poder_cone = 25, poder_alcance = 12, poder_recuo = 6, mordida_alcance = 3, mordida_janela = 1.5, subida_agua = 3,   -- 23/11 poderes montado [PROVISORIO]: alvo no cone de 25 graus (cada lado) a ate 12 studs da cabeca; volta da submersao rasa a 3 studs/s
+		incl_max = 35, rolag_max = 25, incl_suave = 12, queda_vao = 1.5, gravidade = 120, desce_s = 25, degrau_passo = 2.6, precipicio = 8,   -- 27/11 apoio no terreno [PROVISORIO]: inclinacao maxima, suavizacao, vao que vira queda, gravidade da queda, descida que acompanha o chao (studs/s)
 		degrau_max = 2.5, subida_s = 8,     -- maior degrau que sobe de uma vez; velocidade vertical maxima no relevo
 	},
 	-- 20/11 REGRAS DO LOBO ADOTADAS NO CROCODILO (usuario: "faca da mesma maneira"); contrato geral em
@@ -91,9 +99,12 @@ return {
 		janela = 1.5, mult = 2.0, mult_raso = 1.2, bonus_distraido = 1.5, dano_base = 20,
 		-- 20/11 EMBOSCADA SEM GIRO (usuario): bote saltando curto e baixo; mordida no pouso a `raio` da ponta do focinho
 		raio = 4.5, derruba = 3.0, distancia = 12, voo = 0.55, altura = 3, centro_frente = 15.5,   -- [PROPOSTA]; antes 12/22/0,9/5/6 (giro em area)
+		cone = 30, encostar = 0.6, degrau = 3, contato_boca = 0.5,
+		arfar_margem = 25, alcance_previsto = 1.5,   -- 27/11 auditoria [PROVISORIO]: presa mais alta (margem) = o corpo arfa ate 25 graus no pouso (patas da frente no barranco); dentes previstos a mais de 1,5 do corpo = recusa antes do salto   -- 26/11 [PROVISORIO]: alvo no cone de 30 graus a ate `distancia` do focinho; o salto para `encostar` antes da superficie; degrau > 3 = margem ingreme; dentes a ate 0,5 do corpo no estalo = mordida
 	},
 	Submersao = {                           -- P4 16/11 (agua real; numeros de TESTE)
 		folga_topo = 4.0, folga_fundo = 1.0, -- topo do corpo abaixo da superficie / sola acima do fundo (P4b: usuario achou raso 1,5)
+		raso_montado = 0.8,                  -- 23/11 usuario 'mergulho raso': com cavaleiro afunda so 0,8 abaixo do nado montado (olhos/costas na linha da agua) [PROVISORIO]
 		extra_montado = 3.5,                 -- P4b: com cavaleiro afunda mais (usuario 16/11); mergulho montado = decisao do criador
 		deteccao = 12, cone = 40, subida_bote = 0.3, deriva = 3.0, parar_antes = 0.5, investida_max = 14, bote_abaixo = 2.0,   -- P4b: presa a frente da cabeca -> sobe rapido e bote; errou = nada adiante
 		espreita = 0.8, descida = 0.5, subida = 0.6,   -- s (ref. 5.9: afunda em 0,5 s)
@@ -107,6 +118,9 @@ return {
 	Cauda = {raio = 11, empurrao = 9, dano = 20,   -- P4: dano 1,0x a mordida (ref. 4); acerto pela TRAJETORIA da cauda
 		largura = 3.0, empurrao_agua = 9, empurrao_terra = 5, onda_agua = 20, onda_terra = 20,   -- r2 usuario 20/11: 'a onda deve chegar mais longe' (antes 14/8); r3 terra 10 -> 15 -> 20 ('na terra, alcance mais longe'; igual a agua)
 		 proposto_graus = 360,
+		-- 27/11 revisao aprovada: varredura DIRECIONAL (substitui a ideia de 360). Torcao do corpo em torno da linha das patas
+		-- da frente: prepara para o lado oposto, varre, recupera ao rumo inicial; onda em SETOR na direcao da varredura [PROVISORIO]
+		torcao_prep = 14, torcao_varre = 38, giro_frente = 7.7, onda_meio_graus = 55,
 		-- 20/11 ONDA REAL (usuario): a onda alcanca, fere (Agua) e empurra; em terra e onda de lama menor [PROPOSTA de numeros]
 		onda_dur_agua = 1.2, onda_dur_terra = 1.1, onda_dano_agua = 12, onda_dano_terra = 8, onda_empurrao_agua = 7, onda_empurrao_terra = 4},
 	Escamas = {reducao = 0.15, vida = 950, recuo_terra = 0.8, recuo_agua = 2.0},   -- P4: passiva -15% dano fisico (ref. 4); recuo de TESTE

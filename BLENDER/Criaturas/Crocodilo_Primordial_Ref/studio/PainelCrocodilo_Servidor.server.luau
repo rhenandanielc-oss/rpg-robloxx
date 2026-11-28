@@ -7,18 +7,23 @@ local M = require(SS:WaitForChild("Crocodilo_Piloto"):WaitForChild("PoderesTeste
 local pasta = workspace:WaitForChild("Teste_Crocodilo")
 local arena = pasta:WaitForChild("Arena")
 local modelo = pasta:WaitForChild("Crocodilo_Primordial")
+local MOLDE_CROC = modelo:Clone()                            -- 27/11 robustez: copia limpa para o teste "crocodilo novo" (sem reiniciar)
 
 local ev = RepS:FindFirstChild("PainelCrocodilo") or Instance.new("RemoteEvent")
 ev.Name = "PainelCrocodilo"; ev.Parent = RepS
 local function avisar(plr, t) ev:FireClient(plr, "msg", t); print("[PainelCrocodilo] " .. plr.Name .. ": " .. t) end
 
 -- ===================================================================== Presa viva
-local AREA, RAIO = Vector3.new(-300, 0, -335), 22          -- terra firme na frente do crocodilo (a agua real e o Canal ao sul)
+local AREA, RAIO = Vector3.new(-338, 0, -236), 9           -- 26/11: terra firme a oeste da prainha (o crocodilo comeca em z -250; antes a presa andava para dentro dele)
+local function chao(p)                                     -- altura do chao (terreno/placa) ignorando agua e criaturas
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = {workspace.Terrain, workspace:FindFirstChild("Baseplate")}; rp.IgnoreWater = true
+	local r = workspace:Raycast(Vector3.new(p.X, p.Y + 60, p.Z), Vector3.new(0, -120, 0), rp); return r and r.Position.Y or 0
+end
 local BLOQ = {"Agarrado", "Caido", "Derrubado", "Incapacitado"}
 local presa
 local function pontoAleatorio()
 	local a, r = math.random() * math.pi * 2, math.sqrt(math.random()) * RAIO
-	return AREA + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+	local p = AREA + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r); return Vector3.new(p.X, chao(p), p.Z)
 end
 local function parte(m, nome, tam, cor, cf, hrp)
 	local p = Instance.new("Part"); p.Name = nome; p.Size = tam; p.Color = cor; p.Material = Enum.Material.SmoothPlastic
@@ -58,14 +63,15 @@ task.spawn(function()
 		task.wait(0.1)
 		local m = presa; local hrp = m and m.Parent and m.PrimaryPart
 		if hrp then
-			local perto = (hrp.Position - modelo:GetPivot().Position).Magnitude < 30
+			local okP, pvC = pcall(function() return modelo:GetPivot() end)
+			local perto = okP and modelo:IsDescendantOf(workspace) and (hrp.Position - pvC.Position).Magnitude < 30
 			local preso = ((M.estado().poder ~= nil or modelo:GetAttribute("Virando")) and perto) or m:GetAttribute("Agarrado") or m:GetAttribute("Caido")
 			if preso then
 				livreDesde = os.clock()
 				if not hrp.Anchored then hrp.AssemblyLinearVelocity = Vector3.zero; hrp.Anchored = true end
 			elseif hrp.Anchored and os.clock() - livreDesde > 0.4 then
 				local cf = m:GetPivot(); local _, ry = cf:ToOrientation()          -- volta de pe
-				m:PivotTo(CFrame.new(cf.Position.X, math.max(cf.Position.Y, 2.7), cf.Position.Z) * CFrame.Angles(0, ry, 0))
+				m:PivotTo(CFrame.new(cf.Position.X, math.max(cf.Position.Y, chao(cf.Position) + 2.7), cf.Position.Z) * CFrame.Angles(0, ry, 0))
 				hrp.Anchored = false
 			end
 		end
@@ -84,11 +90,12 @@ task.spawn(function()                                      -- passeia: novo dest
 end)
 
 -- ===================================================================== Acoes do painel
-local function cabeca()
-	local cf = modelo:GetPivot(); return cf.Position + cf.LookVector * 7, cf
+local CORPO = require(SS.Crocodilo_Piloto:WaitForChild("ConfigPoderes_Teste")).Corpo
+local function cabeca()                                     -- 26/11: cabeca REAL (pivo + Corpo.cabeca = 16; antes 7)
+	local cf = modelo:GetPivot(); return cf.Position + cf.LookVector * CORPO.cabeca, cf
 end
-local function presaMaisPerto(raio)
-	local cab = cabeca(); local melhor, dm = nil, raio
+local function presaMaisPerto(raio, doCorpo)                -- doCorpo: mede do pivo (o crocodilo ainda vai virar)
+	local cab = cabeca(); if doCorpo then cab = modelo:GetPivot().Position end; local melhor, dm = nil, raio
 	for _, a in ipairs(arena:GetChildren()) do
 		local h = a:FindFirstChildOfClass("Humanoid"); local p = a.PrimaryPart or a:FindFirstChild("HumanoidRootPart")
 		if a:GetAttribute("BonecoTeste") and h and h.Health > 0 and p then
@@ -103,26 +110,128 @@ local function angulo(a)                                    -- graus da presa em
 	local p = (a.PrimaryPart or a:FindFirstChild("HumanoidRootPart")).Position
 	local l = modelo:GetPivot():PointToObjectSpace(p); return math.deg(math.atan2(-l.X, -l.Z))
 end
+-- 26/11: "Bonecos de pe" volta cada boneco para onde ele estava quando o teste comecou (o atributo PosicaoInicial dos
+-- bonecos do Canal estava errado e o botao os mandava para o fundo do lago)
+local ORIG = {}
+local MOLDE = {}                                              -- 27/11 revisao: boneco MORTO (Humanoid Dead nao revive) volta como copia nova
+for _, a in ipairs(arena:GetChildren()) do if a:IsA("Model") and a:GetAttribute("BonecoTeste") then ORIG[a] = a:GetPivot(); MOLDE[a.Name] = a:Clone() end end
 local function bonecosDePe()
 	for _, a in ipairs(arena:GetChildren()) do
-		local h = a:FindFirstChildOfClass("Humanoid"); local orig = a:GetAttribute("PosicaoInicial")
-		if a:GetAttribute("BonecoTeste") and h and a ~= presa and not a:GetAttribute("Agarrado") then
+		local h = a:FindFirstChildOfClass("Humanoid"); local orig = ORIG[a] or a:GetAttribute("PosicaoInicial")
+		if a:GetAttribute("BonecoTeste") and h and a ~= presa and not a:GetAttribute("Agarrado") and (h.Health <= 0 or h:GetState() == Enum.HumanoidStateType.Dead) and MOLDE[a.Name] then
+			local n = MOLDE[a.Name]:Clone(); n:PivotTo(ORIG[a] or n:GetPivot()); ORIG[n] = ORIG[a]; ORIG[a] = nil; a:Destroy(); n.Parent = arena
+			print("[PainelCrocodilo] " .. n.Name .. " estava morto: recolocado como copia nova no lugar de entrega")
+		elseif a:GetAttribute("BonecoTeste") and h and a ~= presa and not a:GetAttribute("Agarrado") then
 			for _, n in ipairs({"Caido", "CaidoAte", "Derrubado", "Incapacitado", "LentidaoAte", "Mancando", "ImuneAgarraoAte"}) do a:SetAttribute(n, nil) end
 			h.Health = h.MaxHealth
-			if typeof(orig) == "Vector3" then a:PivotTo(CFrame.new(orig)) end
+			if typeof(orig) == "CFrame" then a:PivotTo(orig) elseif typeof(orig) == "Vector3" then a:PivotTo(CFrame.new(orig)) end
 		end
 	end
 	if presa and presa.Parent then local h = presa:FindFirstChildOfClass("Humanoid"); if h and h.Health > 0 then h.Health = h.MaxHealth end end
 end
 
 local ACOES = {}
+local CROC_INICIO = modelo:GetPivot()                         -- 26/11: posicao inicial do crocodilo (prainha) para resetar o teste
+local SEM_PODER = function() return M.estado().poder == nil end
+ACOES.golpe = function(plr)                                   -- 26/11 teste da passiva Escamas Grossas: 20 fisico x 20 nao fisico
+	local cf = modelo:GetPivot(); local ponto = cf.Position + cf.LookVector * 8
+	local v0 = modelo:GetAttribute("VidaTeste") or CFG.Escamas.vida; M.receberGolpe(20, ponto, true)
+	local v1 = modelo:GetAttribute("VidaTeste") or 0; M.receberGolpe(20, ponto, false)
+	local v2 = modelo:GetAttribute("VidaTeste") or 0
+	return string.format("Escamas: golpe fisico 20 -> perdeu %.1f | nao fisico 20 -> perdeu %.1f | vida de teste %.1f", v0 - v1, v1 - v2, v2)
+end
+-- 27/11: porte de jogo das presas pequenas (a anatomia continua cabendo na boca): pequeno 3,5 s / medio escapa 2,5 / grande 1,5
+local PORTES = {{nil, "pequeno (fica 3,5 s)"}, {5, "medio (escapa em 2,5 s)"}, {12, "grande (escapa em 1,5 s)"}}
+local iPorte = 1
+ACOES.porte = function()
+	iPorte = iPorte % #PORTES + 1
+	for _, n in ipairs({"Presa_Pequena_Terra", "Presa_Pequena_Agua"}) do
+		local a = arena:FindFirstChild(n); if a then a:SetAttribute("PorteOmbro", PORTES[iPorte][1]); a:SetAttribute("ImuneAgarraoAte", nil) end
+	end
+	return "Presas pequenas agora com porte " .. PORTES[iPorte][2]
+end
+ACOES.croc_encosta = function()                               -- inicio da pista de encostas (rampa 20, crista, descida 34, degrau; faixa B: beira)
+	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end
+	return "Crocodilo na pista de encostas: " .. tostring(M.posicionar(CFrame.lookAt(Vector3.new(-240, CROC_INICIO.Y, -256), Vector3.new(-200, CROC_INICIO.Y, -256))))
+end
+ACOES.croc_margem = function()
+	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end
+	return "Crocodilo na prainha: " .. tostring(M.posicionar(CROC_INICIO))
+end
+-- 27/11 auditoria: pontos de partida DIANTE das presas pequenas (as presas nao se movem; so o crocodilo e posicionado),
+-- para testar a captura pelo fluxo real com todos os alvos nos lugares de entrega
+local function dianteDe(nome, dist)
+	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end
+	local a = arena:FindFirstChild(nome); local p = a and (a.PrimaryPart or a:FindFirstChild("HumanoidRootPart")); if not p then return "sem " .. nome end
+	local orig = ORIG[a] and ORIG[a].Position or p.Position
+	local dir = (Vector3.new(-300, 0, -305) - Vector3.new(orig.X, 0, orig.Z)).Unit   -- do lado do lago
+	if nome == "Presa_Pequena_Terra" then dir = (Vector3.new(-300, 0, -250) - Vector3.new(orig.X, 0, orig.Z)).Unit end   -- do lado da prainha
+	local pos = Vector3.new(orig.X, CROC_INICIO.Y, orig.Z) + dir * dist
+	do                                                         -- lado em que ESTA presa e a mais perto do corpo (regra real do Agarrao)
+		local melhor, folga = nil, -math.huge
+		for ang = 0, 345, 15 do
+			local d2 = CFrame.Angles(0, math.rad(ang), 0):VectorToWorldSpace(Vector3.new(0, 0, -1))
+			local c = Vector3.new(orig.X, CROC_INICIO.Y, orig.Z) + d2 * dist
+			local s2, f2 = M.medir(c); local prof = s2 and (s2 - f2) or 0
+			local serve = (nome == "Presa_Pequena_Agua" and prof >= 10.8) or (nome ~= "Presa_Pequena_Agua" and prof < 0.5)
+			if serve then
+				local outro = math.huge
+				for _, b in ipairs(arena:GetChildren()) do
+					local q = b ~= a and b:GetAttribute("BonecoTeste") and (b.PrimaryPart or b:FindFirstChild("HumanoidRootPart"))
+					if q then outro = math.min(outro, (Vector3.new(q.Position.X, 0, q.Position.Z) - Vector3.new(c.X, 0, c.Z)).Magnitude) end
+				end
+				if outro - dist > folga then melhor, folga = c, outro - dist end
+			end
+		end
+		if melhor then pos = melhor end
+	end
+	return "Crocodilo diante de " .. nome .. ": " .. tostring(M.posicionar(CFrame.lookAt(pos, Vector3.new(orig.X, CROC_INICIO.Y, orig.Z))))
+end
+ACOES.croc_presa_terra = function() return dianteDe("Presa_Pequena_Terra", 24) end
+ACOES.croc_presa_agua = function() return dianteDe("Presa_Pequena_Agua", 24) end
+ACOES.croc_obstaculo = function()                             -- 27/11 revisao: pedra de terreno entre o focinho e o Boneco_Obstaculo (oeste do lago)
+	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end
+	return "Crocodilo no teste de obstaculo: " .. tostring(M.posicionar(CFrame.lookAt(Vector3.new(-305, CROC_INICIO.Y, -302), Vector3.new(-340, CROC_INICIO.Y, -302))))
+end
+ACOES.croc_margem_sul = function()                            -- 27/11 revisao: no raso, de frente para o Boneco_Margem_Sul (presa mais alta, na praia)
+	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end
+	return "Crocodilo no teste da margem: " .. tostring(M.posicionar(CFrame.lookAt(Vector3.new(-313, CROC_INICIO.Y, -329), Vector3.new(-300, CROC_INICIO.Y, -351))))
+end
+-- 27/11 robustez (TESTE): remover o crocodilo (como despawn) e trazer um NOVO sem reiniciar o servidor
+ACOES.remover_croc = function()
+	if not modelo:IsDescendantOf(workspace) then return "ja removido" end
+	local estado = M.estado(); local fase = modelo:GetAttribute("FaseMontaria")
+	modelo:Destroy()
+	return string.format("Crocodilo REMOVIDO (poder %s, montaria %s)", tostring(estado.poder), tostring(fase))
+end
+ACOES.novo_croc = function()
+	if modelo:IsDescendantOf(workspace) then return "ja existe um crocodilo (remova antes)" end
+	local n = MOLDE_CROC:Clone(); n:PivotTo(CROC_INICIO); n.Parent = pasta
+	modelo = n
+	return "Crocodilo NOVO: " .. tostring(M.vincular(n)) .. " | " .. tostring(M.posicionar(CROC_INICIO))
+end
+ACOES.croc_agua = function()                                  -- no lago, de frente para o centro, nadando na superficie
+	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end
+	return "Crocodilo na agua: " .. tostring(M.posicionar(CFrame.lookAt(Vector3.new(-300, CROC_INICIO.Y, -296), Vector3.new(-300, CROC_INICIO.Y, -340))))   -- centro do lago (12 de fundo: cabe a Submersao completa)
+end
+local preparando = false                                      -- 27/11 auditoria: 2o toque durante o giro/aproximacao roubava a vez do 1o (nenhuma mordida)
 ACOES.agarrao = function(plr)
-	local a, d = presaMaisPerto(18)
-	if not a then return "Nenhuma presa a ate 18 studs da cabeca. Leve o crocodilo para perto (montado) e desca." end
+	if preparando then return "Agarrao: aguarde (girando/andando ate a presa)" end
+	preparando = true
+	local ok, r = pcall(function()
+	local a, d = presaMaisPerto(CORPO.cabeca + 18, true)
+	if not a then return "Nenhuma presa a ate 18 studs da cabeca (contando o giro). Leve o crocodilo para perto (montado) e desca." end
 	local virou = ""                                          -- 20/11: fora da frente, vira com as patas antes (sem estalo)
-	if math.abs(angulo(a)) > CFG.Agarrao.cone_virar then virou = " | " .. tostring(M.virarPara(a, 8)) end
+	-- 26/11: modo de teste sem cavaleiro = alinha a boca com a presa (giro com as patas) antes de andar e dar o bote; a presa
+	-- longe a poucos graus do pivo fica varios studs ao lado da boca e a pegada nao encaixa
+	if math.abs(angulo(a)) > 3 then virou = " | " .. tostring(M.virarPara(a, 2)) end
+	virou = virou .. " | " .. tostring(M.aproximarPara(a, 14))   -- 26/11: anda ate os dentes chegarem perto (patas)
 	local cena = M.estado().naAgua and "agua" or "terra"
 	return string.format("Mordida de Agarrao em %s (%.0f studs, %.0f graus, %s): %s%s", a.Name, d, angulo(a), cena, tostring(M.agarrao(a, cena)), virou)
+	end)
+	preparando = false
+	if not ok then error(r) end
+	return r
 end
 ACOES.emboscada = function() return "Emboscada: " .. tostring(M.emboscada()) end
 ACOES.submersao = function() return "Submersao: " .. tostring(M.submersao((not M.estado().naAgua) and "terra" or nil)) end
@@ -138,14 +247,14 @@ ACOES.ir = function(plr)
 	local cf = modelo:GetPivot(); hrp.CFrame = CFrame.lookAt(cf.Position - cf.RightVector * 9 + Vector3.new(0, 3, 0), cf.Position)
 	return "Levado para o lado do crocodilo"
 end
-local SEM_MONTARIA = {agarrao = true, emboscada = true, submersao = true, cauda = true, virar = true}
+local SEM_MONTARIA = {agarrao = true, emboscada = true, submersao = true, cauda = true, virar = true, croc_margem = true, croc_agua = true, croc_encosta = true, croc_presa_terra = true, croc_presa_agua = true, croc_obstaculo = true, croc_margem_sul = true}
 local recarga = {}
 ev.OnServerEvent:Connect(function(plr, acao)
 	if type(acao) ~= "string" or not ACOES[acao] then return end
 	local t = os.clock(); if recarga[plr] and t - recarga[plr] < 0.4 then return end; recarga[plr] = t
 	local fase = modelo:GetAttribute("FaseMontaria")
 	if SEM_MONTARIA[acao] and fase and fase ~= "livre" then
-		avisar(plr, "Desca do crocodilo (tecla E) para usar os poderes: poderes montado ainda nao foram decididos."); return
+		avisar(plr, "Montado, use a barra de poderes embaixo da tela (teclas 1-4). Este painel e para o crocodilo sem cavaleiro."); return
 	end
 	local ok, r = pcall(ACOES[acao], plr)
 	avisar(plr, ok and tostring(r) or ("erro: " .. tostring(r)))

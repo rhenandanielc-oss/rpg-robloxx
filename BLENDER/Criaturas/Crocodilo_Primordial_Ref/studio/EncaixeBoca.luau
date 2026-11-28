@@ -100,7 +100,7 @@ function M.candidatos(presa)
 	end
 	if #out == 0 then
 		for _, pt in ipairs(presa:GetDescendants()) do
-			if pt:IsA("BasePart") and pt.Transparency < 1 then
+			if pt:IsA("BasePart") and pt.Transparency < 1 and not pt:GetAttribute("NaoMorder") then   -- 26/11: apoio decorativo de boneco de teste
 				local cf, s = pt.CFrame, pt.Size; local ax = (s.X >= s.Y and s.X >= s.Z) and cf.RightVector * s.X or ((s.Y >= s.Z) and cf.UpVector * s.Y or cf.LookVector * s.Z)
 				for _, u in ipairs({-0.35, 0, 0.35}) do table.insert(out, {p = cf.Position + ax * u, nome = pt.Name}) end
 			end
@@ -141,7 +141,7 @@ function M.avaliar(presa, p, b, crava)
 end
 
 -- escolhe a regiao de pegada: mais perto da boca entre as que cabem; se nenhuma cabe, a mais perto (so mordida)
-function M.escolher(croc, presa, alcanceMax, preferir, bRef, yLado, pesoAlto)
+function M.escolher(croc, presa, alcanceMax, preferir, bRef, yLado, pesoAlto, excluir)
 	local b = bRef or M.boca(croc)
 	local pv = croc:GetPivot()
 	local ref = pv * M.CENTRO_LOCAL                        -- fixo no corpo: a cabeca virada do bote nao muda a escolha
@@ -149,6 +149,7 @@ function M.escolher(croc, presa, alcanceMax, preferir, bRef, yLado, pesoAlto)
 	local melhor, melhorNao
 	local function pref(nome) if not preferir then return false end for _, k in ipairs(preferir) do if nome:find(k) then return true end end return false end
 	for _, c in ipairs(M.candidatos(presa)) do
+		if excluir and excluir[c.nome] then continue end   -- 26/11: a regiao que ja falhou por alcance
 		local baixo = yLado and c.p.Y <= yLado                -- regiao baixa = MORDIDA DE LADO (cabeca girada: o vao fica na horizontal)
 		local dist = baixo and math.min((c.p - refL[1]).Magnitude, (c.p - refL[2]).Magnitude) or (c.p - ref).Magnitude   -- 3D ate o centro do vao na pose
 		if dist <= (alcanceMax or 40) then
