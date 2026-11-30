@@ -955,7 +955,9 @@ if os.environ.get("LOBO_FINAL"):                     # 20/11: finalizacao propri
     exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "habilidades", "clipes_finalizacao.py"), encoding="utf-8").read(), globals())
 if os.environ.get("LOBO_QUEDA"):                     # 20/11: queda LATERAL propria (habilidades/clipes_queda_lateral.py)
     exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "habilidades", "clipes_queda_lateral.py"), encoding="utf-8").read(), globals())
-QUAIS = A[1].split(",") if len(A) > 1 else list(CLIPES)
+if os.environ.get("LOBO_REACAO"):                    # 28/11: reacao do alvo ao acerto (habilidades/clipes_reacao.py)
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "habilidades", "clipes_reacao.py"), encoding="utf-8").read(), globals())
+QUAIS =A[1].split(",") if len(A) > 1 else list(CLIPES)
 ROT_RAIZ = {"VirarE": 90.0, "VirarD": -90.0}
 
 # ------------------------------------------------------------------ amostragem -> QA -> FK -> acao + JSON

@@ -508,19 +508,19 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 			if not (pe and pv and pe:IsA("Bone") and pv:IsA("Bone")) then
 				Q.fin = false; logIA(L, "finalizacao cancelada: alvo sem ossos de tronco (flanco desconhecido)"); mudarPlano(L, I, "Vigiar", "sem flanco", agora); return
 			end
-			local P1, P2 = pe.TransformedWorldCFrame.Position, pv.TransformedWorldCFrame.Position
+			local P1, P2 = A.posOsso(a, pe), A.posOsso(a, pv)   -- 29/11: pose animada (servidor real)
 			local meio = (P1 + P2) / 2; local eixo = flat(P1 - P2); local meia = eixo.Magnitude / 2; eixo = eixo.Unit
 			local nrm = Vector3.new(-eixo.Z, 0, eixo.X)
 			local patas = Vector3.zero; local np = 0
-			for _, nm in ipairs({"MaoE", "MaoD", "PeE", "PeD"}) do local o = a:FindFirstChild(nm, true); if o and o:IsA("Bone") then patas += o.TransformedWorldCFrame.Position; np += 1 end end
+			for _, nm in ipairs({"MaoE", "MaoD", "PeE", "PeD"}) do local o = a:FindFirstChild(nm, true); if o and o:IsA("Bone") then patas += A.posOsso(a, o); np += 1 end end
 			local ladoP = np > 0 and flat(patas / np - meio):Dot(nrm) or 0
 			local ladoBarriga = (ladoP < 0) and -1 or 1
 			-- r6: deitado sobre o peito (patas sob o corpo) os dois flancos valem: fica do lado em que o lobo ja esta
 			if math.abs(ladoP) < 0.4 and not a:GetAttribute("CaidoLado") then ladoBarriga = (flat(piv.Position - meio):Dot(nrm) >= 0) and 1 or -1 end
 			-- pontas reais do corpo (cabeca / cauda) para contornar sem encostar
 			local extF, extT = meia, -meia
-			for _, nm in ipairs({"Cabeca", "Mandibula", "Pescoco2"}) do local o = a:FindFirstChild(nm, true); if o and o:IsA("Bone") then extF = math.max(extF, flat(o.TransformedWorldCFrame.Position - meio):Dot(eixo)) end end
-			for _, nm in ipairs({"Cauda1", "Cauda3", "PeE", "PeD"}) do local o = a:FindFirstChild(nm, true); if o and o:IsA("Bone") then extT = math.min(extT, flat(o.TransformedWorldCFrame.Position - meio):Dot(eixo)) end end
+			for _, nm in ipairs({"Cabeca", "Mandibula", "Pescoco2"}) do local o = a:FindFirstChild(nm, true); if o and o:IsA("Bone") then extF = math.max(extF, flat(A.posOsso(a, o) - meio):Dot(eixo)) end end
+			for _, nm in ipairs({"Cauda1", "Cauda3", "PeE", "PeD"}) do local o = a:FindFirstChild(nm, true); if o and o:IsA("Bone") then extT = math.min(extT, flat(A.posOsso(a, o) - meio):Dot(eixo)) end end
 			local escolha, porque = nil, {}
 			-- r3 20/11: alvo deitado DE LADO (CaidoLado): a barriga real fica a (ladoDesloc+ladoRaio) x comprimento do tronco da
 			-- coluna, do lado das patas; as costas nao servem para a mordida na barriga (o lado oposto vira "costas" e e recusado)
@@ -552,6 +552,48 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 			Q.flanco = escolha
 			logIA(L, string.format("finalizacao: flanco %s de %s%s", escolha.ambiguo and "(deitado sobre o peito: lado onde o lobo esta)" or (escolha.barriga and "da barriga" or "oposto"), a.Name, #porque > 0 and (" (" .. porque[1] .. ")") or ""))
 		end
+		-- 30/11 (opcao (c) do usuario): com o flanco escolhido, estima o CAMINHO REAL ate ele (contorno pela cabeca/cauda se
+		-- estiver do lado das costas, giros trotando, ultimos studs andando e o alinhamento com a barriga) + anuncio + contato.
+		-- Se nao couber no tempo da queda, a IA POUPA logo (vigia, rosna, nao morde) em vez de comecar e abandonar no meio.
+		-- caminhoPoupa = false: so registra a estimativa (calibracao).
+		if not Q.estimado then
+			Q.estimado = true
+			local Fe = Q.flanco; local pp0 = piv.Position
+			local vT, vA = P.velocidades.Trote, P.velocidades.Andar
+			local gT, gA = math.rad(P.giro.Trote or 110), math.rad(P.giro.Andar or 30)
+			local pts = {}
+			if flat(pp0 - Fe.meio):Dot(Fe.n) < (Fe.raioSup or Est.raioTronco) then
+				local ponta = (flat(pp0 - Fe.meio):Dot(Fe.eixo) >= 0) and 1 or -1
+				local alem = (ponta > 0) and (Fe.extF + Est.arcoFolga) or (Fe.extT - Est.arcoFolga)
+				local w = Fe.meio + Fe.eixo * alem + Fe.n * ((Fe.raioSup or Est.raioTronco) + (Fe.frente or Est.frenteBoca))
+				table.insert(pts, Vector3.new(w.X, pp0.Y, w.Z))
+			end
+			table.insert(pts, Fe.spot)
+			local dir, pos, tCam = flat(piv.LookVector), pp0, 0
+			for _, q in ipairs(pts) do
+				local d = flat(q - pos)
+				if d.Magnitude > 0.1 then
+					local longe = math.max(0, d.Magnitude - 2.5)
+					tCam += math.abs(angAssinado(dir, d)) / gT + longe / vT + math.min(d.Magnitude, 2.5) / vA
+					dir = d
+				end
+				pos = q
+			end
+			local angCheg = math.abs(angAssinado(dir, -Fe.n))
+			local tAlin = math.max(0, angCheg - math.rad(Est.caminhoTolAng or 45)) / gA
+			local tTotal = tCam + tAlin + F.anuncio + 0.5 + (Est.caminhoFolga or 0.3)
+			local cabe = tTotal <= resta + (Est.caminhoMargem or 0)   -- margem calibrada: a estimativa e pessimista
+			logIA(L, string.format("finalizacao: caminho estimado %.2f s (trajeto %.2f + alinhar %.2f [chegada %.0f graus] + anuncio/contato) vs levanta em %.2f s -> %s%s",
+				tTotal, tCam, tAlin, math.deg(angCheg), resta, cabe and "cabe" or "NAO cabe", #pts > 1 and " (contorna)" or ""))
+			if not cabe and Est.caminhoPoupa then
+				Q.fin = false; Q.motivo = string.format("caminho ate o flanco nao cabe (%.1f s > %.1f s)", tTotal, resta)
+				I.contDecisao.finalizar -= 1; I.contDecisao.poupar += 1
+				logIA(L, "QUEDA de " .. a.Name .. " -> POUPAR (revisto ao escolher o flanco): " .. Q.motivo)
+				mudarPlano(L, I, "Vigiar", Q.motivo, agora)
+				if L.estado == "Livre" then pararMov(L, I, "Repouso"); L.C.acao("Rosnar", 0.15) end
+				return
+			end
+		end
 		local Fl = Q.flanco
 		local pp = piv.Position
 		local dSpot = flat(Fl.spot - pp).Magnitude
@@ -581,7 +623,18 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 			logIA(L, string.format("finalizacao: vira no lugar para o flanco (%.0f graus)", angF))
 		elseif not L.virando then
 			-- r8: vai DIRETO ao ponto do flanco (trota longe, anda perto); o encaixe do rosnado corrige ate 1,5 studs / 135 graus
-			irPara(L, I, noTerritorio(I, Fl.spot), dSpot > 2.5 and "Trote" or "Andar", 0.25, nil, true)
+			-- 29/11: chegando ao longo do corpo (pela cabeca ou cauda) o lobo parava NO ponto virado para fora (> giroMax) e ficava
+			-- preso ate a queda acabar ("abandonada ... angulo -128"). So nesse caso (perto do ponto e de costas) recua um pouco
+			-- para fora do flanco (ate 2,5 studs) e entra de frente; longe, vai direto como antes (r2 do ajuste: o preparo largo de
+			-- 4 studs gastava a queda inteira em ida e volta).
+			local fora = flat(pp - Fl.spot):Dot(Fl.n)
+			local prep = math.min(Est.preparo, 2.5)
+			if not Q.prepFeito and dSpot < 2.5 and angF > Est.giroMax and fora < prep * 0.6 then
+				irPara(L, I, noTerritorio(I, Fl.spot + Fl.n * prep), "Andar", 0.4, nil, true)
+			else
+				if fora >= prep * 0.6 then Q.prepFeito = true end
+				irPara(L, I, noTerritorio(I, Fl.spot), dSpot > 2.5 and "Trote" or "Andar", 0.25, nil, true)
+			end
 		end
 		return
 	end

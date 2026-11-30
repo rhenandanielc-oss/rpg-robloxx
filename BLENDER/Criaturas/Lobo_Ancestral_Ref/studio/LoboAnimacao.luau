@@ -10,11 +10,26 @@ local ids, kfsCache = {}, {}
 local LOCOMOCAO = {Repouso = true, Andar = true, Trote = true, Corrida = true, Espreita = true, FarejarAndando = true,
 	Sentado = true, Deitado = true, Descanso = true, DormirEnrolado = true, Farejar = true}
 
+-- 27/11 (piloto multiplayer): id temporario do RegisterAnimationClip so vale no processo que o criou (com 2 clientes reais as
+-- faixas tinham Length 0 em TODOS os clientes). Clipe publicado (ClipesPublicadosLobo) usa o asset; os demais seguem temporarios.
+local okPub, PUB = pcall(require, script.Parent:WaitForChild("ClipesPublicadosLobo", 5))
+if not okPub or type(PUB) ~= "table" then PUB = {} end
+function M.publicado(nome) return PUB[nome] ~= nil end
 function M.id(modelo, nome)
 	if not ids[nome] then
-		local kfs = Ad.montar(modelo, nome)
-		kfsCache[nome] = kfs
-		ids[nome] = ACP:RegisterAnimationClip(kfs)
+		if PUB[nome] then
+			ids[nome] = "rbxassetid://" .. tostring(PUB[nome])
+		else
+			local kfs = Ad.montar(modelo, nome)
+			kfsCache[nome] = kfs
+			ids[nome] = ACP:RegisterAnimationClip(kfs)
+		end
+		-- 26/11 (montaria r3): o cliente ve as faixas do lobo so pelo id; publica id -> nome do clipe para ele calcular a pose
+		-- do dorso pelos dados dos clipes (no servidor os ossos ficam em repouso; o calculo bate com o osso do cliente, erro <= 0,02)
+		if game:GetService("RunService"):IsServer() then
+			local mapa = script.Parent:FindFirstChild("MapaAnimacoes") or Instance.new("Folder"); mapa.Name = "MapaAnimacoes"; mapa.Parent = script.Parent
+			local v = Instance.new("StringValue"); v.Name = tostring(ids[nome]); v.Value = nome; v.Parent = mapa
+		end
 	end
 	return ids[nome]
 end

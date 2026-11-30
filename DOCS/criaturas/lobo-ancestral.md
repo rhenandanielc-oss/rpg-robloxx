@@ -1146,6 +1146,283 @@ A busca não trouxe referência anatômica do jarrete no chão ao sentar. A pose
   - Studio: solda do cavaleiro na sela e animação sentada do R15 (não testado);
   - balanço secundário do cavaleiro (opcional).
 
+### Montaria no Studio — decisões do usuário (20/11/2026, antes de construir)
+Pedido: "Sim, montaria" (place isolado Testes-loboancestral; sistema de montar ainda inexistente).
+- **Controle:** igual ao Crocodilo. E perto da sela monta e desmonta pelo lado em que o jogador está; WASD anda pela câmera; Shift corre; o lobo vira com peso.
+- **Poderes montado:** já nesta entrega, com as mesmas teclas (Z/X/C/V/B). Mordida e Garra saem andando.
+- **Cavaleiro:** igual ao Blender, acompanhando por quadro o balanço aprovado (como no Crocodilo).
+- **Pulo:** Espaço pula com o clipe `Salto`, só com chão embaixo (validado no servidor).
+
+### Montaria no Studio — 1ª entrega implementada e testada (23/11/2026, place v107; aguardando avaliação)
+- **Cavaleiro igual ao Blender:**
+  - `montaria/exportar_cavaleiro_lobo.py` lê `LA_M2_montaria.blend` (ações `DEMO_Cav_*`, aprovadas 10/11) e grava `studio/cavaleiro/cavaleiro_lobo_bruto.json` a 15 qps.
+  - O centro do LowerTorso fica no espaço do osso Raiz; a rotação de cada parte R15 vem nos eixos do Roblox.
+  - Módulo gerado: `studio/kit/CavaleiroLobo.luau` (ReplicatedStorage.LoboAncestral, 70 KB).
+  - Raiz medida no Studio: (0, 0, −1,35) do pivô, igual ao Blender (escala 1:1).
+- **Servidor** (`studio/kit/LoboMontaria.luau`, ModuleScript filho de `LoboKit_Servidor`, ligado por um bloco no servidor):
+  - só o dono monta; o lado vem do X local do jogador (−X = E);
+  - a HRP percorre o caminho do Blender sincronizada com `Montar_E/D` e `Desmontar_E/D`;
+  - montado: WASD trota a 7,67 e Shift corre a 21,43 (velocidades dos clipes); giro de 110/75/90°/s; segue o chão; para diante de degrau > 2,5;
+  - poderes pelo kit, como a pé (Mordida/Garra andando);
+  - Espaço = `Salto`, recusado sem chão;
+  - pacote de direção validado (dono, fase, vetor finito ≤ 1, timeout 0,6 s);
+  - o seguir do kit fica desligado montado (`L.montada`).
+- **Cliente** (`studio/kit/LoboMontaria_Cliente.luau`):
+  - pose do cavaleiro (juntas R15) igual ao Blender para todos os clientes; montado, o quadril segue a Coluna2;
+  - WASD pela câmera, Shift, Espaço, E; dica na tela; botões no celular.
+- **No place:** `Assento_Sela` (Seat invisível soldado ao RootPart, a 6,2 do pivô) + botão "Montar [E]"; Config `Montaria` [PROPOSTA]. Backup em `ServerStorage.Backup_KitLobo_ANTES_Montaria_2026-11-23`. Script de teste `Teste_LoboSelvagem` (lobo selvagem com IA que renasce em 15 s) e lobo do jogador perto do spawn.
+- **Testes em Play (PC, 23/11):**
+  - Subir pelo lado E: montado em 3 s, Sit = true, quadril em (0; 6,82; −0,62) do pivô, igual ao Blender.
+  - Trote: 19,4 studs em 3 s. Corrida: 40,5 studs em 2 s. Virou −132°.
+  - Mordida montado: "ANDANDO (clipe parcial, marcha continua)".
+  - Pulo: clipe `Salto`.
+  - Descer E: livre, no chão, a 7,2 do lobo.
+  - Subir e descer pelo lado D: ok.
+  - Uivo montado: bônus ativo, energia 92, continua montado.
+  - O lobo selvagem reagiu e lutou.
+  - Evidências: `studio/review/montaria_subida_E_studio.jpg` e `montaria_andar_poderes_descer_studio.jpg`.
+- **Não testado:** dois jogadores (só o dono monta, pelo código); celular de verdade; pacote inválido (mesmo código do Crocodilo, testado lá); queda ou finalização do próprio lobo com cavaleiro (o cavaleiro fica sentado; o kit move o lobo).
+### Montaria r2 — mordida montado e cavaleiro na sela (24–26/11/2026, place v111; aguardando avaliação)
+Pedido: "Faltou a mordida, e o boneco está sentado no ar, não no lobo."
+- **Medido no Play** (teste automático com painel na tela; a integração não alcançava o Play):
+  - Altura: a base do quadril ficava 6,62 acima do pivô, contra 6,07 da sela. O dorso não desce na pose parada (Coluna2 4,92 animada e em repouso).
+  - Mordida: o kit só dá dano com contato real da boca (≤ 1,0). Trotando, isso quase nunca acontecia.
+  - Bug do kit: a linha de visão mirava o pivô do alvo, rente ao pé. Perto do spawn o chão fica 2 acima do pivô, então o raio batia no terreno: a boca encostava e o golpe dava "sem alvo".
+- **Correções:**
+  - `ConfigKitLobo.Montaria.cavaleiro_dy = -0,55` (servidor e cliente).
+  - Bote montado (`LoboMontaria`): com V/B e alvo à frente (cone 80°, alcance + 3), o lobo vira (540°/s) e avança (24/s) até a boca ou a pata ficar a 0,8 do corpo, por 0,5 s. Com o alvo atrás, não avança. O dano continua sendo decidido pelo kit, só com contato.
+  - `LoboKit_Servidor.linhaDeVisao`: mira o meio da caixa do alvo (`GetBoundingBox`). Vale também para os golpes a pé e para a IA.
+- **Teste (Play, alvo sem IA):**
+
+  | Caso | Vida do alvo |
+  |---|---|
+  | Mordida parado a 7 studs e 30° | 400 → 390 |
+  | Mordida parado a 9 studs e 0° | 400 → 389 |
+  | Garra a 6 studs e −40° | 400 → 391,2 |
+  | Mordida trotando a 10 studs | 400 → 389 |
+
+  - Na rodada anterior, com o alvo atrás, o lobo não deu o bote.
+  - A base do quadril ficou em 6,07 (na sela). Imagem: `studio/review/montaria_r2_sentado_mordida_studio.jpg`.
+- **No place:**
+  - Backup: `ServerStorage.Backup_Montaria_v107_2026-11-24`.
+  - Scripts de teste removidos.
+  - O cliente mantém uma medição que só liga com o atributo `TESTE_MedirCavaleiro` no jogador.
+
+- **Transferência:** os dados do cavaleiro (70 KB) foram enviados ao Studio em blocos conferidos linha a linha. Linhas longas e repetitivas erravam na cópia e foram reenviadas compactadas (string.rep), com o hash total conferido.
+
+### Montaria r3 — cavaleiro preso ao dorso animado, subida/descida sincronizadas (26/11/2026, place salvo v119; APROVADA pelo usuário em teste com teclas reais: "Ficou bom")
+Pedido: reprovação visual da r2 (subida contorcida, cavaleiro flutuando, sem balanço na marcha e sem acompanhar o salto).
+
+**Medição antes (v111, roteiro automático em Play):**
+- Sentado, o cavaleiro ficava num deslocamento fixo em relação ao pivô do lobo e não acompanhava o dorso.
+- Saltos por quadro: subida E 1,17 stud / 87°; descida D 1,82 / 16,7°.
+- A subida era feita movendo pelo servidor a HRP ancorada, com Seat + SeatWeld. Isso replicava aos trancos e brigava com a pose sentada padrão.
+
+**Causa:**
+1. O cavaleiro não seguia o osso: o `cavaleiro_dy` era só um deslocamento vertical fixo.
+2. O diagnóstico inicial (osso "congelado") estava incompleto:
+   - no SERVIDOR os ossos ficam em repouso;
+   - no CLIENTE o `WorldCFrame` do osso já vem animado.
+   - Por isso a primeira versão da r3, que usava `WorldCFrame` como "repouso", dava delta = identidade.
+3. A subida dependia do Seat e da física, sem sincronia com o clipe do lobo.
+
+**Correção:**
+- `LoboMontaria` (servidor):
+  - sem Seat (o `Assento_Sela` só guarda o botão);
+  - Weld própria `MontariaSolda` do RootPart do lobo à HRP, com `PlatformStand`;
+  - lado seguro (`ladoLivre`: chão a ±5,4 com desnível ≤ `Montaria.desnivel_lado = 1,6` e raio sem obstáculo);
+  - recusa com aviso na tela ("Sem espaço para subir por este lado" / "Sem espaço para descer aqui"); se o lado da descida estiver bloqueado, desce pelo outro;
+  - descer durante a subida é ignorado até sentar;
+  - solda perdida (morte/reset) solta na hora;
+  - pose final da descida no chão real.
+- `LoboMontaria_Cliente`: cada cliente posiciona o cavaleiro de qualquer lobo montado (`PreSimulation`):
+  - **Montado:** o dorso animado é calculado dos clipes que tocam (faixas do Animator → `MapaAnimacoes`, com prioridade e peso). Delta = dorso animado × dorso em repouso⁻¹ (cadeia RootPart→Raiz→Pelve→Coluna1→Coluna2 com `bone.CFrame`). O quadril segue esse delta.
+  - Tronco com mola: aceleração, giro, pouso e postura por marcha (Repouso 0°, Andar 3°, Trote 6°, Corrida 11°, ataque +6°).
+  - **Subida/descida:** caminho do Blender (`CavaleiroLobo`) no tempo da faixa Montar/Desmontar do lobo. Mistura de entrada de 0,55 s na subida (antes 0,35) e 0,2 s na descida. A descida termina no chão real (mesma fórmula do servidor).
+  - Juntas R15 lidas na hora, e o quadril é compensado pela altura do LowerTorso (referência 0,4) para escalas R15 diferentes.
+- `LoboAnimacao`: publica `ReplicatedStorage.LoboAncestral.MapaAnimacoes` (id → clipe).
+- `ConfigKitLobo`: `Montaria.desnivel_lado = 1,6`.
+
+**Depois (medido em Play):**
+
+| Estado | quadril − sela | desvio rel. Coluna2 | movimento do dorso | salto/quadro |
+|---|---|---|---|---|
+| repouso | 0,00 | 0,00 | 0,11 | 0,00 |
+| trote | 0,00 | 0,00 | 0,32 | 0,00 |
+| corrida | 0,00 | 0,00 | 0,63 | 0,01 |
+| virar | 0,00 | 0,00 | 0,63 | 0,01 |
+| salto correndo | 0,00 | 0,00 | 1,98 | 0,02 |
+| salto parado | 0,00 | 0,00 | 1,98 | 0,03 |
+| escala 0,8 / 1,25 | 0,00 / 0,00 (antes da compensação: +0,04 / −0,05) | 0,00 | — | 0,00 |
+
+- O cálculo do dorso bate com o osso real do cliente com erro de 0,001 a 0,017.
+- Os picos que sobram na subida (1,2 stud e 23–25° por quadro, com render a cerca de 15 q/s) e na descida (0,8–0,9 / 16–17°) são do próprio caminho do Blender: impulso para a sela em t≈1,9 s, giro do quadril em t≈2,1 s, pulo para o chão em t≈1,1 s. Medido nos dados: 1,30 / 24° e 0,89 / 17°.
+
+**Casos de falha (Play, roteiro TESTE_Mont3), todos como esperado:**
+- subir com parede do lado: recusado, sem solda;
+- descer durante a subida: ignorado, termina montado;
+- dois lados bloqueados: recusado; só o E bloqueado: desce pelo D;
+- pular e descer logo após o pouso;
+- morrer montado: solta na hora, lobo livre;
+- reaparecer e montar de novo;
+- escala R15 0,8 e 1,25 (subir, sentar, descer).
+
+**Evidências** (`montaria/review_r3/`):
+- `Montaria_r3_antes_depois.mp4`: lado a lado, tempo real;
+- `Montaria_r3_tempo_real.mp4`;
+- `Montaria_r3_camera_lenta.mp4`: 0,4×, subida E/D, saltos, descida E/D;
+- `folha_r3_blender_antes_depois.jpg`: Blender × antes × depois.
+
+**Diferença visível ao Blender:** no Blender o cavaleiro inclina mais o tronco para a frente e fica mais encaixado. No Studio ele fica mais ereto, com inclinação só por marcha e aceleração.
+
+**NÃO testado:**
+- dois clientes: o código é o mesmo para qualquer cavaleiro, mas não foi rodado com 2 jogadores;
+- perfil de celular;
+- teclas físicas pelo usuário (os testes usaram o gancho do servidor);
+- cancelamento por golpe/queda do lobo montado;
+- terreno inclinado real.
+- **Retorno do usuário (26/11):** "o lobo pode ser menos duro de se movimentar". Na entrevista ele marcou giro, curvas, arrancada/freada e passo lento, mantendo as velocidades. Esse ajuste fica para a r4, aguardando o "pode seguir".
+
+**No place:**
+- backup `ServerStorage.Backup_Montaria_v111_2026-11-26`;
+- scripts TESTE_* removidos;
+- a medição do cliente só liga com o atributo `TESTE_MedirCavaleiro`.
+
+Sem commit.
+
+### Montaria r4 — movimento montado menos duro (26/11/2026, place salvo v122; aguardando avaliação)
+Pedido: "o lobo pode ser menos duro de se movimentar". Na entrevista o usuário marcou quatro pontos (giro lento, curva sem animação, arrancada/freada lentas, falta de passo) e pediu velocidades máximas iguais.
+
+**Causa medida (r3):** o giro tinha taxa constante, ligada e desligada em um único quadro (sem aceleração angular), com tetos de 90/110/75°/s. A aceleração era 9/s e a freada 14/s, e não havia passo nem clipes de curva montado.
+
+**Mudanças:**
+- `LoboMontaria.passo`:
+  - **Giro:** proporcional ao erro (`giro_ganho = 6`), limitado pela aceleração angular (`giro_alfa = 720°/s²`), com tetos maiores: parado 150, trote 180 e corrida 140°/s.
+  - **Inclinação na curva (trote/corrida):** o corpo inclina para dentro, com valor físico atan(v·w/g) × 0,6, até 9°, em volta de um ponto 3 studs acima do pivô. O cavaleiro vai junto, porque está soldado ao RootPart.
+  - **Passo montado:** `Andar` a 3,02. Vira pelas curvas `AndarCurvaE/D`, com a mesma mistura reta + curva do lobo a pé e centro 2,196 à frente, a até 45°/s (a pé: 30).
+  - **Parado de costas para o destino (> 110°):** `VirarE/D` no lugar, com o clipe a 2,2×.
+  - **Partida e Freada:** `Partida` a 1,6× ao sair do parado para trote/corrida, e `Freada` a 2× ao parar vindo do trote/corrida. A rampa de velocidade acompanha a duração do clipe.
+- `ConfigKitLobo.Montaria`:
+  - `acel` 9 → 16 e `frear` 14 → 22;
+  - parâmetros novos: `giro_ganho`, `giro_alfa`, `vel_andar`, `giro_andar`, `virar_ang`, `virar_vel`, `partida_vel`, `freada_vel`, `inclina_*`;
+  - velocidades de trote e corrida iguais.
+- `LoboKit_Servidor`: `virarNoLugar(L, sinal, vel)` aceita ritmo (a pé continua 1), e a montaria recebe `misturarCurva` e `virarNoLugar`.
+- `LoboMontaria_Cliente`:
+  - **Ctrl** alterna o passo;
+  - botão **Passo** no celular;
+  - dica da tela atualizada;
+  - envia o passo ao servidor (o servidor ignora o passo quando há corrida).
+
+**Medido em Play (roteiro TESTE_Mont4, mesmos comandos antes e depois):**
+
+| Movimento | r3 | r4 |
+|---|---|---|
+| Meia-volta parado (até 5° do alvo) | 1,68 s | 1,33–1,38 s (VirarD no lugar + trote) |
+| Parado → corrida (v ≥ 20) | 2,30 s | 1,67–1,70 s |
+| Curva de 90° correndo | 1,22 s | 0,90–0,92 s |
+| Corrida → parado | 1,60 s | 0,75–0,78 s |
+| Passo: curva de 90° | não havia passo (trotava: 0,85 s) | 2,65 s a 3,02 de velocidade, clipe Andar + curvas |
+
+- Aceleração angular: na r3 o giro saltava para a taxa cheia em um quadro, por construção. Na r4 o código limita a 720°/s².
+- A medição de giro por quadro no servidor oscila (o roteiro e a locomoção rodam no mesmo Heartbeat e a ordem entre eles varia), por isso a comparação usa só os tempos.
+- Sem erros de script nas rodadas.
+
+**Evidências:** `montaria/review_r4/Montaria_r4_antes_depois.mp4` (tempo real) e `Montaria_r4_camera_lenta.mp4` (0,5×), lado a lado.
+
+**NÃO testado:**
+- teclas físicas (Ctrl, Shift), celular e dois clientes;
+- terreno inclinado: a inclinação na curva pode afastar as patas do chão em encosta;
+- bote/poderes montados com a inclinação: o bote e o kit regravam o pivô sem inclinação, o que é esperado.
+
+**Números:** [PROPOSTA].
+
+**No place:**
+- backup da r3 em `ServerStorage.Backup_Montaria_r3_v119_2026-11-26`;
+- scripts TESTE_* removidos.
+
+Sem commit.
+
+### Montaria r5 — pulo comum montado em fases (27/11/2026, place salvo v131; aguardando avaliação)
+Pedido: ao pular e pousar, o lobo parecia andar parado, a passada continuava no lugar do amortecimento e o salto era baixo para o porte.
+
+**Medido antes (v122, Play, pulo pelo remoto real `Comando "pular"`, 7 casos):**
+- O pivô não subia (0,00). Só a malha subia pelo clipe `Salto`: pés no máximo ~2,5 e dorso +1,9.
+- A velocidade não mudava no pulo: 7,7 no trote e ~22 na corrida, iguais no preparo, no voo e no pouso.
+- Trote/Corrida seguiam tocando com peso 1,0 por baixo do `Salto` e voltavam sozinhas quando ele terminava (1,6–1,8 s).
+- Com a direção solta no ar, o Trote continuava ciclando com o lobo parado por 1,0 s, porque a troca de animação ficava bloqueada enquanto `puloAte` estava ativo.
+
+**Clipe `Salto`** (marcadores: Impulso 0,3; Decolagem 0,42; Aterrissagem 0,9; Recuperado 1,45):
+- preparo: dorso 4,92 → 4,39;
+- ápice em 0,6 (dorso 6,86);
+- patas dianteiras tocam em 0,93 e traseiras em 1,07;
+- compressão até 1,13.
+- O clipe não foi alterado; ele é a base das fases.
+
+**Correção** (`LoboMontaria`: `pular` + `passoPulo` novo; `ConfigKitLobo.Montaria.pulo_*`):
+- **Preparo:**
+  - freia para 30% da velocidade;
+  - em movimento, o Salto entra em 0,25 s por cima da marcha, que desacelera junto e só sai por baixo no impulso;
+  - correndo, o preparo é mais curto (o clipe começa em 0,2).
+- **Impulso e voo:**
+  - arco REAL do pivô de 2,6 [PROPOSTA] entre a decolagem e o pouso, somado ao arco do clipe;
+  - clipe a 0,9×;
+  - avanço no ar de 85% da velocidade (mínimo 4 com comando);
+  - giro no ar limitado a 60°/s;
+  - nenhuma marcha no ar.
+- **Pouso:** o apoio freia para 30% (constante de 0,045 s).
+- **Recuperação:**
+  - sem comando: fica em Repouso até o fim do clipe;
+  - com comando no passo/trote: sai em 1,3 e volta pela Partida;
+  - com comando correndo: sai em 1,08 (depois da compressão) e volta à passada pelo Trote → Corrida.
+- **Segurança:**
+  - um pulo por vez;
+  - o kit (habilidade/queda) cancela o pulo;
+  - desmontar no ar fica para depois do pouso;
+  - o bote montado (V/B) não começa no ar;
+  - no ar, passa por cima do que estiver abaixo do corpo (degrau + arco + 2,4 das patas recolhidas); mais alto que isso, bate e cai no lugar.
+- **Bug antigo corrigido:** a locomoção só checava o chão sob o pivô, e o focinho entrava ~7 studs na parede. Agora ela também confere à frente do corpo (`frenteDe`), no pulo e na marcha.
+- `Hab_SaltoPredatorio`, Investida, dano, recargas e regras de combate não foram tocados. Cliente, cavaleiro e clipes também não.
+
+**Medido depois (Play, mesmos 7 casos pelo remoto real):**
+
+| | antes | depois |
+|---|---|---|
+| Pivô sobe | 0,00 | 2,56–2,60 |
+| Ápice dos pés (acima do repouso) | ~2,5 | 4,9–5,1 |
+| Marcha tocando durante o voo | 1,00 | 0,00 |
+| "Andar parado" (marcha com corpo parado) | até 1,00 s | 0,00 s |
+| Retomada sem comando | sozinha | nenhuma (Repouso) |
+| Retomada com comando | marcha nunca parou | 1,10–1,15 s (corrida), 1,57–1,62 s (passo/trote) |
+| Velocidade no contato (corrida mantida) | 21,9 | 12–17, caindo a ~5,5 em 0,2 s |
+| Quadril − sela | 0,00–0,04 | 0,00–0,08 |
+
+- **Percurso (rampa 30×4, plataforma com borda de 4, tronco 1,8×1,5, parede 12):**
+  - pulo trotando na rampa e na plataforma: normal;
+  - correndo da borda: sem afundar;
+  - tronco: passou por cima correndo e seguiu;
+  - parede: o focinho para na face (0 de penetração; antes 7) e o pulo contra ela cai no lugar.
+- **Limite:** um bloco de 3,0 de altura e 2 de profundidade só é transposto com o pulo bem calculado; o voo correndo cobre ~10 studs e o corpo tem 13,4. Pulado cedo, o lobo para diante dele.
+- **Deslize dos pés:** o medidor marca ~7,8/s até no trote sem pulo, então não serve para comparar. A comparação ficou no vídeo.
+
+**Evidências** (`montaria/review_r5_pulo/`):
+- `Pulo_r5_antes_depois.mp4`: lado a lado, tempo real;
+- `Pulo_r5_camera_lenta.mp4`: 0,4×;
+- `Pulo_r5_percurso.mp4`;
+- `folha_pulo_r5.jpg`: Blender M4 × antes × depois × Lobo Ártico v49 (só princípio de passos).
+
+**NÃO testado:**
+- outro cliente observando: o arco é feito no servidor e o cavaleiro é calculado em cada cliente, mas não rodei 2 jogadores, para não pesar o PC;
+- celular;
+- teclas físicas (os testes usaram o remoto real com o gancho de direção);
+- declive descendo;
+- pulo seguido de golpe no ar.
+
+**No place:**
+- backup da v122 em `ServerStorage.Backup_Montaria_r4_v122_2026-11-27`;
+- scripts TESTE_* e o percurso removidos.
+
+Sem commit.
+
 ## 6ae. Kit Natureza — etapa 1: clipes das ativas no Blender (10/11/2026, aguardando avaliação) → `habilidades/`
 - **Pedido:** `DOCS/pedidos/2026-11-10-lobo-ancestral-habilidades-passivas.md` (autoriza criar/testar o kit só no place isolado do lobo).
 - **Studio (10/11):** o Studio conectado estava **sem place aberto** ("Place is not open") e não encontrei o `.rbxl` do Baseplate isolado de 05/11. A reserva em `DOCS/estado/studio-em-uso.md` (chat Lobo, 05/11) **não pôde ser confirmada**; nada foi feito no Studio. Precisa que o usuário abra o place isolado do lobo (ou um Baseplate novo).
@@ -1767,3 +2044,703 @@ Pedido do usuário depois do vídeo do Studio: "ao virar deve ser mais natural, 
 - 20/11: hitbox de contato + finalização do Lobo (puxar, morder, estrangular), place v81 → seção "Hitbox de contato e finalização própria do Lobo" em `DOCS/criaturas/lobo-ancestral-ia.md`.
 - 20/11: finalização corrigida — mordida no flanco/barriga com clipe próprio `Hab_MordidaFlanco` (place v91) → seção "Finalização corrigida: mordida no flanco" em `DOCS/criaturas/lobo-ancestral-ia.md`.
 - 20/11: queda lateral — o derrubado tomba de lado (clipes próprios QuedaLado/CaidoLado/LevantarLado E/D e Hab_MordidaFlancoLado; place v99, aguardando avaliação) → seção "Queda lateral para a finalização" em `DOCS/criaturas/lobo-ancestral-ia.md`.
+
+**Vídeo de teste completo (27/11, Play no v131, entrada pelo remoto real + gancho de direção):**
+- Arquivos em `montaria/review_r5_pulo/`: `Montaria_r5_teste_completo_tempo_real.mp4` (~4 min) e `Montaria_r5_teste_completo_camera_lenta.mp4` (0,4x).
+- Roteiro, com legenda na tela:
+  - subida e descida pelos lados E e D;
+  - locomoção: meia-volta parado, passo, passo em curva, trote, corrida, curva de 90° e freada;
+  - pulos: parado, no passo, no trote e correndo, cada um com a direção mantida;
+  - trote e corrida com a direção solta no ar;
+  - pulos seguidos correndo;
+  - descer no ar;
+  - percurso: rampa, plataforma, borda de 4, tronco de 1,8 e parede de 12;
+  - pulo descendo a rampa.
+- Log da montaria:
+  - os 18 pulos fecharam;
+  - sem comando, todos terminaram em t 1,45–1,46;
+  - no passo e no trote com comando, saíram em 1,30–1,31;
+  - correndo com comando, saíram em 1,08;
+  - descer no ar: o `DESMONTAR` veio no mesmo instante do `PULO fim` (48056,73);
+  - parede: o pulo terminou com v 0,0;
+  - quatro montagens e três descidas, todas pelo lado pedido.
+- Observação: segurando Espaço logo após cada pouso, o lobo pula de novo a v 1–6, sem tempo de voltar à corrida. Isso é o comportamento atual (um pulo por vez, sem intervalo mínimo).
+- Continua sem teste: outro cliente observando, celular e teclas físicas.
+
+### Montaria r6 — revisão da r5: subida, cavaleiro no pulo, parede e novo pulo (27/11/2026, place salvo v138; APROVADA pelo usuário 27/11)
+Pedido: revisar as ocorrências dos vídeos da r5. Decisões do usuário (27/11):
+- reação do cavaleiro por fase, no cliente;
+- novo pulo só com novo toque depois de recuperar;
+- subida refinada no Studio sobre o caminho do Blender;
+- 2º cliente: pode rodar curto.
+
+**Medido antes (v131, Play, mesmo roteiro do depois):**
+- **Subida:** o caminho do Blender põe o chão ~1,9 abaixo do chão real.
+  - O quadril desce a 0,2 do chão ("sentado no chão" ao lado do lobo).
+  - Depois sobe 5 studs em ~0,4 s e passa 1,24 da sela.
+  - Ainda paira 0,55 acima da sela por ~1 s até a troca para o Sentado.
+- **Parede:** o arco seguia com o avanço travado; o lobo subia/descia encostado na face com 0,33 s no ar parado.
+- **Pulos seguidos:** o 2º pulo saía 0,1 s depois do fim do 1º, a v 6,8 (passada ainda não recomposta).
+- **Cavaleiro:** só a mola das acelerações, com o tronco a 23–27° e pernas e braços fixos.
+
+**Correção:**
+- **`LoboMontaria` (servidor):**
+  - relógio do pulo acumulado (`p.tc`);
+  - batida no ar: perde a subida, cai com gravidade `pulo_gravidade` 73 (a do próprio arco) e o clipe acelera até o contato para tocar junto do chão;
+  - antes da decolagem vira um pulinho no lugar (`pulo_parede_escala` 0,35);
+  - novo pulo com direção depois do pouso só é aceito com v ≥ 85% da velocidade de antes ou parado (prazo máximo `pulo_recupera_max` 1,5 s);
+  - toques no meio são ignorados (não ficam guardados);
+  - segurar Espaço não repete, porque o cliente envia "pular" no `InputBegan`.
+- **`LoboMontaria_Cliente`:**
+  - **reação do cavaleiro no pulo pelo tempo do clipe `Salto`:**
+    - tronco inclina no preparo/impulso (até 16°), alivia no voo e comprime no contato (17°);
+    - joelhos fecham (até 20°, pernas firmam no flanco);
+    - braços vão à frente (até 22°) e abrem no voo (até 12°);
+    - a cabeça compensa;
+    - o quadril continua preso à sela;
+  - **subida:**
+    - de pé no chão REAL até o impulso;
+    - impulso + perna por cima em ~0,8 s (remapeamento do tempo; o total segue 3 s, igual ao servidor);
+    - chega no ponto exato do Sentado;
+    - só 45% do que passa da sela;
+  - **descida:** começa no ponto exato do Sentado.
+- Todos os números são [PROPOSTA].
+- Não alterados: clipes, `Hab_SaltoPredatorio`, Investida, dano, recargas e o Ártico.
+
+**Medido depois (mesmo roteiro, mesma entrada, Play):**
+
+| | antes | depois |
+|---|---|---|
+| Quadril mínimo na subida (acima do chão) | 0,20 | 1,37–1,77 |
+| Subida do chão à sela | ~0,4 s | ~0,8 s |
+| Quadril acima da sela na subida | 1,24 (+ 0,55 por ~1 s) | 0,49 (assenta em ~0,3 s) |
+| Parede: pivô sobe | 2,60 | 1,0–1,6 (corta no toque) |
+| Parede: no ar parado | 0,33 s | 0,13 s (a própria queda) |
+| 2º pulo seguido | v 6,8, 0,1 s depois | ignorado a v 7–8; aceito a v 18–21 |
+| Tronco do cavaleiro no pulo | 1–27° | 4–41° |
+| Quadril − sela no pulo | 0,00–0,07 | 0,00–0,08 |
+| Marcha no ar | 0,00 | 0,00 |
+
+- Altura (pivô 2,59–2,60; pés 5,0–5,1) e tempos de decolagem e contato iguais.
+- A penetração do cavaleiro no lobo na subida (0,61–0,65) é a mesma do Sentado aprovado (M4 mediu −0,27 só na canela).
+- **Entrada por teclas** (envio de teclas da integração com o Studio, em Play):
+  - E monta pelo prompt;
+  - Espaço parado, W + Espaço e Shift + W + Espaço;
+  - toques na recuperação são ignorados;
+  - Ctrl + W + Espaço;
+  - Espaço segurado 4 s dá 1 pulo só;
+  - E no ar desce depois do pouso.
+
+**Evidências** (`montaria/review_r6/`):
+- `Montaria_r6_antes_depois_tempo_real.mp4`: lado a lado, sincronizado;
+- `Montaria_r6_antes_depois_camera_lenta.mp4`: 0,4×; subidas E/D, pulos parado/correndo (lateral e traseira), tronco, parede (lateral e traseira) e rampa descendo;
+- `Montaria_r6_teclas_tempo_real.mp4`.
+- Câmera próxima, marcas coloridas dos apoios no chão e faixas de 2 em 2 studs.
+
+**NÃO testado:**
+- **2º cliente observando:** a integração com o Studio só inicia Play com 1 jogador. A reação e a subida são calculadas igualmente em cada cliente para qualquer cavaleiro, mas isso não foi visto em outro cliente.
+- **Celular:** o botão Pular é um toque por pulo.
+- **Comparação lado a lado com a referência de imagem do lobo:** o visual do lobo não mudou.
+- **Deslize dos pés:** sem medidor válido; ver as marcas no vídeo.
+
+### Montaria r6 com 2 clientes reais (27/11/2026) — multiplayer REPROVADO / PENDENTE
+Ensaio no `Testes-loboancestral` (base v138):
+- **Sessão:** servidor local do Studio com 2 clientes em processos separados (o usuário acionou o menu Testar).
+- **Papéis:** dono = Player2, com entrada por teclas da integração e câmera do jogo; observador = Player3, com câmera lateral, frontal e traseira próximas.
+- **Dono do lobo:** passado ao Player2 por script de teste, porque o Player1 saiu da sessão.
+- **Gravação e medição:** duas telas gravadas juntas (~10 pares/s) e medidas a cada 0,1 s na hora do servidor.
+- **Casos:**
+  - montar E/D;
+  - passo/trote/corrida/curva/freada;
+  - pulos parado, no trote e correndo;
+  - direção solta no ar;
+  - 2º pulo cedo e depois;
+  - parede;
+  - E no ar;
+  - desmontar D;
+  - streaming (observador a 3000 studs e de volta).
+
+**Defeito encontrado (causa fora da montaria):**
+- Em cada cliente real, as 13 faixas do lobo têm **Length 0 e peso 0**; no servidor a mesma faixa tem 8 s e peso 1.
+- O `LoboAnimacao` registra os clipes com `AnimationClipProvider:RegisterAnimationClip` no SERVIDOR. É um id temporário que só vale no processo que o registrou.
+- No Play de 1 jogador, cliente e servidor ficam no mesmo processo, por isso tudo funcionava. Todos os testes e aprovações r3–r6 valem só nessa condição.
+- **Consequência para o DONO e para o OBSERVADOR (os dois iguais):**
+  - o lobo fica na pose de repouso: sem passada, sem o clipe do pulo e sem o agachar da subida;
+  - só a posição e o arco do pivô (servidor) aparecem;
+  - o cavaleiro não faz a subida animada: aparece de pé ao lado e depois já sentado (até 1,25 de diferença de posição no quadril durante a subida);
+  - a reação no pulo vem só da mola de aceleração.
+
+**O que bateu nos dois clientes (medido):**
+- fase da montaria igual em 100% das amostras (1 amostra de diferença na troca subindo→montado);
+- solda igual;
+- quadril−sela 0,00 montado;
+- pivô no pulo 2,2–2,6 nos dois;
+- tronco com até 8° de diferença;
+- log do servidor correto: 2º pulo ignorado na recuperação, parede "bateu no ar", desce depois do pouso, lados E/D;
+- o dono volta ao chão sem solda nem PlatformStand.
+
+**Limites do ensaio:**
+- **Streaming:** o lobo não saiu do streaming a 3000 studs (fica carregado).
+- **Entrada tardia:** não aconteceu (o jogador extra não entrou nesta sessão).
+- **Celular:** a emulação não foi testada.
+
+**Evidências** (`montaria/review_r6_2clientes/`):
+- `Montaria_r6_2clientes_tempo_real.mp4`: dono | observador;
+- `Montaria_r6_2clientes_camera_lenta.mp4`;
+- `prancha_2clientes.jpg`.
+
+**Correção pede decisão do usuário (fora dos arquivos da montaria):**
+- (A) publicar os clipes do Lobo como Animation de verdade (id rbxassetid; é o que um jogo ao vivo exige);
+- (B) cada cliente registrar os próprios clipes e repetir as faixas do servidor por atributos (mudança no `LoboAnimacao`/kit; vale também para outras criaturas que usam `RegisterAnimationClip`/`RegisterKeyframeSequence`, como o Lobo Ártico).
+- Nenhum arquivo alterado nesta etapa.
+
+### Piloto multiplayer com clipes PUBLICADOS (27/11/2026, place salvo v144; aguardando avaliação)
+O usuário aprovou a publicação só dos clipes do piloto.
+- **Dono dos assets:** usuário 4975569556, o mesmo dono do place.
+- **Clipes publicados:** Repouso, Trote, Partida, Freada, Salto, Montar_E e Desmontar_E.
+- **Manifesto:** `montaria/clipes_publicados/MANIFESTO.md`, com IDs, origem e conferência.
+- **Conferência:** cada asset foi baixado de volta e comparado ao KFS do `AdaptadorLobo`. Keyframes, tempos, pesos, easing, Loop, Priority e marcadores são iguais; o CFrame difere no máximo 7,6e-6 (compressão do Roblox).
+
+**Alterado:**
+- `studio/ClipesPublicadosLobo.luau` (novo): lista nome → asset.
+- `studio/LoboAnimacao.luau` (`M.id`): usa o asset publicado; os demais clipes seguem com id temporário, PENDENTES. O mapa id → nome (`MapaAnimacoes`) passa a ter os ids `rbxassetid://` e o cálculo do dorso no cliente segue a mesma faixa.
+- `studio/kit/LoboMontaria_Cliente.luau`: pré-carrega os clipes publicados ao entrar (`ContentProvider:PreloadAsync`). No 1º uso, cada clipe ficava 0,3–0,7 s com Length 0 no cliente e a 1ª subida começava atrasada.
+- Regra de movimento da r6, servidor da montaria e clipes: sem mudança. O Animator e as faixas continuam no servidor e não há reprodução duplicada no cliente.
+
+**Ensaio:**
+- **Sessão:** servidor local do Studio com 2 clientes reais, em processos separados.
+- **Dono:** Player1, com teclas (E, W, Espaço) e câmera do jogo.
+- **Observador:** Player2, com câmera lateral próxima.
+
+| | dono | observador |
+|---|---|---|
+| faixas publicadas com peso > 0,3 | Repouso, Montar_E, Partida, Trote, Freada, Salto, Desmontar_E | as mesmas |
+| Length dessas faixas | > 0 (Repouso 8,00…) | > 0 |
+| 1º uso com Length 0 (antes do pré-carregamento) | 3–4 amostras por clipe | 3–4 |
+| 1º uso com Length 0 (depois, 2ª sessão) | 0 | 0 |
+| início do Montar_E × fase "subindo" (1ª montagem) | antes +0,67 s; depois 0,00 s | 0,00 s |
+| fase da montaria igual nos dois | 3711/3711 amostras | — |
+| quadril − sela montado | −0,00 … 0,16 (1ª sessão); 0,00 … 0,04 (2ª) | −0,04 … 0,04 |
+| mesmo clipe de ação: tempo obs − dono | mediana +0,005 s (faixa −0,09…+0,37; o +0,37 foi no 1º uso, antes do pré-carregamento) | — |
+| pivô no salto | 0,00 … 2,59 | 0,00 … 2,59 |
+| altura do dorso (animação visível) | 2,42 … 7,45 | 2,40 … 7,45 |
+
+- **Entrada tardia:** o Player3 entrou com o dono já montado.
+  - Viu a fase montado, solda presente e quadril − sela 0,00.
+  - As faixas Partida, Trote, Salto e Freada tiveram peso no trote + salto.
+  - Teve Length 0 no 1º uso (sessão anterior ao pré-carregamento).
+- **Vídeos e prancha** (`montaria/clipes_publicados/review_piloto/`):
+  - `Piloto_clipes_publicados_2clientes_tempo_real.mp4`: dono | observador + entrada tardia;
+  - `Piloto_clipes_publicados_2clientes_camera_lenta.mp4`;
+  - `prancha_piloto_2clientes.jpg`: dono, observador, r6 local, Blender M4 e referência.
+
+**Pendente / não testado:**
+- clipes não publicados (lado D, Andar/curvas, Corrida, Virar, vida, combate e kit), que ainda congelam em multiplayer;
+- celular;
+- ID de jogo ao vivo (o teste foi no servidor local do Studio).
+
+### Montaria completa em multiplayer: 15 clipes publicados (27/11/2026, place salvo v148; aguardando avaliação)
+Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corrida e VirarE/D. Nenhum outro clipe é disparado pela montaria (conferido no código). Manifesto e conferência em `montaria/clipes_publicados/MANIFESTO.md`; os 7 IDs do piloto foram preservados.
+- **Alterado:**
+  - `studio/ClipesPublicadosLobo.luau`: 15 IDs.
+  - `studio/kit/LoboMontaria_Cliente.luau`: o pré-carregamento continua em segundo plano e agora grava `LoboClipesPreCarregados` no jogador e avisa no Output os clipes que não carregaram.
+- **Backup da v144:** `ServerStorage.Backup_ClipesPublicados_v144_2026-11-27`.
+- **Sem mudança:** regras da r6, servidor da montaria, rig, malha e clipes.
+- **Ensaio:**
+  - **Sessão nova** (servidor local do Studio, 2 clientes reais em processos separados, sem emulador): primeiro uso de todos os clipes.
+  - **Dono:** Player1, com teclas E, Ctrl, W, A, S, D, Shift e Espaço, e câmera do jogo.
+  - **Observador:** Player2, com câmera lateral e alta próxima.
+  - **Pré-carga:** 15/15 nos três clientes.
+- **Resultado por ação (dono e observador):**
+  - **Montar E/D (1º uso):** Montar_E e Montar_D com duração > 0 e peso 1, sem atraso; fase igual (1 amostra de diferença na troca de fase); quadril−sela 0,00.
+  - **Passo e curvas:** Andar, AndarCurvaE e AndarCurvaD ativos nos dois clientes; mesmo clipe a −0,01 s de diferença (mediana); quadril−sela 0,00–0,03.
+  - **Trote, corrida e freada:** Partida, Trote, Corrida e Freada iguais nos dois; diferença −0,01…+0,04 s.
+  - **Meia-volta:** VirarE (S+A) e VirarD (complemento com a câmera atrás do lobo), duração 2,40 e peso 1,00 nos dois clientes.
+    - Na imagem do VirarD, o avatar do Player3 tapou parte da câmera do observador.
+  - **Pulos em cada marcha (soltando a direção no ar):** pivô 2,56 nos dois; marcha não toca no ar; regras da r6 mantidas pelo log:
+    - "PULO ignorado: recuperando";
+    - "bateu no ar";
+    - desce depois do pouso.
+  - **Desmontar E (no ar) e D:** o dono voltou ao chão sem solda nem PlatformStand.
+  - **Duração 0:** em nenhuma amostra de nenhum clipe publicado, nos dois clientes.
+- **Entrada tardia:** o Player3 entrou com o dono montado, com pré-carga 15/15.
+  - Viu Andar, AndarCurvaE, Trote, Partida, Freada, Salto e Desmontar_E com peso, sem duração 0.
+  - Quadril−sela de −0,01 a 0,03.
+- **Vídeos e prancha** (`montaria/clipes_publicados/review_montaria_completa/`):
+  - `Montaria_completa_2clientes_tempo_real.mp4` (dono | observador + entrada tardia);
+  - `Montaria_completa_2clientes_camera_lenta.mp4` (transições);
+  - `prancha_montaria_completa_2clientes.jpg` (com r6 local, Blender M4 e referência).
+- **Pendente:**
+  - celular (aparelho real);
+  - jogo publicado ou servidor ao vivo;
+  - clipes de vida, combate e kit, que continuam com id temporário.
+
+### Conferência da v148: meia-volta D desobstruída + entrada tardia completa (27/11/2026; nenhum arquivo alterado)
+- **Sessão:** a mesma sessão de teste já aberta (servidor local do Studio, clientes reais em processos separados). O jogo não foi alterado; os scripts de medição eram só os temporários da própria sessão. Avatares do Player2 e do Player3 tirados do enquadramento.
+- **Meia-volta D e E** (dono Player1 com teclas S+D / S+A e câmera atrás do lobo; observador Player2 com câmera lateral alta próxima):
+  - VirarD e VirarE com Length 2,40 e peso 1,00 nos dois clientes.
+  - Tempo do clipe com diferença −0,01…+0,04 s; fase igual 133/133.
+  - Quadril−sela 0,00–0,03.
+  - Retomada pela Partida, Trote e Andar.
+  - A câmera do observador acompanha o giro do lobo: a rotação aparece contra o chão e o fundo, não com a câmera parada.
+- **Entrada tardia:** o Player4 entrou com o dono já montado.
+  - Primeira amostra: fase montado, pré-carga 15/15, Repouso com Length 8,00 e peso 1,00, quadril−sela 0,00.
+  - Passagem compacta:
+    - passo e curvas E/D;
+    - trote, corrida e freada;
+    - VirarD/E;
+    - salto no passo e na corrida;
+    - desmontar E, remontar D, desmontar D e remontar E.
+  - Nos três clientes (dono, observador 1, Player4), todas as famílias com Length > 0 e sem duração 0 em nenhum clipe publicado.
+  - Fase igual ao dono: P4 100%; observador 1 com até 2 amostras de diferença nas trocas.
+  - Mesmo clipe com mediana de −0,05 a +0,03 s.
+  - Quadril−sela de −0,00 a 0,07.
+  - A janela do Player4 abriu no **emulador de iPhone**: é um cliente real, mas a imagem é menor e isso **não** vale como teste em aparelho.
+- **Evidências** (`montaria/clipes_publicados/review_conferencia_v148/`):
+  - `Conferencia_v148_tempo_real.mp4`: meia-volta dono | observador, com trechos lentos; depois dono | observador 1 | Player4;
+  - `prancha_conferencia_v148.jpg`: meia-volta D sem obstrução e a 1ª ação de cada família vista pelo Player4, com r6 local, Blender M4 e referência.
+- **Pendente:** celular em aparelho real; servidor publicado.
+
+### Piloto multiplayer dos golpes básicos Mordida e Garra (27/11/2026, place salvo v150; aguardando avaliação)
+- **Clipes:** 4 publicados (Mordida, Garra, Mordida_Andando, Garra_Andando). As parciais são obrigatórias porque `basico()` as usa em movimento. Conferidos por download; IDs no `MANIFESTO.md`.
+- **Alterado:** só `studio/ClipesPublicadosLobo.luau` (+4 IDs; 19 no total). O pré-carregamento já percorre o módulo.
+- **Sem mudança:** hitbox, dano, recarga, porte, PvP, IA e montaria.
+- **Backup da v148:** `ServerStorage.Backup_ClipesPublicados_v148_2026-11-27`.
+- **Ensaio:** na sessão de teste aberta (2 clientes reais + 2 extras), sem reabrir o place.
+  - Os IDs foram aplicados na sessão pela mesma tabela do módulo (o kit registra no 1º uso).
+  - O pré-carregamento dos 4 IDs novos foi injetado no Player1 e no Player2, como o código instalado faz.
+  - Medição temporária só na sessão; nada disso foi salvo.
+  - **Lobos:** o Player2 recebeu um lobo próprio (clone registrado pelo `K.registrar`); `PvPAtivo` ligado (regra existente).
+  - **Lobo selvagem:** o lobo de IA do place foi afastado durante os golpes controlados e usado como teste de IA.
+- **Resultados** (servidor = log do kit; vida pelo atributo):
+  - **Parado, ao alcance (6,25):** Mordida acerta o lobo B (contato −0,51…0,72; 10 de dano); Garra acerta (contato 0,69; 8,8).
+  - **Parado, fora (12):** erram, sem dano.
+  - **Jogador 2 ataca o lobo A:** Mordida acerta (contato −0,14) e Garra acerta (0,47).
+  - **Andando (lobo seguindo o dono):** `Mordida ANDANDO (clipe parcial, marcha continua)` acerta (−0,51); Garra parcial erra por 1,13 (limite 1,0), sem dano.
+  - **Montado parado:** o bote montado existente puxa até o alvo; Mordida e Garra acertam.
+    - A 16 studs o bote ainda alcança (contato do bote 8,6); só a 30 erram, sem candidato e sem dano.
+    - Isso é a regra atual da montaria, não efeito da publicação.
+  - **Montado em trote:** usa `Mordida_Andando` + bote; acerta (0,64).
+  - **IA (lobo selvagem):** decidiu Mordida e Garra andando contra o avatar do Player2. As parciais foram vistas nos dois clientes com Length 1,00/1,07 e peso 1,00. Mordida errou (1,20), Garra acertou (0,97, 8 de dano).
+  - **Momento do acerto:** decidido no servidor 0,48–0,50 s após o início do golpe, igual ao marcador `Contato` dos clipes publicados.
+  - **Controle:** "lento" sorteado algumas vezes pelas regras existentes; nenhuma queda ocorreu.
+- **Faixas por cliente:**
+  - Player1 e Player2 (pré-carregados): os 4 clipes com Length > 0 desde a 1ª amostra, nenhuma amostra com Length 0. Prioridade Action, IDs publicados.
+  - Player3 e Player4 (entraram antes dos IDs novos, sem pré-carga): ~0,3 s de Length 0 no 1º uso de Mordida/Garra inteiras, depois normal. Isso confirma que o pré-carregamento é necessário; o módulo instalado o faz numa sessão nova.
+- **Lacunas:**
+  - O alvo não tem clipe de reação ao acerto (só Impacto na morte); propor lote de reação.
+  - Queda/caído/levantar e finalização continuam com id temporário.
+  - Entrada tardia **após** o primeiro golpe não testada.
+  - Câmera de duelo do Jogador 1 às vezes com o próprio avatar na frente.
+  - Celular e servidor publicado não testados.
+- **Evidências** (`montaria/clipes_publicados/review_golpes_2clientes/`):
+  - `Golpes_basicos_2clientes.mp4`;
+  - `prancha_golpes_2clientes.jpg`.
+
+### Conferência dos golpes básicos na v150 salva (28/11/2026; só leitura, nenhum arquivo do jogo alterado)
+- **Edit conferido antes do Play:** `ClipesPublicadosLobo`, `LoboAnimacao` e `LoboMontaria_Cliente` iguais aos arquivos locais da v150 (19 IDs); nenhum script `TESTE_` no place; `PvPAtivo` nil.
+- **Sessão nova:** servidor local + 2 clientes reais (Player1 = dono do lobo A atacante; Player2 = dono do lobo B alvo). Depois, Player3 entrou atrasado.
+  - Nada injetado (IDs, módulo, pré-carga ou correção).
+  - **Preparo só de teste (não salvo):** clone `Lobo_P2` registrado para o Player2 pelo `K.registrar` + `PvPAtivo` (regra existente).
+  - **Medição temporária** (removida no fim; restantes `TESTE_` = 0): `TESTE_Conf` (servidor: log do kit + vida), `TESTE_ConfHost/TESTE_ConfCli` (cliente: faixas, marcador Contato, câmera lateral) e o remote `TESTE_Conf`.
+- **Pré-carga:** `LoboClipesPreCarregados` = 19 no Player1, no Player2 e no Player3 (tardio). Nenhum aviso "nao carregaram" em nenhum log.
+- **1º uso** (Player1 e Player2, 1ª amostra de cada faixa): todos com Priority Action, IDs publicados, peso 1 e **0 amostras com Length 0**.
+  - Mordida: Length 1,00.
+  - Garra: Length 1,07.
+  - Mordida_Andando: Length 1,00.
+  - Garra_Andando: Length 1,07.
+- **Contato em cada cliente:** marcador `Contato` em t 0,47–0,51, na mesma hora do servidor que a decisão (±0,02–0,07 s).
+- **Decisões do servidor** (hora mod 1000; contato = distância boca/pata até a superfície, limite 1,0):
+
+| Caso | Golpe | Hora | Resultado |
+|---|---|---|---|
+| H1 parado ao alcance | Mordida | 897,50 | acerto, contato 0,18; B 400 → 390 |
+| H2 parado ao alcance | Garra | 900,99 | acerto, contato 0,82; → 381,2 |
+| E1 parado fora | Mordida / Garra | 905,27 / 907,70 | erro (Player2 a 2,76 / 4,77); sem dano |
+| A1 a pé andando | Mordida_Andando / Garra_Andando | 931,99 / 933,29 | acerto, 0,16 / 0,71 |
+| A2 a pé andando, fora | parciais | 947,42 / 948,70 | erro; sem dano |
+| M1 montado parado | Mordida / Garra | 973,18 / 975,65 | acerto (bote montado) |
+| M3 montado em trote | Mordida_Andando | 996,67 | acerto |
+| M2b montado parado, fora | Mordida / Garra | 1014,05 / 1016,50 | erro, sem candidato; sem dano |
+| T1 (Player3 tardio vendo) montado parado | Mordida / Garra | 130,69 / 133,13 | acerto |
+| T2 (Player3) trote | Mordida_Andando | 139,14 | acerto |
+| T3 (Player3) a pé | Garra_Andando | 154,59 | acerto |
+
+- **Caso M2 (inválido):** o 1º "erro montado" com o lobo B a 30 studs acertou o **avatar do Player2**, puxado pelo bote montado (979,77 / 982,20). Foi falha de arranjo do teste. Refeito como M2b com o Player2 junto ao lobo B: erro limpo.
+- **Player3 (entrada tardia):** pré-carga 19; os 4 clipes com Length > 0 já na 1ª vez que os viu; contato no mesmo instante do servidor.
+- **Falha de carga x erro por distância:** nenhuma falha de carga em nenhum cliente. Todos os erros vieram do servidor por distância/sem candidato, coerentes com as telas.
+- **Controle:** "lento" sorteado algumas vezes pelas regras existentes; nenhuma queda.
+- **Lacunas:**
+  - Alvo sem clipe de reação ao acerto (só a vida cai); não criado, apenas registrado.
+  - Queda/caído/levantar e finalização com id temporário.
+  - Alinhamento do cavaleiro durante golpes montados só conferido visualmente (sem medida numérica nesta sessão).
+  - Teste local de PC: não valida celular real nem servidor publicado.
+- **Evidências** (`montaria/clipes_publicados/review_conferencia_golpes_v150/`):
+  - `Conferencia_golpes_v150.mp4` (60 s; telas lado a lado em tempo real + contatos a 0,4x);
+  - `prancha_conferencia_golpes_v150.jpg` (1º golpe de cada clipe, 1ª visão do Player3 e referências).
+
+### Lote de reação do alvo ao acerto — decisões do usuário (28/11/2026; proposta aguardando "pode seguir")
+- **Efeito:** só visual. Camada curta, sem interromper ataque nem movimento. Os efeitos de jogo continuam os já existentes (lento/manca/queda por porte); nenhum número muda.
+- **Variações:** pela direção do golpe, 3 clipes (frente, lado E, lado D), usados por Mordida e Garra.
+- **Montado:** o cavaleiro balança junto, preso à sela, como nas fases do pulo (r6).
+- **Primeira entrega:** só a reação, Blender primeiro, com vídeo para aprovação. Depois: Studio, publicação dos clipes e teste com 2 clientes. Queda/caído/levantar e finalização ficam para um lote seguinte.
+- **Preservar:** o `Impacto` (morte), os clipes e números atuais e a v150.
+- **PROVISÓRIO:** duração e amplitude.
+- **"Pode seguir" do usuário:** 28/11/2026.
+
+#### Reação r1 no Blender (28/11/2026; aguardando aprovação)
+- **Clipes:** `ReacaoFrente`, `ReacaoE` e `ReacaoD`.
+  - Gerador: `habilidades/clipes_reacao.py`, carregado por `anim_lobo.py` com `LOBO_REACAO=1`.
+  - Fonte: `rig18/_rigreto.blend`, a mesma da finalização e da queda; ações em `rig18/Lobo_Ancestral_Anim_Reacao.blend`; JSON em `habilidades/clipes_reacao/`.
+  - Validação do rig: a `Mordida` regenerada junto é idêntica à aprovada (diferença 0).
+- **Tempo** (PROVISÓRIO: `LOBO_RC_DUR`, `LOBO_RC_PICO`, `LOBO_RC_REB`, `LOBO_RC_AMP`): 0,45 s. Pico 0,07 (marcador `Pico`), rebote 0,22 (`Rebote`), `Fim` 0,45.
+- **Movimento:**
+  - a cabeça é empurrada para longe do golpe (lado: pescoço 6° + 6°, cabeça 9° de giro e 5° de inclinação; frente: recua e sobe);
+  - orelhas coladas para trás (32°), olhos apertados (70%), boca entreabre (8°), juba e cauda encolhem;
+  - no rebote a cabeça volta e se vira um pouco para quem bateu, depois assenta.
+- **Ossos (parcial no jogo):** pescoço, cabeça, mandíbula, orelhas, pálpebras, jubas/pelos da cabeça, `JubaPeito` e cauda (19 + 7).
+  - O `Peito` ficou fora: é pai das escápulas, e girá-lo moveria as patas dianteiras por cima da marcha.
+  - "Tronco" = base do pescoço, juba do peito e cauda.
+  - Conferido no JSON: nenhum outro osso se move; 1º quadro = último.
+- **Medido** em `habilidades/render_reacao.py`, que simula o jogo (parcial substituindo só esses ossos sobre o Repouso/Trote v31):
+  - deslize das patas 0,000 nos 9 casos;
+  - cabeça desloca 0,40 (frente) e 0,28–0,30 (lados) parado, 0,18–0,27 trotando;
+  - direção correta: golpe pelo lado E → cabeça para D, e vice-versa.
+- **Cavaleiro (PROPOSTA para o cliente do jogo, só no vídeo):** a partir da pose na sela, tomba 9° para longe do golpe dos lados ou recua 8° pela frente. Pivô no quadril; atraso 0,03 s, pico 0,12, rebote −30% em 0,28, zero em 0,50.
+- **Evidências** (`review/reacao_r1/`): `Reacao_alvo_r1.mp4` (27 s: 9 casos em tempo real em 3 vistas + câmera lenta 0,25x; bola vermelha = de onde veio o golpe) e `prancha_reacao_r1.jpg`.
+- **Limitações:**
+  - manequim de teste no lugar do cavaleiro real;
+  - EEVEE, não o Studio;
+  - amplitude moderada (a reação é curta para não poluir o PvP; ajustável por `LOBO_RC_AMP`).
+- **Roblox:** não testado, nada instalado nem publicado.
+
+#### Reação r1 no Studio com 2 clientes reais (28/11/2026; place salvo v155; aguardando avaliação)
+- **Backup da v150:** `ServerStorage.Backup_Reacao_v150_2026-11-28` (Adaptador, LoboAnimacao, ClipesPublicados, ConfigKit, LoboKit_Servidor com LoboIA/LoboMontaria, LoboMontaria_Cliente).
+- **Instalado (cópia local = Edit, conferido por hash):**
+  - `studio/dados/ReacaoFrente/E/D.txt` → StringValues em `Dados`;
+  - `AdaptadorLobo.SO_PARCIAL`: os 3 clipes são sempre parciais;
+  - `ClipesPublicadosLobo`: +3 IDs, 22 no total (a pré-carga já percorre o módulo);
+  - `LoboKit_Servidor`;
+  - `LoboMontaria_Cliente`.
+- **`LoboKit_Servidor`, função `reagir`:**
+  - É chamada em `basico()` só se `causarDano` devolve **aplicado > 0**. Por isso não há reação em erro, alvo protegido, esquiva ou dano 0.
+  - Não age se o alvo está Caído, Finalizando ou Morto: queda, morte e finalização têm prioridade, e o `Impacto` da morte não mudou.
+  - **Direção:** pela posição do **corpo (pivô) do atacante** em relação ao alvo. Frente = até 45° da direção da cabeça (osso `Cabeca`); senão, lado E/D pelas orelhas.
+  - A boca não serve: medido, no contato ela passa do meio do alvo e invertia o lado.
+  - **Faixa própria**, sem `C.acao`: não para o golpe nem a marcha do alvo e não mexe em estado, velocidade, dano, controle ou IA.
+  - **Repetição:** reinicia a faixa (a anterior sai em 0,06 s). Saída suave de 0,12 s a partir de 0,35 s; por isso o marcador `Fim` não chega a disparar.
+  - **Atributo `ReacaoGolpe`:** `"dir|hora do servidor"`.
+- **`LoboMontaria_Cliente`:** o cavaleiro do lobo atingido usa a direção e a hora confirmadas pelo servidor.
+  - Recua 8° (frente) ou tomba 9° para longe do golpe (lados), só no tronco; o quadril continua na sela.
+  - Curva: atraso 0,03; pico 0,12; rebote −30% em 0,28; zero em 0,50.
+- **Pose no Studio x Blender:** pico de E, D e Frente lado a lado, iguais (`review_reacao_studio/pose_studio_x_blender.jpg`). Direção conferida: E vira a cabeça para a direita do lobo e D para a esquerda.
+- **Ensaio 1** (servidor local + Player1/Player2 + Player3 entrando depois; clientes no emulador de iPhone por engano, só medição):
+  - **Parado:** frente, E e D com Mordida e Garra; ângulos −7/5, 92/87, −87/−92.
+  - **Sem reação** (vida intacta): alvo protegido (mesmo dono) e erro a 18 studs. A 13 studs de frente ainda acerta (cabeças compridas).
+  - **Dois golpes 0,22 s:** dois atacantes (A + lobo C de teste) → ReacaoE e depois ReacaoD, sem travar.
+  - **Simultâneo:** os dois reagem e a Mordida de cada um continua com peso 1,00.
+  - **Em movimento a pé, seguindo o dono:** andando → ReacaoD −86°; correndo → ReacaoD −48°; Garra correndo errou (1,42) sem reação. O seguir não trota nessa distância.
+  - **IA:** o lobo selvagem decidiu Mordida → ReacaoFrente −27°. Garras/Mordidas andando da IA → ReacaoFrente. A Investida da IA deu dano sem reação (fora do escopo: só Mordida/Garra).
+  - **Montado:** parado → Frente 3°, E 88°, D −89°; trotando (7,7 studs/s) → ReacaoD −62°, o trote continua. Garra trotando errou (1,59) e uma Mordida foi esquivada (aplicado 0), ambas sem reação.
+  - **Player3 (entrou tarde):** pré-carga 22; 1ª vez de ReacaoFrente/E/D com Length 0,467, nenhuma amostra 0, Pico no horário.
+- **Ensaio 2** (sessão nova sem emulador, para o vídeo): R1–R6 (frente/E/D × Mordida/Garra), R7 erro 18, R8 simultâneo (A esquivou: dano 0, sem reação; B reagiu), M1–M3 montado parado, M4 montado trotando. Todos corretos.
+- **Nos clientes** (todas as reações, 1 e 2 nos dois ensaios):
+  - AnimationId publicado; Length 0,467 desde a 1ª amostra (0 amostras com Length 0); peso máximo 1,00.
+  - Começa 0,02–0,04 s após a decisão do servidor; `Pico` a +0,06–0,07 s, na mesma hora nos clientes.
+  - A base continua por baixo (Repouso/Trote/Andar/Corrida com peso 1,00).
+  - Cavaleiro: quadril–assento 0,07–0,15 antes e durante (0,06–0,25 trotando, igual ao trote sem golpe). Tronco 8° → 14–16° na reação, ou seja, balanço de 6–8°.
+  - Avisos de carga: nenhum dos clipes do lobo (só um asset 203785492 alheio, já existente).
+- **Diferenças do Blender:**
+  - Duração 0,467 s (15 quadros) em vez de 0,45; marcadores no quadro.
+  - Saída suave de 0,12 s no fim.
+  - O cavaleiro balança só o tronco (no Blender, o manequim inteiro pelo quadril).
+  - Malha, rig e texturas sem adaptação.
+- **Limites:**
+  - Câmera do J1 na frente com o lobo A tapando parte de B.
+  - No caso D, o avatar do Player2 entra na borda do J1.
+  - A faixa de hora no vídeo ficou sob o HUD do kit; o vídeo foi sincronizado pelos cortes de câmera (±0,1 s).
+  - Celular real e servidor publicado não testados.
+- **Evidências** (`montaria/clipes_publicados/review_reacao_studio/`):
+  - `Reacao_r1_2clientes.mp4` (61 s: tempo real lado a lado + 0,25x dos três lados e montado);
+  - `prancha_reacao_r1_2clientes.jpg` (antes → pico → rebote → fim, J1 | J2, com o Blender r1);
+  - `pose_studio_x_blender.jpg`.
+
+### Queda lateral em multiplayer: 6 clipes publicados (28/11/2026; place salvo v156; teste com 2 clientes PENDENTE)
+- **Feito:**
+  - backup `ServerStorage.Backup_Queda_v155_2026-11-28`;
+  - conferido que a r4 "patas abertas" está instalada (dados = JSON ≤ 0,00005);
+  - publicados QuedaLado/CaidoLado/LevantarLado E e D (IDs e conferência por download no `MANIFESTO.md`, lote 5);
+  - `ClipesPublicadosLobo` com 28 IDs (pré-carga e mapa de animações automáticos).
+- **Sem mudança:** servidor, regras de queda/lado/duração/PvP/imunidade e finalização.
+- **Não testado:** a sessão com 2 clientes ainda era a antiga (22 IDs); o usuário desligou o PC antes da sessão nova.
+- **Ao retomar:**
+  1. Abrir um servidor local novo com 2 jogadores, sem Device Simulator.
+  2. Repetir as medidas do pedido: 1ª queda PvP 1,5 s; 2ª queda PvP 0,75 s (só ≥ 4 s depois de levantar e dentro de 12 s); 3ª imune; lados E e D; parede; queda prolongada (gancho `derrubar` durante o caído); lobo selvagem 3,0 s; entrada tardia.
+- **Risco a medir:** o tombo (1,1 s) é maior que a 2ª queda PvP (0,75 s). O `K.levantar` pode cortar o tombo antes do toque, e o `CaidoLado` não chegaria a tocar.
+
+#### Teste da queda lateral com 2 clientes reais (29/11/2026; place v156, nenhum código alterado; lote NÃO aprovado)
+- **Sessão:** servidor local + Player1 (atacante, lobo A) + Player2 (dono do lobo B), sem emulador; Player3 entrou depois.
+- **Pré-carga:** 28 nos três clientes. PvP ligado pela regra existente.
+- **Medição temporária removida no fim:** `TESTE_Queda` (servidor: estados/atributos com a hora) + amostradores/rótulos nos clientes.
+- **Casos forçados:** só o sorteio da queda, pelo gancho existente `forcarControle`. Dano, proteção e acerto continuam reais.
+- **Clipes:** QuedaLado, CaidoLado e LevantarLado E/D com Length > 0 desde a 1ª amostra nos 3 clientes (0 amostras com Length 0), peso 1,00. Início igual nos clientes (±0,01 s).
+- **Casos e resultados:**
+
+| Caso | Resultado | Situação |
+|---|---|---|
+| Q1 [forçado] 1ª queda PvP | lado D, barriga para o atacante. Servidor: Caído 1,51 s + Levantando 1,30 s. Clientes: tombo inteiro (1,1) → CaidoLadoD a +0,98 → LevantarLadoD (marcadores PatasSob/DePeito/EmPe a +0,30/0,83/1,27) | funciona |
+| Q2 [forçado] 2ª queda PvP (0,75 s) | lado E. O levantar começa a 0,765 s, com o tombo no tempo 0,77–0,87 (= `Contato` 0,767, ombro/quadril tocando: pelve 1,70 contra 1,62 deitado). Sem salto de pose (troca em 0,15 s). **O laço CaidoLado não aparece** | risco confirmado: legível, mas sem estado caído visível |
+| Q3 [forçado] 3ª tentativa | imune (PvP, repetição), sem queda; a reação r1 toca normalmente | funciona |
+| W1 parede atrás a 1,5 | os dois lados bloqueados → `LIMITACAO` → lado de mais espaço | funciona (limitação registrada) |
+| W2 mureta do lado do atacante | cai para o **outro lado** (E: "pernas batem em TESTE_MuretaQ") | funciona |
+| Q4+Q5 [forçado] queda prolongada no mesmo lado (gancho `derrubar` 3x) | mantém D e só prolonga (Caído 2,9 s). **FALHA:** cada prolongamento troca o `quedaId` e cancela a troca para CaidoLado. Quando o tombo termina (1,1 s), o lobo volta à pose em pé (pelve 4,75) por ~1,6 s e cai de novo no levantar | **FALHA** (lógica existente do servidor; pré-existente) |
+| N1 [forçado] lobo seguindo o dono, que se afasta | 0,00 studs de deslocamento caído; depois de levantar segue o dono (19 studs) | funciona |
+| SV9 lobo selvagem, Investida com **rolagem normal** (9ª tentativa; antes manca e lento) | queda E, PvE 3,02 s + levantar 1,30 | funciona |
+| Selvagem [forçado] com o Player3 | sequência igual nos 3 clientes; o Player3 viu os 6 clipes pela 1ª vez com Length > 0 | funciona |
+| Reação r1 x queda | em toda queda o log diz "sem reacao (caido)" | funciona |
+
+- **Patas e tronco no caído:** pata mais baixa a 0,14 do chão; ossos do tronco ≥ 1,59 (iguais em E e D, nos 3 clientes). Malha não medida.
+- **Achado no lobo de IA:** `IA2.pararMov` começa o CaidoLado junto com o QuedaLado (mesma prioridade). No selvagem, o tombo sai misturado 50/50 com a pose deitada durante 1,1 s. O lobo de jogador não tem isso.
+- **Pendências:**
+  - Entrada tardia **durante** o caído: a área do lobo não sai do streaming nem a 3500 studs, e o Player3 entrou antes da queda. Pendente.
+  - Os clipes de vida/IA do selvagem continuam com id temporário (faixas com Length 0 nos clientes; fora deste lote).
+  - Câmera do J1 tapada pelo lobo A e pelo avatar no lado D.
+  - Celular real e servidor publicado: não testados.
+- **Correção proposta (separada, aguarda aprovação; nenhuma duração de controle muda):**
+  1. Trocar para CaidoLado por um contador próprio do tombo, que o prolongamento não cancele (corrige o Q5).
+  2. PvP curto: acelerar só o QuedaLado para terminar antes de `dur` (ex.: 1,1 → 0,6 s quando `dur` < 1,1), para o corpo assentar e aparecer um instante caído antes de levantar.
+  3. Lobo de IA: não começar o CaidoLado no `pararMov` (só depois do tombo, como no lobo de jogador).
+- **Evidências** (`montaria/clipes_publicados/review_queda_lateral/`):
+  - `Queda_lateral_2clientes.mp4` (52 s: tempo real lado a lado + trechos lentos; os casos forçados vêm marcados);
+  - `prancha_queda_lateral_2clientes.jpg` (antes → toque → caído → quatro apoios → em pé, para D, E e PvP 0,75, com as referências do Blender/Studio r3–r4 e a referência oficial).
+
+#### Correção da queda lateral (29/11/2026; aprovada pelo usuário: "Fazer a correção"; place salvo v158; aguardando avaliação)
+- **Backup:** `ServerStorage.Backup_QuedaCorrecao_v156_2026-11-29` (servidor e config). Local = Edit, conferido por hash: servidor 8415378, config 643280239.
+- **`LoboKit_Servidor` (`K.aplicarEstado`):**
+  1. A troca para o laço caído usa o contador próprio `tomboId`. O prolongamento (nova queda com o lobo já caído, `prolongarQueda`) só troca o `quedaId` do levantar.
+  2. A duração do tombo vem dos dados do clipe (1,1 s). Se o controle for menor que o tombo + `caidoMinVisivel` (0,18), **só o tombo acelera** para durar `dur − 0,18`, nunca menos que `tomboMin` (0,5). A 2ª queda PvP (0,75 s) tomba em 0,57 s (velocidade 1,93).
+  3. A IA para com `Repouso` (Idle) em vez de começar o CaidoLado junto do tombo.
+- **`ConfigKitLobo`:** `lateral.caidoMinVisivel = 0.18`, `lateral.tomboMin = 0.5`.
+- **Sem mudança:** durações de controle, PvP, imunidade, lado, dano e finalização.
+- **Teste:** sessão nova com 2 clientes reais, sem emulador; casos forçados pelo gancho `forcarControle`.
+
+| Caso | Resultado |
+|---|---|
+| P2 2ª queda PvP 0,75 s | servidor Caído 0,75 + Levantando 1,30 (iguais). Clientes: QuedaLadoE com velocidade 1,93 → no chão a +0,47 → CaidoLadoE a +0,49 → LevantarLadoE a +0,77; caído visível ~0,27 s (pelve 1,60); sem salto |
+| C3 prolongada 3x (lado D) | caído 2,95 s, laço CaidoLado o tempo todo; pelve ≤ 1,61, sem voltar em pé |
+| C4 selvagem (IA) 3,0 s | CaidoLado só a +0,99, depois do tombo; tombo limpo (pelve 4,74 → 1,61) |
+| P1 / C2 1ª queda PvP 1,5 s (D e E) | iguais à v156 |
+| C1 com esquiva passiva (dano 0) | sem queda, mesmo com o sorteio forçado |
+
+- **Nos 2 clientes:** os 6 clipes com Length > 0 (0 amostras com 0), mesma velocidade e início (±0,02 s).
+- **Pendente:**
+  - Entrada tardia **durante** o caído (a área do lobo não sai do streaming).
+  - Câmera do J1 parcialmente tapada.
+  - Celular real e servidor publicado.
+- **Evidências** (`review_queda_lateral/`): `Queda_lateral_corrigida_2clientes.mp4` (50 s) e `prancha_queda_lateral_corrigida_2clientes.jpg`.
+
+
+#### Finalização/poupar em multiplayer (29/11/2026; place salvo v162; LOTE NÃO APROVADO: a finalização em PvP não cabe nas quedas de 1,5 s / 0,75 s)
+- **Escopo:** só o place isolado Testes-loboancestral, a partir da v158. Backup `ServerStorage.Backup_Finalizacao_v158_2026-11-29`.
+- **Clipes:** `K.finalizar` usa `Rosnar`, `Hab_MordidaFlancoLado` (caído de lado) e `Hab_MordidaFlanco` (sobre o peito). Os 3 foram publicados (lote 6 do `MANIFESTO.md`, 31 ids). `ClipesPublicadosLobo` hash 222241560.
+- **Erro real encontrado (sincronismo/encaixe):**
+  - No servidor real os ossos ficam em **repouso**; a animação só roda nos clientes. O Play de 1 jogador escondia isso.
+  - Resultado: o servidor via o lobo derrubado "em pé". Flanco, boca e patas eram medidos no lugar errado, e a finalização falhava ("boca a 3,60 da barriga").
+- **Menor correção local (só o kit do lobo):**
+  1. `LoboKit_Servidor`: `posOsso(m, osso)` calcula o osso pela pose que o lobo mostra, a partir dos dados do clipe (o mesmo cálculo do cavaleiro). Usa `L.poseServidor`: caído = `CaidoLado` quadro 0; atacante mordendo = clipe da mordida no tempo atual. Sem pose registrada, usa o osso como antes. Substitui `TransformedWorldCFrame` nas medidas de flanco, boca, patas e contato; a pose é limpa ao soltar, cancelar, terminar e levantar.
+  2. `LoboIA`: o flanco e o tamanho do alvo usam `A.posOsso`. Na aproximação, chegando de costas ou ao longo do corpo (ângulo > 135° a < 2,5 studs do ponto), passa antes pelo ponto de preparo (2,5 studs para fora, andando) e entra de frente, uma vez por queda. Antes a IA travava ("abandonada ... ângulo −128").
+  - Hashes: servidor 309992803 (108330 bytes), IA 826644918 (61255 bytes); local = Edit.
+  - **Sem mudança:** dano, chance e duração da queda, porte, imunidade, proteção PvP e desfechos.
+- **Teste:** sessão nova, 2 clientes reais, sem emulador. Os casos forçados aparecem marcados no rótulo do vídeo ("FORCADO" / "forcada por derrubar").
+
+| Caso | Como | Resultado |
+|---|---|---|
+| NE lado E | queda forçada (`derrubar`); decisão, aproximação e mordida **naturais** da IA selvagem contra o lobo do Player2 (30%) | FINALIZAR ("ameaça 0,30, sozinho") → anúncio 316,96 → contato 318,39 → solta 319,74 → **RETIRADA** (vida mantida, Incapacitado) |
+| ND lado D | idem | queda 327,18 → anúncio 328,36 → contato 329,79 → solta 331,14 → **RETIRADA** |
+| F0 | ordem forçada (lobo do Player1) | RETIRADA |
+| C1 alvo levantando | forçado | cancela "alvo levantou", sem dano |
+| C2b contato perdido | alvo deslocado na mordida (forçado) | cancela "perdeu o contato com a barriga (2,90)" |
+| C3 atacante interrompido | atacante ferido na mordida | "lobo ferido: soltou" |
+| C6 proteção PvP | PvP desligado | "alvo protegido (PvP desligado)" |
+| C8 humano | ordem forçada | recusada: "humano não é finalizável" |
+| C9 alvo selvagem | ordem forçada | morte (Vida 0, Estado Morto, fica CaidoLado E) |
+| P1 poupar | `DecisaoQueda=poupar` forçada | Vigiar, alvo levanta (Livre) |
+| Poupar natural | IA | POUPAR "alvo não lutou com o lobo" |
+| P2 alvo forte | IA, vida 100% | APROVEITA "alvo ainda forte (100% > 35%)", sem finalizar |
+| Lobo de jogador sem ordem | — | nunca finaliza sozinho (só com a ordem do dono) |
+
+- **Medidas nos 2 clientes (NE e ND):**
+  - Rosnar L 2,4 e Hab_MordidaFlancoLado L 2,6 desde a 1ª amostra; nenhuma amostra com Length 0; peso 1,0.
+  - `Contato`/`Solta`: P1 318,39/319,78 e 329,78/331,15; P2 318,40/319,77 e 329,80/331,17.
+  - Boca→barriga (cápsula) −0,06 a −0,04 nos dois clientes.
+  - Patas do atacante derivam ≤ 0,002. Pivô do alvo 0,000.
+  - Sem congelamento, dano tardio ou estado preso.
+- **Tempo em PvP (FALHA — não corrigida, por pedido):** queda de golpe real com o sorteio forçado; ordem do dono no 1º instante livre (+0,57 s).
+
+| Queda | Duração | Resultado |
+|---|---|---|
+| T1 1ª PvP | 1,5 s | FALHA "alvo levantou (no bote)" |
+| T2 2ª PvP | 0,75 s | FALHA "alvo levantou" |
+| T3 alvo enfraquecido (30%) | 2,73 s | sucesso (boca 0,54) → RETIRADA |
+
+  - Medido em NE/ND: queda → anúncio 1,2–2,1 s (inclui o tombo de 1,1 s e a aproximação) e anúncio → `Contato` 1,43 s. Somado, passa de 2,6 s: não cabe em 1,5 s nem em 0,75 s. Só o alvo enfraquecido (+2,5 s × porte, metade em PvP) dá tempo.
+  - **Proposta separada (aguarda decisão; nada aplicado):**
+    - (a) aceitar: em PvP só se finaliza alvo enfraquecido (a regra já dá a queda longa);
+    - (b) anúncio mais curto em PvP (ex.: rosnado parcial durante a aproximação);
+    - (c) a ordem do dono "arma" a finalização durante o golpe que derruba.
+  - Nenhuma delas prolonga o controle.
+- **Pendente:**
+  - 3º jogador entrando durante a finalização (não tentado);
+  - celular real e servidor publicado;
+  - refúgio da retirada (simulado);
+  - duelo de IA × IA com rolagem normal até a finalização (as quedas desta sessão foram forçadas por `derrubar`; a decisão, a aproximação e a mordida foram naturais).
+- **Evidências** (`montaria/clipes_publicados/review_finalizacao/`):
+  - `Finalizacao_2clientes.mp4`: NE, ND, T1, T2 e T3 em tempo real, mais NE/ND a 0,25×, lado a lado e sincronizados pela hora do servidor;
+  - `prancha_finalizacao_2clientes.jpg`: queda → caído → aproximação → rosnado → contato → sacudidas → solta, com o Blender `fin_lateral_r1`, o Studio de 1 jogador e a referência oficial.
+
+#### Finalização em PvP só com alvo enfraquecido — opção (a) (29/11/2026; escolhida pelo usuário; place salvo v163; sem commit)
+- **Regra:** em PvP (lobo de jogador contra criatura de outro jogador), `K.finalizar` só aceita alvo com vida ≤ 35% (`finalizar.vidaAlvoMax`). Acima disso recusa logo, sem rosnar: "PvP: so alvo enfraquecido (vida X% > 35%)".
+  - Motivo: a queda PvP de alvo forte (1,5 / 0,75 s) não dá tempo para a finalização. A do enfraquecido (2,73 s) dá.
+  - Nada prolonga o controle.
+- **Código:** `LoboKit_Servidor`, dentro de `pode("inicio")`, depois da checagem de proteção. Hash 356596374 (109018 bytes); local = Edit.
+- **Backup:** `ServerStorage.Backup_FinPvP_v162_2026-11-29`.
+- **Sem mudança:** PvE (lobo selvagem ou alvo selvagem), duração/chance da queda, imunidade, proteção PvP, dano e desfechos.
+- **Teste:** Play de 1 jogador, ordens pelo gancho; a regra é só do servidor.
+
+| Caso | Resultado |
+|---|---|
+| PvP, alvo 100%, caído | recusa "PvP: so alvo enfraquecido (vida 100% > 35%)", sem anúncio |
+| PvP, alvo 30% (queda 2,75 s) | aceita → RETIRADA (vida 120 mantida, Incapacitado) |
+| PvE: lobo do jogador × alvo selvagem 100% | aceita → morte (igual antes) |
+| PvE: lobo selvagem × criatura de jogador 100% | aceita → RETIRADA (regra nova não se aplica; a IA já só decide finalizar enfraquecido) |
+
+- **Pendente:**
+  - O jogador ainda não tem botão ou comando de "finalizar": a ordem do dono existe só pelo gancho de teste. Por isso o aviso da recusa não aparece na tela.
+  - Confirmação com 2 clientes não refeita (a regra não mexe em animação).
+
+#### Finalização: duelo de IA com sorteio normal + entrada de jogador (29/11/2026; sessão nova com 3 clientes + Player4; place v163 sem mudança; nenhum arquivo do jogo alterado)
+- **Sessão:** servidor local novo (código v163, hash 356596374), Player1–3 desde o início e Player4 adicionado durante o teste. Ferramentas temporárias: monitor de log no servidor, amostrador e câmera nos clientes, laço de teste. Tudo ficou só na sessão e foi removido; o Edit não foi tocado.
+- **Duelo IA × IA (lobos sem dono, IA estratégica).** Só a vida inicial de B foi ajustada (150 ou 140/400); quedas e decisões ficaram livres.
+
+| Caso | Natural? | Resultado |
+|---|---|---|
+| A cai 3× pelo sorteio (vida 91/79/93%) | sim | APROVEITA "alvo ainda forte", sem finalizar; A levanta e a luta segue |
+| B (31%) cai pelo sorteio (Investida) — D2 | sim | FINALIZAR → **abandonada**: "levanta em 1,3 s (precisa 1,5; dist 7,0; ângulo 101)" → Vigiar → "levantou: retoma a luta (poupado)" |
+| B (28%) cai pelo sorteio (Investida) — D3 | sim | FINALIZAR → anúncio 133,63 → contato 134,98 (boca −0,04) → segurou 1,4 s (−0,06 a −0,04; alvo 0,00) → morte do selvagem 136,36. Queda→mordida **4,75 s** em queda de 5,4 s |
+| D1: B morre por golpes normais | sim | morreu antes de qualquer queda (3 Investidas sem derrubar) |
+| R1, R4: queda forçada (`derrubar`) | decisão/aproximação/mordida naturais | morte; queda→mordida 5,0 s e 4,55 s |
+| R3: queda forçada com B em Recuar | decisão natural | POUPAR "alvo já estava fugindo (Recuar): deixa ir" → Vigiar sem morder → retoma quando levanta |
+| R2 | — | descartado: B já estava morto (erro do script de teste) |
+
+- **Nos 3 clientes (D3 natural e R4):**
+  - QuedaLado, CaidoLado, Rosnar e Hab_MordidaFlancoLado com os IDs publicados, Length > 0 desde a 1ª amostra, nenhuma amostra com Length 0, peso 1,0;
+  - Contato/Sacudida/Solta iguais nos 3 (±0,03 s);
+  - pivô do alvo e do atacante 0,000 durante a mordida.
+- **Player4 entrando:** adicionado durante um laço **forçado** (46 ciclos: queda por `derrubar` + ordem do dono, alvo selvagem → morte).
+  - O amostrador só pôde ser ligado no Player4 ~1 min depois da entrada: o LocalScript criado durante a sessão não roda no cliente, então não há medição do 1º quadro.
+  - Ao ligar, o Player4 já via a faixa do caído em andamento (CaidoLadoD, L 4,0, posição 3,03, peso 1).
+  - Nos 3 ciclos seguintes, os 4 clientes tiveram as mesmas faixas e marcadores (±0,03 s) e 0 amostras com Length 0.
+  - **Pendente:** medir a partir do 1º quadro de quem entra (precisa de um LocalScript instalado no Edit antes da sessão).
+- **Falha natural (não corrigida; proposta separada):** depois de uma Investida o atacante passa do alvo, faz uma volta larga trotando e chega ao flanco de costas. No D2 gastou a queda inteira. No R1 e no R4 chegou com 0,5–0,9 s de folga.
+  - Propostas:
+    - (a) depois da Investida, virar no lugar (VirarE/D) antes de ir ao flanco;
+    - (b) ir ao ponto de preparo pelo lado em que já está, sem a volta larga;
+    - (c) a IA só decide finalizar se a estimativa de tempo incluir o giro.
+  - Nenhuma mexe na duração da queda.
+- **Pendente (geral):**
+  - medição do 1º quadro de quem entra;
+  - lado do dono do alvo em PvP com dois jogadores reais (já coberto no lote anterior pelo gancho);
+  - celular real e servidor publicado;
+  - refúgio da retirada.
+- **Evidências** (`montaria/clipes_publicados/review_finalizacao/`):
+  - `Finalizacao_duelo_3clientes_entrada.mp4`: D1 aproveita, D2 abandonada, R3 poupar, R4 finalização, laço com o Player4 em 2×2; câmera lenta do R4 e do D2;
+  - `prancha_R4_3clientes.jpg`: queda → caído → aproximação → rosnado → contato → sacudidas → solta nos 3 clientes, com o Blender r1, o Studio de 1 jogador e a referência oficial.
+  - O D3 natural bem-sucedido não tem vídeo (aconteceu entre duas capturas); está provado por log e pelos 3 clientes.
+
+#### Opção (a) "virar no lugar" após a Investida — testada e REVERTIDA (30/11/2026; place segue v163, nada salvo)
+- **Pedido:** o usuário escolheu a opção (a) para a falha natural do D2 (depois da Investida o atacante chega tarde ao flanco).
+- **Reprodução em Play** (lobo de IA × alvo sem IA que o atacou; queda forçada por `derrubar`; decisão e aproximação naturais), com rastreio de 0,2 s. Dois gargalos:
+  1. um `VirarE/D` de alerta a 1× (2,4 s por 90°) já em curso quando a IA decide finalizar;
+  2. a chegada de lado ao ponto do flanco: andando, o lobo gira só 30°/s e orbita o ponto até o alvo levantar ("abandonada ... dist 2,4–2,9, ângulo −96 a −145").
+  - Também: com o atacante a ~8 studs, o caído tomba para o outro lado ("pernas batem" no atacante, regra existente), e a barriga fica longe dele.
+- **Implementação testada** (kit do lobo):
+  - parte 1: ponto atrás (> 100°) e longe (> 3 studs) → `VirarE/D` a 2,2× (ritmo da montaria), até 2 giros; giro lento em curso acelerado para 2,2× ao decidir finalizar;
+  - parte 2: perto do ponto (≤ 3) e > 90° fora do flanco → giro a 2,2×.
+- **Resultados:**
+  - a parte 2 piorou: disparou no caso de frente (anúncio +1,47 → +3,26 s) e, quando ajudava, chegava tarde. Removida.
+  - A/B da parte 1 com os mesmos 10 arranjos, em sequência:
+
+| | Finalizou | Anúncio médio (sucessos) |
+|---|---|---|
+| Com o giro rápido | 8/10 | ~2,98 s |
+| Sem (= v163) | 9/10 | ~2,90 s |
+
+- **Conclusão:** a opção (a) não melhora de forma mensurável; a variação entre ensaios é maior que o efeito. Edit e arquivos locais restaurados (hashes 356596374 / 826644918 / 643280239); backup temporário removido; place não salvo.
+- **Próxima proposta (aguarda decisão):** atacar o gargalo real, a chegada de lado. Opções:
+  - (b) ir a um ponto de preparo alinhado ao flanco (curto, só quando a direção de chegada passa de ~60° da perpendicular), para entrar de frente;
+  - (c) incluir na estimativa de tempo da decisão o ângulo de chegada, para poupar em vez de começar algo que não cabe.
+  - Medir com o mesmo A/B (10+ arranjos, repetido).
+
+#### Opção (b) "entrar pela linha do flanco" — testada e REVERTIDA (30/11/2026; place segue v163, nada salvo)
+- **Implementação testada** (`LoboIA`, ramo de aproximação direta; config `linhaGanho/linhaLat/linhaMax`): em vez de mirar o ponto do flanco, o lobo mira um ponto-guia na linha de entrada, para fora do flanco a lateral × 0,8 (até 3 studs). O ponto escorrega até o flanco conforme o lobo se alinha. `linhaGanho = 0` reproduz a v163.
+- **A/B em Play, mesma sessão de PC, os mesmos 10 arranjos × 2:**
+
+| | Finalizou | Falhas |
+|---|---|---|
+| (b) linha do flanco | **11/20** | arranjos 3, 7, 8, 11, 12 (abandonadas a 2,8–5,6 studs) |
+| v163 (`linhaGanho = 0`) | **14/20** | arranjos 8, 9 e 12, nas 2 repetições |
+
+- **Conclusão:** a (b) alonga o caminho e piora. Revertida (Edit e arquivos com os hashes da v163; backup temporário removido).
+- **Linha de base registrada:** com a queda forçada pelo gancho e o alvo sem IA, a v163 finaliza ~70% dos arranjos de teste. Falha sempre nos mesmos (alvo perpendicular ou atacante de lado a 10–13 studs). Duelos naturais desta semana: 1 finalização natural ok, 1 abandonada.
+- **Próxima proposta (aguarda decisão):** (c) incluir na estimativa de tempo da decisão o caminho real até o flanco (ângulo de chegada e lado). Nos arranjos que não cabem, a IA decide POUPAR desde o início (decisão legível) em vez de começar e abandonar. Não aumenta as finalizações, mas elimina as tentativas abandonadas.
+
+#### Opção (c) "a decisão estima o caminho real" — INSTALADA e testada em Play (30/11/2026; place salvo v171; sem commit; aguarda avaliação)
+- **Pedido:** opção (c) escolhida pelo usuário depois de (a) e (b) não melhorarem.
+- **Backup:** `ServerStorage.Backup_Caminho_v163_2026-11-30` (servidor + IA + config da v163).
+- **`LoboIA`:** ao escolher o flanco (no mesmo instante da decisão FINALIZAR), estima o tempo do caminho real e compara com o tempo até o caído levantar (+ `caminhoMargem`). Se não cabe, a IA **poupa logo**: "QUEDA de X -> POUPAR (revisto ao escolher o flanco): caminho até o flanco não cabe (7,1 s > 5,0 s)". Ela rosna, vigia, não morde e retoma a luta quando o alvo levanta.
+  - O tempo estimado soma:
+    - o contorno pela cabeça ou cauda, quando o atacante está do lado das costas;
+    - os giros trotando (110°/s);
+    - o trajeto trotando (7,67 studs/s) e os últimos 2,5 studs andando;
+    - o alinhamento com a barriga além de 45° (30°/s);
+    - o anúncio, o contato e a folga.
+  - A estimativa sai sempre no log, para calibração.
+- **`ConfigKitLobo` (estilo):** `caminhoPoupa = true`, `caminhoTolAng = 45`, `caminhoFolga = 0.3`, `caminhoMargem = 1.8` (calibrada com 20 ensaios: abandonadas a ≥ +1,98 s; sucessos a ≤ +1,67 s).
+- **Hashes:** servidor 356596374 (sem mudança), IA 889159934 (63761 bytes), config 128694395 (17521 bytes); local = Edit.
+- **Sem mudança:** queda (chance, duração, lado), dano, porte, imunidade, proteção PvP, desfechos, clipes e o caminho em si.
+- **A/B em Play** (os mesmos 10 arranjos × 2; queda forçada pelo gancho; decisão e aproximação naturais):
+
+| | Finalizou | Poupou desde o início | Abandonou no meio |
+|---|---|---|---|
+| v163 (estimativa só no log) | 14/20 | 0 | 6/20 |
+| (c) ligada | 13/20 | 6/20 (todos os previstos) | 1/20 (arranjo 9, que finalizou nas outras 3 rodadas) |
+
+- **Limites:**
+  - a estimativa é pessimista (daí a margem) e foi calibrada só nestes 20 ensaios: [A TESTAR] em duelos naturais e com outros portes;
+  - não aumenta o número de finalizações;
+  - 1 abandono por variação continua possível;
+  - Play de 1 jogador; a mudança é só lógica do servidor (o poupar usa o Rosnar publicado), mas a confirmação com 2 clientes não foi refeita.
+
+#### Opção (c) com 2 clientes reais (30/11/2026; sessão nova, servidor local v171; nada alterado no jogo)
+- **Sessão:** IA com o hash da v171 (889159934); Player1 e Player2, sem emulador (1096×839, sem toque). Câmera, rótulo e amostradores temporários só na sessão, removidos depois.
+- **Casos** (queda forçada por `derrubar`; decisão, estimativa e aproximação naturais da IA):
+
+| Caso | Estimativa × tempo restante | Resultado |
+|---|---|---|
+| C1 alvo selvagem, de frente | 3,06 × 5,08 s: cabe | anúncio → mordida (boca −0,04) → morte |
+| C2 alvo selvagem, atravessado | 7,96 × 5,00 s: não cabe (contorna) | POUPA no mesmo instante: rosna, vigia, não morde; alvo levanta; "retoma a luta (poupado)" |
+| C3 diagonal | 4,83 × 5,15 s: cabe | finaliza (morte) |
+| C4 de lado | 7,13 × 5,03 s: não cabe | POUPA desde o início |
+| C5 alvo = lobo do Player2 | 3,06 × 4,97 s: cabe | finaliza → RETIRADA + Incapacitado, vida 119 mantida (refúgio pendente) |
+| C6 alvo = lobo do Player2, atravessado | 7,96 × 5,40 s: não cabe | POUPA; levanta; luta normal depois |
+
+- **Nos 2 clientes:**
+  - QuedaLadoD, CaidoLadoD, Rosnar, Hab_MordidaFlancoLado e LevantarLadoD com os IDs publicados e Length correto desde o 1º uso, sem amostras com Length 0;
+  - inícios e Contato/Solta iguais (±0,03 s);
+  - nos casos de poupar, o Rosnar começa ~0,5 s depois da queda, não há faixa de mordida e o alvo toca LevantarLadoD nos dois clientes.
+- **Evidência:** `montaria/clipes_publicados/review_finalizacao/Finalizacao_c_poupar_cedo_2clientes.mp4` (C1–C6 em tempo real lado a lado, mais C2 e C5 a 0,5×).
+- **Pendente:**
+  - margem calibrada só em ensaios forçados: [A TESTAR] em duelos naturais e com outros portes;
+  - celular real e servidor publicado;
+  - refúgio da retirada.
+- **30/11/2026: APROVADO pelo usuário** ("Aprovar e commitar"): finalização em multiplayer com a opção (c) (place v171). Commit só dos arquivos do Lobo Ancestral; sem push.

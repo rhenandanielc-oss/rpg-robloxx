@@ -1292,5 +1292,80 @@
   "velocidade": 0.0,
   "bytes": 15421,
   "md5_json": "c673f464c366b24f15e16c0b12f987a1"
+ },
+ "ReacaoFrente": {
+  "fonte": "habilidades/clipes_reacao/LoboAncestral_ReacaoFrente.json",
+  "lote": "reacao do alvo r1",
+  "quadros": 15,
+  "fps": 30,
+  "duracao": 0.45,
+  "loop": false,
+  "marcadores": [
+   {
+    "nome": "Pico",
+    "t": 0.07
+   },
+   {
+    "nome": "Rebote",
+    "t": 0.22
+   },
+   {
+    "nome": "Fim",
+    "t": 0.45
+   }
+  ],
+  "velocidade": 0.0,
+  "bytes": 2657,
+  "md5_json": "8cbd49fe0ac807ff98f502eca80d1cba"
+ },
+ "ReacaoE": {
+  "fonte": "habilidades/clipes_reacao/LoboAncestral_ReacaoE.json",
+  "lote": "reacao do alvo r1",
+  "quadros": 15,
+  "fps": 30,
+  "duracao": 0.45,
+  "loop": false,
+  "marcadores": [
+   {
+    "nome": "Pico",
+    "t": 0.07
+   },
+   {
+    "nome": "Rebote",
+    "t": 0.22
+   },
+   {
+    "nome": "Fim",
+    "t": 0.45
+   }
+  ],
+  "velocidade": 0.0,
+  "bytes": 3269,
+  "md5_json": "6d8c019d5218ef374b9d76fd4f3f009c"
+ },
+ "ReacaoD": {
+  "fonte": "habilidades/clipes_reacao/LoboAncestral_ReacaoD.json",
+  "lote": "reacao do alvo r1",
+  "quadros": 15,
+  "fps": 30,
+  "duracao": 0.45,
+  "loop": false,
+  "marcadores": [
+   {
+    "nome": "Pico",
+    "t": 0.07
+   },
+   {
+    "nome": "Rebote",
+    "t": 0.22
+   },
+   {
+    "nome": "Fim",
+    "t": 0.45
+   }
+  ],
+  "velocidade": 0.0,
+  "bytes": 3270,
+  "md5_json": "02ce71c53351d8ba254bd60a2e344b9d"
  }
 }

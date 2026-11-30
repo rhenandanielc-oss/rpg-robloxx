@@ -10,6 +10,7 @@ local Rep = game:GetService("ReplicatedStorage")
 local PASTA = Rep:WaitForChild("LoboAncestral")
 local CFG = require(PASTA:WaitForChild("ConfigKitLobo"))
 local LA = require(PASTA:WaitForChild("LoboAnimacao"))
+local AdL = require(PASTA:WaitForChild("AdaptadorLobo"))   -- 29/11: pose animada calculada no servidor (posOsso)
 local AREA = workspace:WaitForChild("Teste_LoboAncestral")
 
 local remotes = PASTA:FindFirstChild("Remotes") or Instance.new("Folder", PASTA); remotes.Name = "Remotes"
@@ -91,12 +92,33 @@ local function corpoDe(m)
 	cacheCorpo[m] = segs; return segs
 end
 local function pontoSeg(p, a, b) local ab = b - a; local t = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1); return a + ab * t end
+-- 29/11 (multiplayer): no servidor REAL os ossos ficam em repouso (a animacao so roda nos clientes). No Play de 1 jogador o
+-- servidor via os ossos animados; por isso a finalizacao funcionava la e falhava com 2 clientes (caido "em pe" no servidor:
+-- flanco e boca no lugar errado, "boca a 3,60 da barriga"). posOsso calcula a posicao do osso pela pose que o lobo esta
+-- mostrando (L.poseServidor: caido de lado = CaidoLado; atacante mordendo = clipe da mordida no tempo atual), a partir dos
+-- dados do clipe (mesmo calculo do cavaleiro no cliente). Sem pose registrada, usa o osso como antes.
+local function posOsso(m, b)
+	local L = K.lobos[m]; local ps = L and L.poseServidor
+	if not ps then return b.TransformedWorldCFrame.Position end
+	local okC, c = pcall(AdL.clipe, ps.clipe)
+	if not okC or not c then return b.TransformedWorldCFrame.Position end
+	local t = ps.t or (os.clock() - (ps.inicio or os.clock()))
+	local i = math.floor(t * c.fps + 0.5)
+	if c.loop then i = i % c.quadros else i = math.clamp(i, 0, c.quadros - 1) end
+	local cadeia, x = {}, b
+	while x and x:IsA("Bone") do table.insert(cadeia, 1, x); x = x.Parent end
+	if not (x and x:IsA("BasePart")) then return b.TransformedWorldCFrame.Position end
+	local cf = x.CFrame
+	for _, o in ipairs(cadeia) do cf = cf * o.CFrame * (AdL.cframe(c, o.Name, i, true) or CFrame.identity) end
+	return cf.Position
+end
+K.posOsso = posOsso
 -- distancia 3D de um ponto a SUPERFICIE do corpo (capsulas); nil se o alvo nao tem ossos
 local function distCorpo(alvo, p)
 	local segs = corpoDe(alvo); if not segs then return nil end
 	local md, mq = math.huge, nil
 	for _, sg in ipairs(segs) do
-		local q = pontoSeg(p, sg[1].TransformedWorldCFrame.Position, sg[2].TransformedWorldCFrame.Position)
+		local q = pontoSeg(p, posOsso(alvo, sg[1]), posOsso(alvo, sg[2]))
 		local d = (p - q).Magnitude - sg[3]
 		if d < md then md, mq = d, q end
 	end
@@ -108,12 +130,12 @@ local function ossoDe(m, nome) local x = m:FindFirstChild(nome, true); return x 
 local function boca(L)
 	local mj, pc = ossoDe(L.modelo, "Mandibula"), ossoDe(L.modelo, "Pescoco1")
 	if not (mj and pc) then local piv = L.modelo:GetPivot(); return piv.Position + piv.LookVector * 6.3 + Vector3.new(0, 6.3, 0) end
-	local a, b = pc.TransformedWorldCFrame.Position, mj.TransformedWorldCFrame.Position
+	local a, b = posOsso(L.modelo, pc), posOsso(L.modelo, mj)
 	return b + (b - a).Unit * HB.boca * ((L.modelo.GetScale and L.modelo:GetScale()) or 1)
 end
 local function patas(L)
 	local r = {}
-	for _, n in ipairs({"MaoD", "MaoE"}) do local o = ossoDe(L.modelo, n); if o then table.insert(r, o.TransformedWorldCFrame.Position) end end
+	for _, n in ipairs({"MaoD", "MaoE"}) do local o = ossoDe(L.modelo, n); if o then table.insert(r, posOsso(L.modelo, o)) end end
 	return r
 end
 K.boca = boca
@@ -141,11 +163,11 @@ K.contato = contato
 function K.ladoBarriga(alvo)
 	local pe, pv = alvo:FindFirstChild("Peito", true), alvo:FindFirstChild("Pelve", true)
 	if not (pe and pv and pe:IsA("Bone") and pv:IsA("Bone")) then return nil end
-	local P1, P2 = pe.TransformedWorldCFrame.Position, pv.TransformedWorldCFrame.Position
+	local P1, P2 = posOsso(alvo, pe), posOsso(alvo, pv)
 	local e = Vector3.new(P1.X - P2.X, 0, P1.Z - P2.Z); if e.Magnitude < 1e-3 then return nil end
 	e = e.Unit; local nrm = Vector3.new(-e.Z, 0, e.X); local meio = (P1 + P2) / 2
 	local soma, n = Vector3.zero, 0
-	for _, nm in ipairs({"MaoE", "MaoD", "PeE", "PeD"}) do local o = alvo:FindFirstChild(nm, true); if o and o:IsA("Bone") then soma += o.TransformedWorldCFrame.Position; n += 1 end end
+	for _, nm in ipairs({"MaoE", "MaoD", "PeE", "PeD"}) do local o = alvo:FindFirstChild(nm, true); if o and o:IsA("Bone") then soma += posOsso(alvo, o); n += 1 end end
 	local lp = 0
 	if n > 0 then local d = soma / n - meio; lp = Vector3.new(d.X, 0, d.Z):Dot(nrm) end
 	return (lp < 0) and -1 or 1, lp, nrm, P1, P2
@@ -157,7 +179,7 @@ function K.troncoAlvo(alvo)
 	local E = CFG.Controle.estilo
 	local pe, pv = alvo:FindFirstChild("Peito", true), alvo:FindFirstChild("Pelve", true)
 	if not (pe and pv and pe:IsA("Bone") and pv:IsA("Bone")) then return nil end
-	local P1, P2 = pe.TransformedWorldCFrame.Position, pv.TransformedWorldCFrame.Position
+	local P1, P2 = posOsso(alvo, pe), posOsso(alvo, pv)
 	if alvo:GetAttribute("CaidoLado") then
 		local s, _, nrm = K.ladoBarriga(alvo)
 		if s then
@@ -179,7 +201,7 @@ local function pontoProximo(alvo, de)
 	if segs then
 		local mq, md = nil, math.huge
 		for _, sg in ipairs(segs) do
-			local a, b = sg[1].TransformedWorldCFrame.Position, sg[2].TransformedWorldCFrame.Position
+			local a, b = posOsso(alvo, sg[1]), posOsso(alvo, sg[2])
 			local a2, b2 = Vector3.new(a.X, de.Y, a.Z), Vector3.new(b.X, de.Y, b.Z)
 			local q = pontoSeg(de, a2, b2)
 			local d = math.max(0, (Vector3.new(de.X, 0, de.Z) - Vector3.new(q.X, 0, q.Z)).Magnitude - sg[3])
@@ -245,7 +267,10 @@ end
 local function peito(L) return L.modelo:GetPivot().Position + Vector3.new(0, 4.5, 0) end
 -- linha de visao: raio do peito do lobo ao centro do alvo; so o proprio alvo pode ser atingido
 local function linhaDeVisao(L, alvo)
-	local a, b = peito(L), centro(alvo)
+	-- 24/11: mira o MEIO da caixa do alvo (antes: o pivo/RootPart, que no Lobo fica rente ao pe; com o chao 2 studs acima do
+	-- pivo perto do spawn o raio batia no terreno e a Mordida montada dava "sem alvo" mesmo encostando)
+	local bb = alvo:IsA("Model") and alvo:GetBoundingBox()
+	local a, b = peito(L), (bb and bb.Position or centro(alvo))
 	local hit = workspace:Raycast(a, b - a, filtro(L))
 	return hit == nil or hit.Instance:IsDescendantOf(alvo)
 end
@@ -717,20 +742,32 @@ function K.aplicarEstado(L, alvo, efeito, dur, fracao)
 			for _, tk in ipairs(L2.tarefas) do pcall(task.cancel, tk) end; L2.tarefas = {}
 			L2.modelo:SetAttribute("EmAtaque", nil); L2.dashando = false
 			if L2.ia then L2.ia.mov = nil; L2.ia.andando = false end
-			pcall(function() if K.IA2 and K.IA2.pararMov and L2.ia then K.IA2.pararMov(L2, L2.ia, QL.clipeCaido .. ladoQ) end end)
+			-- 29/11: a IA para com Repouso (Idle); antes passava o CaidoLado, que tocava junto do tombo (mesma prioridade) e
+			-- misturava 50/50 a pose deitada no tombo do lobo de IA. O CaidoLado entra so depois do tombo, como no lobo de jogador.
+			pcall(function() if K.IA2 and K.IA2.pararMov and L2.ia then K.IA2.pararMov(L2, L2.ia, "Repouso") end end)
 			L2.estado = "Caido"; L2.basicoAte = nil
 			-- r3 20/11: tombo LATERAL proprio (QuedaLado) -> laco de lado respirando (CaidoLado); nada de Deitado (descanso)
-			local fq = nil
 			if jaCaido then logc("CONTROLE", L2, string.format("continua caido de lado %s (nova queda so prolonga)", ladoQ))
 			else
+				-- 29/11: duracao do tombo pelos dados do clipe (no servidor a faixa recem-carregada pode ter Length 0). Controle
+				-- curto (2a queda PvP 0,75 s < tombo 1,1 s): SO o tombo acelera para assentar e ficar caido um instante antes do
+				-- levantar; a duracao do controle (dur) nao muda.
+				local okQ, clQ = pcall(LA.clipe, QL.clipeQueda .. ladoQ)
+				local lenQ = (okQ and clQ and clQ.quadros) and ((clQ.quadros - 1) / clQ.fps) or 1.1
+				local tTombo = lenQ
+				if dur < lenQ + QL.caidoMinVisivel then tTombo = math.max(QL.tomboMin, dur - QL.caidoMinVisivel) end
 				alvo:SetAttribute("CaidoLado", ladoQ)
-				L2.C.pararTudo(0.1); fq = L2.C.acao(QL.clipeQueda .. ladoQ, 0.08)
-				logc("CONTROLE", L2, string.format("tomba de lado %s (%s)", ladoQ, porqueQ))
+				L2.C.pararTudo(0.1); L2.C.acao(QL.clipeQueda .. ladoQ, 0.08, lenQ / tTombo)
+				L2.poseServidor = {clipe = QL.clipeCaido .. ladoQ, t = 0}   -- 29/11: geometria do caido de lado no servidor (posOsso)
+				logc("CONTROLE", L2, string.format("tomba de lado %s (%s)%s", ladoQ, porqueQ, tTombo < lenQ and string.format("; tombo em %.2f s (controle %.2f s)", tTombo, dur) or ""))
+				-- 29/11: a troca para o laco caido tem contador PROPRIO do tombo; o prolongamento (nova queda com o lobo ja caido,
+				-- prolongarQueda) troca so o quedaId do levantar e nao cancela mais esta troca (antes o lobo voltava em pe ~1,6 s)
+				L2.tomboId = (L2.tomboId or 0) + 1; local tid = L2.tomboId
+				task.delay(math.max(0.2, tTombo - 0.12), function()
+					if L2.estado == "Caido" and L2.tomboId == tid then L2.C.base(QL.clipeCaido .. ladoQ, 0.12) end
+				end)
 			end
 			L2.quedaId = (L2.quedaId or 0) + 1; local id = L2.quedaId
-			task.delay(math.max(0.2, ((fq and fq.Length > 0) and fq.Length or 1.1) - 0.12), function()
-				if L2.estado == "Caido" and L2.quedaId == id then L2.C.base(QL.clipeCaido .. ladoQ, 0.12) end
-			end)
 			task.delay(dur, function() K.levantar(L2, id) end)
 		else
 			task.delay(dur, function() if alvo.Parent and (alvo:GetAttribute("CaidoAte") or 0) <= agoraS() + 0.05 then alvo:SetAttribute("Caido", nil) end end)
@@ -763,7 +800,7 @@ function K.prolongarQueda(alvo, ate)
 end
 function K.levantar(L2, id)
 	if not vivo(L2) or L2.estado ~= "Caido" or (id and L2.quedaId ~= id) then return end
-	L2.estado = "Levantando"
+	L2.estado = "Levantando"; L2.poseServidor = nil
 	local lado = L2.modelo:GetAttribute("CaidoLado") or "E"
 	local f = L2.C.acao(CT.queda.lateral.clipeLevantar .. lado, 0.15, CT.queda.levantarVel)   -- r3: levanta pelo lado em que caiu
 	logc("CONTROLE", L2, "levanta (queda terminou)")
@@ -804,6 +841,13 @@ function K.finalizar(L, alvo, motivo, encaixe)
 		if Players:GetPlayerFromCharacter(alvo) then return false, "humano nao e finalizavel" end
 		if not alvo:GetAttribute("Caido") or (alvo:GetAttribute("CaidoAte") or 0) <= agoraS() then return false, "alvo levantou" end
 		local pr = protegido(L, alvo); if pr then return false, "alvo protegido (" .. pr .. ")" end
+		-- 29/11 (opcao (a) do usuario): em PvP so se finaliza alvo ENFRAQUECIDO. A queda PvP de alvo forte (1,5 s / 0,75 s) nao
+		-- da tempo para anuncio + aproximacao + mordida (medido com 2 clientes); a do enfraquecido (+2,5 s x porte, metade em PvP)
+		-- da. Recusa logo, sem rosnar e sem prolongar o controle. PvE (lobo selvagem) inalterado: a IA ja so finaliza enfraquecido.
+		if fase == "inicio" and L.dono ~= nil and deJogador(alvo) then
+			local vA = (alvo:GetAttribute("Vida") or 0) / math.max(alvo:GetAttribute("VidaMax") or 1, 1)
+			if vA > F.vidaAlvoMax then return false, string.format("PvP: so alvo enfraquecido (vida %.0f%% > %.0f%%)", vA * 100, F.vidaAlvoMax * 100) end
+		end
 		-- r2: histerese. O inicio exige alcance/cone normais; durante anuncio e bote ha folga (+1 stud, +30 graus), senao o ponto
 		-- mais proximo do corpo que esta caindo troca de lado e cancelava no mesmo quadro do anuncio (ensaio 19/11)
 		local folgaA, folgaC = 0, 0
@@ -826,6 +870,7 @@ function K.finalizar(L, alvo, motivo, encaixe)
 	tarefa(L, function()
 		local function cancelar(p)
 			logc("CONTROLE", L, "finalizacao CANCELADA: " .. p .. " (sem dano)")
+			L.poseServidor = nil
 			if alvo.Parent then alvo:SetAttribute("FinalizacaoDe", nil); alvo:SetAttribute("MordidoPor", nil) end
 			L.finalizando = nil
 			encerrar(L, "Finalizacao"); if vivo(L) and L.estado == "Finalizando" then L.estado = "Livre"; L.C.base("Repouso", 0.2) end
@@ -855,8 +900,8 @@ function K.finalizar(L, alvo, motivo, encaixe)
 		local clipeF = alvo:GetAttribute("CaidoLado") and E.clipeLado or E.clipe   -- r3: alvo de lado = boca na barriga lateral
 		local cl = LA.clipe(clipeF); local tC, tS = 0.5, 1.85
 		for _, mk in ipairs(cl.marcadores) do if mk.nome == "Contato" then tC = mk.t elseif mk.nome == "Solta" then tS = mk.t end end
-		local fl = L.C.acao(clipeF, 0.12)
-		local function soltar() if alvo.Parent then alvo:SetAttribute("MordidoPor", nil) end; if fl then pcall(function() fl:Stop(0.25) end) end end
+		local fl = L.C.acao(clipeF, 0.12); L.poseServidor = {clipe = clipeF, inicio = os.clock()}   -- 29/11: boca animada no servidor
+		local function soltar() L.poseServidor = nil; if alvo.Parent then alvo:SetAttribute("MordidoPor", nil) end; if fl then pcall(function() fl:Stop(0.25) end) end end
 		local t1 = os.clock()
 		while os.clock() - t1 < tC do
 			RS.Heartbeat:Wait()
@@ -887,7 +932,7 @@ function K.finalizar(L, alvo, motivo, encaixe)
 		if alvo.Parent then alvo:SetAttribute("FinalizacaoDe", nil) end
 		L.finalizando = nil
 		K.ultimaFinalizacao = {resultado = r, lobo = L.modelo.Name, alvo = alvo.Name, estilo = E.nome}
-		ate(L, t1, cl.quadros / cl.fps)
+		ate(L, t1, cl.quadros / cl.fps); L.poseServidor = nil
 		encerrar(L, "Finalizacao")
 		if vivo(L) and L.estado == "Finalizando" then L.estado = "Livre"; L.C.base("Repouso", 0.2) end
 	end)
@@ -897,6 +942,7 @@ end
 -- limpeza: finalizacao interrompida por fora (lobo derrubado, morto ou removido) nao deixa atributo preso no alvo
 function K.limparFinalizacao(L, motivo)
 	local a = L.finalizando; if not a then return end
+	L.poseServidor = nil
 	L.finalizando = nil
 	if a.Parent then a:SetAttribute("FinalizacaoDe", nil); a:SetAttribute("MordidoPor", nil) end
 	if L.modelo.Parent then encerrar(L, "Finalizacao") end
@@ -907,6 +953,44 @@ function K.limparControle(m)
 	K.ultimoStun[m] = nil; K.drCtrl[m] = nil
 end
 
+
+-- ------------------------------------------------------------------ REACAO DO ALVO AO ACERTO r1 (28/11, aprovada no Blender)
+-- So VISUAL: depois de Mordida/Garra com dano APLICADO > 0, o lobo atingido toca ReacaoFrente/E/D (clipes parciais: cabeca,
+-- pescoco, orelhas, juba e cauda) numa faixa PROPRIA, sem C.acao: nao para o golpe nem a marcha dele, nao mexe em estado,
+-- velocidade, dano ou controle. Direcao pela posicao do CORPO do atacante (pivo) no contato em relacao ao corpo do alvo
+-- (frente = ate 45 graus da direcao da cabeca; senao o lado). A boca nao serve: no contato ela pode passar do meio do alvo. Queda, morte e finalizacao tem prioridade (sem reacao).
+-- O cavaleiro do alvo balanca no cliente pelo atributo ReacaoGolpe ("<dir>|<hora do servidor>").
+local REACAO_FRENTE_GRAUS = 45
+local function reagir(L, alvo, origem, tipo, aplicado)
+	local A = K.lobos[alvo]
+	if not A or not vivo(A) then return end
+	if A.estado == "Caido" or A.estado == "Finalizando" or A.finalizando or alvo:GetAttribute("Caido") or alvo:GetAttribute("Estado") == "Morto" then
+		logc("REACAO", A, string.format("sem reacao (%s; estado %s)", alvo:GetAttribute("Caido") and "caido" or "ocupado", tostring(A.estado))); return
+	end
+	local cab, oe, od = ossoDe(alvo, "Cabeca"), ossoDe(alvo, "OrelhaE"), ossoDe(alvo, "OrelhaD")
+	local piv = alvo:GetPivot().Position
+	local plano = Vector3.new(1, 0, 1)
+	local fwd = cab and ((cab.WorldPosition - piv) * plano) or (alvo:GetPivot().LookVector * plano)
+	local esq = (oe and od) and ((oe.WorldPosition - od.WorldPosition) * plano) or (-alvo:GetPivot().RightVector * plano)
+	local rel = (origem - piv) * plano
+	if fwd.Magnitude < 1e-3 or esq.Magnitude < 1e-3 or rel.Magnitude < 1e-3 then return end
+	fwd, esq = fwd.Unit, esq.Unit
+	local ang = math.deg(math.atan2(rel:Dot(esq), rel:Dot(fwd)))      -- 0 = frente; + = lado E (esquerdo do alvo)
+	local dir = (math.abs(ang) <= REACAO_FRENTE_GRAUS) and "Frente" or (ang > 0 and "E" or "D")
+	local f = A.C.faixa("Reacao" .. dir)
+	if A.reacaoFaixa and A.reacaoFaixa ~= f and A.reacaoFaixa.IsPlaying then A.reacaoFaixa:Stop(0.06) end
+	if f.IsPlaying then f:Stop(0) end
+	f:Play(0.04, 1, 1)
+	A.reacaoFaixa = f; A.reacaoN = (A.reacaoN or 0) + 1
+	local n = A.reacaoN
+	task.delay(math.max(0.05, (f.Length > 0 and f.Length or 0.467) - 0.12), function()     -- sai suave (sem estalo ao fim)
+		if A.reacaoN == n and f.IsPlaying then f:Stop(0.12) end
+	end)
+	local agora = workspace:GetServerTimeNow()
+	alvo:SetAttribute("ReacaoGolpe", string.format("%s|%.3f", dir, agora))
+	logc("REACAO", A, string.format("%s <- %s de %s: Reacao%s (angulo %.0f, aplicado %.1f, hora %.2f)", alvo.Name, tipo, L.modelo.Name, dir, ang, aplicado, agora % 1000))
+end
+K.reagir = reagir
 
 -- ------------------------------------------------------------------ basicos (fora dos slots)
 local function basico(L, nome)
@@ -936,7 +1020,11 @@ local function basico(L, nome)
 				if dc <= lim and dc < md and linhaDeVisao(L, a) then melhor, md = a, dc end
 			end
 		end
-		if melhor then causarDano(L, melhor, c.dano, nome); logc("HITBOX", L, string.format("%s contato %.2f (limite %.1f)", nome, md, lim))
+		if melhor then
+			local ap = causarDano(L, melhor, c.dano, nome); logc("HITBOX", L, string.format("%s contato %.2f (limite %.1f)", nome, md, lim))
+			if ap and ap > 0 then                                        -- 28/11: reacao visual so com dano aplicado (queda tem prioridade)
+				pcall(reagir, L, melhor, L.modelo:GetPivot().Position, nome, ap)   -- origem = corpo do atacante (a boca pode passar do meio do alvo)
+			end
 		else
 			local mais, dm = nil, math.huge
 			for _, a in ipairs(candidatos(L, 12)) do if alvoPermitido(L, a) then local dc = contato(a, pontos); if dc < dm then mais, dm = a, dc end end end
@@ -1437,10 +1525,10 @@ local function misturarCurva(L, pc)
 	local wb = math.max(1 - math.abs(pc), 0.001)
 	if math.abs(base.WeightTarget - wb) > 0.01 then base:AdjustWeight(wb, 0.1) end
 end
-local function virarNoLugar(L, sinal)
+local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (montaria r4 usa 2,2; a pe 1)
 	L.virando = true
 	local nome = sinal > 0 and "VirarE" or "VirarD"
-	local f = L.C.acao(nome, 0.15, 1)
+	local f = L.C.acao(nome, 0.15, vel or 1)
 	local feito = false
 	local function concluir()
 		if feito then return end; feito = true
@@ -1449,11 +1537,11 @@ local function virarNoLugar(L, sinal)
 	end
 	f:GetMarkerReachedSignal("GiroCompleto"):Once(concluir)
 	f.Stopped:Once(concluir)
-	task.delay(f.Length + 0.5, concluir)            -- seguranca: nunca fica preso no giro
+	task.delay(f.Length / (vel or 1) + 0.5, concluir)  -- seguranca: nunca fica preso no giro
 end
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
-		if vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.parado and not L.virando and not L.dashando then
+		if vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.parado and not L.virando and not L.dashando and not L.montada then
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
 			local d = Vector3.new(alvo.X - piv.Position.X, 0, alvo.Z - piv.Position.Z)
 			local dist = d.Magnitude
@@ -1513,10 +1601,19 @@ do
 				esquivaDesloc = function(L, origem, tipo) return K.esquivaDesloc(L, origem, tipo) end,
 				classePorte = function(m) return K.classePorte(m) end, finalizar = function(L, alvo, motivo, enc) return K.finalizar(L, alvo, motivo, enc) end,
 				distTronco = function(alvo, p) return K.distTronco(alvo, p) end, troncoAlvo = function(alvo) return K.troncoAlvo(alvo) end,
-				boca = function(L) return K.boca(L) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
+				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end})
 			K.IA2 = IA2; log("LoboIA (IA estrategica) carregada")
 		else log("LoboIA falhou: " .. tostring(r)) end
+	end
+end
+
+-- 20/11 MONTARIA (modulo LoboMontaria, decisoes do usuario 20/11): montado, o seguir acima fica desligado (L.montada)
+do
+	local mod = script:FindFirstChild("LoboMontaria")
+	if mod then
+		local ok, r = pcall(function() require(mod).iniciar({K = K, CFG = CFG, logc = logc, vivo = vivo, pararCurvas = pararCurvas, misturarCurva = misturarCurva, virarNoLugar = virarNoLugar, candidatos = candidatos, alvoPermitido = alvoPermitido, patas = patas}) end)
+		if not ok then log("LoboMontaria falhou: " .. tostring(r)) end
 	end
 end
 

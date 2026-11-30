@@ -43,6 +43,8 @@ FONTES["Hab_MordidaFlanco"] = ("habilidades/clipes_fin", "finalizacao r2 (flanco
 # 20/11 r3: queda LATERAL propria (QuedaLado/CaidoLado/LevantarLado E/D) + mordida no flanco do alvo deitado de lado
 for n in ["QuedaLadoE", "CaidoLadoE", "LevantarLadoE", "QuedaLadoD", "CaidoLadoD", "LevantarLadoD", "Hab_MordidaFlancoLado"]:
     FONTES[n] = ("habilidades/clipes_queda", "queda lateral r4 patas abertas" if n != "Hab_MordidaFlancoLado" else "queda lateral r3")
+# 28/11: reacao do alvo ao acerto r1 (habilidades/clipes_reacao.py, aprovada no Blender); toca PARCIAL (AdaptadorLobo.PARCIAIS)
+for n in ["ReacaoFrente", "ReacaoE", "ReacaoD"]: FONTES[n] = ("habilidades/clipes_reacao", "reacao do alvo r1")
 if __name__ == "__main__":
     os.makedirs(os.path.join(AQUI, "dados"), exist_ok=True)
     inv = {}; arvore = {"$className": "Folder"}

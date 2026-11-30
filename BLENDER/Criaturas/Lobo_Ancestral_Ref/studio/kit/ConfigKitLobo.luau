@@ -47,7 +47,10 @@ return {
 			 -- nenhum livre: o de mais espaco (limitacao registrada no log). Medidas x escala do modelo [A TESTAR]
 			 lateral = {clipeQueda = "QuedaLado", clipeCaido = "CaidoLado", clipeLevantar = "LevantarLado",
 				pernas = 4.0, costas = 1.8, alturaSonda = 1.2, desnivelMax = 1.6,
-				barrigaE = 1}},    -- caido sobre o lado E: a barriga aponta para +RightVector do modelo (medido no Studio 20/11)
+				barrigaE = 1,      -- caido sobre o lado E: a barriga aponta para +RightVector do modelo (medido no Studio 20/11)
+				-- 29/11 (so visual; durações do controle intactas): com controle mais curto que o tombo + caidoMinVisivel, o tombo
+				-- acelera para durar dur - caidoMinVisivel (nunca menos que tomboMin) e o lobo fica caido um instante antes de levantar
+				caidoMinVisivel = 0.18, tomboMin = 0.5}},
 		tetoLentidao = 0.60,
 		duracaoPorte = {pequeno = 1.15, medio = 1.0, grande = 0.8, colossal = 0.5},
 		pvp = {fatorDur = 0.5, janela = 12, maxSeguidos = 2, imuneSeg = 8},   -- criatura de jogador: controle curto e com resistencia a repeticao
@@ -63,6 +66,8 @@ return {
 			ajusteMax = 1.5, giroMax = 135,  -- encaixe durante o rosnado (studs / graus); r9: chega de lado e orbitava; gira no lugar rosnando (patas deslizam: falta clipe de giro curto)
 			preparo = 4.0,           -- r7: ponto de preparacao 4 studs para fora do flanco (entra perpendicular ao corpo)
 			arcoFolga = 3.0,         -- contorna o corpo por esta distancia alem da cabeca/cauda quando esta do outro lado
+			-- 30/11 (opcao (c) do usuario): a decisao estima o caminho real ate o flanco; nao cabendo, poupa logo
+			caminhoPoupa = true, caminhoTolAng = 45, caminhoFolga = 0.3, caminhoMargem = 1.8,   -- calibrado 30/11: 20 ensaios (abandonadas >= +1,98 s; sucessos <= +1,67 s)
 			cancelaDano = 1,
 			-- r3 20/11: alvo deitado DE LADO (CaidoLado). A barriga lateral fica 0,43 x (Peito-Pelve) a frente da coluna, na
 			-- altura do tronco; clipe proprio com a boca no meio da barriga (Blender: boca 0,14-0,34 do tronco, 0,49-0,54 entre
@@ -79,6 +84,33 @@ return {
 	EsquivaVisual = {dist = 5, dur = 0.12, intervalo = 0.7, desnivel = 2.5, largura = 3.2, comprimento = 10,
 		diagonal = 0.8, distCurta = 3.5},   -- 19/11: diagonais afastando do atacante e lateral curta antes de desistir [A TESTAR]
 	Movimento = {andar = 3.02, trote = 0, corrida = 21.43, distSeguir = 9, distParar = 6}, -- velocidades = as dos clipes (sem patinar)
+	-- 20/11 MONTARIA (decisoes do usuario: igual ao Crocodilo, poderes montado, cavaleiro igual ao Blender, Espaco pula) [PROPOSTA]
+	-- raiz = osso Raiz (repouso) no espaco do pivo do modelo, MEDIDO no Studio (base do caminho do cavaleiro exportado do Blender).
+	Montaria = {
+		raio = 10, junta_inicio = 0.35, timeout = 0.6,
+		vel_trote = 7.67, vel_corrida = 21.43,           -- = clipes Trote/Corrida (sem patinar); WASD = trote, Shift = corrida
+		-- r4 (26/11, "menos duro"): resposta mais rapida, velocidades iguais. Antes: acel 9, frear 14, giro 90/110/75. [PROPOSTA]
+		acel = 16, frear = 22, giro_parado = 150, giro_trote = 180, giro_corrida = 140,   -- graus/s (teto do giro)
+		giro_ganho = 6, giro_alfa = 720,               -- giro = erro x ganho (ate o teto), com aceleracao angular maxima (graus/s2)
+		vel_andar = 3.02, giro_andar = 45,             -- PASSO montado (Ctrl): velocidade do clipe Andar; curva AndarCurvaE/D (a pe: 30)
+		virar_ang = 110, virar_vel = 2.2,              -- parado e direcao para tras: VirarE/D no lugar, clipe 2,2x
+		partida_vel = 1.6, freada_vel = 2.0,           -- Partida/Freada aceleradas (rampa de velocidade casada ao clipe)
+		inclina_max = 9, inclina_fator = 0.6, inclina_altura = 3,   -- corpo inclina para dentro da curva (graus; fracao da fisica)
+		degrau_max = 2.5, subida_s = 12, pulo_clipe = "Salto",
+		-- r5 (27/11) pulo comum montado em fases [PROPOSTA]: arco real do pivo (somado ao do clipe), clipe a 0,9x, preparo mais
+		-- curto correndo, freio no preparo e no pouso, avanco no ar, saida (tempo do clipe) por comando
+		pulo_altura = 2.6, pulo_vel = 0.9, pulo_preparo_corrida = 0.2, pulo_freio = 0.3, pulo_avanco = 0.85, pulo_vmin = 4,
+		pulo_pouso = 0.3, pulo_giro = 60, pulo_saida_corrida = 1.08, pulo_saida_marcha = 1.3, pulo_saida_fade = 0.25, pulo_queda_s = 30, pulo_fade_mov = 0.25, pulo_folga_clipe = 2.4,   -- folga: pes sobem ~2,4 no apice do clipe (medido)
+		-- r6 [PROPOSTA]: gravidade da queda apos bater no ar (= a do proprio arco: 2,6 no meio de 0,53 s de voo); pulinho no lugar
+		-- quando a parede ja esta no focinho antes da decolagem; prazo maximo de recuperacao antes de aceitar novo pulo
+		pulo_gravidade = 73, pulo_parede_escala = 0.35, pulo_recupera_max = 1.5,
+		-- 24/11 (usuario: "faltou a mordida", "boneco sentado no ar"): montado, V/B com alvo a frente (cone/alcance) = BOTE:
+		-- o lobo vira e avanca ate a boca/pata encostar (o dano continua so com CONTATO real, validado pelo kit).
+		assist_extra = 3, assist_cone = 80, assist_tempo = 0.5, assist_vel = 24, assist_giro = 540,
+		desnivel_lado = 1.6,                             -- r3: chao do ponto de apoio (subir/descer) no maximo 1,6 acima/abaixo do lobo
+		cavaleiro_dy = -0.55,                            -- 24/11 medido: base do quadril a 6,62 do pivo; sela 6,07 -> desce 0,55
+		raiz = Vector3.new(0, 0, -1.3503),             -- medido 23/11: Raiz a (0, 0, -1,35) do pivo = RAIZ_B do Blender (escala 1:1)
+	},
 	-- bonus aditivos somados numa tabela unica, com teto. Esquiva total = base 5% + bonus (teto 30%) = 35% no maximo (decisao do
 	-- usuario: teto de esquiva 35%; noite 10% + Uivo 25% = 35% de bonus -> 30%). Velocidade: noite 12% + Uivo 20% = 32% cabe.
 	Acumulo = {tetoVelocidade = 0.35, tetoEsquiva = 0.30, tetoDano = 0.25},

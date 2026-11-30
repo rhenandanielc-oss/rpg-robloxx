@@ -1,0 +1,467 @@
+-- LoboMontaria_Cliente (LocalScript em StarterPlayer.StarterPlayerScripts do place isolado Testes-loboancestral)
+-- Fonte: BLENDER/Criaturas/Lobo_Ancestral_Ref/studio/kit/LoboMontaria_Cliente.luau.
+-- r3 (26/11/2026, montaria reprovada pelo usuario: subida contorcida, flutuando, sem balanco na marcha, sem o salto).
+-- CAUSA medida no Play: o cavaleiro seguia Coluna2.TransformedWorldCFrame, que no Roblox devolve SEMPRE a pose de repouso
+-- (anim - repouso = 0,000 em todas as fases, ate no Salto, no servidor e no cliente). O dorso usado era "congelado".
+-- Agora (todos os clientes, para qualquer cavaleiro; so VISUAL, o servidor continua dono da regra):
+--  (1) DORSO ANIMADO calculado: faixas que tocam no Animator do lobo (id -> clipe por ReplicatedStorage.LoboAncestral.
+--      MapaAnimacoes) + os dados dos clipes (AdaptadorLobo): Raiz->Pelve->Coluna1->Coluna2 com tempo, peso e prioridade
+--      de cada faixa, como o Animator mistura. E a pose que o lobo mostra na tela.
+--  (2) MONTADO: o quadril fica preso ao dorso animado (mesma relacao do cavaleiro de teste do Blender, M4 aprovado),
+--      entao sobe/desce/inclina com a passada, a corrida e o salto. Tronco/cabeca/bracos reagem (mola suave) a aceleracao,
+--      a curva, ao pouso e a marcha (repouso/trote/corrida/ataques).
+--  (3) SUBIR/DESCER: caminho do Blender (CavaleiroLobo) no TEMPO DA FAIXA Montar/Desmontar do lobo (mesma fase), comecando
+--      de onde o personagem esta e terminando de pe no chao real (mesmo calculo do servidor): sem teleporte nem estalo.
+--  O personagem fica preso por uma Weld (MontariaSolda) ao RootPart do lobo; aqui so o C0 dela e as juntas R15 mudam.
+--  Entrada do dono: WASD pela camera, Shift corre, Espaco pula, E desce; poderes no LoboKit_Cliente.
+local Players = game:GetService("Players"); local RS = game:GetService("RunService"); local UIS = game:GetService("UserInputService")
+local Rep = game:GetService("ReplicatedStorage")
+local lp = Players.LocalPlayer
+local AREA = workspace:WaitForChild("Teste_LoboAncestral")
+local PASTA = Rep:WaitForChild("LoboAncestral")
+local CFG = require(PASTA:WaitForChild("ConfigKitLobo"))
+local MC = CFG.Montaria
+local RAIZ = CFrame.new(MC.raiz)
+local AJUSTE = CFrame.new(0, MC.cavaleiro_dy or 0, 0)
+local LT_REF = 0.4                                               -- altura do LowerTorso (escala 1) com que o assento foi medido (26/11)
+local Ad = require(PASTA:WaitForChild("AdaptadorLobo")); Ad.forcarConvencao = true
+local pasta = PASTA:WaitForChild("Montaria", 30)
+local Cmd, Ent = pasta and pasta:WaitForChild("Comando", 10), pasta and pasta:WaitForChild("Entrada", 10)
+local Aviso = pasta and pasta:WaitForChild("Aviso", 10)
+local CAV = PASTA:WaitForChild("CavaleiroLobo", 30); CAV = CAV and require(CAV)
+-- 27/11 (piloto de clipes publicados, 2 clientes reais): o 1o uso de cada clipe publicado ficava ~0,3-0,7 s com Length 0 no
+-- cliente (asset baixando) e a subida comecava atrasada. Pre-carrega os clipes publicados assim que o jogador entra.
+task.spawn(function()
+	local mod = PASTA:WaitForChild("ClipesPublicadosLobo", 10)
+	local ok, pub = pcall(function() return mod and require(mod) end)
+	if not (ok and type(pub) == "table") then return end
+	local lista, nomeDe = {}, {}
+	for nome, id in pairs(pub) do local a = Instance.new("Animation"); a.AnimationId = "rbxassetid://" .. tostring(id); table.insert(lista, a); nomeDe[a.AnimationId] = nome end
+	-- roda em segundo plano (nao segura a entrada do jogador); falha de carregamento vai para o Output e para o atributo
+	local falhas = {}
+	local ok2, err = pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync(lista, function(id, estado)
+			if estado ~= Enum.AssetFetchStatus.Success then table.insert(falhas, tostring(nomeDe[id] or id) .. "=" .. estado.Name) end
+		end)
+	end)
+	if not ok2 then table.insert(falhas, "PreloadAsync: " .. tostring(err)) end
+	lp:SetAttribute("LoboClipesPreCarregados", #lista - #falhas)
+	if #falhas > 0 then warn("[LoboMontaria] clipes publicados que nao carregaram: " .. table.concat(falhas, ", ")) end
+end)
+
+-- ------------------------------------------------------------------ (1) dorso animado
+local mapa = {}
+local function lerMapa()
+	local f = PASTA:FindFirstChild("MapaAnimacoes")
+	if f then for _, v in ipairs(f:GetChildren()) do mapa[v.Name] = v.Value end end
+end
+PASTA.ChildAdded:Connect(function(c) if c.Name == "MapaAnimacoes" then c.ChildAdded:Connect(function(v) mapa[v.Name] = v.Value end); lerMapa() end end)
+if PASTA:FindFirstChild("MapaAnimacoes") then PASTA.MapaAnimacoes.ChildAdded:Connect(function(v) mapa[v.Name] = v.Value end) end
+lerMapa()
+local CADEIA = {"Raiz", "Pelve", "Coluna1", "Coluna2"}
+local estadoLobo = {}                                            -- [lobo] = {ossos, an, rp, ...} (procurado ate chegar: streaming)
+local function estadoDe(lobo)
+	local st = estadoLobo[lobo]
+	if st and st.ossos.Coluna2 and st.ossos.Coluna2.Parent then return st end
+	local ossos = {}
+	for _, d in ipairs(lobo:GetDescendants()) do if d:IsA("Bone") then for _, n in ipairs(CADEIA) do if d.Name == n then ossos[n] = d end end end end
+	local ac = lobo:FindFirstChildOfClass("AnimationController"); local an = ac and ac:FindFirstChildOfClass("Animator")
+	if not (ossos.Coluna2 and an and ossos.Raiz and ossos.Raiz.Parent:IsA("BasePart")) then return nil end
+	st = {ossos = ossos, an = an, rp = ossos.Raiz.Parent, lean = Vector2.zero, base = "Repouso"}
+	estadoLobo[lobo] = st
+	return st
+end
+local function amostra(c, osso, t)
+	local n = c.quadros; local x = t * c.fps; local i0 = math.floor(x); local u = x - i0
+	local i1
+	if c.loop then i0 = i0 % n; i1 = (i0 + 1) % n else i0 = math.clamp(i0, 0, n - 1); i1 = math.min(i0 + 1, n - 1) end
+	return Ad.cframe(c, osso, i0, true):Lerp(Ad.cframe(c, osso, i1, true), u)
+end
+local function faixasDe(st)
+	local l = {}
+	for _, tr in ipairs(st.an:GetPlayingAnimationTracks()) do
+		local nome = mapa[tr.Animation.AnimationId]
+		if nome and tr.WeightCurrent > 0.001 then
+			local ok, c = pcall(Ad.clipe, nome)
+			if ok and c then table.insert(l, {nome = nome, c = c, t = tr.TimePosition, w = tr.WeightCurrent, pr = tr.Priority.Value}) end
+		end
+	end
+	table.sort(l, function(a, b) return a.pr < b.pr end)
+	return l
+end
+-- transform de um osso como o Animator mistura: por prioridade (a maior cobre a menor pelo peso), media pelo peso no nivel
+local function transformDe(osso, faixas)
+	local res, i = CFrame.identity, 1
+	while i <= #faixas do
+		local pr = faixas[i].pr; local acc, sw = nil, 0
+		while i <= #faixas and faixas[i].pr == pr do
+			local f = faixas[i]; local c = f.c
+			if c.ossos[osso] and not (c.parcial and not c.parcial[osso]) then
+				local T = amostra(c, osso, f.t)
+				if acc then acc = acc:Lerp(T, f.w / (sw + f.w)) else acc = T end
+				sw += f.w
+			end
+			i += 1
+		end
+		if acc then res = res:Lerp(acc, math.min(1, sw)) end
+	end
+	return res
+end
+local function dorsoAnimado(st, faixas)
+	local cf = st.rp.CFrame
+	for _, n in ipairs(CADEIA) do local b = st.ossos[n]; cf = cf * b.CFrame * transformDe(n, faixas) end
+	return cf
+end
+-- dorso em REPOUSO pela cadeia (bone.CFrame sem Transform). Medido 26/11: no cliente o WorldCFrame do osso ja vem animado,
+-- entao ele NAO serve de referencia de repouso (o delta dava identidade e o cavaleiro nao acompanhava o balanco nem o salto)
+local function dorsoRepouso(st)
+	local cf = st.rp.CFrame
+	for _, n in ipairs(CADEIA) do cf = cf * st.ossos[n].CFrame end
+	return cf
+end
+
+-- ------------------------------------------------------------------ cavaleiro (dados do Blender)
+local ORDEM = {"LowerTorso", "UpperTorso", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"}
+local TRONCO = {UpperTorso = 1, Head = 0.5, LeftUpperArm = 1, LeftLowerArm = 1, LeftHand = 1, RightUpperArm = 1, RightLowerArm = 1, RightHand = 1}
+-- r6 (27/11, usuario: cavaleiro rigido no pulo; "reacao por fase"): curvas em graus pelo tempo do clipe Salto (marcadores
+-- Impulso 0,3; Decolagem 0,42; Aterrissagem 0,9; compressao ate ~1,1; Recuperado 1,45). [PROPOSTA]
+--  tronco: + = para a frente (preparo acompanha o agachar, impulso inclina, voo alivia, contato comprime, recupera)
+--  perna: joelho fecha (canela para tras, pernas firmam no flanco); braco: para a frente (maos para o pescoco); abre: para fora
+local SALTO_CLIPE = MC.pulo_clipe or "Salto"
+local R6_TRONCO = {{0, 0}, {0.3, 9}, {0.42, 16}, {0.72, 7}, {0.9, 3}, {1.02, 17}, {1.18, 9}, {1.45, 0}}
+local R6_PERNA = {{0, 0}, {0.3, 8}, {0.42, 14}, {0.9, 12}, {1.02, 20}, {1.2, 8}, {1.45, 0}}
+local R6_BRACO = {{0, 0}, {0.3, 6}, {0.42, 16}, {0.72, 9}, {0.9, 12}, {1.02, 22}, {1.2, 10}, {1.45, 0}}
+local R6_ABRE = {{0, 0}, {0.42, 4}, {0.65, 12}, {0.9, 9}, {1.05, 7}, {1.45, 0}}
+local BRACO = {LeftUpperArm = -1, LeftLowerArm = -1, LeftHand = -1, RightUpperArm = 1, RightLowerArm = 1, RightHand = 1}   -- sinal: eixo "frente" do codigo = +Z (para tras)
+local REACAO_CAV = {{0, 0}, {0.03, 0}, {0.12, 1}, {0.28, -0.3}, {0.50, 0}}   -- 28/11: balanco do cavaleiro na reacao (fracao do pico)
+local function curva(k, t)                                       -- interpolacao suave entre os pontos (cosseno)
+	if t <= k[1][1] then return k[1][2] end
+	for i = 2, #k do
+		if t <= k[i][1] then
+			local a, b = k[i - 1], k[i]; local u = (t - a[1]) / (b[1] - a[1]); u = (1 - math.cos(u * math.pi)) / 2
+			return a[2] + (b[2] - a[2]) * u
+		end
+	end
+	return k[#k][2]
+end
+local function quat(arr, k) return CFrame.new(0, 0, 0, arr[4 * k + 1], arr[4 * k + 2], arr[4 * k + 3], arr[4 * k + 4]) end
+local function idx(a, t) local x = math.clamp(t * CAV.fps, 0, a.n - 1); local i = math.floor(x); return i, math.min(i + 1, a.n - 1), x - i end
+local function rotParte(a, parte, t) local r = a.r[parte]; if not r then return nil end; local i, j, u = idx(a, t); return quat(r, i):Lerp(quat(r, j), u) end
+local function ltPivo(a, t)                                     -- LowerTorso no espaco do pivo do lobo (repouso)
+	local i, j, u = idx(a, t)
+	local function p(k) return Vector3.new(a.lt[3 * k + 1], a.lt[3 * k + 2], a.lt[3 * k + 3]) end
+	return RAIZ * CFrame.new(p(i):Lerp(p(j), u)) * rotParte(a, "LowerTorso", t)
+end
+local juntas = {}
+local function juntasDe(ch)
+	if juntas[ch] then return juntas[ch] end
+	local l = {}
+	for _, nm in ipairs(ORDEM) do
+		local part = ch:FindFirstChild(nm)
+		if part then for _, mo in ipairs(part:GetChildren()) do
+			if mo:IsA("Motor6D") and mo.Part1 == part then table.insert(l, {nm, mo, mo.Part0}); break end
+			if mo.ClassName == "AnimationConstraint" and mo.Attachment1 and mo.Attachment1.Parent == part and mo.Attachment0 then
+				table.insert(l, {nm, mo, mo.Attachment0.Parent}); break end
+		end end
+	end
+	juntas[ch] = l; ch.AncestryChanged:Connect(function() if not ch.Parent then juntas[ch] = nil end end)
+	return l
+end
+local function raizDe(ch) local lt = ch:FindFirstChild("LowerTorso"); return lt and lt:FindFirstChild("Root") end
+local function hrpParaLT(ch, lt)                                 -- HRP tal que o LowerTorso caia em lt (mesmo calculo do servidor)
+	local root = raizDe(ch)
+	if root and root:IsA("Motor6D") then return lt * root.C1 * root.C0:Inverse() end
+	if root and root.ClassName == "AnimationConstraint" and root.Attachment0 and root.Attachment1 then return lt * root.Attachment1.CFrame * root.Attachment0.CFrame:Inverse() end
+	return lt * CFrame.new(0, 0.8, 0)
+end
+local function ltDeHRP(ch, hrp)
+	local root = raizDe(ch)
+	if root and root:IsA("Motor6D") then return hrp * root.C0 * root.C1:Inverse() end
+	if root and root.ClassName == "AnimationConstraint" and root.Attachment0 and root.Attachment1 then return hrp * root.Attachment0.CFrame * root.Attachment1.CFrame:Inverse() end
+	return hrp * CFrame.new(0, -0.8, 0)
+end
+local filtroChao = RaycastParams.new(); filtroChao.FilterType = Enum.RaycastFilterType.Exclude; filtroChao.RespectCanCollide = true
+local function chaoY(pos, lobo)
+	local l = {lobo}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(l, pl.Character) end end
+	local a = AREA:FindFirstChild("Alvos"); if a then table.insert(l, a) end
+	filtroChao.FilterDescendantsInstances = l
+	local h = workspace:Raycast(pos + Vector3.new(0, 30, 0), Vector3.new(0, -120, 0), filtroChao)
+	return h and h.Position.Y
+end
+local function suave(u) u = math.clamp(u, 0, 1); return u * u * (3 - 2 * u) end
+-- r6: subida (Montar_E/D, 3 s, mesmo relogio da faixa do lobo). Tempo real -> tempo do caminho do Blender: aproximacao e
+-- agachar um pouco mais rapidos, IMPULSO + perna por cima do dorso (clipe 1,53-2,0) em ~0,8 s em vez de ~0,45 s. [PROPOSTA]
+local MONTAR_T = {{0, 0}, {1.2, 1.4}, {2.3, 2.05}, {3.0, 3.0}}
+local MONTAR_CHAO = {1.45, 2.0}                                  -- no tempo do clipe: correcao do chao desfeita durante a subida
+local MONTAR_SELA = {1.85, 2.45}                                 -- no tempo do clipe: vai ao ponto do Sentado ao chegar no dorso
+local function remapMontar(t)
+	for i = 2, #MONTAR_T do
+		local a, b = MONTAR_T[i - 1], MONTAR_T[i]
+		if t <= b[1] then return a[2] + (b[2] - a[2]) * (t - a[1]) / (b[1] - a[1]) end
+	end
+	return t
+end
+
+-- pose alvo do cavaleiro: LowerTorso no mundo + rotacao no mundo de cada parte
+local cav = {}                                                   -- [lobo] = {acao, desde, snap, ...}
+local function tempoAcao(lobo, st, acao)
+	for _, tr in ipairs(st.an:GetPlayingAnimationTracks()) do
+		if mapa[tr.Animation.AnimationId] == acao then return tr.TimePosition end
+	end
+	return workspace:GetServerTimeNow() - (lobo:GetAttribute("CavT0") or 0)
+end
+local function poseAlvo(lobo, st, ch, acao, dt)
+	local piv = lobo:GetPivot(); local R = piv - piv.Position
+	local a = CAV.acoes[acao]; if not a then return nil end
+	local mundo = {}
+	if acao == "Sentado" then
+		local faixas = faixasDe(st)
+		local anim = dorsoAnimado(st, faixas)
+		local delta = anim * dorsoRepouso(st):Inverse()                   -- repouso -> animado (mundo)
+		local ltRep = piv * AJUSTE * ltPivo(a, 0)
+		local ltP = ch:FindFirstChild("LowerTorso")
+		local lt = delta * ltRep * CFrame.new(0, ltP and (ltP.Size.Y - LT_REF) / 2 or 0, 0)   -- escala R15: base do quadril na sela
+		local dR = delta - delta.Position
+		-- reacao do tronco (mola suave): inercia da aceleracao do assento, curva, pouso e postura da marcha
+		local p = lt.Position
+		local v = st.pAnt and dt > 0 and (p - st.pAnt) / dt or Vector3.zero
+		local ac = st.vAnt and dt > 0 and (v - st.vAnt) / dt or Vector3.zero
+		st.pAnt, st.vAnt = p, v
+		st.acF = (st.acF or Vector3.zero):Lerp(ac, math.min(1, dt * 10))
+		local acL = (R:Inverse() * st.acF)                                    -- eixos do lobo (frente = -Z)
+		local _, yaw = piv:ToOrientation(); local wy = st.yawAnt and dt > 0 and math.atan2(math.sin(yaw - st.yawAnt), math.cos(yaw - st.yawAnt)) / dt or 0
+		st.yawAnt = yaw
+		local base, pesoBase, acaoNome = "Repouso", 0, nil
+		local salto
+		for _, f in ipairs(faixas) do
+			if (f.nome == "Andar" or f.nome == "Trote" or f.nome == "Corrida" or f.nome == "Repouso") and f.w > pesoBase then base, pesoBase = f.nome, f.w end
+			if f.pr >= Enum.AnimationPriority.Action.Value and f.w > 0.3 then acaoNome = f.nome end
+			if f.nome == SALTO_CLIPE and (not salto or f.w > salto.w) then salto = f end
+		end
+		local wS = salto and math.min(1, salto.w) or 0
+		local postura = ({Repouso = 0, Andar = 3, Trote = 6, Corrida = 11})[base] or 0
+		if acaoNome and acaoNome ~= "Salto" then postura += 6 end                -- ataque/uivo: firma o corpo para a frente
+		-- no pulo a reacao por fase (abaixo) substitui a mola das aceleracoes verticais (o arco real daria um tranco dobrado)
+		local pitch = math.clamp(postura + acL.Z * 0.9 + math.max(0, acL.Y) * 0.25 * (1 - 0.85 * wS), -14, 22)   -- graus; + = tronco para a frente
+		local roll = math.clamp(-wy * 5 + acL.X * 0.6, -12, 12)
+		st.lean = st.lean:Lerp(Vector2.new(pitch, roll), math.min(1, dt * 7))
+		local direita = (dR * R).RightVector; local frente = -(dR * R).LookVector
+		-- r6: reacao do cavaleiro no PULO, guiada pelo tempo do clipe Salto (quadril continua preso a sela)
+		local jT, jP, jB, jA = 0, 0, 0, 0
+		if wS > 0.01 then
+			local tt = salto.t
+			jT = curva(R6_TRONCO, tt) * wS; jP = curva(R6_PERNA, tt) * wS; jB = curva(R6_BRACO, tt) * wS; jA = curva(R6_ABRE, tt) * wS
+		end
+		st.reacaoPulo = jT
+		-- 28/11 reacao do alvo r1: o lobo montado levou golpe (direcao e hora CONFIRMADAS pelo servidor no atributo ReacaoGolpe);
+		-- o tronco do cavaleiro balanca como no video aprovado (quadril continua preso a sela): frente = recua 8 graus;
+		-- lado E/D = tomba 9 graus para longe do golpe; atraso 0,03 s, pico 0,12, rebote -30% em 0,28, zero em 0,50.
+		local rP, rR = 0, 0
+		local rg = lobo:GetAttribute("ReacaoGolpe")
+		if type(rg) == "string" then
+			local dirG, t0 = string.match(rg, "^(%a+)|([%d%.]+)$")
+			local k = t0 and curva(REACAO_CAV, workspace:GetServerTimeNow() - tonumber(t0)) or 0
+			if dirG == "Frente" then rP = -8 * k elseif dirG == "E" then rR = 9 * k elseif dirG == "D" then rR = -9 * k end
+		end
+		st.reacaoGolpe = rP ~= 0 and rP or rR
+		local inclina = CFrame.fromAxisAngle(direita, -math.rad(st.lean.X + jT + rP)) * CFrame.fromAxisAngle(frente, math.rad(st.lean.Y + rR))
+		local joelho = CFrame.fromAxisAngle(direita, -math.rad(jP))                -- canela/pe vao para tras (pernas firmam no flanco)
+		local cabeca = CFrame.fromAxisAngle(direita, math.rad(jT * 0.45))          -- cabeca compensa: olhar segue a frente
+		for _, nm in ipairs(ORDEM) do
+			local q = rotParte(a, nm, 0)
+			if q then
+				local w = dR * R * q
+				local k = TRONCO[nm]
+				if k then w = CFrame.identity:Lerp(inclina, k) * w end
+				if wS > 0.01 then
+					if nm == "LeftLowerLeg" or nm == "LeftFoot" or nm == "RightLowerLeg" or nm == "RightFoot" then w = joelho * w
+					elseif nm == "Head" then w = cabeca * w
+					elseif BRACO[nm] then w = CFrame.fromAxisAngle(direita, math.rad(jB)) * CFrame.fromAxisAngle(frente, math.rad(jA * BRACO[nm])) * w end
+				end
+				mundo[nm] = w
+			end
+		end
+		mundo.LowerTorso = lt - lt.Position
+		return lt, mundo
+	end
+	-- subir / descer: caminho do Blender no tempo da faixa do lobo
+	local t = math.clamp(tempoAcao(lobo, st, acao), 0, a.dur)
+	local montar = string.sub(acao, 1, 6) == "Montar"
+	if montar then t = remapMontar(t) end
+	local lt = piv * ltPivo(a, t)
+	for _, nm in ipairs(ORDEM) do local q = rotParte(a, nm, t); if q then mundo[nm] = R * q end end
+	local ltP = ch:FindFirstChild("LowerTorso")
+	local sentado = piv * AJUSTE * ltPivo(CAV.acoes.Sentado, 0) * CFrame.new(0, ltP and (ltP.Size.Y - LT_REF) / 2 or 0, 0)
+	if montar then
+		-- r6 (27/11, medido no Play): o caminho do Blender poe o chao ~1,9 abaixo do chao real; o quadril descia a 0,2 do chao
+		-- (cavaleiro "sentado no chao" ao lado do lobo) e depois subia 5 studs em ~0,4 s. Agora: (1) de pe no chao REAL ate o
+		-- impulso, correcao desfeita durante a subida; (2) chega no ponto exato do Sentado (antes passava 1,2 da sela e pairava
+		-- 0,55 acima dela por ~1 s ate a troca); (3) subida mais lenta (remapMontar).
+		local ini = hrpParaLT(ch, piv * ltPivo(a, 0))
+		local y = chaoY(ini.Position, lobo)
+		if y then
+			local hum = ch:FindFirstChildOfClass("Humanoid"); local hrp = ch:FindFirstChild("HumanoidRootPart")
+			local dy = (y + (hum and hum.HipHeight or 2) + (hrp and hrp.Size.Y / 2 or 1)) - ini.Y
+			lt = lt + Vector3.new(0, dy * (1 - suave((t - MONTAR_CHAO[1]) / (MONTAR_CHAO[2] - MONTAR_CHAO[1]))), 0)
+		end
+		local fim = piv * ltPivo(a, a.dur)
+		lt = lt + (sentado.Position - fim.Position) * suave((t - MONTAR_SELA[1]) / (MONTAR_SELA[2] - MONTAR_SELA[1]))
+		local sobra = lt.Y - sentado.Y                                           -- perna por cima: so 45% do que passa da sela
+		if sobra > 0 then lt = lt - Vector3.new(0, sobra * 0.55, 0) end
+	elseif string.sub(acao, 1, 9) == "Desmontar" then                          -- r6: comeca no ponto exato do Sentado
+		local ini = piv * ltPivo(a, 0)
+		lt = lt + (sentado.Position - ini.Position) * (1 - suave(t / 0.6))
+	end
+	if string.sub(acao, 1, 9) == "Desmontar" then                            -- termina de pe no chao REAL (mesmo do servidor)
+		local fim = piv * ltPivo(a, a.dur)
+		local hrpFim = hrpParaLT(ch, fim)
+		local y = chaoY(hrpFim.Position, lobo)
+		if y then
+			local hum = ch:FindFirstChildOfClass("Humanoid"); local hrp = ch:FindFirstChild("HumanoidRootPart")
+			local alt = (hum and hum.HipHeight or 2) + (hrp and hrp.Size.Y / 2 or 1)
+			local dy = (y + alt) - hrpFim.Y
+			lt = lt + Vector3.new(0, dy * suave((t - (a.dur - 0.6)) / 0.6), 0)
+		end
+	end
+	return lt, mundo
+end
+
+-- aplica: Weld (posicao do HRP) e juntas R15 (rotacoes), depois do Animator do avatar e antes da fisica
+local function aplicar(ch, lt, mundo)
+	local hrp = ch:FindFirstChild("HumanoidRootPart"); if not hrp then return end
+	local w = hrp:FindFirstChild("MontariaSolda")
+	local hrpCF = hrpParaLT(ch, lt)
+	if w and w.Part0 then w.C0 = w.Part0.CFrame:Inverse() * hrpCF; w.C1 = CFrame.identity end
+	mundo.HumanoidRootPart = hrpCF - hrpCF.Position
+	for _, jm in ipairs(juntasDe(ch)) do
+		local nm, mo, part0 = jm[1], jm[2], jm[3]                         -- C0/C1 lidos na hora: a escala R15 muda as juntas
+		local C0, C1
+		if mo:IsA("Motor6D") then C0, C1 = mo.C0, mo.C1 else C0, C1 = mo.Attachment0.CFrame, mo.Attachment1.CFrame end
+		local filho = mundo[nm]
+		if nm == "LowerTorso" then mo.Transform = CFrame.identity
+		elseif filho then
+			local pai = part0 and mundo[part0.Name]
+			if pai then mo.Transform = (C0 - C0.Position):Inverse() * pai:Inverse() * filho * (C1 - C1.Position) end
+		end
+	end
+end
+-- pose que o personagem esta mostrando agora (para comecar a subida de onde ele esta e trocar de fase sem estalo)
+local function poseAtual(ch)
+	local lt = ch:FindFirstChild("LowerTorso"); if not lt then return nil end
+	local m = {}
+	for _, nm in ipairs(ORDEM) do local p = ch:FindFirstChild(nm); if p then m[nm] = p.CFrame - p.Position end end
+	return {lt = lt.CFrame, mundo = m}
+end
+local function misturar(de, lt, mundo, u)
+	if not de or u >= 1 then return lt, mundo end
+	local r = {}
+	for nm, w in pairs(mundo) do r[nm] = de.mundo[nm] and de.mundo[nm]:Lerp(w, u) or w end
+	return de.lt:Lerp(lt, u), r
+end
+local MISTURA = {Montar_E = 0.55, Montar_D = 0.55, Desmontar_E = 0.2, Desmontar_D = 0.2, Sentado = 0.3}
+
+RS.PreSimulation:Connect(function(dt)
+	if not CAV then return end
+	for _, lobo in ipairs(AREA:GetChildren()) do
+		local uid = lobo:IsA("Model") and lobo:GetAttribute("CavaleiroUserId")
+		local c = cav[lobo]
+		if not uid then if c then cav[lobo] = nil end
+		else
+			local acao = lobo:GetAttribute("CavAcao")
+			local pl = Players:GetPlayerByUserId(uid); local ch = pl and pl.Character
+			local st = estadoDe(lobo)
+			if acao and ch and st and ch:FindFirstChild("LowerTorso") and CAV.acoes[acao] then
+				if not c or c.acao ~= acao or c.ch ~= ch then
+					c = {acao = acao, desde = os.clock(), snap = (c and c.ultimo) or poseAtual(ch), ch = ch}
+					cav[lobo] = c
+				end
+				local lt, mundo = poseAlvo(lobo, st, ch, acao, dt)
+				if lt then
+					local u = suave((os.clock() - c.desde) / (MISTURA[acao] or 0.25))
+					lt, mundo = misturar(c.snap, lt, mundo, u)
+					aplicar(ch, lt, mundo)
+					c.ultimo = {lt = lt, mundo = mundo}
+					if lp:GetAttribute("TESTE_MedirCavaleiro") and acao == "Sentado" then      -- so teste: dorso calculado
+						lobo:SetAttribute("_DorsoCalc", dorsoAnimado(st, faixasDe(st)))
+					elseif lobo:GetAttribute("_DorsoCalc") then lobo:SetAttribute("_DorsoCalc", nil) end
+				end
+			end
+		end
+	end
+end)
+
+-- ------------------------------------------------------------------ (2) cavaleiro local: intencao -> servidor
+local CELULAR = UIS.TouchEnabled and not UIS.KeyboardEnabled
+local correrToque = false
+local passoLigado = false                                         -- r4: PASSO montado (Ctrl alterna; botao no celular)
+local gui, aviso
+local function meuLobo() for _, m in ipairs(AREA:GetChildren()) do if m:IsA("Model") and m:GetAttribute("CavaleiroUserId") == lp.UserId then return m end end end
+local function montado() local m = meuLobo(); return m and m:GetAttribute("FaseMontaria") == "montado" end
+local function hud(on)
+	if on and not gui then
+		gui = Instance.new("ScreenGui"); gui.Name = "HUD_MontariaLobo"; gui.ResetOnSpawn = false
+		local dica = Instance.new("TextLabel"); dica.Size = UDim2.new(0, 640, 0, 28); dica.Position = UDim2.new(0.5, -320, 1, -96)
+		dica.BackgroundTransparency = 0.45; dica.BackgroundColor3 = Color3.new(0, 0, 0); dica.TextColor3 = Color3.new(1, 1, 1)
+		dica.Font = Enum.Font.GothamMedium; dica.TextSize = 16
+		dica.Text = CELULAR and "Analógico: mover  •  Passo  •  Correr  •  Pular  •  Descer" or "WASD: mover  •  Ctrl: passo  •  Shift: correr  •  Espaço: pular  •  E: descer  •  Z X C V B: poderes"
+		Instance.new("UICorner", dica).CornerRadius = UDim.new(0, 8); dica.Parent = gui
+		if CELULAR then
+			local function botao(txt, x, fn)
+				local b = Instance.new("TextButton"); b.Size = UDim2.new(0, 96, 0, 56); b.Position = UDim2.new(1, x, 1, -190)
+				b.BackgroundColor3 = Color3.fromRGB(30, 40, 34); b.BackgroundTransparency = 0.2; b.TextColor3 = Color3.new(1, 1, 1)
+				b.Font = Enum.Font.GothamBold; b.TextSize = 18; b.Text = txt; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
+				b.Activated:Connect(function() fn(b) end); b.Parent = gui
+			end
+			botao("Passo", -436, function(b) passoLigado = not passoLigado; b.BackgroundColor3 = passoLigado and Color3.fromRGB(60, 110, 70) or Color3.fromRGB(30, 40, 34) end)
+			botao("Correr", -328, function(b) correrToque = not correrToque; b.BackgroundColor3 = correrToque and Color3.fromRGB(60, 110, 70) or Color3.fromRGB(30, 40, 34) end)
+			botao("Pular", -220, function() if Cmd then Cmd:FireServer("pular") end end)
+			botao("Descer", -112, function() if Cmd then Cmd:FireServer("desmontar") end end)
+		end
+		gui.Parent = lp:WaitForChild("PlayerGui")
+	elseif not on and gui then gui:Destroy(); gui = nil; correrToque = false; passoLigado = false end
+end
+if Aviso then
+	Aviso.OnClientEvent:Connect(function(txt)
+		if not aviso then
+			local g = Instance.new("ScreenGui"); g.Name = "AvisoMontariaLobo"; g.ResetOnSpawn = false; g.Parent = lp:WaitForChild("PlayerGui")
+			aviso = Instance.new("TextLabel"); aviso.Size = UDim2.new(0, 420, 0, 34); aviso.Position = UDim2.new(0.5, -210, 0.62, 0)
+			aviso.BackgroundColor3 = Color3.fromRGB(60, 20, 10); aviso.BackgroundTransparency = 0.25; aviso.TextColor3 = Color3.new(1, 0.9, 0.8)
+			aviso.Font = Enum.Font.GothamBold; aviso.TextSize = 18; Instance.new("UICorner", aviso).CornerRadius = UDim.new(0, 8); aviso.Parent = g
+		end
+		aviso.Text = tostring(txt); aviso.Visible = true
+		local marca = os.clock(); aviso:SetAttribute("Marca", marca)
+		task.delay(2.2, function() if aviso:GetAttribute("Marca") == marca then aviso.Visible = false end end)
+	end)
+end
+UIS.InputBegan:Connect(function(io, gp)
+	if gp or not Cmd or not meuLobo() then return end
+	if io.KeyCode == Enum.KeyCode.E then Cmd:FireServer("desmontar")
+	elseif io.KeyCode == Enum.KeyCode.Space and montado() then Cmd:FireServer("pular")
+	elseif (io.KeyCode == Enum.KeyCode.LeftControl or io.KeyCode == Enum.KeyCode.RightControl) and montado() then passoLigado = not passoLigado end
+end)
+local KC = Enum.KeyCode
+local function dirTeclado()
+	local f = (UIS:IsKeyDown(KC.W) and 1 or 0) - (UIS:IsKeyDown(KC.S) and 1 or 0)
+	local r = (UIS:IsKeyDown(KC.D) and 1 or 0) - (UIS:IsKeyDown(KC.A) and 1 or 0)
+	if f == 0 and r == 0 then return nil end
+	local cam = workspace.CurrentCamera.CFrame
+	local lk = Vector3.new(cam.LookVector.X, 0, cam.LookVector.Z); local rt = Vector3.new(cam.RightVector.X, 0, cam.RightVector.Z)
+	if lk.Magnitude < 0.01 then return nil end
+	local v = lk.Unit * f + rt.Unit * r; return v.Magnitude > 0.01 and v.Unit or nil
+end
+local acc = 0
+RS.Heartbeat:Connect(function(dt)
+	local on = montado(); hud(on)
+	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, meuLobo() == nil) end   -- montado: Espaco pula o LOBO
+	if not on or not Ent then return end
+	acc += dt; if acc < 1 / 15 then return end; acc = 0
+	local dir = hum and hum.MoveDirection or Vector3.zero
+	if dir.Magnitude < 0.1 then dir = dirTeclado() or Vector3.zero end
+	local correr = correrToque or UIS:IsKeyDown(KC.LeftShift) or UIS:IsKeyDown(KC.RightShift)
+	local td = lp:GetAttribute("TESTE_MontariaDir")                  -- SO TESTE (ensaio automatico no Studio)
+	local passo = passoLigado
+	if typeof(td) == "Vector3" then dir = td; correr = lp:GetAttribute("TESTE_MontariaCorrer") == true; passo = lp:GetAttribute("TESTE_MontariaPasso") == true end
+	Ent:FireServer(dir, correr, passo)
+end)

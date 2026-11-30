@@ -187,6 +187,15 @@
    "Hab_MordidaFlancoLado": {
     "$path": "dados/Hab_MordidaFlancoLado.txt"
    },
+   "ReacaoFrente": {
+    "$path": "dados/ReacaoFrente.txt"
+   },
+   "ReacaoE": {
+    "$path": "dados/ReacaoE.txt"
+   },
+   "ReacaoD": {
+    "$path": "dados/ReacaoD.txt"
+   },
    "Perfil_Hab_Investida": {
     "$path": "dados/Perfil_Hab_Investida.txt"
    }

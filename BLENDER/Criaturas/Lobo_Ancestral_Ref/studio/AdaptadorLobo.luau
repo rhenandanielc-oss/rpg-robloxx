@@ -32,6 +32,10 @@ local CABECA = {"Pescoco1", "Pescoco2", "Cabeca", "Mandibula", "OrelhaE", "Orelh
 local PATA_D = {"EscapulaD", "BracoD", "AntebracoD", "CarpoD", "MaoD", "DedosD", "PeloCotoveloD"}   -- a Garra golpeia com a direita
 local function conjunto(...) local s = {} for _, l in ipairs({...}) do for _, b in ipairs(l) do s[b] = true end end return s end
 M.PARCIAIS = {Mordida_Andando = {base = "Mordida", ossos = conjunto(CABECA)}, Garra_Andando = {base = "Garra", ossos = conjunto(CABECA, PATA_D)}}
+-- 28/11: reacao do alvo ao acerto r1 (aprovada no Blender): clipes PROPRIOS, sempre parciais (cabeca/pescoco/orelhas/juba +
+-- cauda); o Peito fica fora (e pai das escapulas: gira-lo moveria as patas por cima da marcha). Resto do corpo com peso 0.
+local CAUDA = {"Cauda1", "Cauda2", "Cauda3", "Cauda4", "Cauda5", "Cauda6", "Cauda7"}
+M.SO_PARCIAL = {ReacaoFrente = conjunto(CABECA, CAUDA), ReacaoE = conjunto(CABECA, CAUDA), ReacaoD = conjunto(CABECA, CAUDA)}
 function M.clipe(nome)
 	if cache[nome] then return cache[nome] end
 	local pc = M.PARCIAIS[nome]
@@ -64,6 +68,7 @@ function M.clipe(nome)
 		if string.sub(v, 1, 1) == "S" then c.ossos[b][k] = table.create(c.quadros, tonumber(string.sub(v, 2)))
 		else c.ossos[b][k] = dec(string.sub(v, 2), c.quadros) end
 	end
+	c.parcial = M.SO_PARCIAL[nome]
 	cache[nome] = c
 	return c
 end
