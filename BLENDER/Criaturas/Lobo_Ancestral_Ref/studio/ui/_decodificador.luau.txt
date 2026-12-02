@@ -1,0 +1,36 @@
+
+local B64 = {}
+do local a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; for i = 1, 64 do B64[string.byte(a, i)] = i - 1 end end
+local function de64(s)
+	local out, n = buffer.create(math.floor(#s * 3 / 4) + 3), 0
+	for i = 1, #s, 4 do
+		local a, b, c, d = string.byte(s, i, i + 3)
+		local v = bit32.lshift(B64[a], 18) + bit32.lshift(B64[b], 12) + bit32.lshift(B64[c] or 0, 6) + (B64[d] or 0)
+		buffer.writeu8(out, n, bit32.rshift(v, 16)); n += 1
+		if c ~= 61 then buffer.writeu8(out, n, bit32.band(bit32.rshift(v, 8), 255)); n += 1 end
+		if d ~= 61 then buffer.writeu8(out, n, bit32.band(v, 255)); n += 1 end
+	end
+	return out, n
+end
+local M = {TAM = TAM, nomes = {}}
+for k in pairs(D) do table.insert(M.nomes, k) end
+local cache = {}
+-- devolve um Content (EditableImage branco com alfa da mascara) ou nil se o recurso nao estiver disponivel
+function M.conteudo(nome)
+	if cache[nome] ~= nil then return cache[nome] or nil end
+	local ok, res = pcall(function()
+		local rl, n = de64(D[nome])
+		local px = buffer.create(TAM * TAM * 4); local p = 0
+		for i = 0, n - 1, 2 do
+			local cnt, v = buffer.readu8(rl, i), buffer.readu8(rl, i + 1)
+			for _ = 1, cnt do buffer.writeu32(px, p * 4, 0x00FFFFFF + v * 0x1000000); p += 1 end
+		end
+		local img = game:GetService("AssetService"):CreateEditableImage({Size = Vector2.new(TAM, TAM)})
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(TAM, TAM), px)
+		return Content.fromObject(img)
+	end)
+	cache[nome] = ok and res or false
+	if not ok then warn("[IconesLobo] " .. nome .. ": " .. tostring(res)) end
+	return ok and res or nil
+end
+return M

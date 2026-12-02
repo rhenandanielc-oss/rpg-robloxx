@@ -46,6 +46,20 @@ local function arcoToque(vp)
 	local topoArco = cy + r * math.sin(math.rad(120)) + 28   -- topo do botao mais alto (Passo a 120 graus)
 	return cx, cy, r, topoArco
 end
+-- 02/12 r2 (decisao do usuario "mais organizacao": GRADE igual ao Crocodilo, so icone): colunas alinhadas a direita.
+-- Coluna 0 = pulo do Roblox (centro cx); fileira de baixo = Correr | Passo | PULO; fileira 0 = Investida | Garra | MORDIDA (64);
+-- fileira 1 = Uivo | Salto. Botoes quadrados arredondados de 52 (Mordida 64), vao >= 8. Mesma conta no LoboMontaria_Cliente.
+local function gradeToque(vp)
+	local js = math.min(vp.X, vp.Y) <= 500 and 70 or 120
+	local cx = js <= 70 and 60 or 110                        -- centro do pulo, px a partir da direita
+	local cy = js <= 70 and 55 or 150                        -- centro do pulo, px a partir de baixo
+	local B, G, M = 52, 8, 64                                -- botao, vao, Mordida
+	local c1 = cx + js / 2 + G + B / 2                       -- coluna 1 (Passo / Garra / Salto)
+	local c2 = c1 + B + G                                    -- coluna 2 (Correr / Investida / Uivo)
+	local base = cy + js / 2 + 10                            -- fundo da fileira 0 (acima do pulo)
+	return {c0 = cx, c1 = c1, c2 = c2, rb = cy, r0 = base + M / 2, r1 = base + M + G + B / 2, B = B, M = M,
+		topo = base + M + G + B, esq = c2 + B / 2}           -- topo da grade e borda esquerda (px a partir de baixo/direita)
+end
 local ultima = ""
 task.spawn(function()
 	while true do
@@ -98,10 +112,10 @@ local function travar(m)
 	marcaTrava.OutlineColor = Color3.fromRGB(235, 235, 220); marcaTrava.OutlineTransparency = 0.35; marcaTrava.Parent = melhor
 	ultima = "Alvo travado: " .. melhor.Name
 end
-local function pontoMira(m)
+local function pontoMira(m, semMouse)   -- 02/12: semMouse = pedido pelo BOTAO de toque (o ponto do toque e o proprio botao)
 	if travado and alvoValidoCli(travado) then return travado end
 	if travado then destravar() end
-	if UIS.MouseEnabled then return alvoSobMouse() or mouse.Hit.Position end
+	if UIS.MouseEnabled and not semMouse then return alvoSobMouse() or mouse.Hit.Position end
 	local cam = workspace.CurrentCamera                                       -- celular/controle: para onde a camera olha
 	local f = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
 	return m:GetPivot().Position + (f.Magnitude > 0.01 and f.Unit or m:GetPivot().LookVector) * 30
@@ -200,10 +214,17 @@ local function finTela()   -- 02/12: posicoes por aparelho (so refaz quando tela
 	if chave == telaChave then return end
 	telaChave = chave
 	if toque then
-		local _, _, _, topoArco = arcoToque(vp)
-		local topo = topoArco + 12 + 56   -- 02/12 Lote A: acima do arco (Correr/Passo em volta do pulo do Roblox)
-		finBotao.Size = UDim2.new(0, 176, 0, 56); finBotao.Position = UDim2.new(1, -192, 1, -topo); finBotao.Text = "FINALIZAR"
-		finRotulo.Size = UDim2.new(0, 176, 0, 40); finRotulo.TextWrapped = true; finRotulo.Position = UDim2.new(1, -192, 1, -(topo + 44))
+		-- 02/12 r2 (grade): em pe, FINALIZAR acima da grade dos poderes; deitado (altura ~380) acima nao cabe (o rotulo bate no
+		-- Descer), entao vai a ESQUERDA da grade, embaixo, fora da area do analogico (40% esquerdos da tela).
+		local g = gradeToque(vp)
+		local x, topo
+		if vp.X > vp.Y then
+			x = -(g.esq + 8 + 176); topo = 12 + 56
+		else
+			x = -192; topo = g.topo + 12 + 56
+		end
+		finBotao.Size = UDim2.new(0, 176, 0, 56); finBotao.Position = UDim2.new(1, x, 1, -topo); finBotao.Text = "FINALIZAR"
+		finRotulo.Size = UDim2.new(0, 176, 0, 40); finRotulo.TextWrapped = true; finRotulo.Position = UDim2.new(1, x, 1, -(topo + 44))
 		txt.Size = UDim2.new(0, 220, 0, 24); txt.Position = UDim2.new(0, 12, 0, 6)   -- canto superior esquerdo: deitado, o centro encosta no rotulo do FINALIZAR
 		txt.TextXAlignment = Enum.TextXAlignment.Center; txt.TextYAlignment = Enum.TextYAlignment.Center
 	else
@@ -236,6 +257,159 @@ EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
 		if b then finToast("Finalizar: " .. tostring(c), Color3.fromRGB(255, 170, 90)) else finAguarda = 0; finToast("Recusado: " .. tostring(c), Color3.fromRGB(255, 120, 120)) end
 	end
 end)
+-- ------------------------------------------------------------------ 02/12 botoes dos PODERES no toque (lote aprovado 02/12)
+-- Decisoes do usuario: icones desenhados por codigo (IconesLobo, sem asset), segundo arco em volta do pulo do Roblox, a pe e
+-- montado, sem botao Travar. So o DONO e so no TOQUE. Cada botao envia o MESMO pedido da tecla (pedirPoder; Salto e Investida
+-- com a mesma mira). Retorno SO por sinais do servidor: atributo Energia (apaga sem energia), atributo Recarga_<nome>
+-- (escurece + contagem a partir de quando o servidor grava a recarga), Resposta ok/recusa (brilho verde / vermelho + motivo).
+-- Arco de dentro (raio do Correr/Passo): Mordida a 70 graus. Arco de fora: Garra 80, Investida 108, Salto 136, Uivo 164.
+-- Nada aqui muda regra, dano, energia, recarga, alcance ou validacao (o servidor decide tudo). [PROVISORIO: icones e posicoes]
+local CFG = require(PASTA:WaitForChild("ConfigKitLobo"))
+shared.LoboBtnLog = shared.LoboBtnLog or {}           -- registro curto (testes): pedido (origem tecla/toque) e resposta
+local btnLinhas = {}                                   -- copia em texto no atributo LoboBtnLog do jogador local (legivel pelo teste)
+local function logBtn(x)
+	x.t = workspace:GetServerTimeNow(); table.insert(shared.LoboBtnLog, x); if #shared.LoboBtnLog > 300 then table.remove(shared.LoboBtnLog, 1) end
+	table.insert(btnLinhas, string.format("%.2f %s %s %s %s", x.t, x.tipo, x.acao, tostring(x.origem), tostring(x.ok == nil and (x.seg or "") or (tostring(x.ok) .. " " .. tostring(x.motivo or "")))))
+	if #btnLinhas > 60 then table.remove(btnLinhas, 1) end
+	eu:SetAttribute("LoboBtnLog", table.concat(btnLinhas, "\n"))
+end
+local ultimaOrigem = {}
+local function pedirPoder(m, acao, origem)
+	local dados
+	local semMouse = origem == "toque" or origem == "botao"   -- botao: mira = alvo travado ou camera (igual ao celular sem mouse)
+	if acao == "SaltoPredatorio" then dados = pontoMira(m, semMouse)
+	elseif acao == "Investida" then
+		local alvo = pontoMira(m, semMouse)
+		local pt = typeof(alvo) == "Instance" and alvo:GetPivot().Position or alvo
+		local d = pt - m:GetPivot().Position
+		dados = Vector3.new(d.X, 0, d.Z)
+	end
+	ultimaOrigem[acao] = origem
+	logBtn({tipo = "pedido", acao = acao, origem = origem})
+	PEDIDO:FireServer(m, acao, dados)
+end
+local okIc, ICONES = pcall(function() return require(script:WaitForChild("IconesLobo", 5)) end)
+if not okIc then ICONES = nil end
+local PODERES = {
+	{acao = "Mordida", icone = "mordida", rot = "Morder", col = "c0", fil = "r0", grande = true, cfg = CFG.Basico.Mordida},
+	{acao = "Garra", icone = "garra", rot = "Garra", col = "c1", fil = "r0", cfg = CFG.Basico.Garra},
+	{acao = "Investida", icone = "investida", rot = "Invest.", col = "c2", fil = "r0", cfg = CFG.Investida},
+	{acao = "SaltoPredatorio", icone = "salto", rot = "Salto", col = "c0", fil = "r1", cfg = CFG.SaltoPredatorio, energiaMin = CFG.SaltoPredatorio.energiaSemAlvo},
+	{acao = "UivoAncestral", icone = "uivo", rot = "Uivo", col = "c1", fil = "r1", cfg = CFG.UivoAncestral},
+}
+local PB_DESL, PB_APERTO, PB_OK, PB_NAO = Color3.fromRGB(30, 40, 34), Color3.fromRGB(70, 110, 78), Color3.fromRGB(60, 150, 75), Color3.fromRGB(170, 45, 40)
+local PB_ICONE, PB_TRACO = Color3.fromRGB(235, 240, 215), Color3.fromRGB(150, 230, 150)
+local pbQuadro = Instance.new("Frame"); pbQuadro.Name = "PoderesToque"; pbQuadro.BackgroundTransparency = 1; pbQuadro.Size = UDim2.fromScale(1, 1)
+pbQuadro.Visible = false; pbQuadro.Parent = gui
+for _, p in ipairs(PODERES) do
+	local t = p.grande and 64 or 52; local cant = UDim.new(0, p.grande and 14 or 12)   -- r2: quadrado arredondado (grade)
+	local b = Instance.new("TextButton"); b.Name = "Btn_" .. p.acao; b.Size = UDim2.new(0, t, 0, t); b.Text = ""; b.AutoButtonColor = false
+	b.BackgroundColor3 = PB_DESL; b.BackgroundTransparency = 0.15
+	Instance.new("UICorner", b).CornerRadius = cant
+	local st = Instance.new("UIStroke"); st.Thickness = 2; st.Color = PB_TRACO; st.Transparency = 0.6; st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; st.Parent = b
+	local c = ICONES and ICONES.conteudo(p.icone)
+	local ic
+	if c then
+		ic = Instance.new("ImageLabel"); ic.ImageContent = c; ic.ImageColor3 = PB_ICONE
+	else                                                                   -- sem EditableImage: nome curto
+		ic = Instance.new("TextLabel"); ic.Text = p.rot; ic.TextColor3 = PB_ICONE; ic.Font = Enum.Font.GothamBold; ic.TextSize = 12
+	end
+	ic.Name = "Icone"; ic.BackgroundTransparency = 1; ic.AnchorPoint = Vector2.new(0.5, 0.5); ic.Position = UDim2.fromScale(0.5, 0.5)
+	ic.Size = UDim2.fromScale(0.68, 0.68); ic.Parent = b
+	local esc = Instance.new("Frame"); esc.Name = "Recarga"; esc.BackgroundColor3 = Color3.new(0, 0, 0); esc.BackgroundTransparency = 0.4
+	esc.Size = UDim2.fromScale(1, 1); esc.Visible = false; esc.ZIndex = 2; Instance.new("UICorner", esc).CornerRadius = cant; esc.Parent = b
+	local cont = Instance.new("TextLabel"); cont.Name = "Contagem"; cont.BackgroundTransparency = 1; cont.Size = UDim2.fromScale(1, 1); cont.ZIndex = 3
+	cont.TextColor3 = Color3.new(1, 1, 1); cont.Font = Enum.Font.GothamBold; cont.TextSize = 20; cont.Text = ""; cont.TextStrokeTransparency = 0.4; cont.Parent = b
+	p.btn, p.st, p.ic, p.esc, p.cont = b, st, ic, esc, cont
+	p.flashAte, p.flashCor, p.apertado = 0, nil, false
+	b.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then p.apertado = true end
+	end)
+	b.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then p.apertado = false end
+	end)
+	b.Activated:Connect(function(inp)
+		local m = meuLobo(); if not m then return end
+		pedirPoder(m, p.acao, (inp and inp.UserInputType == Enum.UserInputType.Touch) and "toque" or "botao")
+	end)
+	b.Parent = pbQuadro
+end
+local function posPoderes(vp)
+	local g = gradeToque(vp)
+	for _, p in ipairs(PODERES) do
+		local m = p.grande and g.M / 2 or g.B / 2
+		p.btn.Position = UDim2.new(1, -g[p.col] - m, 1, -g[p.fil] - m)
+	end
+end
+-- recarga estimada SO de sinais do servidor: quando Recarga_<nome> muda, o servidor acabou de gastar (fim = agora + recarga
+-- da config); a diferenca entre os relogios sai dai e vale para os outros poderes. Recusa "recarga N s" corrige.
+local recFim, offRel = {}, nil
+local function porAcao(a) for _, p in ipairs(PODERES) do if p.acao == a then return p end end end
+local ligado, ligacoes = nil, {}
+local function ligarLobo(m)
+	if ligado == m then return end
+	for _, c in ipairs(ligacoes) do c:Disconnect() end; ligacoes = {}; ligado = m; recFim = {}
+	if not m then return end
+	for _, p in ipairs(PODERES) do
+		table.insert(ligacoes, m:GetAttributeChangedSignal("Recarga_" .. p.acao):Connect(function()
+			local R = m:GetAttribute("Recarga_" .. p.acao); if type(R) ~= "number" then return end
+			offRel = R - (p.cfg.recarga or 0) - os.clock()
+			recFim[p.acao] = os.clock() + (p.cfg.recarga or 0)
+			logBtn({tipo = "recarga", acao = p.acao, seg = p.cfg.recarga})
+		end))
+	end
+end
+-- Salto ENCADEADO (servidor: 2o salto ate cadeiaJanela s apos pousar, sem recarga e com metade da energia): o servidor avisa
+-- o pouso (SaltoPouso, cadeia=false abre a janela); nessa janela o botao do Salto fica PRONTO (contorno aceso), sem contagem.
+local SP_CFG = CFG.SaltoPredatorio
+local cadeiaAte = 0
+EVENTO.OnClientEvent:Connect(function(tipo, m, a)
+	if tipo == "SaltoPouso" and m == meuLobo() and type(a) == "table" and not a.cadeia then
+		cadeiaAte = os.clock() + (SP_CFG.cadeiaJanela or 2); logBtn({tipo = "janela", acao = "SaltoPredatorio", seg = SP_CFG.cadeiaJanela})
+	end
+end)
+EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
+	if tipo ~= "Resposta" then return end
+	local p = porAcao(a); if not p then return end
+	if a == "SaltoPredatorio" and b then cadeiaAte = 0 end
+	logBtn({tipo = "resposta", acao = a, ok = b, motivo = c, origem = ultimaOrigem[a]})
+	p.flashAte = os.clock() + (b and 0.3 or 0.6); p.flashCor = b and PB_OK or PB_NAO
+	if not b then
+		local n = tonumber(string.match(tostring(c or ""), "recarga%s+([%d%.]+)"))
+		if n then
+			recFim[a] = os.clock() + n
+			local R = m and m:GetAttribute("Recarga_" .. a); if type(R) == "number" then offRel = R - recFim[a] end
+		end
+		if ultimaOrigem[a] == "toque" and pbQuadro.Visible then finToast("Recusado: " .. tostring(c), Color3.fromRGB(255, 140, 120)) end
+	end
+end)
+local pbChave = nil
+local function atualizarPoderes()
+	local m = meuLobo(); local vis = m ~= nil and ehToque()
+	pbQuadro.Visible = vis; ligarLobo(m)
+	if not vis then return end
+	local vp = workspace.CurrentCamera.ViewportSize; local ch = vp.X .. "," .. vp.Y
+	if ch ~= pbChave then pbChave = ch; posPoderes(vp) end
+	local en = m:GetAttribute("Energia") or 0; local agora = os.clock()
+	for _, p in ipairs(PODERES) do
+		local fim = recFim[p.acao]
+		if not fim and offRel then local R = m:GetAttribute("Recarga_" .. p.acao); if type(R) == "number" then fim = R - offRel end end
+		local resta = fim and (fim - agora) or 0
+		local emCadeia = p.acao == "SaltoPredatorio" and agora < cadeiaAte
+		local semEn = en < (p.energiaMin or p.cfg.energia or 0) * (emCadeia and (SP_CFG.cadeiaFatorEnergia or 0.5) or 1)
+		if emCadeia then resta = 0 end
+		p.esc.Visible = resta > 0.05
+		p.cont.Text = resta >= 1 and tostring(math.ceil(resta)) or ""
+		if p.ic:IsA("ImageLabel") then p.ic.ImageTransparency = semEn and 0.65 or 0 else p.ic.TextTransparency = semEn and 0.65 or 0 end
+		local cor = p.apertado and PB_APERTO or PB_DESL
+		if agora < p.flashAte and p.flashCor then cor = p.flashCor end
+		p.btn.BackgroundColor3 = cor
+		p.st.Color = semEn and Color3.fromRGB(150, 150, 150) or PB_TRACO
+		p.st.Transparency = (p.apertado or agora < p.flashAte or emCadeia) and 0 or 0.6
+		p.btn:SetAttribute("Estado", (resta > 0.05 and "recarga") or (semEn and "semEnergia") or (emCadeia and "encadeado") or "pronto")
+	end
+end
+task.spawn(function() while true do pcall(atualizarPoderes); task.wait(0.05) end end)
 UIS.InputBegan:Connect(function(inp, gp)
 	if gp then return end
 	local m = meuLobo(); if not m then return end
@@ -243,15 +417,11 @@ UIS.InputBegan:Connect(function(inp, gp)
 	if k == Enum.KeyCode.G or k == Enum.KeyCode.ButtonY then finPedir(k == Enum.KeyCode.G and "G" or "Y")
 	elseif k == Enum.KeyCode.T and finCiclar() then -- 01/12: com caidos perto, T alterna entre eles
 	elseif k == Enum.KeyCode.T then if travado then destravar(); ultima = "Alvo destravado" else travar(m) end
-	elseif k == Enum.KeyCode.Z then PEDIDO:FireServer(m, "SaltoPredatorio", pontoMira(m))
-	elseif k == Enum.KeyCode.X then PEDIDO:FireServer(m, "UivoAncestral")
-	elseif k == Enum.KeyCode.C then
-		local alvo = pontoMira(m)
-		local pt = typeof(alvo) == "Instance" and alvo:GetPivot().Position or alvo
-		local d = pt - m:GetPivot().Position
-		PEDIDO:FireServer(m, "Investida", Vector3.new(d.X, 0, d.Z))
-	elseif k == Enum.KeyCode.V then PEDIDO:FireServer(m, "Mordida")
-	elseif k == Enum.KeyCode.B then PEDIDO:FireServer(m, "Garra") end
+	elseif k == Enum.KeyCode.Z then pedirPoder(m, "SaltoPredatorio", "Z")
+	elseif k == Enum.KeyCode.X then pedirPoder(m, "UivoAncestral", "X")
+	elseif k == Enum.KeyCode.C then pedirPoder(m, "Investida", "C")
+	elseif k == Enum.KeyCode.V then pedirPoder(m, "Mordida", "V")
+	elseif k == Enum.KeyCode.B then pedirPoder(m, "Garra", "B") end
 end)
 
 -- ------------------------------------------------------------------ efeitos r3 (17/11/2026) [PROPOSTA] [A TESTAR]

@@ -407,6 +407,20 @@ local function arcoToque(vp)
 	local topoArco = cy + r * math.sin(math.rad(120)) + 28   -- topo do botao mais alto (Passo a 120 graus)
 	return cx, cy, r, topoArco
 end
+-- 02/12 r2 (decisao do usuario "mais organizacao": GRADE igual ao Crocodilo, so icone): colunas alinhadas a direita.
+-- Coluna 0 = pulo do Roblox (centro cx); fileira de baixo = Correr | Passo | PULO; fileira 0 = Investida | Garra | MORDIDA (64);
+-- fileira 1 = Uivo | Salto. Botoes quadrados arredondados de 52 (Mordida 64), vao >= 8. Mesma conta no LoboMontaria_Cliente.
+local function gradeToque(vp)
+	local js = math.min(vp.X, vp.Y) <= 500 and 70 or 120
+	local cx = js <= 70 and 60 or 110                        -- centro do pulo, px a partir da direita
+	local cy = js <= 70 and 55 or 150                        -- centro do pulo, px a partir de baixo
+	local B, G, M = 52, 8, 64                                -- botao, vao, Mordida
+	local c1 = cx + js / 2 + G + B / 2                       -- coluna 1 (Passo / Garra / Salto)
+	local c2 = c1 + B + G                                    -- coluna 2 (Correr / Investida / Uivo)
+	local base = cy + js / 2 + 10                            -- fundo da fileira 0 (acima do pulo)
+	return {c0 = cx, c1 = c1, c2 = c2, rb = cy, r0 = base + M / 2, r1 = base + M + G + B / 2, B = B, M = M,
+		topo = base + M + G + B, esq = c2 + B / 2}           -- topo da grade e borda esquerda (px a partir de baixo/direita)
+end
 local correrToque = false
 local passoLigado = false                                         -- r4: PASSO montado (Ctrl alterna; botao no celular)
 local gui, aviso
@@ -428,10 +442,10 @@ local function hud(on)
 			-- do Roblox (que pula o LOBO, ver JumpRequest); Descer em pilula no alto a direita. [PROVISORIO]
 			local COR_DESL, COR_LIG = Color3.fromRGB(30, 40, 34), Color3.fromRGB(60, 140, 75)
 			local function redondo(nome, txt, fn)
-				local b = Instance.new("TextButton"); b.Name = nome; b.Size = UDim2.new(0, 56, 0, 56)
+				local b = Instance.new("TextButton"); b.Name = nome; b.Size = UDim2.new(0, 52, 0, 52)   -- r2: quadrado da grade
 				b.BackgroundColor3 = COR_DESL; b.BackgroundTransparency = 0.15; b.TextColor3 = Color3.new(1, 1, 1)
-				b.Font = Enum.Font.GothamBold; b.TextSize = 13; b.Text = txt
-				Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+				b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.Text = txt
+				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
 				local st = Instance.new("UIStroke"); st.Thickness = 2; st.Color = Color3.fromRGB(150, 230, 150); st.Transparency = 0.6; st.Parent = b
 				b.Activated:Connect(function() fn(b, st) end); b.Parent = gui; return b
 			end
@@ -444,11 +458,9 @@ local function hud(on)
 			Instance.new("UICorner", bDescer).CornerRadius = UDim.new(1, 0)
 			bDescer.Activated:Connect(function() if Cmd then Cmd:FireServer("desmontar") end end); bDescer.Parent = gui
 			local function posicionar()
-				local cx, cy, r = arcoToque(workspace.CurrentCamera.ViewportSize)
-				for _, par in ipairs({{bCorrer, 180}, {bPasso, 120}}) do
-					local a = math.rad(par[2])
-					par[1].Position = UDim2.new(1, -cx + r * math.cos(a) - 28, 1, -cy - r * math.sin(a) - 28)
-				end
+				local g = gradeToque(workspace.CurrentCamera.ViewportSize)   -- r2: fileira de baixo = Correr | Passo | PULO
+				bPasso.Position = UDim2.new(1, -g.c1 - g.B / 2, 1, -g.rb - g.B / 2)
+				bCorrer.Position = UDim2.new(1, -g.c2 - g.B / 2, 1, -g.rb - g.B / 2)
 				bDescer.Position = UDim2.new(1, -112, 0, 8)
 			end
 			posicionar()

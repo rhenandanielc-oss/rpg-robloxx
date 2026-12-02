@@ -3053,3 +3053,58 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
     - **paredes dos dois lados** (2 e 2,5 studs; "nenhum lado livre"): pouso calculado a **1,0 stud**; o cavaleiro parou em −0,7, entre as paredes, sem atravessar;
     - vida 100 em todos os casos.
 - **Place salvo v190** (Team Create).
+
+### Lote "botões dos poderes no celular" (02/12/2026) — APROVADO pelo usuário (itens 1, 3 e 4 + item 2 refeito em grade); place salvo v196
+
+- **Pedido:** Despachante (`DOCS/pedidos/2026-12-02-lobo-ancestral-botoes-poderes-celular.md`). Lote aprovado pelo usuário em 02/12.
+- **Decisões do usuário:**
+  - ícones desenhados por código (EditableImage, sem asset);
+  - segundo arco em volta do pulo;
+  - botões a pé e montado;
+  - sem botão Travar;
+  - o usuário ligou "Allow Mesh / Image APIs" no place (o EditableImage estava bloqueado).
+- **O que mudou** (só o cliente: `LoboKit_Cliente.luau`, hash 821977632, mais o ModuleScript filho `IconesLobo`, gerado por `studio/ui/gerar_icones_lobo.py`):
+  - **Botões:** 5 botões redondos de 56 px. Mordida a 70° no arco de dentro (raio do Correr/Passo). Garra a 80°, Investida a 108°, Salto a 136° e Uivo a 164° no arco de fora (raio + 64). Só para o dono e só no toque.
+  - **Pedido:** cada botão envia o mesmo pedido da tecla (função única `pedirPoder`; as teclas Z X C V B passam por ela).
+  - **Mira do Salto e da Investida pelo botão:** usa o alvo travado; sem alvo, a câmera. Assim é num celular sem mouse. No emulador, o "mouse" é o próprio ponto do toque, e o Salto saía "fora de alcance (5,4)".
+  - **Retorno, só de sinais do servidor:**
+    - `Energia` apaga o botão;
+    - `Recarga_<poder>` escurece o botão e mostra a contagem a partir da gravação;
+    - a resposta acende o botão em verde (aceito) ou em vermelho (recusado), com aviso do motivo.
+  - **Salto encadeado:** depois do evento `SaltoPouso` (sem cadeia), o botão fica "encadeado" pela `cadeiaJanela`.
+  - **FINALIZAR:** em pé, acima do arco de fora; deitado, à esquerda do arco (fora dos 40% do analógico).
+- **Testes** (servidor local + 2 clientes; emulador iPhone 17 Pro; toques reais no emulador, salvo onde indicado):
+  - **Em pé, a pé:** Mordida, Garra e Uivo (um recusado com "ocupado (Garra)"), recusas com "recarga 12.0s" e "recarga 3.3s" (a contagem do botão marcava 3–4), Investida, Salto e "Recusado: energia" (energia zerada por script).
+  - **Montado parado:** as 5 ações foram aceitas.
+  - **Montado andando:** Mordida, Garra e Uivo foram aceitos a cerca de 8 studs/s, medido no servidor. A direção foi forçada por `TESTE_MontariaDir`.
+  - **Deitado:** Salto, Investida, Salto encadeado (aceito 0,95 s após o pouso) e, montado, Mordida, Garra, Uivo e Investida. O pulo do Roblox ainda pula o lobo (2,6 studs).
+  - **Latência pedido → resposta:** 30 a 100 ms.
+  - **Geometria:** centros 5/5; bordas no raio 25: 40/40; fora, no raio 32: 0/40; meio dos vãos: 0. Toque real no vão: nada; na borda da Garra: Garra. Menor vão: 9 px (Passo/Mordida). Nenhuma sobreposição em pé ou deitado, a pé ou montado.
+  - **PC:** V e B enviam um pedido cada; os botões somem quando a entrada vira teclado. O controle não tem tecla de poder (só Y = Finalizar).
+  - **Jogador 2:** não vê os botões e vê o lobo agir e andar montado.
+- **Limites e achados:**
+  - um toque logo no pouso do Salto recebe "ocupado" do servidor, embora o botão já mostre "encadeado";
+  - a mãozinha do emulador aparece cerca de 60 px abaixo do toque real;
+  - o lobo selvagem de teste atacou e derrubou o cavaleiro durante o teste: foi afastado e ancorado só na sessão;
+  - celular físico e servidor publicado não foram testados.
+- **Provisório:** ícones, posições, cores e o tempo da contagem.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_poderes_celular_lote.mp4`, gerado por `video_lote_poderes.py`.
+- **Place:** NÃO salvo (Edit). Cópia anterior em `ServerStorage.Backup_BotoesPoderes_2026-12-02`. Nenhum asset enviado.
+- **Consultas ao Codex:** nenhuma.
+- **Item 2 refeito em GRADE — APROVADO pelo usuário em 02/12** (02/12; pedido do usuário "mais organização", padrão do Crocodilo, só ícone):
+  - **Disposição:** colunas alinhadas à direita sobre o pulo do Roblox:
+    - em cima: Salto | Uivo;
+    - no meio: Investida | Garra | MORDIDA (64 px);
+    - embaixo: Correr | Passo | PULO.
+  - **Formato:** quadrados arredondados de 52 px. Correr e Passo (Lote A) saíram do arco e foram para a fileira de baixo, por escolha do usuário. A mesma conta (`gradeToque`) está nos dois clientes.
+  - **FINALIZAR:** acima da grade em pé; à esquerda da grade deitado.
+  - **Hashes:** LoboKit_Cliente 17895140; LoboMontaria_Cliente 217361201.
+  - **Teste:** 2 clientes; emulador iPhone 16 deitado (733x391) e em pé (391x758), a pé e montado.
+    - Todos os toques nos 5 poderes foram aceitos; Correr e Passo ligam e desligam; o pulo pula o lobo (2,6 studs).
+    - O toque no vão entre Investida e Garra não enviou nada.
+    - Medição em pé: centro + 6 pontos de borda dão 49/49 nos 7 botões quadrados.
+    - Deitado: 54/56. As 2 falhas são cantos da pílula Descer, que é arredondada (Lote A).
+    - Vão mínimo entre botões: 8 px. Nenhuma sobreposição.
+  - **Vídeo:** `Lobo_poderes_celular_item2_grade.mp4` (48 s), gerado por `video_lote_poderes_grade.py`.
+  - **Cópias anteriores:** `Backup_BotoesPoderes_2026-12-02/LoboKit_Cliente_r1arcos` e `LoboMontaria_Cliente_antesGrade`.
+  - **Place:** NÃO salvo.
