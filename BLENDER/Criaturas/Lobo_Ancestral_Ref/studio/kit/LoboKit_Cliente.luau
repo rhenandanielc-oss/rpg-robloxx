@@ -27,15 +27,38 @@ local txt = Instance.new("TextLabel"); txt.Size = UDim2.new(0, 360, 0, 92); txt.
 txt.BackgroundTransparency = 0.45; txt.BackgroundColor3 = Color3.fromRGB(20, 26, 20); txt.TextColor3 = Color3.fromRGB(225, 235, 215)
 txt.TextXAlignment = Enum.TextXAlignment.Left; txt.TextYAlignment = Enum.TextYAlignment.Top; txt.Font = Enum.Font.Gotham; txt.TextSize = 13
 txt.Text = "Lobo Ancestral"; txt.Parent = gui
+-- 02/12 (decisao do usuario): tela do celular [PROVISORIO]. No TOQUE: painel compacto no topo, FINALIZAR acima do bloco 2x2
+-- da montaria (mesma conta do LoboMontaria_Cliente: acima do botao de pulo do Roblox), aviso com a largura da tela e ate
+-- 2 linhas; o rotulo do botao mostra so a tecla do aparelho em uso. PC e controle: layout de antes.
+local TextService = game:GetService("TextService")
+local function ehToque() return UIS.TouchEnabled and (not UIS.KeyboardEnabled or UIS.PreferredInput == Enum.PreferredInput.Touch) end
+local function baseToque(vp)   -- topo do botao de pulo do Roblox (px a partir de baixo) + 10
+	local js = math.min(vp.X, vp.Y) <= 500 and 70 or 120
+	return (js <= 70 and js + 20 or js * 1.75) + 10
+end
+-- 02/12 Lote A (decisao do usuario, padrao do Crocodilo): no TOQUE o canto direito e o botao de PULO do Roblox com Correr
+-- e Passo redondos em arco em volta. Geometria do pulo = regra do TouchJump do Roblox. [PROVISORIO]
+local function arcoToque(vp)
+	local js = math.min(vp.X, vp.Y) <= 500 and 70 or 120
+	local cx = js <= 70 and 60 or 110                        -- centro do pulo, px a partir da direita
+	local cy = js <= 70 and 55 or 150                        -- centro do pulo, px a partir de baixo
+	local r = js / 2 + 14 + 28                               -- raio do arco (botoes redondos de 56; folga 14: o pulo do Roblox e um quadrado)
+	local topoArco = cy + r * math.sin(math.rad(120)) + 28   -- topo do botao mais alto (Passo a 120 graus)
+	return cx, cy, r, topoArco
+end
 local ultima = ""
 task.spawn(function()
 	while true do
 		local m = meuLobo()
 		if m then
-			txt.Text = string.format("Lobo Ancestral  Vida %s  Energia %s  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
-				tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")), m:GetAttribute("Noite") and "NOITE" or "dia",
-				(m:GetAttribute("Bonus") or "") ~= "" and m:GetAttribute("Bonus") or "-",
-				m:GetAttribute("VelMult") or 1, (m:GetAttribute("Esquiva") or 0) * 100, m:GetAttribute("DanoMult") or 1, ultima)
+			if ehToque() then   -- 02/12: celular = painel compacto (so Vida e Energia; teclas do PC nao servem no toque)
+				txt.Text = string.format("Vida %s  •  Energia %s", tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")))
+			else
+				txt.Text = string.format("Lobo Ancestral  Vida %s  Energia %s  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
+					tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")), m:GetAttribute("Noite") and "NOITE" or "dia",
+					(m:GetAttribute("Bonus") or "") ~= "" and m:GetAttribute("Bonus") or "-",
+					m:GetAttribute("VelMult") or 1, (m:GetAttribute("Esquiva") or 0) * 100, m:GetAttribute("DanoMult") or 1, ultima)
+			end
 		end
 		task.wait(0.2)
 	end
@@ -110,6 +133,11 @@ Instance.new("UICorner", finAviso).CornerRadius = UDim.new(0, 10); finAviso.Pare
 local finAvisoId = 0
 local function finToast(t, cor)
 	finAvisoId += 1; local id = finAvisoId
+	local cam = workspace.CurrentCamera; local vp = cam and cam.ViewportSize or Vector2.new(1000, 600)
+	local w = math.min(460, vp.X - 24)   -- 02/12: nunca mais largo que a tela; quebra em ate 2 linhas
+	if ehToque() and vp.X > vp.Y then w = math.min(w, 2 * (vp.X / 2 - 200)) end   -- deitado: nao cobre a coluna da direita (FINALIZAR/montaria)
+	local h = math.max(34, TextService:GetTextSize(t, 17, Enum.Font.GothamBold, Vector2.new(w - 16, 200)).Y + 12)
+	finAviso.TextWrapped = true; finAviso.Size = UDim2.new(0, w, 0, h); finAviso.Position = UDim2.new(0.5, -w / 2, 0, 92)
 	finAviso.Text = t; finAviso.TextColor3 = cor or Color3.new(1, 1, 1); finAviso.Visible = true
 	task.delay(2.6, function() if finAvisoId == id then finAviso.Visible = false end end)
 end
@@ -163,7 +191,30 @@ local function finAtualizar()
 		finMarca.Adornee = nil; finMarca.Parent = nil; finRotulo.Visible = false; finBotao.Visible = false
 	end
 end
-task.spawn(function() while true do pcall(finAtualizar); task.wait(0.1) end end)
+local telaChave = nil
+local function finTela()   -- 02/12: posicoes por aparelho (so refaz quando tela/aparelho mudam)
+	local cam = workspace.CurrentCamera; if not cam then return end
+	local vp = cam.ViewportSize; local toque = ehToque()
+	local pad = (not toque) and UIS.PreferredInput == Enum.PreferredInput.Gamepad
+	local chave = string.format("%d,%d,%s,%s", vp.X, vp.Y, tostring(toque), tostring(pad))
+	if chave == telaChave then return end
+	telaChave = chave
+	if toque then
+		local _, _, _, topoArco = arcoToque(vp)
+		local topo = topoArco + 12 + 56   -- 02/12 Lote A: acima do arco (Correr/Passo em volta do pulo do Roblox)
+		finBotao.Size = UDim2.new(0, 176, 0, 56); finBotao.Position = UDim2.new(1, -192, 1, -topo); finBotao.Text = "FINALIZAR"
+		finRotulo.Size = UDim2.new(0, 176, 0, 40); finRotulo.TextWrapped = true; finRotulo.Position = UDim2.new(1, -192, 1, -(topo + 44))
+		txt.Size = UDim2.new(0, 220, 0, 24); txt.Position = UDim2.new(0, 12, 0, 6)   -- canto superior esquerdo: deitado, o centro encosta no rotulo do FINALIZAR
+		txt.TextXAlignment = Enum.TextXAlignment.Center; txt.TextYAlignment = Enum.TextYAlignment.Center
+	else
+		finBotao.Size = UDim2.new(0, 176, 0, 64); finBotao.Position = UDim2.new(1, -196, 1, -278)
+		finBotao.Text = "FINALIZAR <font size=\"13\">[" .. (pad and "Y" or "G") .. "]</font>"
+		finRotulo.Size = UDim2.new(0, 260, 0, 26); finRotulo.TextWrapped = false; finRotulo.Position = UDim2.new(1, -280, 1, -306)
+		txt.Size = UDim2.new(0, 360, 0, 92); txt.Position = UDim2.new(0, 12, 1, -104)
+		txt.TextXAlignment = Enum.TextXAlignment.Left; txt.TextYAlignment = Enum.TextYAlignment.Top
+	end
+end
+task.spawn(function() while true do pcall(finTela); pcall(finAtualizar); task.wait(0.1) end end)
 local function finPedir(origem)
 	local lobo = meuLobo(); if not lobo then return end
 	if not finSel then finToast("Nenhum alvo caído perto"); return end

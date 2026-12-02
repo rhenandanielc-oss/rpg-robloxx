@@ -393,6 +393,20 @@ end)
 
 -- ------------------------------------------------------------------ (2) cavaleiro local: intencao -> servidor
 local CELULAR = UIS.TouchEnabled and not UIS.KeyboardEnabled
+-- 02/12 (decisao do usuario): no TOQUE, botoes em bloco 2x2 no canto inferior direito, acima do botao de pulo do Roblox
+-- (padrao aprovado no Crocodilo), sem a legenda; avisos com a largura da tela. PC: como antes. [PROVISORIO]
+local TextService = game:GetService("TextService")
+local function ehToque() return UIS.TouchEnabled and (not UIS.KeyboardEnabled or UIS.PreferredInput == Enum.PreferredInput.Touch) end
+-- 02/12 Lote A (decisao do usuario, padrao do Crocodilo): no TOQUE o canto direito e o botao de PULO do Roblox com Correr
+-- e Passo redondos em arco em volta. Geometria do pulo = regra do TouchJump do Roblox. [PROVISORIO]
+local function arcoToque(vp)
+	local js = math.min(vp.X, vp.Y) <= 500 and 70 or 120
+	local cx = js <= 70 and 60 or 110                        -- centro do pulo, px a partir da direita
+	local cy = js <= 70 and 55 or 150                        -- centro do pulo, px a partir de baixo
+	local r = js / 2 + 14 + 28                               -- raio do arco (botoes redondos de 56; folga 14: o pulo do Roblox e um quadrado)
+	local topoArco = cy + r * math.sin(math.rad(120)) + 28   -- topo do botao mais alto (Passo a 120 graus)
+	return cx, cy, r, topoArco
+end
 local correrToque = false
 local passoLigado = false                                         -- r4: PASSO montado (Ctrl alterna; botao no celular)
 local gui, aviso
@@ -401,22 +415,45 @@ local function montado() local m = meuLobo(); return m and m:GetAttribute("FaseM
 local function hud(on)
 	if on and not gui then
 		gui = Instance.new("ScreenGui"); gui.Name = "HUD_MontariaLobo"; gui.ResetOnSpawn = false
-		local dica = Instance.new("TextLabel"); dica.Size = UDim2.new(0, 640, 0, 28); dica.Position = UDim2.new(0.5, -320, 1, -96)
-		dica.BackgroundTransparency = 0.45; dica.BackgroundColor3 = Color3.new(0, 0, 0); dica.TextColor3 = Color3.new(1, 1, 1)
-		dica.Font = Enum.Font.GothamMedium; dica.TextSize = 16
-		dica.Text = CELULAR and "Analógico: mover  •  Passo  •  Correr  •  Pular  •  Descer" or "WASD: mover  •  Ctrl: passo  •  Shift: correr  •  Espaço: pular  •  E: descer  •  Z X C V B: poderes"
-		Instance.new("UICorner", dica).CornerRadius = UDim.new(0, 8); dica.Parent = gui
-		if CELULAR then
-			local function botao(txt, x, fn)
-				local b = Instance.new("TextButton"); b.Size = UDim2.new(0, 96, 0, 56); b.Position = UDim2.new(1, x, 1, -190)
-				b.BackgroundColor3 = Color3.fromRGB(30, 40, 34); b.BackgroundTransparency = 0.2; b.TextColor3 = Color3.new(1, 1, 1)
-				b.Font = Enum.Font.GothamBold; b.TextSize = 18; b.Text = txt; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
-				b.Activated:Connect(function() fn(b) end); b.Parent = gui
+		local toque = ehToque()
+		if not toque then   -- 02/12: no celular sem legenda (cobria o analogico)
+			local dica = Instance.new("TextLabel"); dica.Size = UDim2.new(0, 640, 0, 28); dica.Position = UDim2.new(0.5, -320, 1, -96)
+			dica.BackgroundTransparency = 0.45; dica.BackgroundColor3 = Color3.new(0, 0, 0); dica.TextColor3 = Color3.new(1, 1, 1)
+			dica.Font = Enum.Font.GothamMedium; dica.TextSize = 16
+			dica.Text = "WASD: mover  •  Ctrl: passo  •  Shift: correr  •  Espaço: pular  •  E: descer  •  Z X C V B: poderes"
+			Instance.new("UICorner", dica).CornerRadius = UDim.new(0, 8); dica.Parent = gui
+		end
+		if toque then
+			-- 02/12 Lote A (padrao do Crocodilo, decisao do usuario): Correr e Passo redondos em arco em volta do botao de PULO
+			-- do Roblox (que pula o LOBO, ver JumpRequest); Descer em pilula no alto a direita. [PROVISORIO]
+			local COR_DESL, COR_LIG = Color3.fromRGB(30, 40, 34), Color3.fromRGB(60, 140, 75)
+			local function redondo(nome, txt, fn)
+				local b = Instance.new("TextButton"); b.Name = nome; b.Size = UDim2.new(0, 56, 0, 56)
+				b.BackgroundColor3 = COR_DESL; b.BackgroundTransparency = 0.15; b.TextColor3 = Color3.new(1, 1, 1)
+				b.Font = Enum.Font.GothamBold; b.TextSize = 13; b.Text = txt
+				Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+				local st = Instance.new("UIStroke"); st.Thickness = 2; st.Color = Color3.fromRGB(150, 230, 150); st.Transparency = 0.6; st.Parent = b
+				b.Activated:Connect(function() fn(b, st) end); b.Parent = gui; return b
 			end
-			botao("Passo", -436, function(b) passoLigado = not passoLigado; b.BackgroundColor3 = passoLigado and Color3.fromRGB(60, 110, 70) or Color3.fromRGB(30, 40, 34) end)
-			botao("Correr", -328, function(b) correrToque = not correrToque; b.BackgroundColor3 = correrToque and Color3.fromRGB(60, 110, 70) or Color3.fromRGB(30, 40, 34) end)
-			botao("Pular", -220, function() if Cmd then Cmd:FireServer("pular") end end)
-			botao("Descer", -112, function() if Cmd then Cmd:FireServer("desmontar") end end)
+			local function marcar(b, st, on) b.BackgroundColor3 = on and COR_LIG or COR_DESL; st.Transparency = on and 0 or 0.6 end
+			local bCorrer = redondo("Btn_Correr", "Correr", function(b, st) correrToque = not correrToque; marcar(b, st, correrToque) end)
+			local bPasso = redondo("Btn_Passo", "Passo", function(b, st) passoLigado = not passoLigado; marcar(b, st, passoLigado) end)
+			local bDescer = Instance.new("TextButton"); bDescer.Name = "Btn_Descer"; bDescer.Size = UDim2.new(0, 96, 0, 48)
+			bDescer.BackgroundColor3 = COR_DESL; bDescer.BackgroundTransparency = 0.15; bDescer.TextColor3 = Color3.new(1, 1, 1)
+			bDescer.Font = Enum.Font.GothamBold; bDescer.TextSize = 15; bDescer.Text = "Descer"
+			Instance.new("UICorner", bDescer).CornerRadius = UDim.new(1, 0)
+			bDescer.Activated:Connect(function() if Cmd then Cmd:FireServer("desmontar") end end); bDescer.Parent = gui
+			local function posicionar()
+				local cx, cy, r = arcoToque(workspace.CurrentCamera.ViewportSize)
+				for _, par in ipairs({{bCorrer, 180}, {bPasso, 120}}) do
+					local a = math.rad(par[2])
+					par[1].Position = UDim2.new(1, -cx + r * math.cos(a) - 28, 1, -cy - r * math.sin(a) - 28)
+				end
+				bDescer.Position = UDim2.new(1, -112, 0, 8)
+			end
+			posicionar()
+			local cx = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(posicionar)
+			gui.Destroying:Connect(function() cx:Disconnect() end)
 		end
 		gui.Parent = lp:WaitForChild("PlayerGui")
 	elseif not on and gui then gui:Destroy(); gui = nil; correrToque = false; passoLigado = false end
@@ -429,11 +466,23 @@ if Aviso then
 			aviso.BackgroundColor3 = Color3.fromRGB(60, 20, 10); aviso.BackgroundTransparency = 0.25; aviso.TextColor3 = Color3.new(1, 0.9, 0.8)
 			aviso.Font = Enum.Font.GothamBold; aviso.TextSize = 18; Instance.new("UICorner", aviso).CornerRadius = UDim.new(0, 8); aviso.Parent = g
 		end
+		local vp = workspace.CurrentCamera.ViewportSize; local w = math.min(420, vp.X - 24)   -- 02/12: cabe na tela
+		local toque = ehToque()
+		if toque and vp.X > vp.Y then w = math.min(w, 2 * (vp.X / 2 - 200)) end   -- deitado: nao cobre a coluna da direita
+		local h = math.max(34, TextService:GetTextSize(tostring(txt), 18, Enum.Font.GothamBold, Vector2.new(w - 16, 200)).Y + 12)
+		aviso.TextWrapped = true; aviso.Size = UDim2.new(0, w, 0, h)
+		aviso.Position = toque and UDim2.new(0.5, -w / 2, 0, 144) or UDim2.new(0.5, -w / 2, 0.62, 0)   -- toque: no alto, abaixo do aviso do Finalizar
 		aviso.Text = tostring(txt); aviso.Visible = true
 		local marca = os.clock(); aviso:SetAttribute("Marca", marca)
 		task.delay(2.2, function() if aviso:GetAttribute("Marca") == marca then aviso.Visible = false end end)
 	end)
 end
+local ultPulo = 0
+UIS.JumpRequest:Connect(function()   -- 02/12 Lote A: botao de pulo do Roblox (toque) pula o LOBO montado
+	if not (Cmd and ehToque() and montado()) then return end
+	if os.clock() - ultPulo < 0.35 then return end
+	ultPulo = os.clock(); Cmd:FireServer("pular")
+end)
 UIS.InputBegan:Connect(function(io, gp)
 	if gp or not Cmd or not meuLobo() then return end
 	if io.KeyCode == Enum.KeyCode.E then Cmd:FireServer("desmontar")
@@ -454,7 +503,9 @@ local acc = 0
 RS.Heartbeat:Connect(function(dt)
 	local on = montado(); hud(on)
 	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
-	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, meuLobo() == nil) end   -- montado: Espaco pula o LOBO
+	-- 02/12 Lote A: no TOQUE o pulo fica ligado para o Roblox mostrar o botao de pulo; montado o cavaleiro esta em PlatformStand
+	-- (nao pula) e o toque no botao vira pulo do LOBO (JumpRequest abaixo). PC: como antes (Espaco pula o LOBO).
+	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, meuLobo() == nil or ehToque()) end
 	if not on or not Ent then return end
 	acc += dt; if acc < 1 / 15 then return end; acc = 0
 	local dir = hum and hum.MoveDirection or Vector3.zero

@@ -2882,3 +2882,131 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
 - Vídeo lado a lado: `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/Finalizar_margem_minima_PvP_2clientes.mp4`.
 - **Não testado:** PvP com o lobo já no flanco (conta exata cabendo — deve finalizar, não montado), celular/emulador de toque, servidor publicado.
 - Hashes: servidor 1096723, IA 935129429, config 968480294. Backup no Edit: `ServerStorage.Backup_MargemMin_v179_2026-12-02`.
+
+#### Botão FINALIZAR no emulador de celular (02/12/2026; v180; nada alterado)
+- **Ambiente:** servidor local com 2 jogadores, os dois no emulador **iPhone 16 em retrato** (391×758, inset 58). O toque foi simulado pelo MCP no cliente do Player1. Em todos os casos a queda foi **FORÇADA** (`derrubar`).
+- **Resultados:**
+
+| Caso | Resultado |
+|---|---|
+| C1, a pé, PvE | o toque chega como `Activated` (Touch); o servidor aceita; morte (boca −0,04) |
+| C2, a pé, alvo a 14,5 studs | recusa "longe (10.9 > 10 studs)", com aviso no topo e no HUD |
+| C3, **montado**, PvE | o toque finaliza com o cavaleiro na sela (fase "montado") |
+
+- **Montaria:** a montagem foi feita pela tecla E, porque o emulador mantém o teclado ligado. O toque no prompt de montar não foi testado.
+- **Disposição na tela (retrato):** o FINALIZAR (x 195–371, y 422–486) cabe na tela e não cobre o botão de pular (y 610–680). Montado, fica 24 px acima da fileira Passo/Correr/Pular/Descer (y 510–566).
+- **Problemas encontrados (não corrigidos):**
+  1. O aviso `AvisoFinalizar` tem 460 px de largura e passa da tela de 391 px. Avisos longos, como "caminho até o flanco não cabe (6,4 s > 3,8 s)", saem cortados.
+  2. O botão mostra "[G / Y]" também no toque.
+  3. Problemas que já existiam no HUD da montaria em retrato: o botão "Passo" começa em x = −45 (cortado); a legenda "Analógico: mover • …" vai de −124 a 515 e fica sobre o painel de texto do kit; esse painel (y 596–688) cobre a área do analógico.
+- **Ferramenta:** no retrato, o toque por `instance_path` cai 58–59 px acima do botão (inset). Para acertar o botão, mirar por coordenada com +59 em Y.
+- **Não testado:** PvP por toque (a queda de 2,8 s não coube na latência das ferramentas), celular em paisagem, aparelho físico, servidor publicado.
+- Prancha: `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/prancha_finalizar_celular_retrato.jpg`.
+
+#### Tela do celular: montaria 2x2, painel compacto e avisos que cabem na tela (02/12/2026; place v183, sem commit)
+- **Decisões do usuário (02/12):**
+  - botões da montaria no padrão do Crocodilo: bloco 2×2 no canto inferior direito, acima do botão de pulo do Roblox;
+  - painel compacto no topo, só com Vida e Energia; a legenda e as teclas do PC não aparecem no celular;
+  - o aviso se adapta à tela e quebra a linha;
+  - testar com o celular deitado e em pé.
+  - "Pode seguir" dado.
+- **Escolha pequena (minha):** o rótulo do botão mostra só a tecla do aparelho em uso: "[G]" no teclado, "[Y]" no controle e nada no toque.
+- **O que mudou** (só o cliente: `LoboKit_Cliente` e `LoboMontaria_Cliente`; todos os números são [PROVISÓRIO]):
+  - **Toque** (`TouchEnabled` e (sem teclado ou `PreferredInput == Touch`)):
+    - Passo, Correr, Pular e Descer com 84×44 cada, em 2×2, com a base 10 px acima do pulo do Roblox (70 ou 120 px, pela regra do Roblox);
+    - FINALIZAR (176×56) e o rótulo logo acima do bloco;
+    - painel "Vida • Energia" no canto superior esquerdo;
+    - aviso do Finalizar no topo (y 92) e aviso da montaria logo abaixo (y 144), com no máximo a largura da tela e até 2 linhas; deitado, os avisos não passam da coluna da direita.
+  - **PC e controle:** layout de antes; o botão mostra "[G]" ou "[Y]".
+- **Testes** (servidor local + 2 clientes abertos por mim com `StudioTestService:ExecuteMultiplayerTestAsync(2)`; emulador do iPhone 16 e do iPhone 17 Pro; quedas **forçadas**; o aviso da montaria foi injetado pelo servidor só para o teste visual; montar pelo prompt acionado por script):
+
+| Tela | Caso | Resultado |
+|---|---|---|
+| Em pé 391×758 (v181/v182) | a pé, montado; FINALIZAR, Correr e Descer por toque | finaliza; Correr liga e desliga; Descer desmonta; 0 elementos fora da tela |
+| Deitado 733×391 (v182) | a pé e montado (Player2) | finaliza; bloco em x 541–717; **o aviso de 460 px cobria o FINALIZAR** → corrigido na v182 |
+| Deitado 750×381 (v182) | pior caso: os 9 elementos ao mesmo tempo | sobra 1 encontro: o painel no topo-centro encostava no rótulo → painel para o topo-esquerdo (v183) |
+| **Deitado 750×381 (v183)** | pior caso (recusa longa + aviso da montaria + FINALIZAR + bloco) | **0 sobreposições**, tudo na tela |
+| **Em pé 401×778 (v183)** | pior caso | **0 sobreposições**, tudo na tela; toque no FINALIZAR → recusa "caminho até o flanco não cabe (2.8 s > 1.6 s)" |
+| Teclado no emulador | — | volta ao layout de PC, "FINALIZAR [G]" |
+
+- Prancha: `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/prancha_tela_celular_antes_depois.jpg`.
+- **Limites:**
+  - celular físico e servidor publicado não testados;
+  - o HUD da montaria é montado quando o jogador monta: se a entrada trocar com ele montado (por exemplo, encaixar um teclado), o layout só muda na próxima montagem;
+  - sem o lobo, o painel do Player2 mostra só "Lobo Ancestral" (comportamento que já existia);
+  - toque simulado: em pé cai cerca de 60 px acima; deitado, cerca de 60 px à esquerda (iPhone 17 Pro: −62 em X e −20 em Y).
+- **Incidente:** com várias sessões abertas, o `start_stop_play` parou o teste do Crocodilo (outro chat) em vez do meu. Depois disso, passei a encerrar só com `EndTest` no meu servidor. Quando abri meu teste com `ExecuteMultiplayerTestAsync`, a sessão do Crocodilo também saiu da lista; não confirmei se foi por isso.
+- Hashes: cliente do kit 626251859, cliente da montaria 943925421 (servidor 1096723, IA 935129429 e configuração 968480294 sem mudança). Backup no Edit: `ServerStorage.Backup_TelaCelular_v180_2026-12-02`.
+
+#### Lote de acabamento do HUD móvel (aprovado para execução em 02/12/2026; Edit com toque 48 px, place NÃO salvo, sem commit)
+- **Origem:** pedido `DOCS/pedidos/2026-12-02-lobo-ancestral-acabamento-hud-celular-video.md`, enviado pelo Despachante; lote aprovado pelo usuário com "Aprovo".
+- **Studio:** reservado com exclusividade em `studio-em-uso.md`. Testes abertos por mim com `ExecuteMultiplayerTestAsync(2)` e encerrados só no meu servidor com `EndTest`. Não usei `start_stop_play`.
+- **Mudança (só no cliente; números [PROVISÓRIO]):**
+  - `LoboMontaria_Cliente`: botões 84×44 → **84×48**, com 8 px entre eles.
+  - `LoboKit_Cliente`: o FINALIZAR sobe 8 px, para ficar acima do bloco mais alto.
+  - Edit e arquivos locais iguais: kit 909278268, montaria 221423574.
+  - Backup no Edit: `ServerStorage.Backup_ToqueHUD_v183_2026-12-02`.
+  - **O place não foi salvo** (o pedido proíbe salvar sem autorização).
+- **Testes** (iPhone 17 Pro no emulador; em pé 401×778, deitado 750×381; toque simulado com a mira calibrada: em pé +62 Y, deitado +62 X e +20 Y):
+
+| Item | Em pé | Deitado |
+|---|---|---|
+| 1 Área de toque | 18 toques em botões (centro e 4 bordas de Passo, Correr e Pular; centro e 2 bordas de Descer) = 18 certos; 7 em vãos ou fora = 0 acionamentos | 16 em botões = 16 certos; 7 em vãos ou fora = 0 |
+| 2 Pior caso (9 elementos) | 0 sobreposições, nada fora da tela | 0 sobreposições, nada fora da tela; FINALIZAR em y 51–107 |
+| 3 Comandos | analógico arrastado por toque: normal 7,7, Correr 17,6, Passo 3,0 studs/s; Pular = 5 pulos no servidor; Descer desmonta; FINALIZAR montado e a pé → morte | Pular = 5 pulos; Descer (borda de cima) desmonta; FINALIZAR montado e a pé → morte; recusa mostra o motivo |
+| Jogador 2 | o cliente vê o alvo "Morto, vida 0" cerca de 4 s depois da ordem | idem |
+
+- **Intervenções do teste:**
+  - todas as quedas foram **forçadas** (`derrubar`);
+  - aviso da montaria **injetado** pelo servidor (teste visual);
+  - **montar pelo prompt acionado por script**. Depois da 2ª descida, isso só voltou a funcionar com 0,2 s de toque.
+  - a velocidade com Passo e Correr ligados foi medida só em pé; deitado não foi medida.
+- **Vídeo com capítulos:** `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/Lobo_HUD_celular_lote_capitulos.mp4` (2 min 16 s). Capítulos 1–3, mais o 4 (antes×depois em pé e deitado). Script `video_lote_hud.py` na mesma pasta.
+- **Limites:**
+  - celular físico e servidor publicado **não testados**;
+  - a câmera do Jogador 2 nem sempre enquadra o lobo, por isso a visão dele vai em números;
+  - o HUD da montaria só muda de layout na próxima montagem.
+- **Incidente de uso do PC:** ao trazer o Studio para a frente com `open_application`, uma janela nova e vazia do Roblox Studio foi aberta; eu a fechei (processo iniciado por mim). Girar o emulador foi feito pela interface, com a permissão do usuário.
+- **Consultas ao Codex:** nenhuma.
+
+#### Lote A — tela do celular no padrão do Crocodilo (APROVADO pelo usuário em 02/12/2026, todos os itens; place salvo v186; commit abaixo)
+- **Decisões do usuário (02/12):**
+  - tela igual à do Crocodilo, com os botões à direita;
+  - Correr e Passo à direita, **em arco em volta do pulo**;
+  - o pulo é o **botão normal do Roblox**;
+  - Descer em **pílula no alto à direita**;
+  - os poderes ficam para um **lote separado**, no mesmo padrão;
+  - a queda do cavaleiro fica para o **Lote B**: só na queda do lobo, o cavaleiro é arremessado (~6 studs) e cai, sem dano, e só remonta quando o lobo levantar. **Não implementado.**
+  - Este lote substitui os itens 1 e 2 do lote anterior (bloco 2×2 de 84×48).
+- **Mudança (só nos dois scripts de interface; números [PROVISÓRIO]):**
+  - **Pulo no toque:** o estado de pulo do personagem fica ligado, para o Roblox mostrar o botão. Montado, o cavaleiro está em PlatformStand e não pula; o `JumpRequest` (toque) manda "pular" para o LOBO, com intervalo mínimo de 0,35 s. No PC, Espaço continua pulando o lobo.
+  - **Correr e Passo:** botões redondos de 56 px. O Correr fica a 180° (à esquerda) e o Passo a 120° (na diagonal) do centro do pulo, com raio = metade do pulo + 14 + 28. O realce verde com contorno indica ligado. O espaço logo acima do pulo fica livre para os poderes.
+  - **Descer:** pílula de 96×48 em (direita −112, topo +8).
+  - **FINALIZAR:** fica acima do arco. O rótulo tem a mesma largura dele (176) e até 2 linhas.
+  - **Hashes:** cliente do kit 159800945, cliente da montaria 569896931 (Edit e local iguais). Backup no Edit: `ServerStorage.Backup_LoteA_Tela_2026-12-02`.
+- **Testes** (iPhone 17 Pro no emulador; deitado 750×381 dos dois lados do entalhe e em pé 401×778; servidor local + 2 clientes abertos por mim; toque simulado com mira calibrada):
+
+| Item | Deitado | Em pé |
+|---|---|---|
+| Pulo do Roblox montado | 3 toques (centro e bordas junto do Correr e do Passo) = 3 "PULO montado"; cavaleiro em PlatformStanding, fase "montado" | 3 toques = 3 pulos (+1 na gravação) |
+| Correr e Passo | centro e 4 bordas: 10/10; 0 pulos acidentais | 8/8; 0 pulos acidentais |
+| Vãos e fora do arco | 4 toques: 0 acionamentos, 0 pulos | 4 toques: 0 acionamentos |
+| Velocidade (analógico arrastado por toque) | normal 7,7, Correr 21,1, Passo 3,1 studs/s | — |
+| Descer | desmonta; o HUD da montaria some | desmonta; o HUD some |
+| A pé | o pulo do Roblox pula o personagem (Jumping, Freefall, Landed); nada vai para o lobo | — |
+| Pior caso (9 elementos e o pulo) | 0 sobreposições, nada fora da tela | 0 sobreposições, nada fora da tela |
+| FINALIZAR montado e a pé | morte (boca −0,04); o Jogador 2 vê "Morto, vida 0" | idem |
+
+- **Ajuste durante o teste:** com raio de +8, o retângulo do Passo encostava 2 px no do pulo. Passei para +14: o Passo ficou 3 px acima do pulo e o Correr 6 px à esquerda dele.
+- **Achado do teste (não é do jogo):** o alvo de teste clonado do lobo montado herdava "CavaleiroUserId/FaseMontaria", e o cliente achava que o jogador continuava montado. O teste agora limpa esses atributos no clone.
+- **Intervenções do teste:**
+  - quedas FORÇADAS;
+  - montar pelo prompt acionado por script;
+  - aviso da montaria injetado pelo servidor.
+- **Vídeo:** `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/Lobo_HUD_padrao_Crocodilo_loteA.mp4` (2 min 11 s). Capítulos: 1 pulo, 2 Correr/Passo, 3 Descer, 4 FINALIZAR e pior caso, 5 antes×depois com referência do Crocodilo. Script `video_loteA.py`.
+- **Limites e riscos:**
+  - celular físico e servidor publicado não testados;
+  - segurar o pulo repete o pulo do lobo a cada 0,35 s (o servidor ignora no ar);
+  - a gravação contínua falhou depois da rotação: o trecho em pé foi regravado numa sessão curta.
+- **Incidente:** a sessão de teste do Crocodilo (outro chat) sumiu da lista quando reiniciei o meu teste. Não sei se foi coincidência. Abrir e encerrar com `ExecuteMultiplayerTestAsync`/`EndTest` pode afetar outros testes abertos no Studio.
+- **Consultas ao Codex:** nenhuma.
