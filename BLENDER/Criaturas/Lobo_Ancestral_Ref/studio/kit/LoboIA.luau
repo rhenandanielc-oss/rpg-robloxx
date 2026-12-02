@@ -207,6 +207,18 @@ local function passoMov(L, I, dt)
 		return
 	end
 	mov.chegou = false
+	-- 01/12: trecho RETO da ordem do dono (so I.mov.reta): anda em linha reta ate o ponto no ritmo do Andar e gira o corpo
+	-- para a barriga (ate 90 graus/s); sem curva larga, sem passar do ponto. Altura: mesma regra de chao dos outros passos.
+	if mov.reta then
+		local frR = flat(piv.LookVector).Unit
+		local giro = math.clamp(angAssinado(frR, mov.face), -math.rad(90) * dt, math.rad(90) * dt)
+		local novo = pos + d.Unit * math.min(P.velocidades.Andar * L.velMult * dt, dist)
+		local yc = A.chaoY(L, novo); if yc and I.offPiv then novo = Vector3.new(novo.X, yc + I.offPiv, novo.Z) end
+		local olhar = CFrame.Angles(0, giro, 0):VectorToWorldSpace(frR)
+		A.pararCurvas(L, 0.2); L.C.base("Andar", 0.25, L.velMult); I.andando = true; I.marcha = "Andar"
+		L.modelo:PivotTo(CFrame.lookAt(novo, novo + olhar))
+		return
+	end
 	local fr = flat(piv.LookVector).Unit
 	local desejo = d.Unit
 	-- separacao entre lobos com IA (nao se atravessam)
@@ -288,7 +300,10 @@ local function passoMov(L, I, dt)
 			-- flanco para finalizar, aceita sobrepor ate -1,2 dessa capsula (o encaixe real e medido pela boca no tronco)
 			local abordando = I.plano == "Finalizar" and m:GetAttribute("Caido") and I.queda and I.queda.alvo == m
 			local piso = abordando and -1.2 or (P.folgaCorpo - P.folgaPiso)
-			if fNovo < piso and fNovo < fAntes then
+			-- 01/12: ORDEM DO DONO abordando o PROPRIO caido: a capsula dele e a de um lobo em pe e o flanco real fica dentro dela;
+			-- barrar o passo aqui disparava o giro lento "sair do contato" (2,4 s) e o alvo levantava. O contato real e medido pela
+			-- boca no tronco na mordida. So na ordem do dono (a IA da v171 nao muda).
+			if fNovo < piso and fNovo < fAntes and not (abordando and I.ordem) then
 				if not I.logCorpo then I.logCorpo = true; logIA(L, string.format("passo cancelado: silhueta entraria em %s (folga %.2f)", m.Name, fNovo)) end
 				I.encostou = os.clock()                   -- a decisao abre espaco em vez de insistir
 				-- saida do contato: o passo para a frente entraria no rival; vira NO LUGAR com o clipe (patas giram junto,
@@ -496,7 +511,7 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 	if Q.fin and not Q.tentou then
 		local tempoNec = math.max(0, dist - (F.alcance - 1)) / P.velocidades.Trote + F.anuncio + 0.5
 		if resta < tempoNec then
-			Q.fin = false; logIA(L, string.format("finalizacao abandonada: %s levanta em %.1f s (precisa %.1f; dist %.1f, angulo %.0f)", a.Name, resta, tempoNec, dist, math.deg(angAlvo)))
+			Q.fin = false; Q.motivo = string.format("nao chega antes de levantar (%.1f s)", resta); logIA(L, string.format("finalizacao abandonada: %s levanta em %.1f s (precisa %.1f; dist %.1f, angulo %.0f)", a.Name, resta, tempoNec, dist, math.deg(angAlvo)))
 			mudarPlano(L, I, "Vigiar", "nao chega antes de levantar", agora); return
 		end
 		-- r4 (20/11, correcao do usuario): finalizacao no FLANCO/barriga. Ponto = meio do tronco (Pelve-Peito); lado = o da barriga
@@ -506,7 +521,7 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 		if not Q.flanco then
 			local pe, pv = a:FindFirstChild("Peito", true), a:FindFirstChild("Pelve", true)
 			if not (pe and pv and pe:IsA("Bone") and pv:IsA("Bone")) then
-				Q.fin = false; logIA(L, "finalizacao cancelada: alvo sem ossos de tronco (flanco desconhecido)"); mudarPlano(L, I, "Vigiar", "sem flanco", agora); return
+				Q.fin = false; Q.motivo = "alvo sem flanco conhecido"; logIA(L, "finalizacao cancelada: alvo sem ossos de tronco (flanco desconhecido)"); mudarPlano(L, I, "Vigiar", "sem flanco", agora); return
 			end
 			local P1, P2 = A.posOsso(a, pe), A.posOsso(a, pv)   -- 29/11: pose animada (servidor real)
 			local meio = (P1 + P2) / 2; local eixo = flat(P1 - P2); local meia = eixo.Magnitude / 2; eixo = eixo.Unit
@@ -536,7 +551,7 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 				if deLado and s ~= ladoBarriga then motivo = "costas (deitado de lado: a barriga fica do outro lado)" end
 				local y = not motivo and A.chaoY(L, spot); if motivo then elseif not y or math.abs(y - (I.offPiv and (piv.Position.Y - I.offPiv) or y)) > 2.5 then motivo = "sem chao" end
 				if not motivo then
-					local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = {L.modelo, a}
+					local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = {L.modelo, a, (L.dono and L.dono.Character) or L.modelo}   -- 01/12: o proprio dono (a pe, ao lado do lobo) nao e "parede"
 					local o0 = Vector3.new(sup.X, piv.Position.Y + 3, sup.Z)
 					if workspace:Raycast(o0, (spot + Vector3.new(0, 3, 0)) - o0, rp) then motivo = "parede/obstaculo" end
 				end
@@ -546,7 +561,7 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 				table.insert(porque, (s == ladoBarriga and "lado da barriga: " or "outro lado: ") .. motivo)
 			end
 			if not escolha then
-				Q.fin = false; logIA(L, "finalizacao cancelada: nenhum flanco livre (" .. table.concat(porque, "; ") .. ")")
+				Q.fin = false; Q.motivo = "sem flanco livre (" .. tostring(porque[1]) .. ")"; logIA(L, "finalizacao cancelada: nenhum flanco livre (" .. table.concat(porque, "; ") .. ")")
 				mudarPlano(L, I, "Vigiar", "sem flanco livre", agora); return
 			end
 			Q.flanco = escolha
@@ -582,7 +597,9 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 			local angCheg = math.abs(angAssinado(dir, -Fe.n))
 			local tAlin = math.max(0, angCheg - math.rad(Est.caminhoTolAng or 45)) / gA
 			local tTotal = tCam + tAlin + F.anuncio + 0.5 + (Est.caminhoFolga or 0.3)
-			local cabe = tTotal <= resta + (Est.caminhoMargem or 0)   -- margem calibrada: a estimativa e pessimista
+			-- 02/12 (opcao (b) do usuario): a ORDEM do dono tem margem propria (caminhoMargemOrdem); a IA sozinha segue com caminhoMargem
+			local margem = (Q.ordem and Est.caminhoMargemOrdem) or Est.caminhoMargem or 0
+			local cabe = tTotal <= resta + margem   -- margem calibrada: a estimativa e pessimista
 			logIA(L, string.format("finalizacao: caminho estimado %.2f s (trajeto %.2f + alinhar %.2f [chegada %.0f graus] + anuncio/contato) vs levanta em %.2f s -> %s%s",
 				tTotal, tCam, tAlin, math.deg(angCheg), resta, cabe and "cabe" or "NAO cabe", #pts > 1 and " (contorna)" or ""))
 			if not cabe and Est.caminhoPoupa then
@@ -590,7 +607,7 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 				I.contDecisao.finalizar -= 1; I.contDecisao.poupar += 1
 				logIA(L, "QUEDA de " .. a.Name .. " -> POUPAR (revisto ao escolher o flanco): " .. Q.motivo)
 				mudarPlano(L, I, "Vigiar", Q.motivo, agora)
-				if L.estado == "Livre" then pararMov(L, I, "Repouso"); L.C.acao("Rosnar", 0.15) end
+				if L.estado == "Livre" then pararMov(L, I, "Repouso"); if not Q.ordem then L.C.acao("Rosnar", 0.15) end end   -- 01/12: ordem do dono recusada nao rosna
 				return
 			end
 		end
@@ -612,7 +629,7 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 			pararMov(L, I, "Repouso"); Q.tentou = true
 			local enc = CFrame.lookAt(Vector3.new(Fl.spot.X, pp.Y, Fl.spot.Z), Vector3.new(Fl.spot.X, pp.Y, Fl.spot.Z) + faceAlvo)
 			local ok, motivo = A.finalizar(L, a, Q.motivo, enc)
-			if not ok then Q.fin = false; logIA(L, "finalizacao recusada: " .. tostring(motivo)); mudarPlano(L, I, "Vigiar", "recusada: " .. tostring(motivo), agora) end
+			if not ok then Q.fin = false; Q.motivo = "recusada: " .. tostring(motivo); logIA(L, "finalizacao recusada: " .. tostring(motivo)); mudarPlano(L, I, "Vigiar", "recusada: " .. tostring(motivo), agora) end
 		elseif alvoMov ~= Fl.spot then                                      -- contornando a cabeca/cauda
 			Q.fase = "pre"
 			irPara(L, I, noTerritorio(I, alvoMov), "Trote", 1.0, nil, true)       -- r6: contorna trotando (andando nao dava tempo)
@@ -633,7 +650,15 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 				irPara(L, I, noTerritorio(I, Fl.spot + Fl.n * prep), "Andar", 0.4, nil, true)
 			else
 				if fora >= prep * 0.6 then Q.prepFeito = true end
-				irPara(L, I, noTerritorio(I, Fl.spot), dSpot > 2.5 and "Trote" or "Andar", 0.25, nil, true)
+				-- 01/12: na ORDEM DO DONO o lobo comeca perto e quase de frente; andando em curva (30 graus/s) ele passava do ponto e
+				-- orbitava ate o alvo levantar (rastreio: chegava a 1,65 stud e voltava a abrir). Perto e alinhado: ultimo trecho RETO
+				-- andando (passoMov mov.reta), girando o corpo para a barriga; o encaixe do rosnado faz o resto. A IA da v171 nao muda.
+				local dirS = flat(Fl.spot - pp)
+				if Q.ordem and dSpot <= (Est.ordemReta or 3.5) and (dSpot < 0.3 or math.abs(angAssinado(flat(piv.LookVector), dirS)) <= math.rad(Est.ordemRetaAng or 45)) then
+					if not (I.mov and I.mov.reta) then I.mov = {ponto = Fl.spot, marcha = "Andar", parar = 0.15, combate = true, reta = true, face = faceAlvo} end
+				else
+					irPara(L, I, noTerritorio(I, Fl.spot), dSpot > 2.5 and "Trote" or "Andar", 0.25, nil, true)
+				end
 			end
 		end
 		return
@@ -910,6 +935,60 @@ local function decidir(L, I, agora)
 	else I.sacudiu = nil end
 end
 
+-- ------------------------------------------------------------------ 01/12 ORDEM DO DONO: finalizar (decisoes do usuario 30/11)
+-- O lobo do dono nunca decide sozinho. Quando o dono pede (K.ordemFinalizar ja conferiu dono, lobo livre, alvo e condicoes),
+-- um estado de IA TEMPORARIO (I.ordem) leva o lobo ao flanco pelo MESMO ramo da IA (decidirQueda: flanco, estimativa do
+-- caminho, contorno, encaixe e A.finalizar). Nao decide combate, nao persegue, nao troca de alvo; acaba quando a finalizacao
+-- termina, e recusada/cancelada, o alvo levanta ou o lobo e interrompido, e devolve o lobo ao dono (montaria/seguir voltam).
+local function encerrarOrdem(L, I, ok, motivo)
+	if L.ia ~= I then return end
+	if I.mov then pararMov(L, I, "Repouso") end
+	L.ia = nil; L.ordemFin = nil
+	L.modelo:SetAttribute("PlanoIA", nil); L.modelo:SetAttribute("OrdemFinalizar", nil)
+	I.resultado = {ok = ok, motivo = motivo}
+	logIA(L, string.format("ORDEM do dono: %s (%s)", ok and "concluida" or "encerrada", tostring(motivo)))
+	if not I.silencio and A.avisar then A.avisar(L, "Finalizar", ok, motivo) end
+end
+local function ordemPasso(L, I, agora)
+	local Q = I.queda; local a = Q and Q.alvo
+	if os.clock() - I.ordemT0 > 9 then return encerrarOrdem(L, I, false, "tempo esgotado") end
+	if L.estado == "Finalizando" then return end
+	if not Q.fin then return encerrarOrdem(L, I, false, Q.motivo) end
+	if Q.tentou then
+		local u = A.ultimaFinalizacao and A.ultimaFinalizacao()
+		local r = (u and a and u.alvo == a.Name) and u.resultado or "?"
+		if r == "cancelada" then return encerrarOrdem(L, I, false, "cancelada: " .. tostring(u.motivo)) end
+		return encerrarOrdem(L, I, r == "retirada" or r == "morte", "finalizacao: " .. tostring(r))
+	end
+	if L.estado ~= "Livre" then return encerrarOrdem(L, I, false, "lobo interrompido (" .. tostring(L.estado) .. ")") end
+	if not (a and a.Parent) or not a:GetAttribute("Caido") or (a:GetAttribute("CaidoAte") or 0) <= workspace:GetServerTimeNow() then
+		return encerrarOrdem(L, I, false, "alvo levantou")
+	end
+	local piv = L.modelo:GetPivot()
+	local c, dist = A.pontoProximo(a, piv.Position)
+	local angAlvo = angAssinado(flat(piv.LookVector), flat(c - piv.Position))
+	decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
+	if not Q.fin then return encerrarOrdem(L, I, false, Q.motivo) end
+end
+function M.ordemFinalizar(L, a)
+	if L.ia then return false, "lobo com IA propria" end
+	local piv = L.modelo:GetPivot()
+	local I = {v2 = true, ordem = true, posto = a:GetPivot().Position, ameacas = {}, historico = {}, bloqueios = {}, contagem = {},
+		contPlanos = {}, golpesTrocados = 0, proxima = 0, andando = false, ladoFlanco = 1,
+		estilo = {arco = 0, abrirAng = 0, abrirRaio = 0, golpesPorEntrada = 1}, contDecisao = {finalizar = 1, poupar = 0}, ordemT0 = os.clock()}
+	local y = A.chaoY(L, piv.Position); I.offPiv = y and (piv.Position.Y - y) or 0
+	I.queda = {alvo = a, caiAte = a:GetAttribute("CaidoAte") or 0, fin = true, motivo = "ordem do dono", t = os.clock(), ordem = true}
+	L.ia = I; L.ordemFin = true; L.modelo:SetAttribute("OrdemFinalizar", a.Name)
+	logIA(L, "ORDEM do dono: finalizar " .. a.Name)
+	-- primeiro passo aqui mesmo: flanco + estimativa do caminho. Nao cabendo, recusa na hora (sem rosnar e sem mover)
+	I.silencio = true
+	local ok, err = pcall(ordemPasso, L, I, os.clock())
+	I.silencio = nil
+	if not ok then encerrarOrdem(L, I, false, "erro: " .. tostring(err)); return false, "erro interno" end
+	if L.ia ~= I then return false, (I.resultado and I.resultado.motivo) or "recusada" end
+	return true, "aproximando do flanco"
+end
+
 -- ------------------------------------------------------------------ ciclo
 local function jogadorPerto(pos)
 	for _, pl in ipairs(Players:GetPlayers()) do
@@ -959,7 +1038,7 @@ function M.iniciar(api)
 			for _, L in pairs(A.lobos) do
 				local I = L.ia
 				if I and I.v2 and A.vivo(L) and agora >= I.proxima then
-					local ok, err = pcall(decidir, L, I, agora)
+					local ok, err = pcall(I.ordem and ordemPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
 					if not ok then A.logc("IA_ERRO", L, "decisao: " .. tostring(err)) end
 					-- frequencia: combate/alerta 0,2 s; calmo 0,5 s; calmo sem jogador perto 1,5 s (varias copias, celular)
 					local emAcao = I.plano and I.plano ~= "Calmo"

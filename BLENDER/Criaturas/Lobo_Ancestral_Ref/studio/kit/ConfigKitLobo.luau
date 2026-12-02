@@ -67,7 +67,7 @@ return {
 			preparo = 4.0,           -- r7: ponto de preparacao 4 studs para fora do flanco (entra perpendicular ao corpo)
 			arcoFolga = 3.0,         -- contorna o corpo por esta distancia alem da cabeca/cauda quando esta do outro lado
 			-- 30/11 (opcao (c) do usuario): a decisao estima o caminho real ate o flanco; nao cabendo, poupa logo
-			caminhoPoupa = true, caminhoTolAng = 45, caminhoFolga = 0.3, caminhoMargem = 1.8,   -- calibrado 30/11: 20 ensaios (abandonadas >= +1,98 s; sucessos <= +1,67 s)
+			caminhoPoupa = true, caminhoTolAng = 45, caminhoFolga = 0.3, caminhoMargem = 1.8, caminhoMargemOrdem = 2.3,   -- 02/12 (b): so a ORDEM do dono; calibrado em Play (golpe de frente: >=4,1 s restantes termina; menos recusa no pedido)   -- calibrado 30/11: 20 ensaios (abandonadas >= +1,98 s; sucessos <= +1,67 s)
 			cancelaDano = 1,
 			-- r3 20/11: alvo deitado DE LADO (CaidoLado). A barriga lateral fica 0,43 x (Peito-Pelve) a frente da coluna, na
 			-- altura do tronco; clipe proprio com a boca no meio da barriga (Blender: boca 0,14-0,34 do tronco, 0,49-0,54 entre
@@ -78,7 +78,7 @@ return {
 			frenteBocaLado = 5.46},  -- pivo -> focinho no Contato do clipe lateral (Blender 5,73 x 0,953 do clipe aprovado) [A TESTAR]
 		finalizar = {anuncio = 0.9, alcance = 7.5, cone = 120, vidaMin = 0.30, ameacaRaio = 25, folgaTempo = 0.8, clipeAnuncio = "Rosnar",
 			abordarAte = 14, vigiarDist = 8, energiaMin = 10,
-			vidaAlvoMax = 0.35},  -- IA: so finaliza alvo enfraquecido (acima disso aproveita a queda com golpes normais) e que chega antes de levantar
+			vidaAlvoMax = 0.35, ordemAlcance = 10},   -- 01/12: ordem do dono ate 10 studs da superficie do caido [PROVISORIO];  -- IA: so finaliza alvo enfraquecido (acima disso aproveita a queda com golpes normais) e que chega antes de levantar
 	},
 	-- 19/11: esquiva VISIVEL (ativa da IA e passiva sorteada): pequeno "teleporte" lateral validado no servidor [A TESTAR]
 	EsquivaVisual = {dist = 5, dur = 0.12, intervalo = 0.7, desnivel = 2.5, largura = 3.2, comprimento = 10,

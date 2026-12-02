@@ -2744,3 +2744,127 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
   - celular real e servidor publicado;
   - refúgio da retirada.
 - **30/11/2026: APROVADO pelo usuário** ("Aprovar e commitar"): finalização em multiplayer com a opção (c) (place v171). Commit só dos arquivos do Lobo Ancestral; sem push.
+
+#### Finalizar por comando do dono — decisões do usuário (30/11/2026; proposta aguardando "pode seguir")
+- **Pedido:** o dono escolhe finalizar um alvo caído por um controle visível, sem o gancho de teste. Não agir = poupar. O lobo do dono nunca finaliza sozinho.
+- **M0 (só leitura):**
+  - o kit não tem botão de toque nem mapeamento de controle;
+  - a trava T só pega humanoides da pasta `Alvos`;
+  - a ordem do dono (gancho) só funciona com o lobo já no flanco, porque a aproximação existe só na IA;
+  - a tecla G está livre (kit usa T/Z/X/C/V/B; montaria usa E/Espaço/Ctrl);
+  - `K.pedido` já valida o dono, e o `PedidoKit` tem limite de spam de 0,1 s.
+- **Decisões (30/11):**
+  1. **Aproximação curta automática:** o botão aparece com o lobo a até ~10 studs do caído. Ao apertar, o servidor leva o lobo até o flanco (como a IA), e o dono perde o controle por ~1–2 s. Se o caminho não couber na queda, recusa com motivo.
+  2. **Montado e a pé:** montado, o cavaleiro fica na sela; a montaria fica travada durante a sequência e volta ao fim.
+  3. **Alvo:** marca automaticamente o caído mais à frente do lobo (contorno); T passa a incluir caídos e alterna entre eles.
+  4. **Controle:** botão **Y** (escrito no botão da tela); teclado **G**; toque: botão contextual.
+- **"Pode seguir" do usuário em 01/12.**
+
+#### Finalizar por comando do dono — implementado e testado (01/12/2026; place salvo v176; sem commit; aguarda avaliação)
+- **Backup:** `ServerStorage.Backup_OrdemFinalizar_v171_2026-12-01` (servidor + IA + montaria + config + cliente da v171).
+- **Servidor (`LoboKit_Servidor`):**
+  - as condições da finalização viram uma função só, `podeFinalizar` (`K.podeFinalizar`), usada por `K.finalizar` e pela ordem. A fase `"ordem"` confere humano, caído no prazo, proteção (PvP desligado, aliado, mesmo dono, zona segura), PvP só ≤ 35% e linha de visão, sem alcance/cone (o lobo ainda vai ao flanco);
+  - nova ação `Finalizar` no `PedidoKit` → `K.ordemFinalizar`. Confere lobo livre (nem habilidade, giro, básico ou transição da montaria), alvo (Model no workspace, não o próprio, válido) e alcance da ordem até a superfície (`finalizar.ordemAlcance = 10` [PROVISÓRIO]);
+  - "seguir o dono" pausa durante a ordem;
+  - a IA ganha `avisar` (resposta ao dono no fim) e `ultimaFinalizacao`.
+- **IA (`LoboIA`):** modo temporário `I.ordem` (`M.ordemFinalizar`), que usa o mesmo ramo `decidirQueda` (flanco, estimativa do caminho, contorno, encaixe e `A.finalizar`). Não decide combate nem troca de alvo. Encerra e devolve o lobo ao dono ao concluir, ser recusada/cancelada, o alvo levantar ou o lobo ser interrompido (timeout 9 s). O primeiro passo roda no próprio pedido: se não cabe, recusa na hora, sem rosnar nem mover. Ajustes **só para a ordem do dono** (a IA da v171 não muda):
+  1. a silhueta do caído não barra o passo (barrava e disparava o giro lento de 2,4 s);
+  2. último trecho **reto andando** até o ponto do flanco quando perto (≤ 3,5 studs) e de frente (≤ 45°); andando em curva ele passava do ponto e orbitava;
+  3. o dono a pé não conta como "parede" no lado da barriga (falha achada no duelo natural);
+  4. as recusas por flanco levam o motivo real (antes, "ordem do dono").
+- **Montaria (`LoboMontaria`):** o passo da montaria pausa durante a ordem; o cavaleiro fica na sela.
+- **Config:** `finalizar.ordemAlcance = 10`.
+- **Cliente (`LoboKit_Cliente`):**
+  - contorno no caído mais à frente do lobo (até 15 studs pivô a pivô): **laranja** = pode finalizar; **cinza** = caído, mas não (rótulo com o motivo: forte demais > 35% em PvP, PvP desligado, aliado, o próprio animal, montaria em transição);
+  - botão **FINALIZAR [G / Y]** (176×64) acima dos botões de toque da montaria;
+  - teclado **G**, controle **Y**, toque/clique no botão; **T** alterna entre caídos;
+  - aviso curto com a resposta do servidor; debounce de 1 s; "Finalizando…" enquanto dura.
+  - O cliente só pede; o servidor decide.
+- **Hashes (local = Edit, v176):** servidor 1096723, IA 600738857, montaria 337179567, config 242330549, cliente 958384127.
+- **Sem mudança:** dano, chance/duração da queda, porte, imunidade, proteção PvP, desfechos, refúgio, os 31 clipes e a decisão da IA selvagem.
+- **Testes em Play de 1 jogador** (entradas reais pelo Studio: tecla G, `ButtonY`, clique no botão, montado):
+  - bateria de 10 arranjos pelo caminho do pedido remoto: 3 recusas imediatas ("não cabe"), 5 finalizações, 2 encerradas sem dano;
+  - recusas conferidas: PvP 36%, PvP desligado, aliado, mesmo dono, humano, alvo já levantado, pedido repetido (1 aceito, 2 "já em curso", 1 rosnado);
+  - PvP 35%/30% (queda 2,75 s): RETIRADA com o pedido a +0,4 s; a +1,5 s recusa "não chega antes de levantar".
+- **Teste com 2 clientes reais** (servidor local, sem emulador; cada jogador dono de um lobo; quedas forçadas por `derrubar` e rotuladas):
+
+| Caso | Entrada real | Resultado |
+|---|---|---|
+| O1 selvagem | G | botão a +0,14 s da queda → "aproximando" → "Finalizando…" → morte |
+| O2 PvP 36% | G | rótulo cinza "forte demais (36% > 35%)"; aviso local, nada enviado |
+| O2b PvP 36% | pedido forjado (rotulado) | servidor recusa em 40 ms ("só alvo enfraquecido"); motivo na tela do dono |
+| O3 PvP 35% | G | RETIRADA do lobo do Player2 (vida 140 mantida; humanos 100) |
+| O4 PvP 30% | Y do controle | RETIRADA (lado E) |
+| O5 poupar | nenhuma | levanta em 2,75 s, sem mordida |
+| O6 tardio (+1,8 s) | G | recusa "não chega antes de levantar (0,8 s)", sem rosnar |
+| O7 PvP desligado | G | rótulo cinza + aviso "PvP desligado" |
+| O8 dois caídos | T + G | T troca para o 2º; só ele é finalizado |
+| O9 G G G | G ×3 | 1 pedido, 1 sequência |
+| O10 lobo do Player2 | clique no botão (Player2) | finaliza o selvagem |
+| O11 atacante derrubado no rosnado | G | "CANCELADA: derrubado durante a finalização (sem dano)"; nada preso |
+| O12 montado | G (montar pelo prompt, intervenção) | finaliza com o cavaleiro na sela; montaria volta (W: 8,6 studs) |
+| D2 duelo PvP, sorteio normal | C (Investida) + G | queda natural; recusa "caminho não cabe (6,3 s > 1,7 s)" |
+| D3 duelo PvE, sorteio normal | C + G | queda natural; flanco achado (correção do dono); recusa "caminho não cabe (6,3 s > 4,4 s)" |
+| R1 regressão v176 | G, dono a pé ao lado | morte (boca −0,04) |
+
+- **Nos 2 clientes:** mesmos IDs (Rosnar 2,4 s, Hab_MordidaFlancoLado 2,6 s), 0 amostras com Length 0 (~7.100 + ~4.360 por cliente), Contato/Solta iguais ±0,03 s. Servidor: boca −0,06 a −0,04 e alvo 0,00 em todas as mordidas. O dono do alvo não recebe botão; vê a mesma animação.
+- **Limitações (propostas separadas, nada aplicado):**
+  1. **Depois da Investida** o atacante passa do alvo (chegada ~110°), e a finalização quase nunca cabe, nem na queda PvE de 5,5 s (6,3 s estimados). Propostas:
+     - (a) ao fim da Investida que derruba, frear ao lado do flanco;
+     - (b) a estimativa da ordem usa a margem calibrada da IA (+1,8 s), e o D3 ficou a +1,95 s; calibrar uma margem própria para a ordem com mais ensaios.
+  2. **PvP enfraquecido (2,75 s):** o dono tem ~1 s depois da queda e precisa já estar perto e de frente. Sem alongar o controle, só melhora com (a).
+  3. Montar no teste usou `InputHoldBegin` no prompt (intervenção); a ordem em si foi sempre por entrada real.
+  4. Toque real só como clique de mouse no botão; o emulador de toque e o celular físico não foram testados. Servidor publicado e refúgio da retirada pendentes.
+- **Evidências** (`montaria/clipes_publicados/review_finalizacao/`):
+  - `Finalizar_ordem_do_dono_2clientes.mp4`: O1–O12, D2, D3 e R1 em tempo real lado a lado, mais O3 e R1 a 0,5×;
+  - `prancha_ordem_O3_PvP_2clientes.jpg`: queda → caído → comando → rosnado → contato → sacudidas → retirada nos 2 clientes, com as referências.
+
+#### Passo lateral após a Investida (opção (a)) — testado e REVERTIDO (02/12/2026; place segue v176)
+- **Decisões do usuário (02/12):** passo lateral automático de ~0,6 s quando a Investida derruba; só para o lobo do jogador. "Pode seguir" dado.
+- **Correção do diagnóstico:** a Investida **não passa do alvo**: ela para no contato (`parado` ao morder). O problema dos duelos D2/D3 é o **golpe de frente**: o alvo cai de lado com o corpo na linha do golpe, e o ponto da barriga fica ao lado do corpo, a ~11 studs do atacante, que olha para a cabeça do caído.
+- **Implementação testada:**
+  - escolha do flanco extraída sem mudança para `escolherFlanco` + `M.flancoDe`;
+  - na Investida do lobo do dono que derruba: 2 studs em direção ao ponto da barriga + giro de até 90° para ficar de frente para ela, em 0,6 s.
+- **Resultado (Play, Investida real com C, queda forçada por `forcarControle`, G real):**
+
+| Golpe | Passo lateral | Estimativa da ordem | Resultado |
+|---|---|---|---|
+| De frente (alvo olhando o atacante) | 2,0 studs, giro 83° | 6,86 s (antes 6,3 s) | recusa "não cabe" (piorou: de frente para a barriga, fica de lado para o caminho) |
+| De lado (alvo atravessado) | 2,0 studs, giro −4° | 2,42 s | finaliza (morte; boca −0,04), mas nesse ângulo já cabia antes |
+
+- **Conclusão:** do tamanho combinado, o passo lateral não resolve o golpe de frente e pode piorar. Revertido: Edit e arquivos locais com os hashes da v176 (servidor 1096723, IA 600738857, config 242330549); backup temporário removido.
+- **Opções para decisão:**
+  1. reposicionamento maior só no golpe de frente: um contorno automático de ~1 s até o lado da barriga, que muda mais o jeito da Investida;
+  2. margem própria da ordem (b): deixar a ordem tentar caminhos mais longos e medir quantas terminam;
+  3. aceitar: golpe de frente derruba, mas não dá para finalizar na mesma queda (o dono pode poupar ou continuar lutando).
+
+#### Margem própria da ordem Finalizar (opção (b)) — instalada e testada (02/12/2026; place v179, sem commit)
+- **Mudança:** só a ordem do dono usa `Controle.estilo.caminhoMargemOrdem = 2.3` na estimativa do caminho até o flanco; a IA sozinha continua com `caminhoMargem = 1.8`. Nenhuma outra regra mudou (dano, queda, PvP, 35%, checagem de meio de caminho "precisa X s").
+- **Calibração (Play, 1 cliente, Investida real com C, G real; queda FORÇADA por `forcarControle`; alvo selvagem 30%):**
+
+| Margem | Caso | Queda restante na ordem | Estimativa | Resultado |
+|---|---|---|---|---|
+| 99 (aberta) | de frente | 3,82 s | 6,36 s | termina (mordida 3,3 s após a ordem) |
+| 99 | oblíquo 60° / 120° | 3,90 / 3,93 s | 5,03 / 5,09 s | terminam (2/2) |
+| 99 | PvP de frente | 1,57 s | 6,37 s | começa e abandona 0,2 s depois |
+| 2,7 | de frente, G tardio | 3,78–3,80 s | 6,37 s | 1 termina, 3 abandonam a ~3,7 studs (faltou 0,1 s) |
+| 2,7 | de frente, G rápido | 4,25 s | 6,37 s | terminam (2/2) |
+| **2,3** | de frente, G tardio | 3,73 s | 6,37 s | **recusa no pedido** ("caminho até o flanco não cabe (6,4 s > 3,7 s)") |
+| **2,3** | de frente, G rápido | 4,32 s | 6,37 s | **termina** (mordida 3,5 s após a ordem, boca −0,04) |
+| **2,3** | PvP de frente, G rápido | 1,50 s | 6,37 s | **recusa no pedido** (antes começava e abandonava) |
+
+- **Leitura:** no golpe de frente, a ordem termina quando chega com ~4,1 s ou mais de queda (G apertado até ~1,3 s depois da queda no PvE); com menos, recusa logo, sem andar e desistir. No PvP o golpe de frente segue sem caber (queda curta), agora recusado no pedido. Esquiva passiva sorteada anulou 2 ensaios (descartados).
+- **Confirmação com 2 clientes reais (02/12, servidor local Player1 + Player2, v179 conferida no servidor; C e G reais no cliente do Player1):**
+
+| Caso | Queda | Resultado |
+|---|---|---|
+| E1 PvE de frente, G logo (4,28 s restantes) | FORÇADA | aceita, anuncia, morde (boca −0,04), morte; o Player2 vê o alvo morto |
+| E2 PvE de frente, G tarde (3,78 s) | FORÇADA | recusa no pedido; HUD do Player1 mostra "Recusado: caminho até o flanco não cabe (6,4 s > 3,8 s)" |
+| E3 duelo PvP, lobo do Player2 a 30% | **sorteio normal** (caiu na 2ª Investida, 2,8 s) | recusa no pedido (6,4 s > 1,5 s); lobo do Player2 levanta com a vida mantida (108) |
+| E4 PvP, lobo do Player2 atravessado (de lado) | FORÇADA | **aceita e desiste 0,5 s depois** (estimativa 2,95 s vs 1,69 s + margem) |
+
+- **E4 já ocorria na v176:** com a margem antiga (1,8) a mesma estimativa também passava (2,95 ≤ 3,49). Na queda curta do PvP o anúncio + contato sozinhos já não cabem; uma solução seria não usar margem quando a queda restante é curta (ex.: PvP) — **decisão pendente**, nada mudado.
+- Vídeo lado a lado (tempo real + câmera lenta do E1): `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/Finalizar_margem_ordem_2clientes.mp4`. Limitação: a câmera do Player1 deixa o lobo na borda do quadro; o Player2 mostra melhor o PvP.
+- Script temporário `TESTE_Util` removido do servidor de teste; nada injetado no Edit.
+- **Não testado:** celular/emulador de toque, servidor publicado.
+- Hashes: servidor 1096723 (igual v176), IA 408217276, config 39285655. Backup no Edit: `ServerStorage.Backup_MargemOrdem_v176_2026-12-02`.

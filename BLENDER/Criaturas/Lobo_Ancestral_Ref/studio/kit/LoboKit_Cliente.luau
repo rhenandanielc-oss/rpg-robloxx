@@ -83,11 +83,115 @@ local function pontoMira(m)
 	local f = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
 	return m:GetPivot().Position + (f.Magnitude > 0.01 and f.Unit or m:GetPivot().LookVector) * 30
 end
+-- ------------------------------------------------------------------ 01/12 FINALIZAR por comando do dono (decisoes 30/11)
+-- O cliente so MOSTRA e PEDE: contorno no caido mais a frente do lobo; botao "Finalizar" quando o alvo parece elegivel;
+-- PedidoKit(lobo, "Finalizar", alvo). O servidor confere tudo de novo e responde com o motivo (aviso curto).
+-- Teclado G, controle Y, toque/clique no botao. T alterna entre caidos quando houver caidos perto.
+-- Cores: cinza = caido mas nao finalizavel (motivo no rotulo); laranja = pode finalizar. Nao agir = poupar.
+local FIN_ALCANCE = 15                     -- dica no cliente (pivo a pivo); o servidor mede ate a superficie (ordemAlcance 10)
+local FIN_VIDA_PVP = 0.35                  -- = finalizar.vidaAlvoMax (o servidor decide; aqui so esconde o botao)
+local FIN_COR_OK, FIN_COR_NAO = Color3.fromRGB(255, 120, 40), Color3.fromRGB(200, 200, 200)
+local finSel, finLista, finAguarda, finMotivo = nil, {}, 0, nil
+shared.LoboFinLog = shared.LoboFinLog or {}          -- registro curto (testes): pedidos e respostas com a hora do servidor
+local finMarca = Instance.new("Highlight"); finMarca.Name = "FinalizarMarca"; finMarca.FillTransparency = 1; finMarca.OutlineTransparency = 0.1
+local finBotao = Instance.new("TextButton"); finBotao.Name = "BotaoFinalizar"; finBotao.Size = UDim2.new(0, 176, 0, 64)
+finBotao.Position = UDim2.new(1, -196, 1, -278); finBotao.BackgroundColor3 = FIN_COR_OK; finBotao.BackgroundTransparency = 0.08
+finBotao.TextColor3 = Color3.new(1, 1, 1); finBotao.Font = Enum.Font.GothamBold; finBotao.TextSize = 20; finBotao.RichText = true
+finBotao.Text = "FINALIZAR <font size=\"13\">[G / Y]</font>"; finBotao.Visible = false; finBotao.AutoButtonColor = true
+Instance.new("UICorner", finBotao).CornerRadius = UDim.new(0, 14); finBotao.Parent = gui
+local finRotulo = Instance.new("TextLabel"); finRotulo.Name = "RotuloFinalizar"; finRotulo.Size = UDim2.new(0, 260, 0, 26)
+finRotulo.Position = UDim2.new(1, -280, 1, -306); finRotulo.BackgroundTransparency = 0.35; finRotulo.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+finRotulo.TextColor3 = Color3.fromRGB(230, 230, 230); finRotulo.Font = Enum.Font.GothamMedium; finRotulo.TextSize = 14; finRotulo.Visible = false
+Instance.new("UICorner", finRotulo).CornerRadius = UDim.new(0, 8); finRotulo.Parent = gui
+local finAviso = Instance.new("TextLabel"); finAviso.Name = "AvisoFinalizar"; finAviso.Size = UDim2.new(0, 460, 0, 34)
+finAviso.Position = UDim2.new(0.5, -230, 0, 92); finAviso.BackgroundTransparency = 0.25; finAviso.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+finAviso.TextColor3 = Color3.new(1, 1, 1); finAviso.Font = Enum.Font.GothamBold; finAviso.TextSize = 17; finAviso.Visible = false
+Instance.new("UICorner", finAviso).CornerRadius = UDim.new(0, 10); finAviso.Parent = gui
+local finAvisoId = 0
+local function finToast(t, cor)
+	finAvisoId += 1; local id = finAvisoId
+	finAviso.Text = t; finAviso.TextColor3 = cor or Color3.new(1, 1, 1); finAviso.Visible = true
+	task.delay(2.6, function() if finAvisoId == id then finAviso.Visible = false end end)
+end
+local function finCandidato(m, lobo)
+	if m == lobo or not m:IsA("Model") or not m:GetAttribute("Caido") then return false end
+	if (m:GetAttribute("CaidoAte") or 0) <= workspace:GetServerTimeNow() then return false end
+	if Players:GetPlayerFromCharacter(m) then return false end
+	return (m:GetAttribute("Vida") or 0) > 0 and not m:GetAttribute("Incapacitado")
+end
+local function finMotivoNao(m, lobo)
+	local dono = m:GetAttribute("DonoUserId") or 0
+	if dono == eu.UserId then return "seu próprio animal" end
+	if m:GetAttribute("AliadoDe") == eu.UserId then return "aliado" end
+	if dono ~= 0 then
+		if workspace:GetAttribute("PvPAtivo") ~= true then return "PvP desligado" end
+		local v = (m:GetAttribute("Vida") or 0) / math.max(m:GetAttribute("VidaMax") or 1, 1)
+		if v > FIN_VIDA_PVP then return string.format("forte demais (vida %d%% > 35%%)", math.floor(v * 100 + 0.5)) end
+	end
+	local fase = lobo:GetAttribute("FaseMontaria")
+	if fase and fase ~= "montado" and fase ~= "livre" then return "montaria em transição" end
+	return nil
+end
+local function finAtualizar()
+	local lobo = meuLobo()
+	local lista = {}
+	if lobo then
+		local p = lobo:GetPivot(); local fr = Vector3.new(p.LookVector.X, 0, p.LookVector.Z).Unit
+		local function ver(m)
+			if finCandidato(m, lobo) then
+				local d = m:GetPivot().Position - p.Position; local dh = Vector3.new(d.X, 0, d.Z)
+				if dh.Magnitude <= FIN_ALCANCE then
+					local ang = dh.Magnitude > 0.1 and math.acos(math.clamp(dh.Unit:Dot(fr), -1, 1)) or 0
+					table.insert(lista, {m = m, nota = ang * 6 + dh.Magnitude})
+				end
+			end
+		end
+		for _, m in ipairs(AREA:GetChildren()) do ver(m) end
+		local pa = AREA:FindFirstChild("Alvos"); if pa then for _, m in ipairs(pa:GetChildren()) do ver(m) end end
+		table.sort(lista, function(x, y) return x.nota < y.nota end)
+	end
+	finLista = {}; for _, x in ipairs(lista) do table.insert(finLista, x.m) end
+	if not (finSel and table.find(finLista, finSel)) then finSel = finLista[1] end
+	local emCurso = lobo and (lobo:GetAttribute("OrdemFinalizar") ~= nil or (finSel and finSel:GetAttribute("FinalizacaoDe") == lobo.Name))
+	finMotivo = (finSel and lobo) and finMotivoNao(finSel, lobo) or nil
+	if finSel and lobo then
+		finMarca.OutlineColor = finMotivo and FIN_COR_NAO or FIN_COR_OK; finMarca.Adornee = finSel; if finMarca.Parent ~= finSel then finMarca.Parent = finSel end
+		finRotulo.Visible = true
+		finRotulo.Text = emCurso and "Finalizando…" or (finMotivo and ("Caído — não pode: " .. finMotivo) or ("Caído: " .. finSel.Name .. (#finLista > 1 and "  (T troca)" or "")))
+		finBotao.Visible = not emCurso and finMotivo == nil
+	else
+		finMarca.Adornee = nil; finMarca.Parent = nil; finRotulo.Visible = false; finBotao.Visible = false
+	end
+end
+task.spawn(function() while true do pcall(finAtualizar); task.wait(0.1) end end)
+local function finPedir(origem)
+	local lobo = meuLobo(); if not lobo then return end
+	if not finSel then finToast("Nenhum alvo caído perto"); return end
+	if finMotivo then finToast("Não pode finalizar: " .. finMotivo, Color3.fromRGB(255, 200, 120)); return end
+	if os.clock() < finAguarda then return end
+	finAguarda = os.clock() + 1.0
+	table.insert(shared.LoboFinLog, {t = workspace:GetServerTimeNow(), tipo = "pedido", origem = origem, alvo = finSel.Name})
+	PEDIDO:FireServer(lobo, "Finalizar", finSel)
+end
+local function finCiclar()
+	if #finLista < 2 then return false end
+	local i = table.find(finLista, finSel) or 0
+	finSel = finLista[i % #finLista + 1]; finToast("Alvo: " .. finSel.Name); return true
+end
+finBotao.Activated:Connect(function(inp) finPedir((inp and inp.UserInputType == Enum.UserInputType.Touch) and "toque" or "botao") end)
+EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
+	if tipo == "Resposta" and a == "Finalizar" then
+		table.insert(shared.LoboFinLog, {t = workspace:GetServerTimeNow(), tipo = "resposta", ok = b, motivo = c})
+		if b then finToast("Finalizar: " .. tostring(c), Color3.fromRGB(255, 170, 90)) else finAguarda = 0; finToast("Recusado: " .. tostring(c), Color3.fromRGB(255, 120, 120)) end
+	end
+end)
 UIS.InputBegan:Connect(function(inp, gp)
 	if gp then return end
 	local m = meuLobo(); if not m then return end
 	local k = inp.KeyCode
-	if k == Enum.KeyCode.T then if travado then destravar(); ultima = "Alvo destravado" else travar(m) end
+	if k == Enum.KeyCode.G or k == Enum.KeyCode.ButtonY then finPedir(k == Enum.KeyCode.G and "G" or "Y")
+	elseif k == Enum.KeyCode.T and finCiclar() then -- 01/12: com caidos perto, T alterna entre eles
+	elseif k == Enum.KeyCode.T then if travado then destravar(); ultima = "Alvo destravado" else travar(m) end
 	elseif k == Enum.KeyCode.Z then PEDIDO:FireServer(m, "SaltoPredatorio", pontoMira(m))
 	elseif k == Enum.KeyCode.X then PEDIDO:FireServer(m, "UivoAncestral")
 	elseif k == Enum.KeyCode.C then

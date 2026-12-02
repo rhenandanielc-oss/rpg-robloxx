@@ -833,9 +833,11 @@ local function desfecho(L, alvo)
 	return "morte"
 end
 -- FINALIZACAO anunciada: valida, anuncia (rosnado), confere de novo no contato; qualquer condicao falhando = cancela sem dano
-function K.finalizar(L, alvo, motivo, encaixe)
+-- 01/12: as condicoes da finalizacao ficam numa funcao so: K.finalizar e a ORDEM DO DONO (K.ordemFinalizar) usam a mesma.
+-- fase "ordem" = pedido do dono ANTES da aproximacao: confere tudo (humano, caido no prazo, protecao, PvP <= 35%, linha de
+-- visao) menos alcance/cone de mordida, porque o lobo ainda vai ate o flanco.
+local function podeFinalizar(L, alvo, fase, encaixe)
 	local F = CT.finalizar
-	local function pode(fase)
 		if not vivo(L) then return false, "lobo fora de acao" end
 		if not (alvo and alvo.Parent) then return false, "alvo removido" end
 		if Players:GetPlayerFromCharacter(alvo) then return false, "humano nao e finalizavel" end
@@ -844,9 +846,13 @@ function K.finalizar(L, alvo, motivo, encaixe)
 		-- 29/11 (opcao (a) do usuario): em PvP so se finaliza alvo ENFRAQUECIDO. A queda PvP de alvo forte (1,5 s / 0,75 s) nao
 		-- da tempo para anuncio + aproximacao + mordida (medido com 2 clientes); a do enfraquecido (+2,5 s x porte, metade em PvP)
 		-- da. Recusa logo, sem rosnar e sem prolongar o controle. PvE (lobo selvagem) inalterado: a IA ja so finaliza enfraquecido.
-		if fase == "inicio" and L.dono ~= nil and deJogador(alvo) then
+		if (fase == "inicio" or fase == "ordem") and L.dono ~= nil and deJogador(alvo) then
 			local vA = (alvo:GetAttribute("Vida") or 0) / math.max(alvo:GetAttribute("VidaMax") or 1, 1)
 			if vA > F.vidaAlvoMax then return false, string.format("PvP: so alvo enfraquecido (vida %.0f%% > %.0f%%)", vA * 100, F.vidaAlvoMax * 100) end
+		end
+		if fase == "ordem" then
+			if not linhaDeVisao(L, alvo) then return false, "sem linha de visao" end
+			return true
 		end
 		-- r2: histerese. O inicio exige alcance/cone normais; durante anuncio e bote ha folga (+1 stud, +30 graus), senao o ponto
 		-- mais proximo do corpo que esta caindo troca de lado e cancelava no mesmo quadro do anuncio (ensaio 19/11)
@@ -859,7 +865,11 @@ function K.finalizar(L, alvo, motivo, encaixe)
 		if not semCone and d.Magnitude > 0.1 and math.deg(math.acos(math.clamp(d.Unit:Dot(piv.LookVector), -1, 1))) > F.cone / 2 + folgaC then return false, "alvo fora do cone" end
 		if not linhaDeVisao(L, alvo) then return false, "sem linha de visao" end
 		return true
-	end
+end
+K.podeFinalizar = podeFinalizar
+function K.finalizar(L, alvo, motivo, encaixe)
+	local F = CT.finalizar
+	local function pode(fase) return podeFinalizar(L, alvo, fase, encaixe) end
 	if L.estado ~= "Livre" then return false, "ocupado (" .. tostring(L.estado) .. ")" end
 	if L.virando then return false, "girando no lugar" end                    -- r3: o giro aplica 90 graus no fim e virava o lobo de costas
 	local ok, por = pode("inicio"); if not ok then logc("CONTROLE", L, "finalizacao recusada: " .. por); return false, por end
@@ -1387,7 +1397,30 @@ end
 -- ------------------------------------------------------------------ pedidos (mesmo caminho para o remoto e os testes)
 local ACOES = {SaltoPredatorio = function(L, d) return salto(L, d) end, UivoAncestral = function(L) return uivo(L) end,
 	Investida = function(L, d) return investida(L, d) end, Mordida = function(L) return basico(L, "Mordida") end,
-	Garra = function(L) return basico(L, "Garra") end}
+	Garra = function(L) return basico(L, "Garra") end,
+	-- 01/12: ORDEM DO DONO para finalizar um alvo caido (o lobo do dono nunca finaliza sozinho; nao agir = poupar)
+	Finalizar = function(L, d) return K.ordemFinalizar(L, d) end}
+-- 01/12 (decisoes do usuario 30/11): o dono PEDE, o servidor decide. Nada do cliente e confiado: o alvo enviado so diz QUAL
+-- caido; aqui confere lobo livre (nem em habilidade, giro, queda ou transicao da montaria), alvo (Model no workspace, nao o
+-- proprio lobo, valido) e as MESMAS condicoes da finalizacao (podeFinalizar "ordem": humano, caido no prazo, protecao/PvP
+-- desligado/aliado, PvP so <= 35%, linha de visao), mais o alcance da ordem (ate a superficie do caido). Depois a IA leva o
+-- lobo ao flanco pelo MESMO ramo da IA (flanco, estimativa do caminho, contorno, encaixe e K.finalizar); nao cabendo no
+-- tempo da queda, recusa na hora, sem rosnar. Spam: uma ordem por vez (L.ordemFin) + limite de 0,1 s do PedidoKit.
+function K.ordemFinalizar(L, alvo)
+	local F = CT.finalizar
+	if typeof(alvo) ~= "Instance" or not alvo:IsA("Model") or not alvo:IsDescendantOf(workspace) then return false, "alvo invalido" end
+	if alvo == L.modelo then return false, "alvo invalido (o proprio lobo)" end
+	if L.ordemFin or L.finalizando then return false, "finalizacao ja em curso" end
+	if L.estado ~= "Livre" or L.virando or L.dashando or (L.basicoAte and os.clock() < L.basicoAte) then return false, "lobo ocupado (" .. tostring(L.estado) .. ")" end
+	if L.montada and L.modelo:GetAttribute("FaseMontaria") ~= "montado" then return false, "montaria em transicao" end
+	if not alvoValido(alvo) then return false, "alvo invalido" end
+	local ok, por = podeFinalizar(L, alvo, "ordem")
+	if not ok then return false, por end
+	local _, ds = pontoProximo(alvo, L.modelo:GetPivot().Position)
+	if ds > (F.ordemAlcance or 10) then return false, string.format("longe (%.1f > %.0f studs)", ds, F.ordemAlcance or 10) end
+	if not (K.IA2 and K.IA2.ordemFinalizar) then return false, "IA indisponivel" end
+	return K.IA2.ordemFinalizar(L, alvo)
+end
 function K.pedido(jogador, modelo, acao, dados)
 	local L = K.lobos[modelo]
 	if not L then return false, "lobo desconhecido" end
@@ -1541,7 +1574,7 @@ local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (
 end
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
-		if vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.parado and not L.virando and not L.dashando and not L.montada then
+		if vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.parado and not L.virando and not L.dashando and not L.montada and not L.ordemFin then
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
 			local d = Vector3.new(alvo.X - piv.Position.X, 0, alvo.Z - piv.Position.Z)
 			local dist = d.Magnitude
@@ -1602,7 +1635,10 @@ do
 				classePorte = function(m) return K.classePorte(m) end, finalizar = function(L, alvo, motivo, enc) return K.finalizar(L, alvo, motivo, enc) end,
 				distTronco = function(alvo, p) return K.distTronco(alvo, p) end, troncoAlvo = function(alvo) return K.troncoAlvo(alvo) end,
 				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
-				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end})
+				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
+				-- 01/12: ordem do dono (aviso ao dono e resultado da ultima finalizacao)
+				avisar = function(L, acao, ok, por) if L.dono then EVENTO:FireClient(L.dono, "Resposta", L.modelo, acao, ok, por) end end,
+				ultimaFinalizacao = function() return K.ultimaFinalizacao end})
 			K.IA2 = IA2; log("LoboIA (IA estrategica) carregada")
 		else log("LoboIA falhou: " .. tostring(r)) end
 	end

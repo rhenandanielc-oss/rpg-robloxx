@@ -343,7 +343,7 @@ function M.iniciar(H)
 		if not (hrp and hum and hum.Health > 0) or not H.vivo(L) then desmontar(L, "cavaleiro_ou_lobo_invalido", true); return end
 		if not hrp:FindFirstChild("MontariaSolda") and os.clock() - (mt.sentouEm or 0) > 0.6 then desmontar(L, "solda_perdida", true); return end
 		if mt.bote and os.clock() < mt.bote.ate then mt.w = 0; return end          -- 24/11: o BOTE move o lobo
-		if L.estado ~= "Livre" or L.dashando then mt.v = 0; mt.w = 0; mt.pulo = nil; L.seguindo = false; return end   -- habilidade/queda: o kit move o lobo (cancela o pulo)
+		if L.estado ~= "Livre" or L.dashando or L.ordemFin then mt.v = 0; mt.w = 0; mt.pulo = nil; L.seguindo = false; return end   -- habilidade/queda: o kit move o lobo (cancela o pulo)
 		if L.virando then mt.v = 0; mt.w = 0; return end                            -- VirarE/D no lugar em curso
 		local agora = os.clock()
 		local dir = mt.dir
