@@ -477,6 +477,36 @@ if Aviso then
 		task.delay(2.2, function() if aviso:GetAttribute("Marca") == marca then aviso.Visible = false end end)
 	end)
 end
+-- 02/12 Lote B: o servidor manda o ARREMESSO quando o lobo montado tomba. O cliente do cavaleiro (dono da fisica do
+-- personagem) solta a solda, deixa o corpo mole (PlatformStand), aplica a velocidade e levanta sozinho depois de
+-- ~tChao no chao. Sem dano (nada aqui mexe na vida). [PROVISORIO]
+local Arremesso = pasta and pasta:WaitForChild("Arremesso", 10)
+if Arremesso then
+	-- r2: voo em ARCO ate o ponto de pouso calculado pelo servidor (distancia sempre igual), tombando no ar ate deitar;
+	-- no chao fica de corpo mole (PlatformStand) e levanta sozinho depois de tChao. Sem dano.
+	Arremesso.OnClientEvent:Connect(function(alvo, tChao, tVoo)
+		local c = lp.Character; local hrp = c and c:FindFirstChild("HumanoidRootPart"); local hum = c and c:FindFirstChildOfClass("Humanoid")
+		if not (hrp and hum) or typeof(alvo) ~= "Vector3" then return end
+		local w = hrp:FindFirstChild("MontariaSolda"); if w then w:Destroy() end
+		hrp.Anchored = false; hum.PlatformStand = true
+		local p0 = hrp.Position; local voo = math.clamp(tonumber(tVoo) or 0.5, 0.2, 1.5); local tempo = math.clamp(tonumber(tChao) or 1, 0.3, 3)
+		local h = Vector3.new(alvo.X - p0.X, 0, alvo.Z - p0.Z)
+		local eixo = h.Magnitude > 0.1 and Vector3.yAxis:Cross(h.Unit) or Vector3.xAxis   -- tomba para o lado do voo
+		local _, ry = hrp.CFrame:ToOrientation(); local rot0 = CFrame.Angles(0, ry, 0)
+		local t0 = os.clock(); local con
+		con = RS.Heartbeat:Connect(function()
+			if not hrp.Parent then con:Disconnect(); return end
+			local u = math.clamp((os.clock() - t0) / voo, 0, 1)
+			local pos = p0:Lerp(alvo, u) + Vector3.new(0, 3 * 4 * u * (1 - u), 0)
+			hrp.CFrame = CFrame.fromAxisAngle(eixo, math.rad(85) * u) * rot0 + pos
+			hrp.AssemblyLinearVelocity = Vector3.zero; hrp.AssemblyAngularVelocity = Vector3.zero
+			if u >= 1 then con:Disconnect() end
+		end)
+		task.delay(voo + tempo, function()
+			if hum.Parent and not (meuLobo() and montado()) then hum.PlatformStand = false; hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
+		end)
+	end)
+end
 local ultPulo = 0
 UIS.JumpRequest:Connect(function()   -- 02/12 Lote A: botao de pulo do Roblox (toque) pula o LOBO montado
 	if not (Cmd and ehToque() and montado()) then return end

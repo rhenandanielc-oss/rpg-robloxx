@@ -3010,3 +3010,46 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
   - a gravação contínua falhou depois da rotação: o trecho em pé foi regravado numa sessão curta.
 - **Incidente:** a sessão de teste do Crocodilo (outro chat) sumiu da lista quando reiniciei o meu teste. Não sei se foi coincidência. Abrir e encerrar com `ExecuteMultiplayerTestAsync`/`EndTest` pode afetar outros testes abertos no Studio.
 - **Consultas ao Codex:** nenhuma.
+
+#### Lote B — a queda do lobo arremessa o cavaleiro (APROVADO pelo usuário em 02/12/2026; place salvo v190; commit abaixo)
+- **Decisões do usuário (02/12):**
+  - vale **só na queda**: manca e lento não derrubam;
+  - o cavaleiro é **arremessado e cai**, para o lado de cima do tombo;
+  - **sem dano**;
+  - **remonta só quando o lobo levantar**.
+- **Mudança:**
+  - **`LoboMontaria` (servidor):** quando o atributo `Caido` liga num lobo montado (ou em subida), `arremessar` calcula o **ponto de pouso**: 7 studs para o lado de cima (oposto ao `CaidoLado`), no chão. Se houver obstáculo no caminho, o pouso fica antes dele. Depois disso:
+    - o servidor desmonta na hora (`desmontar(..., true)`);
+    - esconde o botão Montar até o `Caido` desligar ("lobo levantou: Montar liberado");
+    - devolve a física do personagem ao cliente (`SetNetworkOwner`);
+    - avisa o cliente pelo novo `RemoteEvent Montaria.Arremesso`.
+  - **`LoboMontaria_Cliente`:** o cavaleiro faz o voo em arco (0,5 s), tombando até deitar, fica com o corpo mole (`PlatformStand`) por 1 s e levanta sozinho (`GettingUp`). Nada mexe na vida.
+  - **Valores [PROVISÓRIO]:** `arremesso_dist` 7, `arremesso_voo` 0,5, `arremesso_chao` 1,0 (padrões no código; podem ir para a `ConfigKitLobo`).
+  - **Hashes:** servidor 152605415, cliente da montaria 893541011 (Edit e local iguais). Backup no Edit: `ServerStorage.Backup_LoteB_Arremesso_2026-12-02`.
+- **Versões descartadas no teste:**
+  - **Velocidade física (h 11/14/10):** o pouso variava de 3 a 8 studs. O cavaleiro caía nas patas do lobo tombado e era arrastado de volta quando ele levantava. Logo depois de soltar a solda, o servidor ainda simulava o personagem como parte do lobo.
+  - **Giro do corpo:** fazia o personagem rolar de volta.
+- **Testes** (servidor local + 2 clientes no emulador, em pé; versão final):
+
+| Caso | Queda | Resultado |
+|---|---|---|
+| B1: ataque pela direita | FORÇADA | tomba para a esquerda → pouso 7,0 studs à direita; parado a 6,7; 1,1 s no chão; vida 100→100; Montar desligado no cliente em 25/25 amostras; liberado ao levantar |
+| B2: ataque pela esquerda | FORÇADA | tomba para a direita → pouso 7,0 à esquerda; parado a 6,6; 1,08 s no chão; vida 100; Montar desligado em 25/25 |
+| B3: Investida do lobo do Jogador 2 | **sorteio normal** (PvP ligado; Investida pedida pelo servidor em nome do Jogador 2) | lento ×3, manca ×1 e imune ×2: o cavaleiro **continua montado**; 7ª tentativa = queda → pouso 6,6 studs, 1,12 s no chão, vida 100; o Jogador 2 vê o lobo sem cavaleiro e o Jogador 1 a 6,6 studs |
+| Lobo caído sem cavaleiro | FORÇADA | nada acontece; o servidor continua recusando montar com o lobo caído (regra que já existia) |
+
+- **Achados (não mudados):**
+  - com o PvP ligado, uma Investida pelo **flanco** acerta o **cavaleiro** antes do lobo e tira vida dele; pela frente, acerta o lobo. A vida do Jogador 1 foi reposta entre as tentativas, como intervenção de teste;
+  - o prompt do lobo de outro jogador aparece na tela (o servidor recusa quem não é o dono).
+- **Vídeo:** `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/Lobo_queda_arremessa_cavaleiro_loteB.mp4` (42 s), com os capítulos 1 arremesso (dois lados), 2 Montar bloqueado e 3 só a queda + Jogador 2. Script `video_loteB.py`.
+- **Limites:**
+  - celular físico e servidor publicado não testados;
+  - testado só em chão plano. Com rampa, o pouso usa o chão do ponto de destino; com parede, pousa antes do obstáculo (o código existe, mas não foi testado com parede).
+- **Consultas ao Codex:** nenhuma.
+- **Correção (decisão do usuário "Corrigir e salvar", 02/12):** com obstáculo no caminho, o pouso fica a (distância até o obstáculo − 1,5), com piso **zero**. Antes, o piso de 2,5 podia pôr o pouso além de uma parede a menos de 4 studs. Servidor 239258551.
+  - **Teste com paredes (2 clientes; queda forçada):**
+    - parede a 4 studs do lado do lançamento: pouso calculado a 2,5; o cavaleiro chegou no máximo a 2,3 e parou a 1,2;
+    - parede a 2 studs de um lado só: a regra da queda tomba o lobo para o lado da parede e o cavaleiro vai para o lado livre (7,0 studs);
+    - **paredes dos dois lados** (2 e 2,5 studs; "nenhum lado livre"): pouso calculado a **1,0 stud**; o cavaleiro parou em −0,7, entre as paredes, sem atravessar;
+    - vida 100 em todos os casos.
+- **Place salvo v190** (Team Create).

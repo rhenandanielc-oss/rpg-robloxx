@@ -505,6 +505,40 @@ function M.iniciar(H)
 		end
 	end)
 
+	-- 02/12 Lote B (decisao do usuario): se o LOBO MONTADO TOMBA (queda; manca/lento nao), o cavaleiro sai da sela, e lancado
+	-- ~6 studs para o lado de CIMA do tombo, cai (corpo mole ~1 s) e levanta sozinho, SEM dano. O botao Montar fica escondido
+	-- ate o lobo levantar (montar() ja recusa com o lobo caido). O servidor decide; o cliente do cavaleiro so faz a fisica
+	-- do proprio personagem (dono da rede). [PROVISORIO: velocidades e tempo no chao]
+	local ARR = remoto("Arremesso", "RemoteEvent")
+	local ARR_DIST, ARR_VOO, ARR_CHAO = MC.arremesso_dist or 7, MC.arremesso_voo or 0.5, MC.arremesso_chao or 1.0
+	-- r2 (02/12): o servidor calcula o PONTO DE POUSO (lado de cima do tombo, no chao, sem obstaculo) e o cliente do cavaleiro
+	-- faz o voo em arco ate la. Antes (velocidade fisica) o pouso variava 3-8 studs: caia nas patas do lobo tombado e era
+	-- arrastado de volta quando ele levantava (logo apos soltar a solda o servidor ainda simulava o personagem).
+	local function arremessar(L)
+		local mt = L.mont
+		if not (mt and mt.plr and (mt.fase == "montado" or mt.fase == "subindo")) then return end
+		local plr = mt.plr; local hrp = hrpDe(plr)
+		local ladoQ = L.modelo:GetAttribute("CaidoLado") or mt.lado or "E"
+		local piv = L.modelo:GetPivot()
+		local fora = piv:VectorToWorldSpace(Vector3.new((ladoQ == "E") and 1 or -1, 0, 0))   -- tomba para E (-X local) -> lado de cima = +X
+		fora = Vector3.new(fora.X, 0, fora.Z); fora = fora.Magnitude > 0.01 and fora.Unit or Vector3.xAxis
+		local ini = piv.Position + Vector3.new(0, 3, 0)
+		local dist = ARR_DIST
+		local hit = workspace:Raycast(ini, fora * ARR_DIST, filtroLados(L))                 -- parede/rocha no caminho: pousa antes dela
+		if hit then dist = math.max(0, (hit.Position - ini).Magnitude - 1.5) end   -- colado ao obstaculo, nunca alem dele (sem piso: o piso de 2,5 atravessava parede a < 4 studs)
+		local p = piv.Position + fora * dist
+		local y = K.chaoY(L, p)
+		local alvo = Vector3.new(p.X, (y or (piv.Position.Y - (mt.alturaPiv or 0))) + 1.2, p.Z)   -- deitado no chao
+		mt.pulo = nil; mt.descerDepois = nil
+		desmontar(L, "queda do lobo", true)                                   -- tira a solda, PlatformStand false, fase livre
+		local seat = L.modelo:FindFirstChild("Assento_Sela", true); local pr = seat and seat:FindFirstChildOfClass("ProximityPrompt")
+		if pr then pr.Enabled = false; mt.bloqueioQueda = true end              -- Montar escondido ate o lobo levantar
+		if hrp then pcall(function() hrp:SetNetworkOwner(plr) end) end          -- a fisica do personagem volta ja ao cliente dele
+		ARR:FireClient(plr, alvo, ARR_CHAO, ARR_VOO)
+		logc("MONTARIA", L, string.format("ARREMESSO: lobo tombou para %s -> %s lancado para o lado de cima, pouso a %.1f studs%s (voo %.1f s; chao %.1f s; sem dano)",
+			ladoQ, plr.Name, dist, hit and (" (obstaculo " .. hit.Instance.Name .. ")") or "", ARR_VOO, ARR_CHAO))
+	end
+	K.arremessarCavaleiro = arremessar
 	-- assento + botao em cada lobo COM dono (criado aqui se faltar; o modelo do place ja traz um)
 	local function prepararLobo(L)
 		if L.mont then return end
@@ -514,6 +548,15 @@ function M.iniciar(H)
 		if seat:IsA("Seat") then seat.Disabled = true end                  -- r3: o Seat so segura o botao (ninguem senta nele)
 		local pr = seat:FindFirstChildOfClass("ProximityPrompt")
 		pr.Triggered:Connect(function(plr) if L.dono then montar(L, plr) end end)
+		L.modelo:GetAttributeChangedSignal("Caido"):Connect(function()      -- 02/12 Lote B
+			if L.modelo:GetAttribute("Caido") then
+				if L.mont.fase == "montado" or L.mont.fase == "subindo" then task.defer(arremessar, L) end   -- defer: CaidoLado ja definido
+			elseif L.mont.bloqueioQueda then
+				L.mont.bloqueioQueda = nil
+				if L.mont.fase == "livre" then pr.Enabled = true end
+				logc("MONTARIA", L, "lobo levantou: Montar liberado")
+			end
+		end)
 		fase(L, "livre")
 	end
 	local function loboDoCavaleiro(plr)
