@@ -598,7 +598,14 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 			local tAlin = math.max(0, angCheg - math.rad(Est.caminhoTolAng or 45)) / gA
 			local tTotal = tCam + tAlin + F.anuncio + 0.5 + (Est.caminhoFolga or 0.3)
 			-- 02/12 (opcao (b) do usuario): a ORDEM do dono tem margem propria (caminhoMargemOrdem); a IA sozinha segue com caminhoMargem
-			local margem = (Q.ordem and Est.caminhoMargemOrdem) or Est.caminhoMargem or 0
+			-- 02/12: na queda curta (PvP) a ordem nao usa margem: com menos de caminhoMargemOrdemMin s restantes o anuncio + contato
+			-- ja quase nao cabem, e com margem ela era aceita e desistia 0,5 s depois. Sem margem: so finaliza se a conta exata couber.
+			local margem
+			if Q.ordem then
+				margem = (resta >= (Est.caminhoMargemOrdemMin or 0)) and (Est.caminhoMargemOrdem or 0) or 0
+			else
+				margem = Est.caminhoMargem or 0
+			end
 			local cabe = tTotal <= resta + margem   -- margem calibrada: a estimativa e pessimista
 			logIA(L, string.format("finalizacao: caminho estimado %.2f s (trajeto %.2f + alinhar %.2f [chegada %.0f graus] + anuncio/contato) vs levanta em %.2f s -> %s%s",
 				tTotal, tCam, tAlin, math.deg(angCheg), resta, cabe and "cabe" or "NAO cabe", #pts > 1 and " (contorna)" or ""))

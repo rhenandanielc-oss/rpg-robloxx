@@ -2868,3 +2868,17 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
 - Script temporário `TESTE_Util` removido do servidor de teste; nada injetado no Edit.
 - **Não testado:** celular/emulador de toque, servidor publicado.
 - Hashes: servidor 1096723 (igual v176), IA 408217276, config 39285655. Backup no Edit: `ServerStorage.Backup_MargemOrdem_v176_2026-12-02`.
+
+#### Margem da ordem só com queda restante >= 3 s (correção do PvP de lado) — instalada e testada (02/12/2026; place v180, sem commit)
+- **Mudança:** a ordem do dono usa `caminhoMargemOrdem` (2,3) só quando restam `caminhoMargemOrdemMin` (3,0) s ou mais de queda; abaixo disso a margem é 0 (conta exata). A IA sozinha segue com `caminhoMargem` 1,8. Nada mais mudou.
+- **Teste com 2 clientes reais (servidor local Player1 + Player2, v180 conferida no servidor; C e G reais no cliente do Player1):**
+
+| Caso | Queda | Antes (v179) | Agora (v180) |
+|---|---|---|---|
+| F1 PvP, lobo do Player2 de lado, G rápido | FORÇADA | aceitava e desistia 0,5 s depois | **recusa no pedido** ("caminho até o flanco não cabe (3,0 s > 1,7 s)"); lobo do Player2 levanta com a vida mantida |
+| F2 PvP de frente, G rápido | FORÇADA (4 sorteios normais seguidos não derrubaram: lento, lento, manca, lento) | recusa no pedido | recusa no pedido (6,4 s > 1,6 s) |
+| F3 PvE de frente, G rápido (4,25 s) | FORÇADA | finaliza | **finaliza** (boca −0,04, morte) — PvE sem mudança |
+
+- Vídeo lado a lado: `BLENDER/Criaturas/Lobo_Ancestral_Ref/montaria/clipes_publicados/review_finalizacao/Finalizar_margem_minima_PvP_2clientes.mp4`.
+- **Não testado:** PvP com o lobo já no flanco (conta exata cabendo — deve finalizar, não montado), celular/emulador de toque, servidor publicado.
+- Hashes: servidor 1096723, IA 935129429, config 968480294. Backup no Edit: `ServerStorage.Backup_MargemMin_v179_2026-12-02`.
