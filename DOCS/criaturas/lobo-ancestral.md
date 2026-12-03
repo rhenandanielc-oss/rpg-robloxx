@@ -3108,3 +3108,19 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
   - **Vídeo:** `Lobo_poderes_celular_item2_grade.mp4` (48 s), gerado por `video_lote_poderes_grade.py`.
   - **Cópias anteriores:** `Backup_BotoesPoderes_2026-12-02/LoboKit_Cliente_r1arcos` e `LoboMontaria_Cliente_antesGrade`.
   - **Place:** NÃO salvo.
+
+### Salto encadeado: botão r2 (03/12/2026), APROVADO pelo usuário; place salvo v197
+
+- **Pendência que veio do lote dos botões:** o botão acendia "encadeado" no pouso, mas o servidor só fica livre e abre a janela em t0 + golpe + planeio + 0,49 (t0 = início do salto). Um toque nesse intervalo recebia "ocupado".
+- **Mudança, só no cliente** (`LoboKit_Cliente.luau`, hash 411316348; escolha do usuário entre as opções):
+  - a resposta "ok" do 1º salto marca t0;
+  - o evento `SaltoPouso` (cadeia=false) confirma que o salto terminou;
+  - o botão acende de t0 + 1,95 s até o fim da janela, menos 0,15 s de margem para a latência.
+  - **Risco:** o 0,49 está copiado do servidor (`SALTO_FIM_EXTRA`). Se o servidor mudar, é preciso ajustar o cliente.
+- **Teste** (2 clientes, iPhone 16 em pé, toques reais):
+  - toque 0,25 s após o pouso, com o botão ainda em recarga → "ocupado", coerente com o botão;
+  - o botão acendeu 0,48 s depois do pouso, a 0,07 s de quando o servidor libera;
+  - toque com o botão aceso (2,9 s) → 2º salto aceito sem recarga;
+  - toque perto do fim da janela (3,7 s) → aceito.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_salto_encadeado_r2.mp4` (24 s, câmera lenta), gerado por `video_salto_encadeado_r2.py`.
+- **Place:** salvo v197.

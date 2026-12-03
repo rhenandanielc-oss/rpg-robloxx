@@ -359,19 +359,29 @@ local function ligarLobo(m)
 		end))
 	end
 end
--- Salto ENCADEADO (servidor: 2o salto ate cadeiaJanela s apos pousar, sem recarga e com metade da energia): o servidor avisa
--- o pouso (SaltoPouso, cadeia=false abre a janela); nessa janela o botao do Salto fica PRONTO (contorno aceso), sem contagem.
+-- Salto ENCADEADO (servidor: 2o salto ate cadeiaJanela s, sem recarga e com metade da energia). 03/12 r2: o servidor so
+-- fica LIVRE e abre a janela em t0 + golpe + planeio + 0,49 (t0 = inicio do salto, quando ele responde "ok"); o pouso
+-- (SaltoPouso) vem ~0,5 s antes e um toque ali recebia "ocupado". Agora: a resposta ok do 1o salto marca t0 no cliente, o
+-- SaltoPouso (cadeia=false) confirma que o salto terminou, e o botao so acende "encadeado" de t0 + FIM ate o fim da janela
+-- (menos 0,15 s de margem para a latencia). SALTO_FIM_EXTRA espelha o 0,49 do servidor (ate(L, t0, golpe + planeio + 0.49)).
 local SP_CFG = CFG.SaltoPredatorio
-local cadeiaAte = 0
+local SALTO_FIM_EXTRA = 0.49
+local cadeiaDe, cadeiaAte, saltoT0 = 0, 0, nil
 EVENTO.OnClientEvent:Connect(function(tipo, m, a)
-	if tipo == "SaltoPouso" and m == meuLobo() and type(a) == "table" and not a.cadeia then
-		cadeiaAte = os.clock() + (SP_CFG.cadeiaJanela or 2); logBtn({tipo = "janela", acao = "SaltoPredatorio", seg = SP_CFG.cadeiaJanela})
+	if tipo == "SaltoPouso" and m == meuLobo() and type(a) == "table" and not a.cadeia and saltoT0 then
+		cadeiaDe = saltoT0 + (SP_CFG.golpe or 0.86) + (SP_CFG.planeio or 0.6) + SALTO_FIM_EXTRA
+		cadeiaAte = cadeiaDe + (SP_CFG.cadeiaJanela or 2) - 0.15; saltoT0 = nil
+		logBtn({tipo = "janela", acao = "SaltoPredatorio", seg = string.format("de +%.2f s", cadeiaDe - os.clock())})
 	end
 end)
 EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
 	if tipo ~= "Resposta" then return end
 	local p = porAcao(a); if not p then return end
-	if a == "SaltoPredatorio" and b then cadeiaAte = 0 end
+	if a == "SaltoPredatorio" and b then
+		local agora = os.clock()
+		saltoT0 = not (agora >= cadeiaDe and agora < cadeiaAte) and agora or nil   -- salto encadeado nao abre outra janela
+		cadeiaDe, cadeiaAte = 0, 0
+	end
 	logBtn({tipo = "resposta", acao = a, ok = b, motivo = c, origem = ultimaOrigem[a]})
 	p.flashAte = os.clock() + (b and 0.3 or 0.6); p.flashCor = b and PB_OK or PB_NAO
 	if not b then
@@ -395,7 +405,7 @@ local function atualizarPoderes()
 		local fim = recFim[p.acao]
 		if not fim and offRel then local R = m:GetAttribute("Recarga_" .. p.acao); if type(R) == "number" then fim = R - offRel end end
 		local resta = fim and (fim - agora) or 0
-		local emCadeia = p.acao == "SaltoPredatorio" and agora < cadeiaAte
+		local emCadeia = p.acao == "SaltoPredatorio" and agora >= cadeiaDe and agora < cadeiaAte
 		local semEn = en < (p.energiaMin or p.cfg.energia or 0) * (emCadeia and (SP_CFG.cadeiaFatorEnergia or 0.5) or 1)
 		if emCadeia then resta = 0 end
 		p.esc.Visible = resta > 0.05
