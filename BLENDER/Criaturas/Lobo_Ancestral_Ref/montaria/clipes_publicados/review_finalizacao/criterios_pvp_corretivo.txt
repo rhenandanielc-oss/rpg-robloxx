@@ -1,0 +1,22 @@
+Lote corretivo "PvP montado" do Lobo Ancestral - itens 2 e 4 (itens 1 e 3 ja aprovados, nao mudaram).
+Regra aprovada pelo usuario: um golpe de contato atinge o LOBO montado se ele estiver ao alcance do mesmo golpe; se o
+cavaleiro for tocado e for alvo valido, mas o lobo estiver fora do alcance, o cavaleiro pode receber o dano.
+
+Item 2 - Investida corrigida (so codigo do Lobo, LoboKit_Servidor.luau):
+- Aceite: raspao com o lobo fora do alcance -> golpe no cavaleiro (antes: passava sem acertar ninguem);
+  flanco com o lobo ao alcance -> golpe no lobo (antes e depois); um unico acerto por uso.
+- O que o video mostra: capitulo "Item 2 - raspao (antes x depois)" e "Item 2 - lobo ao alcance (antes x depois)",
+  as duas telas (Jogador 1 montado = alvo; Jogador 2 = atacante por toque real), tempo real e camera lenta x0,25,
+  caixa colorida com o resultado do servidor (texto) no instante do contato.
+
+Item 4 - Prova e regressao:
+- Aceite: zona segura de teste -> sem dano; parede de teste -> para no obstaculo, sem dano; PvP desligado -> sem dano;
+  raspao repetido -> cavaleiro de novo; Mordida e Garra pelo flanco -> lobo; Salto travado no cavaleiro -> cavaleiro
+  (este Salto foi PEDIDO PELO SERVIDOR em nome do Jogador 2, sem toque: o cliente nao consegue mirar o cavaleiro).
+- Provisorio: a conta "a corrida ainda alcanca o lobo" (deslocamento restante da curva de velocidade + limite de contato).
+
+Testado: servidor local + 2 clientes no emulador do Studio (iPhone 16 em pe). NAO testado: celular fisico, servidor
+publicado. Posicoes, camera do Jogador 2 (Investida), zona segura e parede foram preparadas por script; o golpe foi o
+toque real do Jogador 2. Os valores de vida/distancia vem do registro do servidor (texto na tela), nao da imagem.
+Referencia visual do Lobo: lobo-ancestral-referencia.png (visual, nao regra de hitbox).
+A captura tem ~7 quadros por segundo por janela (a camera lenta repete quadros).

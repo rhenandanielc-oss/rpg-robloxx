@@ -274,6 +274,37 @@ local function linhaDeVisao(L, alvo)
 	local hit = workspace:Raycast(a, b - a, filtro(L))
 	return hit == nil or hit.Instance:IsDescendantOf(alvo)
 end
+-- 03/12 (decisao do usuario, lote "acertos no PvP montado"): golpe de CONTATO (Mordida, Garra, Investida) que toca um
+-- cavaleiro MONTADO acerta o LOBO dele quando esse lobo tambem esta ao alcance do MESMO golpe (contato <= limite do golpe e
+-- linha de visao), de qualquer angulo. O cavaleiro so leva o golpe se o lobo dele estiver fora do alcance. Sem imunidade e sem
+-- novo modo de mira: alvo escolhido (Salto travado no cavaleiro) segue a regra de sempre. Antes: pelo flanco as pernas do
+-- cavaleiro ficavam mais perto da boca que o corpo do lobo e o golpe ia para o cavaleiro (Mordida/Investida, variando).
+local function montariaDe(m)
+	local plr = Players:GetPlayerFromCharacter(m); if not plr then return nil end
+	for mod in pairs(K.lobos) do
+		local f = mod:GetAttribute("FaseMontaria")
+		if mod:GetAttribute("CavaleiroUserId") == plr.UserId and (f == "montado" or f == "subindo") then return mod end
+	end
+end
+local function montariaPrioritaria(L, alvo, d, pontos, lim)
+	local mont = montariaDe(alvo)
+	if not mont or mont == L.modelo or not alvoPermitido(L, mont) then return alvo, d end
+	local dm = contato(mont, pontos)
+	if dm <= lim and linhaDeVisao(L, mont) then
+		logc("HITBOX", L, string.format("cavaleiro %s tocado (%.2f) -> golpe no lobo montado %s (%.2f; limite %.1f)", alvo.Name, d, mont.Name, dm, lim))
+		return mont, dm
+	end
+	logc("HITBOX", L, string.format("cavaleiro %s tocado (%.2f); lobo montado %s fora do alcance (%.2f; limite %.1f) -> golpe no cavaleiro", alvo.Name, d, mont.Name, dm, lim))
+	return alvo, d
+end
+K.montariaPrioritaria = montariaPrioritaria
+-- r2 (03/12, teste com 2 clientes): na INVESTIDA (corrida) a boca encosta nas pernas do cavaleiro ~0,2 stud antes do corpo do
+-- lobo pelo flanco (cavaleiro 0,91 x lobo 1,11-1,26; limite 1,0) e a corrida parava ali. cavaleiroComMontaria = lobo montado
+-- (alvo permitido) do cavaleiro; r3 (07/12): a Investida so ignora o cavaleiro enquanto a corrida alcanca esse lobo (cavaleiroSegue).
+local function cavaleiroComMontaria(L, a)
+	local mont = montariaDe(a)
+	return mont and mont ~= L.modelo and alvoPermitido(L, mont) and mont or nil
+end
 -- 17/11: velocidade estimada de cada alvo (posicao entre quadros; usa a fisica quando existe). Serve para o Salto antecipar
 -- um alvo em movimento e para a IA medir quem se APROXIMA (sem confundir com o proprio movimento do lobo).
 K.velAlvos = {}
@@ -1030,6 +1061,7 @@ local function basico(L, nome)
 				if dc <= lim and dc < md and linhaDeVisao(L, a) then melhor, md = a, dc end
 			end
 		end
+		if melhor then melhor, md = montariaPrioritaria(L, melhor, md, pontos, lim) end   -- 03/12 lote PvP montado
 		if melhor then
 			local ap = causarDano(L, melhor, c.dano, nome); logc("HITBOX", L, string.format("%s contato %.2f (limite %.1f)", nome, md, lim))
 			if ap and ap > 0 then                                        -- 28/11: reacao visual so com dano aplicado (queda tem prioridade)
@@ -1335,6 +1367,23 @@ local function velInvestida(t)        -- = clipes_kit30/Investida_velocidade.jso
 	elseif t < 0.78 then return VEL_GALOPE elseif t < 0.96 then return VEL_GALOPE * (1 - s((t - 0.78) / 0.18)) end
 	return 0
 end
+-- r3 (07/12, lote corretivo; regra do usuario): o cavaleiro montado so e IGNORADO pela Investida enquanto a corrida ainda vai
+-- alcancar o lobo dele (o lobo fica mais perto a cada passo e cabe no avanco que falta + limite de contato). Se o lobo esta ao
+-- alcance, o golpe vai para o lobo (montariaPrioritaria); se o lobo esta FORA do alcance da corrida (raspao paralelo), o
+-- cavaleiro tocado e alvo valido e recebe o golpe. Antes (r2) todo cavaleiro montado era ignorado, mesmo no raspao.
+local function restanteInvestida(t)                  -- deslocamento que ainda falta na corrida (curva velInvestida), em studs
+	local s, x = 0, t
+	while x < 1.2 do s += velInvestida(x) * 0.02; x += 0.02 end
+	return s
+end
+local function cavaleiroSegue(L, a, bc, dir, t)
+	local mont = cavaleiroComMontaria(L, a); if not mont then return false end
+	local d0 = contato(mont, {bc})
+	if d0 <= HB.contatoMordida then return false end                 -- lobo ao alcance: o golpe vai para ele
+	local resto = restanteInvestida(t); if resto <= 0.05 then return false end
+	local d1 = contato(mont, {bc + dir * math.min(resto, 2)})
+	return d1 < d0 - 0.05 and d0 <= HB.contatoMordida + resto          -- o lobo esta a frente e a corrida chega nele
+end
 local function investida(L, dir)
 	local ok, por = podeUsar(L, "Investida", IV); if not ok then return false, por end
 	if typeof(dir) ~= "Vector3" then return false, "direcao invalida" end
@@ -1363,14 +1412,23 @@ local function investida(L, dir)
 				-- 20/11: criaturas/personagens saem do blockcast (a caixa da malha parava a investida de longe); o acerto e
 				-- pela BOCA no corpo real; corpo encostado (peito) ou alvo protegido param sem dano
 				local bc = boca(L)
+				-- 03/12 (lote PvP montado): acerta o contato MAIS PERTO (antes: o 1o da lista, que variava) + lobo montado tem prioridade
+				local melhor, md = nil, math.huge
 				for _, a in ipairs(candidatos(L, 16)) do
-					if not acertou[a] and alvoValido(a) then
+					if not acertou[a] and alvoValido(a) and not protegido(L, a) and not cavaleiroSegue(L, a, bc, dir, t) then
+						local dcB = contato(a, {bc}); if dcB <= HB.contatoMordida and dcB < md then melhor, md = a, dcB end
+					end
+				end
+				if melhor then melhor, md = montariaPrioritaria(L, melhor, md, {bc}, HB.contatoMordida) end
+				if melhor then
+					acertou[melhor] = true; causarDano(L, melhor, CFG.Basico.Mordida.dano * IV.multDano, "Investida")
+					parado = true; fimTipo, fimPos = "alvo", bc; logc("HITBOX", L, string.format("investida mordeu %s (contato %.2f)", melhor.Name, md))
+					EVENTO:FireAllClients("InvestidaFim", L.modelo, "alvo", bc)
+				end
+				for _, a in ipairs(parado and {} or candidatos(L, 16)) do
+					if not acertou[a] and alvoValido(a) and not cavaleiroSegue(L, a, bc, dir, t) then
 						local dcB = contato(a, {bc})
-						if not protegido(L, a) and dcB <= HB.contatoMordida then
-							acertou[a] = true; causarDano(L, a, CFG.Basico.Mordida.dano * IV.multDano, "Investida")
-							parado = true; fimTipo, fimPos = "alvo", bc; logc("HITBOX", L, string.format("investida mordeu %s (contato %.2f)", a.Name, dcB))
-							EVENTO:FireAllClients("InvestidaFim", L.modelo, "alvo", bc); break
-						elseif dcB <= HB.contatoMordida or contato(a, {pos + Vector3.new(0, 4.5, 0) + dir * 2}) <= HB.corpoInvestida then
+						if dcB <= HB.contatoMordida or contato(a, {pos + Vector3.new(0, 4.5, 0) + dir * 2}) <= HB.corpoInvestida then
 							parado = true; fimTipo, fimPos = "corpo", bc; logc("HABILIDADE", L, "investida parou encostada em " .. a.Name .. (protegido(L, a) and " (protegido, sem dano)" or " (sem mordida)"))
 							EVENTO:FireAllClients("InvestidaFim", L.modelo, "obstaculo", bc); break
 						end

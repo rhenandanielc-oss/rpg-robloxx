@@ -3124,3 +3124,67 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
   - toque perto do fim da janela (3,7 s) → aceito.
 - **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_salto_encadeado_r2.mp4` (24 s, câmera lenta), gerado por `video_salto_encadeado_r2.py`.
 - **Place:** salvo v197.
+
+### Lote "acertos no PvP montado" (03/12/2026) — itens 1 e 3 APROVADOS; 2 e 4 refeitos no lote corretivo de 07/12 (APROVADOS)
+
+- **Pedido:** Despachante (`DOCS/pedidos/2026-12-03-lobo-ancestral-pvp-montado-alvo.md`). Lote aprovado pelo usuário em 03/12.
+- **Decisões do usuário:**
+  - lobo tem prioridade: se o lobo montado também está ao alcance do golpe de contato, o dano vai para ele, de qualquer ângulo, e o cavaleiro só leva se o lobo dele estiver fora do alcance;
+  - Salto travado no cavaleiro acerta o cavaleiro;
+  - nos testes, o atacante é o lobo do Jogador 2, comandado por toque.
+- **Causa (M0 + medição):**
+  - Mordida e Garra acertam o contato mais perto; a Investida acertava o primeiro da lista.
+  - Pelo flanco, as pernas do cavaleiro ficam mais perto da boca do que o corpo do lobo.
+  - Antes (toques reais do Jogador 2, PvP ligado):
+    - **Mordida:** frente, flanco direito e trás acertaram o lobo. Flanco esquerdo: o cavaleiro na 1ª vez (100 → 90) e o lobo na 2ª.
+    - **Garra:** o lobo nos 4 ângulos.
+    - **Investida:** a 13 studs, o lobo nos 4 ângulos; flanco esquerdo a 9,5 studs, o cavaleiro (100 → 89).
+- **Mudança** (só `LoboKit_Servidor.luau`, hash 740555752):
+  - `montariaDe` e `montariaPrioritaria`: quando o golpe toca um cavaleiro montado cujo lobo é alvo permitido e está ao alcance do mesmo golpe (contato ≤ limite e linha de visão), o golpe vai para o lobo. Fora do alcance, vai para o cavaleiro. Os dois casos ficam no registro.
+  - Aplicado em Mordida e Garra (`basico`) e na Investida.
+  - **Investida:** passou a escolher o contato mais perto. Uma 2ª correção (r2) foi necessária: pelo flanco a boca tocava o cavaleiro a 0,91 e o lobo a 1,11–1,26, e a corrida parava antes. Agora um cavaleiro montado com lobo permitido não para nem recebe a Investida: a corrida segue até o lobo.
+  - Um golpe acerta um corpo só. Alcance, recarga, dano e proteções não mudaram.
+- **Depois** (toques reais; 2 clientes; iPhone 16 em pé):
+  - Mordida, Garra e Investida acertaram o lobo pela frente, pelos 2 flancos e por trás; o cavaleiro ficou com 100.
+  - PvP desligado: ninguém levou dano.
+  - Jogador 1 a pé: a Mordida o acerta (100 → 90), sem imunidade.
+  - Salto travado no cavaleiro montado (pedido pelo servidor em nome do Jogador 2): acertou o cavaleiro (100 → 87,8) e o lobo ficou intacto.
+  - Golpes "lento" não desmontam.
+  - Queda forçada (Investida pelo flanco direito): o lobo tomba, o cavaleiro é arremessado a 7,0 studs sem dano, o Montar fica escondido até o lobo levantar e a remontagem levou 5,3 s.
+- **Intervenções de teste:**
+  - posições, efeito "lento" (itens 1 e 2) e "queda" forçados por script;
+  - câmera do Jogador 2 apontada por script na Investida;
+  - montar via InputHold;
+  - lobo selvagem afastado e cena afastada do `SpawnLocation` (ele parava a Investida como obstáculo);
+  - script temporário `TESTE_PvP` (removido).
+- **Não testado:**
+  - IA selvagem contra o montado (em 28 s ela só rosnou);
+  - celular físico e servidor publicado;
+  - Salto mirando o cavaleiro por entrada real (a trava do cliente só aceita a pasta de alvos de teste).
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_pvp_montado_lote.mp4` (78 s; 4 capítulos), gerado por `video_pvp_montado.py`. Os horários vêm do registro do servidor mais um deslocamento estimado (±0,5 s). O "antes" só tem a tela do Jogador 1.
+- **Place:** NÃO salvo; base v197.
+- **Consultas ao Codex:** nenhuma.
+
+### Lote corretivo "PvP montado" — itens 2 e 4 (07/12/2026), APROVADOS pelo usuário (lote PvP montado completo: itens 1-4)
+
+- **Pedido do usuário:** os itens 2 e 4 foram reprovados; os itens 1 e 3 continuam aprovados e não mudaram. Lote aprovado em 07/12.
+- **Defeito da r2:** a Investida ignorava todo cavaleiro montado com lobo permitido, inclusive no raspão com o lobo fora do alcance. Ali a corrida passava sem acertar ninguém (gravado no "antes": lobo 400, cavaleiro 100).
+- **Correção r3** (`LoboKit_Servidor.luau`, hash 611120628; só a Investida):
+  - `cavaleiroSegue` só ignora o cavaleiro tocado enquanto a corrida ainda vai alcançar o lobo dele: o lobo fica mais perto a cada passo e cabe no avanço que falta (`restanteInvestida`, pela curva de velocidade) mais o limite de contato.
+  - Se o lobo está ao alcance, o golpe vai para ele (`montariaPrioritaria`). Se está fora do alcance da corrida, o cavaleiro tocado recebe o golpe.
+  - Um acerto por uso. Proteções, alcance, dano, recarga e obstáculos não mudaram.
+- **Testes** (servidor local + 2 clientes, iPhone 16 em pé, Investida pelo toque real do Jogador 2; posições e câmera do Jogador 2 por script):
+  - **Raspão** (lateral 2,8): cavaleiro tocado a 0,97, lobo fora do alcance (1,62); golpe no cavaleiro, 100 → 89, lobo 400. Repetido: igual. Com lateral 3,0, a corrida não chegou a tocar ninguém (contato mínimo de 0,96, no limite).
+  - **Flanco esquerdo:** golpe no lobo, 400 → 388, cavaleiro 100.
+  - **Zona segura de teste:** a corrida parou encostada no cavaleiro (protegido), sem dano.
+  - **Parede de teste:** "investida parou em obstáculo", sem dano.
+  - **PvP desligado:** a corrida parou encostada (protegido), sem dano.
+  - **Regressão:** Mordida e Garra pelo flanco acertaram o lobo (cavaleiro 100). O Salto travado no cavaleiro foi pedido pelo servidor em nome do Jogador 2, sem toque, porque o cliente só trava alvos da pasta de teste; acertou o cavaleiro (100 → 87,8) e o lobo ficou intacto.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_pvp_corretivo_itens2e4.mp4` (96 s, 1920x1080, as duas telas grandes, tempo real e câmera lenta ×0,25), gerado por `video_pvp_corretivo.py`. Critérios em `criterios_pvp_corretivo.txt`.
+- **Opinião do Codex sobre o vídeo (1/3):** "parece bom" em todos os capítulos. Ele pede para conferir no vídeo contínuo:
+  - se o aviso coincide com o contato;
+  - se há acertos extras entre os quadros;
+  - se a Investida para mesmo na parede.
+  - Também lembra que a conta do alcance restante é provisória e que o Salto não foi testado por entrada real.
+- **Place:** salvo v205 (Team Create, 07/12; inclui o lote PvP montado completo). Script de teste removido.
+- **Consultas ao Codex:** nenhuma.
