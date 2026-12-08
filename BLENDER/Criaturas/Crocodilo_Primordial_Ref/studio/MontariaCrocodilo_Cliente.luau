@@ -58,6 +58,20 @@ local function ltLocal(a, t)
 	local function p(k) return Vector3.new(a.lt[3 * k + 1], a.lt[3 * k + 2], a.lt[3 * k + 3]) end
 	return CFrame.new(p(i):Lerp(p(j), u)) * rotParte(a, "LowerTorso", t)
 end
+-- 08/12 lote "Montar e descer com realismo": AJUSTE AO CHAO REAL. A coreografia do Blender supoe chao plano no y do pivo
+-- (eixos do crocodilo); com o crocodilo inclinado na duna (medido 20 graus, terreno 0,45 acima) o cavaleiro em pe ficava
+-- inclinado junto, com os pes na areia, e era endireitado de uma vez ao soltar. Nas fases com os pes no chao o SERVIDOR
+-- leva a HRP ao terreno real e gira em torno do ponto dos pes (PoderesTeste: ajusteChaoSrv); aqui o corpo recebe o MESMO
+-- giro (peso wR) para ficar na vertical do mundo. Sobre o crocodilo o peso e 0. Mesmos pesos do servidor (pesosChao).
+-- RETORNO: apagar este bloco e as linhas marcadas "giroChao".
+local function suaveC(a, b, t) local u = math.clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u) end
+local function giroChao(acao, t, piv)
+	local wR
+	if acao == "Montar" or acao == "MontarDireita" then wR = 1 - suaveC(0.05, 0.38, t)
+	elseif acao == "Desmontar" or acao == "DesmontarDireita" then wR = suaveC(2.85, 3.45, t) end
+	if not wR or wR <= 0 then return nil end
+	return CFrame.identity:Lerp(CFrame.fromRotationBetweenVectors(piv.UpVector, Vector3.yAxis), wR)
+end
 local juntas = {}                                                   -- [character] = lista {parte, motor} (pai antes do filho)
 local ORDEM = {"LowerTorso", "UpperTorso", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
 	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"}
@@ -83,11 +97,35 @@ RS.RenderStepped:Connect(function()
 	if coluna2 then local piv = croc:GetPivot(); colunaDesvioLocal = piv:Inverse() * (coluna2.TransformedWorldCFrame * coluna2.WorldCFrame:Inverse()) * piv end
 end)
 local colunaDesvio
+-- 08/12 lote realismo: MISTURA NAS PONTAS (B media 1 quadro de tranco: entrada da subida quadril 0,13-0,22 e pes ate
+-- 0,39; saida da descida um pe 0,34 = postura do Animate x postura do Blender). Nos primeiros MIST s do Montar a pose
+-- do Blender entra misturada sobre a do Animate (m.Transform ja animado neste quadro); ao soltar da descida, a ultima
+-- pose do Blender sai misturada em MIST s. So visual. RETORNO: apagar este bloco e as linhas marcadas "misturaPonta".
+local MIST = 0.3                                                    -- saida da descida
+local MIST_ENT = 0.3                                                -- entrada da subida (parte de uma FOTO fixa da pose do Animate)
+local ultAcao, ultimosT, fimDesc, entradaT = nil, {}, nil, {}
+-- 08/12 refacao r2 (BRACOS NA SUBIDA): o pico de 31-40 graus/quadro nas maos e antebraços vinha da SOMA de dois movimentos:
+-- o alcance do Blender (quadros 1-8, ate 24 graus/quadro) e a troca cruzada de 0,3 s a partir da pose do Animate, que
+-- caia em cima do alcance. Agora, ate a mao assentar no apoio (TP_BRACO), cada junta do braco vai DIRETO da pose real do
+-- jogador (foto do 1o quadro) para a pose do apoio do Blender em TP_BRACO (curva suave, sem somar o alcance do Blender);
+-- depois segue o Blender. O resto do corpo continua com MIST_ENT. RETORNO: apagar este bloco e as linhas "bracoSubida".
+local TP_BRACO = 0.6
+local BRACOS = {LeftUpperArm = true, LeftLowerArm = true, LeftHand = true, RightUpperArm = true, RightLowerArm = true, RightHand = true}
 -- PreSimulation: DEPOIS das animacoes do avatar (Animate/Animator) e antes da fisica; no RenderStepped o Animator sobrescrevia
 RS.PreSimulation:Connect(function()
 	if not CAV then return end
 	local uid = croc:GetAttribute("CavaleiroUserId"); local acao = croc:GetAttribute("CavAcao")
-	if not uid or not acao or not CAV.acoes[acao] then return end
+	if not uid or not acao or not CAV.acoes[acao] then                -- 08/12 misturaPonta (saida da descida)
+		if ultAcao == "Desmontar" or ultAcao == "DesmontarDireita" then fimDesc = {t0 = os.clock(), T = ultimosT} end
+		ultAcao = nil; ultimosT = {}
+		if fimDesc then
+			local e = os.clock() - fimDesc.t0
+			if e < MIST then local u = suaveC(0, MIST, e); for m, T in pairs(fimDesc.T) do if m.Parent then m.Transform = T:Lerp(m.Transform, u) end end
+			else fimDesc = nil end
+		end
+		return
+	end
+	if acao ~= ultAcao then ultimosT = {}; fimDesc = nil; entradaT = {} end; ultAcao = acao   -- 08/12 misturaPonta
 	local pl = Players:GetPlayerByUserId(uid); local ch = pl and pl.Character
 	local hrp = ch and ch:FindFirstChild("HumanoidRootPart"); if not hrp or not ch:FindFirstChild("LowerTorso") then return end
 	local a = CAV.acoes[acao]
@@ -97,8 +135,17 @@ RS.PreSimulation:Connect(function()
 	local desvio = CFrame.identity                                  -- montado: desvio da Coluna2 (animada x repouso)
 	if acao == "Sentado" and colunaDesvio then desvio = colunaDesvio end
 	local mundo = {}                                                -- rotacao desejada de cada parte no mundo
-	for _, nm in ipairs(ORDEM) do local q = rotParte(a, nm, t); if q then mundo[nm] = (desvio - desvio.Position) * R * q end end
+	local Gr = giroChao(acao, t, piv) or CFrame.identity                   -- 08/12 giroChao
+	for _, nm in ipairs(ORDEM) do local q = rotParte(a, nm, t); if q then mundo[nm] = Gr * (desvio - desvio.Position) * R * q end end   -- 08/12 giroChao
 	mundo.HumanoidRootPart = hrp.CFrame - hrp.CFrame.Position
+	local uEnt = ((acao == "Montar" or acao == "MontarDireita") and t < MIST_ENT) and suaveC(0, MIST_ENT, t) or nil   -- 08/12 misturaPonta
+	local guardar = (acao == "Desmontar" or acao == "DesmontarDireita")
+	local uBr, mundoP = nil, nil                                                                   -- bracoSubida
+	if (acao == "Montar" or acao == "MontarDireita") and t < TP_BRACO then
+		uBr = suaveC(0, TP_BRACO, t); mundoP = {UpperTorso = rotParte(a, "UpperTorso", TP_BRACO)}
+		for nm in pairs(BRACOS) do mundoP[nm] = rotParte(a, nm, TP_BRACO) end
+	end
+	local function por(m, T) if uEnt then entradaT[m] = entradaT[m] or m.Transform; T = entradaT[m]:Lerp(T, uEnt) end; m.Transform = T; if guardar then ultimosT[m] = T end end
 	for _, jm in ipairs(juntasDe(ch)) do
 		local nm, m, part0, C0, C1 = jm[1], jm[2], jm[3], jm[4], jm[5]
 		local filho = mundo[nm]
@@ -107,17 +154,21 @@ RS.PreSimulation:Connect(function()
 				if acao == "Sentado" then                               -- o quadril segue a coluna (posicao + rotacao)
 					-- sentado, o Humanoid zera o Root a cada quadro: o cavaleiro inteiro segue a coluna pela SOLDA do assento
 					-- (so neste cliente, visual; o servidor continua dono da regra)
-					local lt = desvio * (piv * ltLocal(a, 0))
+					local lt = desvio * (piv * CFrame.new(croc:GetAttribute("CavDesvio") or Vector3.zero) * ltLocal(a, 0))   -- 07/12 P1: sela andou
 					local seat = croc:FindFirstChild("Assento_Sela"); local w = seat and seat:FindFirstChild("SeatWeld")
 					if w and w.Part1 == hrp then w.C0 = seat.CFrame:Inverse() * (lt * C1 * C0:Inverse()); w.C1 = CFrame.identity end
 					m.Transform = CFrame.identity
 				else
 					local paiR = mundo.HumanoidRootPart
-					m.Transform = (C0 - C0.Position):Inverse() * paiR:Inverse() * filho * (C1 - C1.Position)
+					por(m, (C0 - C0.Position):Inverse() * paiR:Inverse() * filho * (C1 - C1.Position))   -- 08/12 misturaPonta
 				end
 			else
 				local pai = part0 and mundo[part0.Name]
-				if pai then m.Transform = (C0 - C0.Position):Inverse() * pai:Inverse() * filho * (C1 - C1.Position) end
+				local paiP = uBr and BRACOS[nm] and part0 and mundoP[part0.Name]                    -- bracoSubida
+				if paiP and mundoP[nm] then
+					entradaT[m] = entradaT[m] or m.Transform
+					m.Transform = entradaT[m]:Lerp((C0 - C0.Position):Inverse() * paiP:Inverse() * mundoP[nm] * (C1 - C1.Position), uBr)
+				elseif pai then por(m, (C0 - C0.Position):Inverse() * pai:Inverse() * filho * (C1 - C1.Position)) end   -- 08/12 misturaPonta
 			end
 		end
 	end
@@ -192,10 +243,45 @@ local function texto(pai, props)
 	for k, v in pairs(props) do t[k] = v end
 	return t
 end
--- icone desenhado (mascara -> EditableImage branco) com sombra curta; se o recurso faltar, um traco simples
+-- 02/12 (usuario: "coloque icones nos botoes de poderes ... envie como imagem"): os 14 icones (mesmas mascaras de
+-- ui/gerar_icones.py, PNG 128x128 branco + alfa) ENVIADOS como imagens da conta 4975569556 (ids da IMAGEM, resolvidos do
+-- decal). Ordem: desenho (EditableImage ou traco) ate a imagem enviada CARREGAR. RETORNO: esvaziar IMAGENS.
+local IMAGENS = {
+	mordida = "rbxassetid://101951907624274", bote = "rbxassetid://136299150335246", mergulho = "rbxassetid://140513979673058",
+	emergir = "rbxassetid://90843475623475", cauda = "rbxassetid://75885164153942", correr = "rbxassetid://106439300482766",
+	descer = "rbxassetid://108718570240126", emblema = "rbxassetid://73034310311022", energia = "rbxassetid://93262438982790",
+	alvo = "rbxassetid://73644091922643", alerta = "rbxassetid://105717279839686", info = "rbxassetid://120587590877633",
+	espera = "rbxassetid://123535037421763", ajuda = "rbxassetid://131077296236879",
+}
+-- 02/12 RESERVA (revisao: a imagem cadastrada era usada sem conferir se carregou): o icone nasce com o DESENHO de antes
+-- (EditableImage; se faltar, traco simples) e so troca para a imagem enviada quando ela CARREGA (PreloadAsync = Success);
+-- se falhar, o desenho fica. Vale tambem para Submersao <-> Emergir (so aplica se o icone ainda pedir o mesmo nome).
+local CP = game:GetService("ContentProvider")
+local function aplicarEnviada(q, nome)
+	local id = IMAGENS[nome]; if not id then return end
+	task.spawn(function()
+		local ok = false
+		local teste = Instance.new("ImageLabel"); teste.Image = id   -- pela imagem (o id em texto puro e buscado como outro tipo e falha)
+		pcall(function() CP:PreloadAsync({teste}, function(_, st) ok = (st == Enum.AssetFetchStatus.Success) end) end)
+		teste:Destroy()
+		if not (ok and q.Parent and q:GetAttribute("Nome") == nome) then
+			if q.Parent then q:SetAttribute("Fonte", "desenho (imagem " .. (ok and "trocada" or "falhou") .. ")") end
+			return
+		end
+		local im = q:FindFirstChild("Img")
+		if im and not im:IsA("ImageLabel") then                     -- reserva era o traco simples: vira imagem na mesma cor
+			local cor = im.BackgroundColor3; im:Destroy()
+			im = novo("ImageLabel", {Name = "Img", BackgroundTransparency = 1, ImageColor3 = cor, Size = UDim2.fromScale(1, 1), ZIndex = 3}, q)
+		end
+		for _, o in ipairs(q:GetChildren()) do if o:IsA("ImageLabel") then o.Image = id end end
+		q:SetAttribute("Fonte", "enviada")
+	end)
+end
+-- icone desenhado com sombra curta; se o recurso faltar, um traco simples; depois, a imagem enviada (se carregar)
 local function icone(nome, pai, cor, sombra)
 	local q = novo("Frame", {Name = "Icone", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5)}, pai)
 	novo("UIAspectRatioConstraint", {AspectRatio = 1}, q)
+	q:SetAttribute("Nome", nome); q:SetAttribute("Fonte", "desenho")
 	local c = ICONES and ICONES.conteudo(nome)
 	if c then
 		if sombra ~= false then
@@ -208,12 +294,15 @@ local function icone(nome, pai, cor, sombra)
 			Size = UDim2.fromScale(0.6, 0.6), ZIndex = 3}, q)
 		cantos(f, UDim.new(0.3, 0))
 	end
+	aplicarEnviada(q, nome)
 	return q
 end
 local function trocarIcone(q, nome, cor)                       -- Submersao <-> Emergir
-	local c = ICONES and ICONES.conteudo(nome); if not c then return end
-	for _, o in ipairs(q:GetChildren()) do if o:IsA("ImageLabel") then o.ImageContent = c end end
+	q:SetAttribute("Nome", nome); q:SetAttribute("Fonte", "desenho")
+	local c = ICONES and ICONES.conteudo(nome)
+	if c then for _, o in ipairs(q:GetChildren()) do if o:IsA("ImageLabel") then o.ImageContent = c end end end
 	if cor and q:FindFirstChild("Img") and q.Img:IsA("ImageLabel") then q.Img.ImageColor3 = cor end
+	aplicarEnviada(q, nome)
 end
 
 -- botao com resposta imediata ao toque; o envio e pelo Activated (um por gesto, toque ou clique)
@@ -323,11 +412,11 @@ local function pintar(r)
 	r.cor.Enabled = cheio == true
 	local im = r.ic:FindFirstChild("Img"); if im and im:IsA("ImageLabel") then im.ImageColor3 = cheio and COR.fundo or r.pal[1] end
 end
-local function mostrarNome(r)                                      -- celular: nome breve sobre o botao ao acionar
-	if not CELULAR then return end
-	r.nTag = (r.nTag or 0) + 1; local n = r.nTag
-	r.nome.Visible = true
-	task.delay(1.1, function() if ui and r.nTag == n and not ui.ajuda.Visible then r.nome.Visible = false end end)
+local function mostrarNome(r)                                      -- celular: nome breve num rotulo unico ACIMA do bloco (nunca sobre outro botao)
+	if not CELULAR or not ui or not ui.rotulo then return end
+	ui.nRot = (ui.nRot or 0) + 1; local n = ui.nRot
+	ui.rotulo.Text = r.nome.Text; ui.rotulo.TextColor3 = r.pal[1]; ui.rotulo.Visible = true
+	task.delay(1.1, function() if ui and ui.nRot == n then ui.rotulo.Visible = false end end)
 end
 
 -- montagem ---------------------------------------------------------------------------------------------------------------
@@ -410,8 +499,8 @@ local function construir()
 	local gcr = gradiente(acr, C3(255, 222, 130), COR.ouro2, 90); gcr.Name = "Cor"; gcr.Enabled = false
 	local scr = contorno(acr, COR.ouro, 1.5, 0.2)
 	local icr = icone("correr", acr, COR.ouro, false); icr.Position = UDim2.fromScale(0.5, 0.5); icr.Size = UDim2.fromScale(0.6, 0.6)
-	local tcr = texto(bc, {Name = "Nome", Text = "Correr", TextSize = 12, Font = Enum.Font.GothamBlack, TextColor3 = COR.sec, AnchorPoint = Vector2.new(0, 0.5),
-		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.4})
+	local tcr = texto(bc, {Name = "Nome", Text = "Correr", TextSize = 12, Font = Enum.Font.GothamBlack, TextColor3 = COR.sec, AnchorPoint = Vector2.new(1, 0.5),
+		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.4})
 	bc.Parent = gui
 	ui.correr = {b = bc, arte = acr, g = gcr, st = scr, ic = icr, t = tcr}
 	-- Descer (pilula curta) e ajuda "?" no alto a direita, longe dos ataques
@@ -424,7 +513,7 @@ local function construir()
 	local aq = arte(bq, UDim.new(0.5, 0)); contorno(aq, COR.turquesa, 1.5, 0.3)
 	local iq = icone("ajuda", aq, COR.turquesa, false); iq.Position = UDim2.fromScale(0.5, 0.5); iq.Size = UDim2.fromScale(0.58, 0.58)
 	bq.Parent = gui; ui.btnAjuda = bq
-	local aj = novo("Frame", {Name = "Ajuda", BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.08, AutomaticSize = Enum.AutomaticSize.Y,
+	local aj = novo("TextButton", {Name = "Ajuda", Text = "", AutoButtonColor = false, BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.08, AutomaticSize = Enum.AutomaticSize.Y,
 		AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 10}, gui)
 	cantos(aj, UDim.new(0, 12)); contorno(aj, COR.turquesa, 1.5, 0.3)
 	novo("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14)}, aj)
@@ -432,29 +521,39 @@ local function construir()
 	local linhas = CELULAR and {
 		{"Montaria do Crocodilo Primordial", COR.ouro},
 		{"Mover: analógico · Câmera: arraste a tela"},
-		{"Canto: Mordida · esquerda: Emboscada · diagonal: Submersão (de novo = Emergir) · acima: Cauda"},
-		{"Correr: botão redondo acima do analógico · Descer: no alto à direita"},
-		{"Os nomes aparecem sobre os botões enquanto esta ajuda está aberta (?)", COR.sec},
+		{"Correr: botão redondo acima dos poderes · Descer: no alto à direita"},
+		{"Submersão: toque de novo para Emergir · toque aqui ou em ? para fechar", COR.sec},
 	} or {
 		{"Montaria do Crocodilo Primordial", COR.ouro},
 		{"Mover: W A S D · Câmera: mouse"},
 		{"1 Mordida · 2 Emboscada · 3 Submersão (de novo = Emergir) · 4 Cauda de Maré"},
 		{"Shift: correr · E: descer"},
-		{"Clique em ? para abrir ou fechar esta ajuda", COR.sec},
+		{"Clique aqui ou em ? para fechar esta ajuda", COR.sec},
 	}
 	for i, l in ipairs(linhas) do
 		texto(aj, {Text = l[1], TextColor3 = l[2] or COR.creme, Font = i == 1 and Enum.Font.GothamBlack or Enum.Font.GothamMedium, TextSize = i == 1 and 15 or 13,
 			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, ZIndex = 10})
 	end
-	ui.ajuda = aj
-	table.insert(ui.cons, aj:GetPropertyChangedSignal("Visible"):Connect(function()
-		if CELULAR and ui then for _, r in pairs(ui.poderes) do r.nome.Visible = aj.Visible end end
-	end))
-	gui.Parent = lp:WaitForChild("PlayerGui")
-	if not ajudaVista then                                        -- ajuda inicial: so na primeira montaria da sessao, some sozinha
-		ajudaVista = true; aj.Visible = true
-		task.delay(7, function() if ui and ui.ajuda == aj then aj.Visible = false end end)
+	if CELULAR then                                               -- 29/11: legenda icone + nome (identifica os poderes sem etiquetas sobre os botoes)
+		local lg = novo("Frame", {Name = "Legenda", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 2, ZIndex = 10}, aj)
+		novo("UIGridLayout", {CellSize = UDim2.new(0.5, -4, 0, 24), CellPadding = UDim2.fromOffset(8, 4), SortOrder = Enum.SortOrder.LayoutOrder}, lg)
+		for i, p in ipairs(PODERES) do
+			local it = novo("Frame", {Name = p.id, BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 10}, lg)
+			local ic = icone(p.icone, it, PALETA[p.id][1], false); ic.Size = UDim2.fromOffset(22, 22); ic.Position = UDim2.new(0, 11, 0.5, 0); ic.ZIndex = 10
+			for _, o in ipairs(ic:GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex = 10 end end
+			texto(it, {Text = p.nome, TextSize = 13, Font = Enum.Font.GothamBold, TextColor3 = COR.creme, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -28, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10})
+		end
 	end
+	-- o proprio cartao e um botao: tocar nele fecha e o toque NAO passa para tras
+	table.insert(ui.cons, aj.Activated:Connect(function() aj.Visible = false end))
+	ui.ajuda = aj
+	-- rotulo unico do poder tocado (celular): acima do bloco de poderes
+	ui.rotulo = texto(gui, {Name = "Rotulo", Text = "", TextSize = 13, Font = Enum.Font.GothamBlack, BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.25,
+		AnchorPoint = Vector2.new(1, 1), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Visible = false, ZIndex = 9, TextStrokeTransparency = 0.5})
+	cantos(ui.rotulo, UDim.new(0, 6)); novo("UIPadding", {PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7)}, ui.rotulo)
+	gui.Parent = lp:WaitForChild("PlayerGui")
+	-- 02/12 (usuario: "nao quero um tutorial ao montar"): a ajuda NAO abre sozinha; so pelo "?". RETORNO: Crocodilo_ANTES_ChaoBotoes.
 end
 
 -- disposicao pela area segura real (gui.AbsoluteSize ja desconta entalhe/barras/barra do Roblox) -------------------------
@@ -491,7 +590,7 @@ local function dispor()
 		local tg = lp.PlayerGui:FindFirstChild("TouchGui"); local f = tg and tg:FindFirstChild("DynamicThumbstickFrame", true)
 		if f and f.Visible and f.AbsoluteSize.Y > 10 then
 			local z = ui.zonaAnalogico; local o = gui.AbsolutePosition
-			z[2] = math.min(z[2], f.AbsolutePosition.Y - o.Y); z[3] = math.max(z[3], f.AbsolutePosition.X + f.AbsoluteSize.X - o.X)
+			z[2] = math.min(z[2], f.AbsolutePosition.Y - o.Y); z[3] = math.max(z[3], math.min(f.AbsolutePosition.X + f.AbsoluteSize.X - o.X, W * 0.5))   -- no retrato o Roblox estende a area pela largura toda: vale a metade do anel
 		end
 	end
 	for _, r in pairs(ui.poderes) do r.tecla.Visible = not CELULAR end
@@ -503,9 +602,8 @@ local function dispor()
 		r.ativo.Size = UDim2.fromOffset(0, math.floor(15 * s)); r.ativo.Texto.TextSize = math.floor(10 * s)
 		if CELULAR then
 			r.ic.Position = UDim2.fromScale(0.5, 0.5); r.ic.Size = UDim2.fromScale(0.66, 0.66)
-			r.nome.TextSize = math.floor(12 * s); r.nome.Size = UDim2.fromOffset(0, math.floor(18 * s)); r.nome.Position = UDim2.new(0.5, 0, 0, pad - 2)
-			r.nome.Visible = ui.ajuda.Visible
-			r.ativo.Position = UDim2.new(0.5, 0, 1, -pad)              -- selo embaixo (a etiqueta do nome fica em cima)
+			r.nome.Visible = false                                       -- nome: rotulo unico ao tocar + legenda na ajuda
+			r.ativo.Position = UDim2.new(0.5, 0, 1, -pad)              -- selo embaixo
 		else
 			r.ic.Position = UDim2.fromScale(0.5, 0.42); r.ic.Size = UDim2.fromScale(0.58, 0.58)
 			r.nome.TextSize = math.floor(11 * s); r.nome.Size = UDim2.new(1, -2 * pad - 2, 0, r.nome.TextSize + 2); r.nome.Position = UDim2.new(0.5, 0, 1, -pad - math.floor(3 * s))
@@ -527,16 +625,30 @@ local function dispor()
 			pos[id] = {cx + math.cos(a) * r, cy - math.sin(a) * r, T2, A2}
 		end
 		for id, v in pairs(pos) do poe(ui.poderes[id], v[1], v[2], v[3], v[4]) end
-		-- Correr: redondo, logo acima da zona do analogico (polegar esquerdo), sem cobrir o analogico
+		-- 02/12 (usuario: "botao de correr na parte direita; os botoes devem ficar na parte direita"): Correr ACIMA do arco de
+		-- poderes, alinhado a Cauda (polegar direito), com folga; o anel do analogico so e lido para a autoverificacao.
 		local cT = math.max(48, math.floor(46 * s)); local cA = cT - 2 * P
-		local z = ui.zonaAnalogico
-		local y = z[2] - gap - cT; local x = M
-		local topoLivre = math.floor(M * 0.6) + math.floor(34 * s)        -- abaixo do indicador fino do alto
-		if y < topoLivre then x = math.min(z[3] + gap, W / 2 - cT); y = H - M - cT end   -- sem espaco acima: ao lado da zona do analogico
+		local chave = W .. "x" .. H
+		if not (ui.anel and ui.anel.chave == chave and ui.anel.real) then
+			local z = ui.zonaAnalogico
+			local anel = {chave = chave, x = z[3] * 0.25, y = H - (H - z[2]) * 0.265, r = 37 * s}
+			local tg = lp.PlayerGui:FindFirstChild("TouchGui"); local st = tg and tg:FindFirstChild("ThumbstickStart", true)
+			if st and st.AbsoluteSize.X > 10 then
+				local o = gui.AbsolutePosition
+				anel.x = st.AbsolutePosition.X - o.X + st.AbsoluteSize.X / 2; anel.y = st.AbsolutePosition.Y - o.Y + st.AbsoluteSize.Y / 2; anel.r = st.AbsoluteSize.X / 2
+				anel.real = true
+			end
+			ui.anel = anel
+		end
+		local x = math.floor(pos.cauda[1] - cT / 2)
+		local y = math.floor(pos.cauda[2] - T2 / 2 - gap * 2 - cT)
 		cr.b.Size = UDim2.fromOffset(cT, cT); cr.b.Position = UDim2.fromOffset(x, y)
 		cr.arte.Size = UDim2.fromOffset(cA, cA)
 		-- ajuda: no vao entre o Correr (com o texto) e o bloco de poderes, sem cobrir os botoes nem as etiquetas
-		local xl = M + cT + math.floor(76 * s); local xr = pos.emboscada[1] - T2 / 2 - gap
+		local xl = M + math.floor(20 * s); local xr = pos.emboscada[1] - T2 / 2 - gap
+		-- rotulo do poder tocado: acima do bloco, alinhado a direita (nunca sobre outro botao)
+		local topo = math.min(y, pos.submersao[2] - T2 / 2)
+		ui.rotulo.TextSize = math.floor(13 * s); ui.rotulo.Size = UDim2.fromOffset(0, math.floor(20 * s)); ui.rotulo.Position = UDim2.fromOffset(W - M, topo - gap)
 		local larg = math.min(400 * s, xr - xl)
 		if larg >= 220 * s then
 			ui.ajuda.Size = UDim2.fromOffset(math.floor(larg / s), 0); ui.ajuda.Position = UDim2.fromOffset((xl + xr) / 2, H * 0.42)
@@ -545,13 +657,13 @@ local function dispor()
 		end
 	else
 		local Ad = math.floor(64 * s); local T = Ad + 2 * P; local larg = 4 * T + 3 * gap   -- PC: antes 80*s
-		local x0 = (W - larg) / 2; local y0 = H - M - T
+		local x0 = W - M - larg; local y0 = H - M - T                  -- 02/12: canto inferior DIREITO (antes centro)
 		for i, p in ipairs(PODERES) do poe(ui.poderes[p.id], x0 + (i - 1) * (T + gap) + T / 2, y0 + T / 2, T, Ad) end
 		local cT = math.max(48, math.floor(44 * s)); local cA = cT - 2 * P
-		cr.b.Size = UDim2.fromOffset(cT, cT); cr.b.Position = UDim2.fromOffset(x0 + larg + gap * 2, y0 + (T - cT) / 2)
+		cr.b.Size = UDim2.fromOffset(cT, cT); cr.b.Position = UDim2.fromOffset(W - M - cT - math.floor((T - cT) / 2), y0 - gap * 2 - cT)   -- 02/12: acima da Cauda
 		cr.arte.Size = UDim2.fromOffset(cA, cA)
 	end
-	cr.t.TextSize = math.floor(12 * s); cr.t.Size = UDim2.new(0, 0, 0, math.floor(16 * s)); cr.t.Position = UDim2.new(1, math.floor(4 * s), 0.5, 0)
+	cr.t.TextSize = math.floor(12 * s); cr.t.Size = UDim2.new(0, 0, 0, math.floor(16 * s)); cr.t.Position = UDim2.new(0, -math.floor(4 * s), 0.5, 0)
 	-- autoverificacao: nada fora da area segura nem sobre o analogico/outro controle (aviso no Output) + medidas
 	task.defer(function()
 		if not ui then return end
@@ -563,7 +675,11 @@ local function dispor()
 		local base = gui.AbsolutePosition; local fora = {}
 		for n, c in pairs(cx) do
 			if c[1] < base.X - 1 or c[2] < base.Y - 1 or c[3] > base.X + W + 1 or c[4] > base.Y + H + 1 then table.insert(fora, n .. " fora da area segura") end
-			if CELULAR and n ~= "status" then
+			if CELULAR and n == "correr" and ui.anel then                -- Correr mora junto do analogico: so nao pode encostar no anel
+				local an = ui.anel; local ax, ay = base.X + an.x, base.Y + an.y
+				local px, py = math.clamp(ax, c[1], c[3]), math.clamp(ay, c[2], c[4])
+				if (Vector2.new(px, py) - Vector2.new(ax, ay)).Magnitude < an.r + 4 then table.insert(fora, "correr encosta no anel do analogico") end
+			elseif CELULAR and n ~= "status" then
 				local z = ui.zonaAnalogico
 				if c[1] < base.X + z[3] and c[4] > base.Y + z[2] then table.insert(fora, n .. " na zona do analogico") end
 			end
@@ -584,7 +700,9 @@ local function dispor()
 		end
 		local areaArte = 0; for _, r in pairs(ui.poderes) do areaArte += r.arte.AbsoluteSize.X * r.arte.AbsoluteSize.Y end
 		gui:SetAttribute("Medidas", string.format("bloco arte %dx%d, toque %dx%d, soma arte poderes %.1f%% da tela", ax[3] - ax[1], ax[4] - ax[2], at[3] - at[1], at[4] - at[2],
-			100 * areaArte / (W * H)))
+			100 * areaArte / (W * H)) .. ((CELULAR and ui.anel) and string.format("; correr a %d px do centro do anel (%s)",
+			math.floor((Vector2.new(ui.correr.b.AbsolutePosition.X - base.X + ui.correr.b.AbsoluteSize.X / 2, ui.correr.b.AbsolutePosition.Y - base.Y + ui.correr.b.AbsoluteSize.Y / 2)
+				- Vector2.new(ui.anel.x, ui.anel.y)).Magnitude), ui.anel.real and "anel real" or "anel estimado") or ""))
 		gui:SetAttribute("Layout", string.format("%s %dx%d s=%.2f%s", CELULAR and "celular" or "pc", W, H, s, ICONES and " icones" or " sem-icones"))
 		gui:SetAttribute("Problemas", #fora > 0 and table.concat(fora, "; ") or "nenhum")
 		if #fora > 0 then warn("[HUD Crocodilo] " .. table.concat(fora, "; ")) end
@@ -724,15 +842,74 @@ task.spawn(function()
 		if t then aviso(t, k) elseif ui.pedido then confirmar(ui.pedido) end
 	end)
 end)
+-- 08/12 refacao r2 (APROXIMACAO ANDANDO, decisao do usuario): o servidor manda o ponto de partida da subida e para onde
+-- olhar; o personagem ANDA ate la com o Animate (Humanoid:Move, controles pausados), vira no lugar e avisa "pronto_montar".
+-- Antes: o servidor arrastava o jogador de pe em 0,35 s. RETORNO: apagar este bloco e a linha "pronto_montar" do servidor.
+task.spawn(function()
+	while not Cmd do task.wait(0.5) end
+	local function plano(v) return Vector3.new(v.X, 0, v.Z) end
+	Cmd.OnClientEvent:Connect(function(tipo, alvo, olhar)
+		if tipo ~= "aproximar" or typeof(alvo) ~= "Vector3" or typeof(olhar) ~= "Vector3" then return end
+		local ch = lp.Character; local hum = ch and ch:FindFirstChildOfClass("Humanoid"); local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not (hum and hrp) then return end
+		local ctl; pcall(function() local ps = lp:FindFirstChild("PlayerScripts"); local pm = ps and ps:FindFirstChild("PlayerModule"); if pm then ctl = require(pm):GetControls() end end)
+		if ctl then pcall(function() ctl:Disable() end) end
+		-- a caixa de colisao do crocodilo (Crocodilo_Corpo, 10,8 de largura, ancorada) cobre o ponto de partida (o flanco
+		-- real e mais estreito): o jogador parava 0,6-0,9 antes e o resto virava deslize. Medido: NoCollisionConstraint nao
+		-- resolve; CanCollide falso SO NESTE CLIENTE (fisica do proprio personagem) resolve. Volta quando o servidor ancora
+		-- (ou em 4 s). O MoveTo do Humanoid para ~0,5 antes do alvo (tolerancia de chegada): anda com Humanoid:Move ate 0,1.
+		local caixas = {}
+		for _, cp in ipairs(croc:GetDescendants()) do if cp:IsA("BasePart") and cp.CanCollide and cp.Anchored then cp.CanCollide = false; table.insert(caixas, cp) end end
+		task.spawn(function()
+			local tl = os.clock(); repeat RS.Heartbeat:Wait() until hrp.Anchored or not hrp.Parent or os.clock() - tl > 4
+			task.wait(0.1); for _, cp in ipairs(caixas) do cp.CanCollide = true end
+		end)
+		local t0 = os.clock()
+		while os.clock() - t0 < 2.5 and hrp.Parent and not hrp.Anchored and hum.Health > 0 do
+			local d = plano(alvo) - plano(hrp.Position); if d.Magnitude < 0.1 then break end
+			hum:Move(d.Unit); RS.Heartbeat:Wait()
+		end
+		hum:Move(Vector3.zero)
+		local look = plano(olhar)
+		if look.Magnitude > 0.1 and hrp.Parent and not hrp.Anchored then             -- vira no lugar (passo curto)
+			hum.AutoRotate = false
+			local c0 = hrp.CFrame - hrp.Position; local c1 = CFrame.lookAt(Vector3.zero, look.Unit)
+			local _, ang = (c0:Inverse() * c1):ToAxisAngle(); local dur = math.clamp(math.abs(ang) / math.rad(450), 0.06, 0.35)
+			local ts = os.clock()
+			while os.clock() - ts < dur and hrp.Parent and not hrp.Anchored do
+				hrp.CFrame = CFrame.new(hrp.Position) * c0:Lerp(c1, suaveC(0, dur, os.clock() - ts)); RS.Heartbeat:Wait()
+			end
+			if hrp.Parent and not hrp.Anchored then hrp.CFrame = CFrame.new(hrp.Position) * c1 end
+			hum.AutoRotate = true
+		end
+		Cmd:FireServer("pronto_montar", hrp.CFrame)                -- posicao final (o servidor ve ~0,1 s atrasado)
+		if ctl then pcall(function() ctl:Enable() end) end
+	end)
+end)
 do                                                               -- recusas que o servidor manda como efeito (ex.: "raso a frente")
 	local fxEv = game:GetService("ReplicatedStorage"):FindFirstChild("Crocodilo_FX")
 	if fxEv then fxEv.OnClientEvent:Connect(function(tipo, _, txt)
 		if tipo == "recusa" and ui then local t, k = classificar(txt); if t then aviso(t, k) end end
 	end) end
 end
-for _, at in ipairs({"Submerso", "EnergiaSubmersao", "PresaAoAlcance", "PoderAtivo", "EstadoChao"}) do
-	croc:GetAttributeChangedSignal(at):Connect(atualizar)
+local consAtr = {}
+local function ligarAtr()
+	for _, c in ipairs(consAtr) do c:Disconnect() end
+	consAtr = {}
+	for _, at in ipairs({"Submerso", "EnergiaSubmersao", "PresaAoAlcance", "PoderAtivo", "EstadoChao"}) do
+		table.insert(consAtr, croc:GetAttributeChangedSignal(at):Connect(atualizar))
+	end
 end
+ligarAtr()
+-- 07/12 P1 (usuario: "faltou arrumar a montaria"): o "crocodilo novo" (painel/respawn) e OUTRO Model, e a sela tambem; o
+-- cliente seguia o Model destruido (sela sem ossos animados, cavaleiro preso na coluna velha). Religa tudo ao novo.
+lab.ChildAdded:Connect(function(c)
+	if c.Name == "Crocodilo_Primordial" and c ~= croc then
+		croc = c; par = {}; coluna2 = nil; colunaDesvioLocal = nil; ligarAtr()
+	elseif c.Name == "Crocodilo_Sela" and c ~= selaM then
+		selaM = c; sela = c:FindFirstChildWhichIsA("MeshPart") or c:WaitForChild("CR_Croc_Sela", 5); par = {}
+	end
+end)
 -- direcao pelo teclado relativa a camera (quando o Humanoid sentado nao da MoveDirection, ex.: place sem PlayerModule)
 local K = Enum.KeyCode
 local function dirTeclado()
@@ -750,6 +927,11 @@ RS.Heartbeat:Connect(function(dt)
 	if ui then accHud += dt; if accHud > 0.15 then accHud = 0; atualizar() end end   -- Correr/Shift e estados (barato)
 	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
 	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, not souCavaleiro()) end   -- montado: pular nao derruba
+	-- 08/12 refacao r2: na DESCIDA (HRP ancorada e inclinada pelo servidor) o Humanoid entrava em FallingDown em ~1,5 s
+	-- (medido no cliente A: Running->FallingDown t=1,47; GettingUp so em t=4,47) e, ao ser solto em pe, TOMBAVA e
+	-- escorregava ~4,7 na duna. Enquanto eu sou o cavaleiro (subida, sela e descida) o tombo fica desligado; volta ao soltar.
+	-- RETORNO: apagar a linha abaixo.
+	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not souCavaleiro()) end
 	if not on or not Ent then return end
 	acc += dt; if acc < 1 / 15 then return end; acc = 0
 	local dir = hum and hum.MoveDirection or Vector3.zero

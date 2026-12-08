@@ -1,0 +1,17 @@
+{
+ "nome": "Crocodilo_NadoParado",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 90,
+ "duracao_json_s": 3.0,
+ "keyframes_gerados": 91,
+ "tempo_ultimo": 3.0,
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "125e5b79a2ddcb7e7a6c049794f1bcae251e943cb06bc1ed2199b5bb18003883",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "3624301c68017c59a64dac48a222fad6dd49c7effbc60d88e90dc62d99778227",
+ "bytes_rbxmx": 1221472
+}

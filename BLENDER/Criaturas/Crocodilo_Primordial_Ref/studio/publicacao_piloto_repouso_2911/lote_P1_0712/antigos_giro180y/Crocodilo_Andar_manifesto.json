@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Andar",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 45,
+ "duracao_json_s": 1.5,
+ "keyframes_gerados": 46,
+ "tempo_ultimo": 1.5,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "a1a9af44a670ff626bb38c474fe39d90c4dd276d1268b2191ee25107a3916389",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "9a22d9fa2cf520ae94cab4ba1567f7217ca0a3c50ac495ab346f1194be61040a",
+ "bytes_rbxmx": 615683,
+ "so_cabeca": false
+}

@@ -1,0 +1,529 @@
+{
+ "Mordida": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2586.61827,
+   "2586.61827"
+  ],
+  "s2": [
+   18045.48808,
+   "18045.48809"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "MordidaLateralEsquerda": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2583.61602,
+   "2583.61602"
+  ],
+  "s2": [
+   17920.82344,
+   "17920.82345"
+  ],
+  "marcadores": [
+   "0.4667:fecha_boca:0.450",
+   "0.4667:fecha_boca:0.450"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "MordidaLateralDireita": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2583.76017,
+   "2583.76017"
+  ],
+  "s2": [
+   17976.94517,
+   "17976.94518"
+  ],
+  "marcadores": [
+   "0.4667:fecha_boca:0.450",
+   "0.4667:fecha_boca:0.450"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "BoteAquatico": {
+  "completo_ok": true,
+  "kf": [
+   49,
+   "49"
+  ],
+  "poses": [
+   1372,
+   "1372"
+  ],
+  "s1": [
+   3165.77851,
+   "3165.77844"
+  ],
+  "s2": [
+   19915.85899,
+   "19915.85837"
+  ],
+  "marcadores": [
+   "0.3000:chicotada:0.300,0.6333:fecha_boca:0.620,1.0000:volta_agua:1.000",
+   "0.3000:chicotada:0.300,0.6333:fecha_boca:0.620,1.0000:volta_agua:1.000"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarPresa_Boca0": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   5071.60374,
+   "5071.60374"
+  ],
+  "s2": [
+   35219.0675,
+   "35219.06749"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarPresa_Boca1": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   5068.26634,
+   "5068.26634"
+  ],
+  "s2": [
+   35145.47398,
+   "35145.47396"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarPresaAgua_Boca0": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   4659.12428,
+   "4659.12426"
+  ],
+  "s2": [
+   31452.24103,
+   "31452.24084"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarPresaAgua_Boca1": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   4658.3805,
+   "4658.38048"
+  ],
+  "s2": [
+   31395.33916,
+   "31395.33897"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarLadoE_Boca0": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   5016.1369,
+   "5016.13689"
+  ],
+  "s2": [
+   34142.93618,
+   "34142.93609"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarLadoE_Boca1": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   5027.66654,
+   "5027.66654"
+  ],
+  "s2": [
+   34252.63788,
+   "34252.63779"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarLadoD_Boca0": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   4989.99423,
+   "4989.99422"
+  ],
+  "s2": [
+   35056.53547,
+   "35056.53546"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SegurarLadoD_Boca1": {
+  "completo_ok": true,
+  "kf": [
+   61,
+   "61"
+  ],
+  "poses": [
+   1708,
+   "1708"
+  ],
+  "s1": [
+   4973.00562,
+   "4973.00562"
+  ],
+  "s2": [
+   34815.86562,
+   "34815.86559"
+  ],
+  "marcadores": [
+   "",
+   ""
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "SoltarPresa": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2578.97195,
+   "2578.97195"
+  ],
+  "s2": [
+   17905.77364,
+   "17905.77362"
+  ],
+  "marcadores": [
+   "0.1333:solta:0.120",
+   "0.1333:solta:0.120"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "ArremessarPresaE_Boca0": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2576.81772,
+   "2576.81772"
+  ],
+  "s2": [
+   17926.63007,
+   "17926.63007"
+  ],
+  "marcadores": [
+   "0.4333:solta:0.440",
+   "0.4333:solta:0.440"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "ArremessarPresaE_Boca1": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2574.49155,
+   "2574.49155"
+  ],
+  "s2": [
+   17891.19114,
+   "17891.19113"
+  ],
+  "marcadores": [
+   "0.4333:solta:0.440",
+   "0.4333:solta:0.440"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "ArremessarPresaD_Boca0": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2577.97617,
+   "2577.97617"
+  ],
+  "s2": [
+   17878.82773,
+   "17878.82772"
+  ],
+  "marcadores": [
+   "0.4333:solta:0.440",
+   "0.4333:solta:0.440"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ },
+ "ArremessarPresaD_Boca1": {
+  "completo_ok": true,
+  "kf": [
+   31,
+   "31"
+  ],
+  "poses": [
+   868,
+   "868"
+  ],
+  "s1": [
+   2574.75014,
+   "2574.75014"
+  ],
+  "s2": [
+   17831.47093,
+   "17831.47092"
+  ],
+  "marcadores": [
+   "0.4333:solta:0.440",
+   "0.4333:solta:0.440"
+  ],
+  "cabeca_so_ossos_cabeca": true,
+  "cabeca_ossos": [
+   "Cabeca",
+   "Mandibula",
+   "Pescoco",
+   "Pescoco2"
+  ],
+  "cabeca_kf_marcadores_ok": true
+ }
+}

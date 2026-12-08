@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_SoltarPresa",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 31,
+ "duracao_json_s": 1.0,
+ "keyframes_gerados": 31,
+ "tempo_ultimo": 1.0,
+ "marcadores": {
+  "4": [
+   [
+    "solta",
+    "0.120"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "42489ee7e830142f2ee0eda94a22fd9b841757625b2e1c4388d1f93d22195f17",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "8e29ca67e5deaa838ecee67762fb26d5437c53a78231b1f1ff940c37a4dd66fe",
+ "bytes_rbxmx": 396810,
+ "so_cabeca": false
+}

@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_AproximacaoSubmersa",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 90,
+ "duracao_json_s": 3.0,
+ "keyframes_gerados": 91,
+ "tempo_ultimo": 3.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "5168fa0f6fd48325fdecc134f235c2387fc2690ce34579267ecb685d350764c6",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "16e65592f506eadd73dbc241891f43e9b4c69379951c2d50d8285cee59f8925e",
+ "bytes_rbxmx": 1215661,
+ "so_cabeca": false
+}

@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Corrida",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 16,
+ "duracao_json_s": 0.5333333333333333,
+ "keyframes_gerados": 17,
+ "tempo_ultimo": 0.5333333333333333,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "50e2da6f2e51adfc04a5d95832255409056ee3fc2dea1bdae3f7cf89ea492d8b",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "501aa5825f3e0b62e8b6865afb8f5720673eae77fde0df986e4a98722a6285a7",
+ "bytes_rbxmx": 225618,
+ "so_cabeca": false
+}

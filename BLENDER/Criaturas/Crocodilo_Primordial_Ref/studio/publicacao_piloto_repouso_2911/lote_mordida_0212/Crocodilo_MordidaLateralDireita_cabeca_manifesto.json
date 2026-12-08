@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_MordidaLateralDireita",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 31,
+ "duracao_json_s": 1.0,
+ "keyframes_gerados": 31,
+ "tempo_ultimo": 1.0,
+ "marcadores": {
+  "14": [
+   [
+    "fecha_boca",
+    "0.450"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "a01d571e93c78684f1b6685ef0fb27bedce74babde4c0ac75a8f4ab47ab46a77",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "98169d6c2cb06e1a9ab1c2732977e12205c88de7f257ece148c57ed7c66e3969",
+ "bytes_rbxmx": 396993,
+ "so_cabeca": true
+}

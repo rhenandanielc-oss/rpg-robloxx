@@ -7,7 +7,7 @@ return {
 	Elemento = "Agua",                      -- 20/11 KIT OFICIAL (usuario): elemento unico Agua; dano das 4 ativas e de Agua (visual natural, sem brilho)
 	Agarrao = {
 		alcance = 6.5,                      -- studs da PONTA DOS DENTES ate o centro do boneco no contato
-		ponta = 4.5,                        -- ponta dos dentes = 4,5 a frente do osso Mandibula (+Y do osso)
+		ponta = 3.15,                       -- 07/12 P1: 4,5 x 0,70 (cabeca menor). ponta dos dentes = 3,15 a frente do osso Mandibula (+Y do osso)
 		sustentacao = 3.5,                  -- s segurando antes de soltar (usuario 16/11: 3,5 s por enquanto)
 		dano_contato = 10, dano_por_segundo = 4,
 		cone_frontal = 20, estalo_frontal = 0.38, virar_vel = 45, cone_virar = 30, peso_alto = 3, bote_frontal = 0.9,   -- 20/11 movimento natural [PROVISORIO]: bote frontal ate 20 graus; vira com as patas a 45 graus/s se a presa passar de 30; alvo em pe: +3 de custo por stud acima da faixa baixa
@@ -107,6 +107,7 @@ return {
 		raso_montado = 0.8,                  -- 23/11 usuario 'mergulho raso': com cavaleiro afunda so 0,8 abaixo do nado montado (olhos/costas na linha da agua) [PROVISORIO]
 		extra_montado = 3.5,                 -- P4b: com cavaleiro afunda mais (usuario 16/11); mergulho montado = decisao do criador
 		deteccao = 12, cone = 40, subida_bote = 0.3, deriva = 3.0, parar_antes = 0.5, investida_max = 14, bote_abaixo = 2.0,   -- P4b: presa a frente da cabeca -> sobe rapido e bote; errou = nada adiante
+		pega_frente = 15.6,   -- 07/12 P1: 15,25 + 0,35 (centro da boca P1 avancou 0,35) [PROVISORIO]                 -- 07/12 medido em Play: pivo -> ponto de pegada da boca (par SegurarPresaAgua, d 4,8), no plano [PROVISORIO]
 		espreita = 0.8, descida = 0.5, subida = 0.6,   -- s (ref. 5.9: afunda em 0,5 s)
 		velocidade = 10, vel_clipe = 1.3,    -- studs/s submerso (proposta: nado 8 x 1,25) e velocidade do clipe
 		distancia = 50, olhar_frente = 18,   -- percurso maximo e onde mede a profundidade a frente (cabeca ~16)
@@ -114,7 +115,8 @@ return {
 		tempo_terra = 4.0,                   -- variante em terra (postura baixa)
 		profundidade = 2.4,                  -- [P3] so a arena antiga (placa visual)
 	},
-	Corpo = {pivo = 2.87, olhos = 5.0, topo = 5.74, cabeca = 16, ponta_bote = 13.8},   -- alturas acima da sola (medidas: Studio e malha no Blender)
+	Corpo = {pivo = 2.89, olhos = 4.7, topo = 5.78, cabeca = 16, ponta_bote = 14.2},   -- 07/12 P1: medido no rig/malha P1 (antes 2,87/5,0/5,74/16/13,8)
+	   -- alturas acima da sola (medidas: Studio e malha no Blender)
 	Cauda = {raio = 11, empurrao = 9, dano = 20,   -- P4: dano 1,0x a mordida (ref. 4); acerto pela TRAJETORIA da cauda
 		largura = 3.0, empurrao_agua = 9, empurrao_terra = 5, onda_agua = 20, onda_terra = 20,   -- r2 usuario 20/11: 'a onda deve chegar mais longe' (antes 14/8); r3 terra 10 -> 15 -> 20 ('na terra, alcance mais longe'; igual a agua)
 		 proposto_graus = 360,

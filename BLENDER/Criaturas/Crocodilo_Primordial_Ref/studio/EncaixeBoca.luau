@@ -12,38 +12,41 @@
 --   e aberta). Abertura de contato: menor alfa com folga >= espessura nessa faixa (as arcadas encostam no corpo).
 -- * Nao cabe: so mordida (sem captura). Sem contato/alcance: erra.
 -- Custo: ~4 raios por candidato, so no instante da decisao (nao por quadro); diagnostico visual so com Diagnostico=true.
+-- 07/12 lote P1 (cabeca 0,70 sobre a dobradica): tabelas medidas de novo na malha P1 (scripts/medir_boca_p1.py ->
+-- boca_medidas_P1.json, d = 0,35 k); centros transferidos pelo referencial da cabeca nas poses P1 (Blender) [PROVISORIO ate
+-- conferir no Play]. RETORNO: versao_antes_P1_0712/studio/EncaixeBoca.luau.
 local M = {}
 M.ALFA_MAX = 25.57
-M.CENTRO_LOCAL = Vector3.new(0.32, -0.57, -14.76)
-M.CENTRO_LADO_E = Vector3.new(2.17, -1.04, -14.38); M.CENTRO_LADO_D = Vector3.new(-1.64, -1.46, -14.45)   -- poses SegurarLadoE/D (Play 20/11)   -- centro do vao aberto na pose SegurarPresa, no referencial do pivo (medido em Play 20/11)
-M.PONTA_D = 5.739                       -- ponta do focinho a partir da dobradica
-M.DS = {2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5}
+M.CENTRO_LOCAL = Vector3.new(0.13, -0.12, -15.11)
+M.CENTRO_LADO_E = Vector3.new(1.02, -0.64, -15.00); M.CENTRO_LADO_D = Vector3.new(-1.28, -1.15, -14.83)   -- poses SegurarLadoE/D (Play 20/11)   -- centro do vao aberto na pose SegurarPresa, no referencial do pivo (medido em Play 20/11)
+M.PONTA_D = 4.017                       -- ponta do focinho a partir da dobradica
+M.DS = {1.75, 2.10, 2.45, 2.80, 3.15, 3.50, 3.85}
 M.ALFAS = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24}
 M.FOLGA = {
-	[0] = {-0.663, -0.548, -0.842, -0.457, -0.415, -0.882, -0.823},
-	[2] = {-0.574, -0.448, -0.715, -0.325, -0.251, -0.701, -0.697},
-	[4] = {-0.486, -0.347, -0.589, -0.193, -0.090, -0.520, -0.514},
-	[6] = {-0.453, -0.247, -0.462, -0.060, 0.070, -0.338, -0.329},
-	[8] = {-0.375, -0.146, -0.335, 0.072, 0.231, -0.155, -0.145},
-	[10] = {-0.295, -0.045, -0.209, 0.204, 0.391, 0.027, 0.039},
-	[12] = {-0.216, 0.056, -0.082, 0.336, 0.544, 0.209, 0.223},
-	[14] = {-0.137, 0.156, 0.044, 0.468, 0.695, 0.390, 0.558},
-	[16] = {-0.058, 0.256, 0.170, 0.713, 0.846, 0.571, 0.746},
-	[18] = {0.021, 0.355, 0.296, 0.848, 0.996, 0.751, 0.930},
-	[20] = {0.211, 0.454, 0.420, 0.981, 1.175, 0.929, 1.139},
-	[22] = {0.293, 0.552, 0.544, 1.113, 1.334, 1.107, 1.329},
-	[24] = {0.374, 0.649, 0.667, 1.317, 1.487, 1.282, 1.518},
+	[0] = {-0.494, -0.385, -0.589, -0.442, -0.333, -0.619, -0.619},
+	[2] = {-0.440, -0.315, -0.501, -0.352, -0.217, -0.492, -0.492},
+	[4] = {-0.387, -0.244, -0.412, -0.261, -0.105, -0.365, -0.365},
+	[6] = {-0.333, -0.186, -0.324, -0.171, 0.008, -0.238, -0.238},
+	[8] = {-0.279, -0.121, -0.235, -0.080, 0.120, -0.110, -0.110},
+	[10] = {-0.225, -0.056, -0.146, 0.011, 0.232, 0.017, 0.021},
+	[12] = {-0.171, 0.027, -0.057, 0.102, 0.339, 0.145, 0.148},
+	[14] = {-0.116, 0.093, 0.031, 0.192, 0.445, 0.272, 0.275},
+	[16] = {-0.062, 0.159, 0.119, 0.283, 0.551, 0.398, 0.401},
+	[18] = {-0.008, 0.225, 0.207, 0.372, 0.655, 0.524, 0.540},
+	[20] = {0.046, 0.290, 0.294, 0.600, 0.759, 0.649, 0.666},
+	[22] = {0.100, 0.385, 0.381, 0.779, 0.862, 0.773, 0.906},
+	[24] = {0.153, 0.453, 0.467, 0.870, 0.987, 0.896, 1.063},
 }
 M.MEIO = {
-	[0] = {0.121, 0.091, 0.104, 0.122, 0.185, 0.258, 0.226},
-	[4] = {0.032, -0.009, -0.023, -0.010, 0.023, 0.076, 0.072},
-	[8] = {-0.024, -0.110, -0.150, -0.143, -0.138, -0.106, -0.113},
-	[12] = {-0.103, -0.210, -0.276, -0.275, -0.294, -0.288, -0.297},
-	[16] = {-0.182, -0.311, -0.403, -0.463, -0.445, -0.469, -0.558},
-	[20] = {-0.316, -0.410, -0.528, -0.597, -0.610, -0.648, -0.755},
-	[24] = {-0.398, -0.507, -0.651, -0.765, -0.766, -0.825, -0.944},
+	[0] = {0.099, 0.063, 0.073, 0.146, 0.109, 0.180, 0.180},
+	[4] = {0.046, -0.007, -0.016, 0.056, -0.005, 0.053, 0.053},
+	[8] = {-0.008, -0.068, -0.105, -0.035, -0.117, -0.075, -0.075},
+	[12] = {-0.062, -0.142, -0.194, -0.126, -0.227, -0.202, -0.204},
+	[16] = {-0.117, -0.208, -0.282, -0.216, -0.332, -0.329, -0.330},
+	[20] = {-0.171, -0.274, -0.369, -0.374, -0.437, -0.454, -0.463},
+	[24] = {-0.224, -0.356, -0.456, -0.510, -0.551, -0.578, -0.661},
 }
-M.LARG = {2.052, 1.858, 1.921, 1.687, 1.632, 1.464, 0.922}
+M.LARG = {1.436, 1.420, 1.345, 1.216, 1.142, 1.081, 0.779}
 M.TOL = {contato = 1.0, altura = 1.2, lateral = 0.6}   -- studs: alcance do ponto ate a boca; desnivel vertical; desvio do plano mediano
 
 local function interp(tab, alfa, d)                     -- bilinear na tabela (alfa em graus, d em studs)
@@ -64,7 +67,8 @@ function M.meio(alfa, d) return interp(M.MEIO, alfa, d) end
 function M.boca(croc)
 	local cab = croc:FindFirstChild("Cabeca", true); local mand = croc:FindFirstChild("Mandibula", true)
 	local cf = cab.TransformedWorldCFrame
-	local F = cf.UpVector; local U = -cf.LookVector; local R = F:Cross(U).Unit
+	-- 07/12 P1: no modelo de convencao "bruta" (sem o giro de 180 graus no Y do osso) o LookVector do osso sai invertido
+	local F = cf.UpVector; local U = (croc:GetAttribute("Convencao") == "bruta") and cf.LookVector or -cf.LookVector; local R = F:Cross(U).Unit
 	return {O = mand.TransformedWorldCFrame.Position, F = F, U = U, R = R}
 end
 function M.pontoBoca(b, d, alfa) return b.O + b.F * d + b.U * M.meio(alfa, d) end
@@ -117,13 +121,13 @@ function M.avaliar(presa, p, b, crava)
 	if not s then return {cabe = false, motivo = "sem secao (raio nao achou o corpo)"} end
 	-- faixa util: do fundo minimo dMin (folga >= espessura daqui ate a ponta, na abertura maxima) ate a ponta
 	local dMin = nil
-	for d = 5.5, 2.5, -0.1 do if M.folga(M.ALFA_MAX - 1.5, d) >= s.tU then dMin = d else break end end
+	for d = M.DS[#M.DS], M.DS[1], -0.07 do if M.folga(M.ALFA_MAX - 1.5, d) >= s.tU then dMin = d else break end end   -- 07/12 P1: limites da tabela (antes 5,5 .. 2,5 passo 0,1)
 	local res = {tU = s.tU, tF = s.tF, secao = s}
-	if not dMin then res.cabe = false; res.motivo = string.format("espessura %.2f > folga maxima %.2f", s.tU, M.folga(M.ALFA_MAX - 1.5, 5.5)); return res end
+	if not dMin then res.cabe = false; res.motivo = string.format("espessura %.2f > folga maxima %.2f", s.tU, M.folga(M.ALFA_MAX - 1.5, M.DS[#M.DS])); return res end
 	-- o corpo ocupa [dPega - aTras, dPega + cFrente]: o lado da dobradica precisa ficar na faixa util; a frente pode sair pela ponta
-	local dPega = math.min(5.3, dMin + s.aTras + 0.05)
+	local dPega = math.min(M.DS[#M.DS] - 0.14, dMin + s.aTras + 0.05)   -- 07/12 P1: antes 5,3
 	if dPega - s.aTras < dMin - 0.05 then res.cabe = false; res.motivo = string.format("parte de tras %.2f nao entra: faixa util %.2f-%.2f", s.aTras, dMin, M.PONTA_D); return res end
-	res.d0, res.d1 = math.max(2.5, dPega - s.aTras), math.min(5.5, dPega + s.cFrente)
+	res.d0, res.d1 = math.max(M.DS[1], dPega - s.aTras), math.min(M.DS[#M.DS], dPega + s.cFrente)
 	-- abertura de contato: menor alfa com folga >= espessura em toda a faixa ocupada (arcadas encostam)
 	local function alfaPara(t)
 		for a = 0, M.ALFA_MAX, 0.25 do
@@ -175,11 +179,11 @@ function M.desenhar(croc, alfa, pega, dur)
 		p.Material = Enum.Material.Neon; p.Color = cor; p.Size = Vector3.new(esp or 0.06, esp or 0.06, (c - a).Magnitude)
 		p.CFrame = CFrame.lookAt((a + c) / 2, c); p.Parent = pasta; game:GetService("Debris"):AddItem(p, dur or 3)
 	end
-	local base = M.pontoBoca(b, 2.5, alfa)
+	local base = M.pontoBoca(b, M.DS[1], alfa)
 	linha(b.O, b.O + b.F * M.PONTA_D, Color3.new(1, 0.2, 0.2))                  -- F (vermelho): eixo da boca
 	linha(b.O, b.O + b.U * 1.5, Color3.new(0.2, 1, 0.2))                         -- U (verde)
 	linha(b.O, b.O + b.R * 1.5, Color3.new(0.3, 0.5, 1))                         -- R (azul): lateral
-	for _, d in ipairs({2.5, 3.5, 4.5, 5.5}) do                                   -- limites do vao (folga) na abertura atual
+	for _, d in ipairs({M.DS[1], M.DS[3], M.DS[5], M.DS[7]}) do                   -- limites do vao (folga) na abertura atual
 		local c = M.pontoBoca(b, d, alfa); local h = math.max(0, M.folga(alfa, d)) / 2
 		linha(c - b.U * h, c + b.U * h, Color3.new(1, 1, 0.3), 0.04)
 	end

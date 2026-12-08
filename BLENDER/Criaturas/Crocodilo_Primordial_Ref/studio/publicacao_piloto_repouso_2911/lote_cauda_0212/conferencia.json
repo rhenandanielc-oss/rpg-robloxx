@@ -1,0 +1,98 @@
+{
+ "Crocodilo_CaudaDeMare": {
+  "keyframes": 46,
+  "kf_studio": 46,
+  "tmax": 1.5,
+  "poses": 1288,
+  "poses_studio": 1288,
+  "mesmos_ossos": true,
+  "loop": "false",
+  "loop_studio": "false",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 0.0005999309461054286,
+  "marcadores": [
+   [
+    0.2,
+    "arma",
+    "0.200"
+   ],
+   [
+    0.5667,
+    "impacto_cauda",
+    "0.560"
+   ],
+   [
+    0.7667,
+    "fim_varredura",
+    "0.750"
+   ]
+  ],
+  "marcadores_studio": [
+   [
+    0.2,
+    "arma",
+    "0.200"
+   ],
+   [
+    0.5667,
+    "impacto_cauda",
+    "0.560"
+   ],
+   [
+    0.7667,
+    "fim_varredura",
+    "0.750"
+   ]
+  ],
+  "marcadores_iguais": true
+ },
+ "Crocodilo_CaudaDeMareTerra": {
+  "keyframes": 46,
+  "kf_studio": 46,
+  "tmax": 1.5,
+  "poses": 1288,
+  "poses_studio": 1288,
+  "mesmos_ossos": true,
+  "loop": "false",
+  "loop_studio": "false",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 6.782840767272091e-06,
+  "marcadores": [
+   [
+    0.2,
+    "arma",
+    "0.200"
+   ],
+   [
+    0.5667,
+    "impacto_cauda",
+    "0.560"
+   ],
+   [
+    0.7667,
+    "fim_varredura",
+    "0.750"
+   ]
+  ],
+  "marcadores_studio": [
+   [
+    0.2,
+    "arma",
+    "0.200"
+   ],
+   [
+    0.5667,
+    "impacto_cauda",
+    "0.560"
+   ],
+   [
+    0.7667,
+    "fim_varredura",
+    "0.750"
+   ]
+  ],
+  "marcadores_iguais": true
+ }
+}

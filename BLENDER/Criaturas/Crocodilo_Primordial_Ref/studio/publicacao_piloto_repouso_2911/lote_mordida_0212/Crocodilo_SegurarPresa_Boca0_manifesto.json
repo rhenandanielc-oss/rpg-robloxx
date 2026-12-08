@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_SegurarPresa_Boca0",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 60,
+ "duracao_json_s": 2.0,
+ "keyframes_gerados": 61,
+ "tempo_ultimo": 2.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "cdcefc652e528736b5c593981bca604824f3951c6baeece35eaf4ea458798eed",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "0a3793093779b08ce037c870f17d444097cb0075885c53caf87863dc4a89a72a",
+ "bytes_rbxmx": 803022,
+ "so_cabeca": false
+}

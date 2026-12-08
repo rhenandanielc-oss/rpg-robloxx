@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_AproximacaoSubmersa",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 90,
+ "duracao_json_s": 3.0,
+ "keyframes_gerados": 91,
+ "tempo_ultimo": 3.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "e346a8986bd671d683097772e2bc703464be11015182257119fb71a1754d3435",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "4a59d8d922b0f01055fb134d2553b615660a42fc84476a6000df089d1eb82ac6",
+ "bytes_rbxmx": 1223801,
+ "so_cabeca": false
+}

@@ -266,7 +266,16 @@ function M.posicionar(cf)
 	local y = fundo + C_.pivo
 	if sup and sup - fundo >= C_.olhos then y = yEspreita(sup) end
 	est.naAgua = sup ~= nil and (sup - fundo) > 1
-	BASE = naAltura(cf, y); modelo:PivotTo(BASE)
+	BASE = naAltura(cf, y)
+	-- 02/12 CHAO SEM CAVALEIRO (usuario: "na subida/descida ele fica dentro da areia e, quando monta, volta ao chao normal"):
+	-- em terra o corpo usava so o chao sob o CENTRO e ficava reto; agora usa o mesmo apoio da montaria (chao sob as 4 patas:
+	-- altura + arfagem/rolagem). RETORNO: apagar este bloco.
+	if not est.naAgua and M.apoioTerreno and M.alturaPivo then
+		local _, yw = cf:ToOrientation()
+		local _, pt, rl, h = M.apoioTerreno(Vector3.new(cf.X, y, cf.Z), yw)
+		if h then BASE = CFrame.new(cf.X, M.alturaPivo(h, pt), cf.Z) * CFrame.fromOrientation(pt, yw, rl) end
+	end
+	modelo:PivotTo(BASE)
 	T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.2)
 	return string.format("%s prof %.1f", est.naAgua and "agua" or "terra", sup and (sup - fundo) or 0)
 end
@@ -281,7 +290,9 @@ function M.cancelar(motivo)
 	if M._patasNoLugar then M._patasNoLugar() end; est.esforco = nil; est.escapeEm = nil; est.tPega = nil
 	if est.baseLuta and est.montadoFase ~= "montado" then BASE = est.baseLuta end; est.baseLuta = nil
 	est.ponto = nil; est.yFix = nil; est.pegada = nil; est.par = nil; est.debatendo = nil
-	T.parar(); est.pegandoAgora = nil
+	-- 02/12: mantem o repouso que ja entrou (Cauda sem cavaleiro em terra) e, ao interromper, o clipe do poder SAI em 0,2 s
+	-- enquanto o repouso entra (antes: cortado na hora; B com peso 0,31 ao cancelar a Cauda). RETORNO: T.parar().
+	T.parar(0.2, est.restoJa and T.faixa(est.restoJa) or nil); est.pegandoAgora = nil
 	if est.montadoFase == "montado" then BASE = modelo:GetPivot()   -- 23/11 montado: a locomocao montada assume (sobe/desce suave)
 	else
 		do local s2, f2 = medirAgua(BASE.Position)              -- 26/11: na agua funda volta a ESPREITA (o bote subia ate 5 e ficava boiando alto)
@@ -294,7 +305,13 @@ function M.cancelar(motivo)
 	est.poder = nil; est.fase = nil
 	modelo:SetAttribute("Submerso", false); modelo:SetAttribute("Movendo", false); modelo:SetAttribute("Giro", false); modelo:SetAttribute("NoAr", false); modelo:SetAttribute("CaudaVarre", nil)
 	olharPara(nil)                                        -- O2: devolve o olhar ao cliente
-	if modelo:IsDescendantOf(workspace) then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.2) end
+	-- 02/12: montado a locomocao montada assume no proximo passo (passoMont); o repouso SEM cavaleiro (Espreita/Repouso, Action)
+	-- tocava 1 quadro concorrente no servidor e era parado em seguida. RETORNO: tirar `and est.montadoFase ~= "montado"`.
+	if modelo:IsDescendantOf(workspace) and est.montadoFase ~= "montado" then
+		if not est.restoJa then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.2) end   -- 02/12: ja entrou = nao reinicia
+		T.pararLoco(0.3)                                    -- 02/12: tira o NadoParado de baixo (Cauda sem cavaleiro na agua) depois que a Espreita entra
+	end
+	est.restoJa = nil
 	return motivo
 end
 
@@ -327,12 +344,14 @@ local vigiaAlvo                                            -- (definida logo aba
 local OFS_ALFA = 8.01                                      -- calibrado no Studio: par em _Boca0 = -8,01 graus mandibula/cranio
 local function alfaAtual()
 	local cab = osso("Cabeca").TransformedWorldCFrame; local J = osso("Mandibula").TransformedWorldCFrame.UpVector
-	local F, U = cab.UpVector, -cab.LookVector
+	local F, U = cab.UpVector, ((modelo:GetAttribute("Convencao") == "bruta") and cab.LookVector or -cab.LookVector)   -- 07/12 P1: convencao bruta inverte o LookVector do osso
 	return math.deg(math.atan2(-J:Dot(U), J:Dot(F))) + OFS_ALFA
 end
 local function cfBoca(b, d, alfa) return CFrame.fromMatrix(E.pontoBoca(b, d, alfa), b.R, b.U, -b.F) end
 local function tocarPar(base, w, fade)
-	T.parar(); local f0, f1 = T.faixa(base .. "_Boca0"), T.faixa(base .. "_Boca1")
+	-- 02/12 lote Mordida/agarrao: o clipe anterior SAI no mesmo tempo em que o par entra (antes: cortado na hora; servidor e
+	-- observador com peso 0 por alguns quadros). RETORNO: T.parar().
+	T.parar(fade or 0.2); local f0, f1 = T.faixa(base .. "_Boca0"), T.faixa(base .. "_Boca1")
 	f0:Play(fade or 0.2, math.max(0.001, 1 - w)); f1:Play(fade or 0.2, math.max(0.001, w)); est.par = {f0, f1, base}
 	return f1, f0
 end
@@ -354,8 +373,28 @@ local function pegarEm(g, alvo, agua, maxCorr, alvoR, sim)
 	local baseSeg, baseEsm, pose = poseDe(alvoR.p, agua)
 	tocarPar(baseSeg, 1, 0.2)                                   -- boca aberta no maximo, cabeca na pose da pegada
 	local t = 0; while t < 0.3 do t += RS.Heartbeat:Wait(); if est.gen ~= g then return {modo = "erro", motivo = "cancelado"} end end
-	local dEst = sim and sim.dPega or 4.8; local andou = 0; local p0 = modelo:GetPivot().Position
+	local dEst = sim and sim.dPega or 3.36;   -- 07/12 P1: 4,8 x 0,70 (cabeca menor; RETORNO 4.8)
+	 local andou = 0; local p0 = modelo:GetPivot().Position
 	local pR = alvoR.p
+	if agua then
+		-- 03/12 DECISAO DO USUARIO (agarrar na agua): o corpo fica PARADO na altura em que esta (sem subir nem escorregar);
+		-- a PRESA vem ate a boca ao fechar (fixarPegada a leva ao centro do vao em 0,25 s). Alcance igual ao de antes (o
+		-- quanto o corpo podia se ajustar: `maxCorr` no plano e `subir_agua` na vertical), agora percorrido pela presa.
+		-- RETORNO: apagar este bloco (volta a subir/escorregar o corpo).
+		local b = E.boca(modelo); local Mp = E.pontoBoca(b, dEst, E.ALFA_MAX)
+		local s0 = E.secao(alvo, pR + b.R * (Mp - pR):Dot(b.R), b.F, b.U); if s0 then pR = s0.centro end
+		local r = E.avaliar(alvo, pR, b, CFG.Agarrao.cravar)
+		r.p, r.nome, r.pose, r.baseSeg, r.baseEsm, r.andou, r.subiu = pR, alvoR.nome, pose, baseSeg, baseEsm, 0, 0
+		local dv = pR - E.pontoBoca(b, r.dPega or dEst, E.ALFA_MAX)
+		r.lateral, r.altura, r.prof = dv:Dot(b.R), dv:Dot(b.U), dv:Dot(b.F)
+		local horiz, vert = (dv * Vector3.new(1, 0, 1)).Magnitude, math.abs(dv.Y)
+		if horiz > maxCorr or vert > CFG.Agarrao.subir_agua then
+			r.modo = "erro"; r.motivo = string.format("fora de alcance parado (presa a %.2f no plano / %.2f na vertical da boca)", horiz, vert); return r
+		end
+		if not r.cabe then r.modo = "mordida"; return r end
+		pesoPar(r.w, 0.12); r.modo = "captura"; r.puxar = true
+		return r
+	end
 	local subiu = 0                                             -- 20/11: na agua o corpo tambem SOBE ate a presa (bote vindo do fundo)
 	local arfou = 0
 	for volta = 1, 2 do
@@ -437,6 +476,9 @@ local function fixarPegada(g, alvo, r)
 	end
 	-- corrige o resto: o ponto agarrado vai exatamente ao centro do vao (sem atravessar: so o desvio residual medido)
 	if not grande then est.pegada.rel = cfB:Inverse() * (alvo:GetPivot() + (cfB.Position - r.p)) end
+	if not grande and r.puxar then                                -- 03/12 agua: a presa DESLIZA ate a boca (0,25 s), sem salto
+		est.pegada.relF = est.pegada.rel; est.pegada.rel0 = cfB:Inverse() * alvo:GetPivot(); est.pegada.rel = est.pegada.rel0; est.pegada.tPuxar = os.clock()
+	end
 	local acum = 0
 	table.insert(est.cons, RS.Heartbeat:Connect(function(dt)
 		local pg = est.pegada; if est.gen ~= g or not pg or est.alvo ~= alvo or est.fase == "soltando" then return end
@@ -521,6 +563,10 @@ vigiaAlvo = function(g)
 		if est.pegada then                                         -- 20/11 PEGADA REAL: preso ao referencial da BOCA (centro do vao)
 			local pg = est.pegada; local b = E.boca(modelo); local cfB = cfBoca(b, pg.d, pg.alfa)
 			if not pg.grande then
+				if pg.relF then                                    -- 03/12 agua: presa vindo ate a boca (suave)
+					local u = math.min(1, (os.clock() - pg.tPuxar) / 0.25); u = u * u * (3 - 2 * u)
+					pg.rel = pg.rel0:Lerp(pg.relF, u); if u >= 1 then pg.rel = pg.relF; pg.relF = nil end
+				end
 				local w = (est.fase == "segurando") and lutaW(pg) or CFrame.identity
 				est.alvo:PivotTo(cfB * pg.rel * w)
 				if est.fase == "segurando" then local L = CFG.Agarrao.luta; mexerPatas(est.alvo, est.debatendo and L.patas_forte or L.patas_rad, est.debatendo and 17 or 12) end
@@ -601,6 +647,19 @@ local function lancar(a, pg, lado, pvp)
 end
 -- r3 (usuario "Fazer os clipes"): clipe ArremessarPresaE/D (par _Boca0/_Boca1 na abertura da pegada) arma e chicoteia a
 -- cabeca; o corpo gira so `giro_clipe` graus junto da chicotada; o evento "solta" do clipe solta e lanca a presa.
+-- 02/12 lote Mordida/agarrao: SEM cavaleiro, o repouso (Espreita na agua) entra 0,35 s antes do fim de um clipe nao laco
+-- que termina o poder (mordida sem pegar, arremesso, SoltarPresa), como no fim da Cauda: no observador o fim do clipe e local
+-- e o repouso chega pela rede (lacuna com pose de bind). M.cancelar mantem esse repouso (est.restoJa). RETORNO: nao chamar.
+local function restoAoFim(g, f, cond)
+	if est.montadoFase == "montado" or not f then return end
+	table.insert(est.cons, RS.Heartbeat:Connect(function()
+		if est.gen ~= g or est.restoJa or not f.IsPlaying or f.Length <= 0 then return end
+		if cond and not cond() then return end
+		if f.TimePosition >= f.Length - 0.35 then
+			est.restoJa = est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso"; T.faixa(est.restoJa):Play(0.3)
+		end
+	end))
+end
 local function temClipeArr(lado)
 	local n = "Crocodilo_ArremessarPresa" .. (lado > 0 and "E" or "D")
 	return PASTA.Animacoes:FindFirstChild(n .. "_Boca0") and PASTA.Animacoes:FindFirstChild(n .. "_Boca1") and n
@@ -675,7 +734,7 @@ end
 -- 26/11 CONTATO DOS DENTES (correcao "nenhum poder funciona"): mede nos OSSOS REAIS da boca (Cabeca/Mandibula deformadas)
 -- se a superficie do corpo do alvo esta DENTRO do vao entre as arcadas abertas, ao longo da boca (d = 2,5 ... ponta).
 -- 0 = os dentes encostam/entram no corpo. Antes era a distancia do meio da boca a caixa do alvo (dava dano a 2-4 studs).
-local D_BOCA = {2.5, 3.5, 4.5, 5.5}
+local D_BOCA = {1.75, 2.45, 3.15, 3.85}   -- 07/12 P1: x 0,70 (antes 2,5/3,5/4,5/5,5)
 local function bocaNoCorpo(alvo)
 	local b = E.boca(modelo); local melhor, mp = math.huge, nil
 	for _, d in ipairs(D_BOCA) do
@@ -689,6 +748,9 @@ M.bocaNoCorpo = bocaNoCorpo
 -- leva a boca ate encostar no corpo com passos curtos do corpo (sem estalo), no maximo `maxCorr` no plano (e `subir`
 -- na vertical, so na agua); para se um obstaculo de terreno estiver entre a boca e o alvo. Devolve a distancia final.
 local function encostarBoca(g, alvo, agua, maxCorr)
+	if agua then                                                  -- 03/12 decisao do usuario: na agua o corpo nao se mexe
+		local dd = bocaNoCorpo(alvo); return dd, dd <= CFG.Agarrao.contato_raio and "encostou" or "longe (corpo parado na agua)"
+	end
 	local p0 = modelo:GetPivot().Position; local subiu = 0
 	for _ = 1, 16 do
 		local dd, mp = bocaNoCorpo(alvo)
@@ -718,22 +780,39 @@ function M.agarrao(alvo, cena, opcoes)
 	if cena == "agua" and opcoes.emboscada then
 		-- P4b: vem SUBMERSO da Submersao: sobe rapido ate a espreita e continua avancando (impulso que se apaga no bote)
 		local cf = modelo:GetPivot(); local sup = medirAgua(cf.Position) or cf.Y
-		local yBote = math.max(yEspreita(sup) - CFG.Submersao.bote_abaixo, (select(2, medirAgua(cf.Position)) or -math.huge) + C_.pivo)
+		-- 07/12 lote Emboscada (medido): com o corpo PARADO na pegada (decisao 03/12) o bote termina NA ESPREITA, a mesma altura
+		-- do agarrao direto; antes parava `bote_abaixo` (2,0) mais fundo e a presa ficava 4,1 acima da boca (so mordida).
+		-- RETORNO: yEspreita(sup) - CFG.Submersao.bote_abaixo
+		local yBote = math.max(yEspreita(sup), (select(2, medirAgua(cf.Position)) or -math.huge) + C_.pivo)
 		BASE = naAltura(cf, yBote); moverPivo(BASE, CFG.Submersao.subida_bote); clipe = "Crocodilo_BoteAquatico"
 		fx("ondulacao", Vector3.new(cf.X, sup, cf.Z) + cf.LookVector * C_.cabeca, 1.3)
 		-- investida: avanca ate parar a ~3 da presa (max 9), desacelerando ate o fecha_boca (0,62 s); sobe com o fundo na beira
-		local frente = (centro(alvo) - cf.Position); frente = Vector3.new(frente.X, 0, frente.Z):Dot(Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit)
-		local L = math.clamp(frente - C_.ponta_bote - CFG.Submersao.parar_antes, 0, CFG.Submersao.investida_max)   -- pela ponta dos dentes
+		-- 07/12 lote Emboscada (medido): presa a 9 graus (lateral 4) = boca passava 4 ao lado (o bote ia reto). A investida
+		-- agora MIRA a presa detectada: o corpo gira ate ela durante o bote (limitado ao cone de deteccao) e avanca nessa direcao.
+		-- RETORNO: dirB = look0 e giro = 0 (bote reto pelo LookVector)
 		local ini = modelo:GetPivot()
+		local dP = (centro(alvo) - ini.Position) * Vector3.new(1, 0, 1)
+		local look0 = Vector3.new(ini.LookVector.X, 0, ini.LookVector.Z).Unit
+		local giro = 0
+		if dP.Magnitude > 0.1 then
+			local cone = math.rad(CFG.Submersao.cone)
+			giro = math.clamp(math.atan2(look0:Cross(dP.Unit).Y, look0:Dot(dP.Unit)), -cone, cone)
+		end
+		local dirB = CFrame.Angles(0, giro, 0):VectorToWorldSpace(look0)
+		-- 07/12 lote Emboscada (medido): para com o PONTO DE PEGADA da boca (par SegurarPresaAgua, d 4,8) no centro da presa;
+		-- antes: ponta dos dentes (13,8) a 0,5 do CENTRO = a boca passava ~1 do alvo. RETORNO: frente - C_.ponta_bote - CFG.Submersao.parar_antes
+		local L = math.clamp(dP:Dot(dirB) - CFG.Submersao.pega_frente, 0, CFG.Submersao.investida_max)
+		log("BOTE da emboscada: mira %.1f graus, investida %.1f", math.deg(giro), L)
 		task.spawn(function()
 			local t, D = 0, 0.6
 			while est.gen == g and t < D do
 				local dt = RS.Heartbeat:Wait(); if est.gen ~= g then return end; t = math.min(D, t + dt)
 				local u = 1 - (1 - t / D) ^ 2                                 -- ease-out
-				local alvoXZ = ini.Position + ini.LookVector * (L * u)
+				local alvoXZ = ini.Position + dirB * (L * u)
+				local rot = CFrame.Angles(0, giro * u, 0) * ini.Rotation
 				local s2, f2 = medirAgua(alvoXZ); s2 = s2 or sup
 				local yy = math.max(modelo:GetPivot().Y, f2 + C_.pivo)          -- nunca abaixo do fundo
-				modelo:PivotTo(naAltura(ini.Rotation + alvoXZ, yy)); BASE = naAltura(ini.Rotation + alvoXZ, math.max(yEspreita(s2), f2 + C_.pivo))
+				modelo:PivotTo(naAltura(rot + alvoXZ, yy)); BASE = naAltura(rot + alvoXZ, math.max(yEspreita(s2), f2 + C_.pivo))
 				est.yBote = yy
 			end
 		end)
@@ -752,11 +831,13 @@ function M.agarrao(alvo, cena, opcoes)
 		log("presa a %.0f graus da frente -> %s", ang, frontal and "BOTE FRONTAL" or "varrida lateral")
 	end
 	log("aproximacao: %s (%s)", clipe:sub(11), cena or "terra")
-	local f = T.tocar(clipe, 0.1)
+	local f = T.tocar(clipe, 0.1, nil, 0.1)                     -- 02/12: troca cruzada (RETORNO: tirar o 4o argumento)
 	local resultado = "andamento"
 	local pegando = false
+	local aposFeito = false                                    -- 02/12: aposBote uma vez so (Stopped + chamada direta)
 	local function aposBote()
-		if est.gen ~= g then return end
+		if est.gen ~= g or aposFeito then return end
+		aposFeito = true
 		if est.pvp and not est.alvo then return end           -- PvP: ja soltou no prazo durante a mordida
 		if resultado ~= "acerto" then
 			if opcoes.emboscada and resultado:sub(1, 4) == "erro" then log("errou: segue nadando"); nadarAdiante(g, CFG.Submersao.velocidade * 0.7, CFG.Submersao.deriva, resultado .. "_seguiu_nadando"); return end
@@ -804,12 +885,13 @@ function M.agarrao(alvo, cena, opcoes)
 				if arr then jogou, fimClipe = arremessar(g, cena) end
 				if est.gen ~= g then return end
 				if fimClipe then                                   -- r3: o proprio clipe volta ao Repouso
-					est.fase = "solto"
+					est.fase = "solto"; restoAoFim(g, fimClipe)        -- 02/12
 					if fimClipe.IsPlaying then table.insert(est.cons, fimClipe.Stopped:Connect(function() if est.gen == g then M.cancelar("fim_agarrao") end end))
 					else M.cancelar("fim_agarrao") end
 					return
 				end
-				local fs = T.tocar("Crocodilo_SoltarPresa", 0.15)
+				local fs = T.tocar("Crocodilo_SoltarPresa", 0.15, nil, 0.15)   -- 02/12: troca cruzada
+				restoAoFim(g, fs)
 				if cena == "agua" then moverPivo(BASE, 0.8) end    -- sobe a superficie enquanto solta
 				if jogou then est.fase = "solto" else
 					table.insert(est.cons, fs:GetMarkerReachedSignal("solta"):Connect(function()
@@ -887,11 +969,13 @@ function M.agarrao(alvo, cena, opcoes)
 						if est.gen ~= g then return end
 						est.fase = "solto"
 						if fimClipe then
+							restoAoFim(g, fimClipe)                         -- 02/12
 							if fimClipe.IsPlaying then table.insert(est.cons, fimClipe.Stopped:Connect(function() if est.gen == g then M.cancelar("fim_agarrao") end end))
 							else M.cancelar("fim_agarrao") end
 							return
 						end
-						local fs = T.tocar("Crocodilo_SoltarPresa", 0.15)
+						local fs = T.tocar("Crocodilo_SoltarPresa", 0.15, nil, 0.15)   -- 02/12: troca cruzada
+						restoAoFim(g, fs)
 						table.insert(est.cons, fs.Stopped:Connect(function() if est.gen == g then M.cancelar("fim_agarrao") end end))
 					end)
 				end))
@@ -906,6 +990,7 @@ function M.agarrao(alvo, cena, opcoes)
 		end
 		if not f.IsPlaying then aposBote() end                  -- o par da pose ja parou o clipe do bote
 	end
+	restoAoFim(g, f, function() return not pegando and resultado ~= "andamento" and resultado ~= "acerto" end)   -- 02/12
 	table.insert(est.cons, f:GetMarkerReachedSignal("fecha_boca"):Connect(aoFechar))
 	if frontal then task.delay(CFG.Agarrao.estalo_frontal, function() if est.gen == g then aoFechar() end end) end   -- estalo do clipe Mordida (0,30-0,42 s)
 	table.insert(est.cons, f.Stopped:Connect(function()
@@ -993,17 +1078,17 @@ function M.submersao(meio)
 	local energia = C.energia_teste
 	seq({
 		function()                                                   -- espreita: olhos e narinas na superficie
-			T.tocar("Crocodilo_Espreita", 0.3); moverPivo(naAltura(cf0, yEspreita(sup)), 0.4)
+			T.tocar("Crocodilo_Espreita", 0.3, nil, 0.3); moverPivo(naAltura(cf0, yEspreita(sup)), 0.4)   -- 07/12 troca cruzada (RETORNO: tirar o 4o argumento nas 4 linhas da Submersao)
 			log("ESPREITA (prof %.1f; superficie %.2f, fundo %.2f)", prof, sup, fundo); task.wait(C.espreita)
 		end,
 		function()                                                   -- mergulho real
-			T.tocar("Crocodilo_Mergulho", 0.2); fx("ondulacao", Vector3.new(cf0.X, sup, cf0.Z), 1.0)
+			T.tocar("Crocodilo_Mergulho", 0.2, nil, 0.2); fx("ondulacao", Vector3.new(cf0.X, sup, cf0.Z), 1.0)
 			moverPivo(naAltura(modelo:GetPivot(), ySubmerso(sup)), C.descida)
 			task.wait(C.descida * 0.6); modelo:SetAttribute("Superficie", sup); modelo:SetAttribute("Submerso", true)
 			log("MERGULHO: topo do corpo %.1f abaixo da superficie", C.folga_topo); task.wait(C.descida * 0.6)
 		end,
 		function()                                                   -- deslocamento submerso no mundo
-			local trSub = T.tocar("Crocodilo_AproximacaoSubmersa", 0.3, C.vel_clipe); modelo:SetAttribute("Movendo", true)
+			local trSub = T.tocar("Crocodilo_AproximacaoSubmersa", 0.3, C.vel_clipe, 0.3); modelo:SetAttribute("Movendo", true)
 			local andou, t = 0, 0; local motivo = "distancia"
 			while est.gen == g do
 				local dt = RS.Heartbeat:Wait(); if est.gen ~= g then break end; t += dt   -- cancelado durante a espera: nao move mais
@@ -1075,7 +1160,7 @@ function M.submersao(meio)
 		end,
 		function()                                                   -- emersao adiante
 			local cf = modelo:GetPivot(); local s3 = medirAgua(cf.Position) or sup
-			T.tocar("Crocodilo_Emersao", 0.2); moverPivo(naAltura(cf, yEspreita(s3)), C.subida)
+			T.tocar("Crocodilo_Emersao", 0.2, nil, 0.2); moverPivo(naAltura(cf, yEspreita(s3)), C.subida)
 			task.wait(C.subida * 0.5); modelo:SetAttribute("Submerso", false)
 			est.emergiuEm = os.clock(); est.emergindo = est.gen      -- 26/11: a janela da Emboscada abre JA na emersao visivel (antes so 0,9 s depois, com o poder ainda "ocupado")
 			fx("ondulacao", Vector3.new(cf.X, s3, cf.Z) + cf.LookVector * 10, 1.0)
@@ -1179,7 +1264,7 @@ function M.giroEmboscada(opts)
 			Lx = math.min(G.distancia, L + (p0 * pontaL - p1 * pontaL):Dot(frente))
 		end
 		local pose, agua = poseEm(Lx, th); local sobe = 0
-		for _, sp in ipairs({Vector3.new(-3.6, -2.87, -7.7), Vector3.new(3.6, -2.87, -7.7), Vector3.new(-3.2, -2.87, -0.8), Vector3.new(3.2, -2.87, -0.8)}) do
+		for _, sp in ipairs({Vector3.new(-4.0, -2.89, -9.6), Vector3.new(3.7, -2.89, -9.6), Vector3.new(-3.3, -2.89, -0.9), Vector3.new(3.3, -2.89, -0.9)}) do   -- 07/12 P1 (antes x 3,6/3,2, z -7,7/-0,8, sola -2,87)
 			local sola = pose * sp                               -- solas das 4 patas: nenhuma dentro do barranco (o corpo sobe na margem)
 			sobe = math.max(sobe, chaoEm(sola) - sola.Y)
 		end
@@ -1352,7 +1437,26 @@ function M.caudaDeMare()
 	local cf0 = modelo:GetPivot(); local sup, fundo = medirAgua(cf0.Position)
 	local naAgua = sup ~= nil and (sup - fundo) > 1
 	local nivel = naAgua and sup or chaoEm(cf0.Position)
-	local f = T.tocar(naAgua and "Crocodilo_CaudaDeMare" or "Crocodilo_CaudaDeMareTerra", 0.1)
+	-- 02/12 lote continuidade: o clipe anterior (repouso sem cavaleiro) sai em 0,1 s enquanto a Cauda entra (antes: parado na
+	-- hora). RETORNO: tirar o 4o argumento.
+	local f = T.tocar(naAgua and "Crocodilo_CaudaDeMare" or "Crocodilo_CaudaDeMareTerra", 0.1, nil, 0.1)
+	-- 02/12 RETORNO SEM CAVALEIRO NA AGUA: a Espreita so entrava no FIM (M.cancelar); no observador o fim da Cauda e local e o
+	-- Play chega pela rede (medido em B: peso total 0,01-0,22 por ~0,15 s). Fica por baixo o NadoParado (camada Movement,
+	-- invisivel sob o clipe Action de corpo inteiro); M.cancelar o retira quando a Espreita entra. NUNCA o mesmo clipe nas
+	-- duas camadas: no cliente as duas faixas viram uma e parar a de baixo apaga a de cima (medido: B ficou sem faixa).
+	-- Terra sem cavaleiro: sem camada de baixo (o Repouso final e o mesmo clipe). Montado: ver poder montado.
+	-- RETORNO: apagar esta linha e o pararLoco em M.cancelar.
+	if est.montadoFase ~= "montado" and est.naAgua then T.tocarLoco("Crocodilo_NadoParado", 0) end
+	-- 02/12 FIM SEM CAVALEIRO EM TERRA: o Repouso so entrava depois do fim (local no observador) -> peso 0 por ~0,13 s. A 0,35 s
+	-- do fim o Repouso (a MESMA faixa Action que M.cancelar usaria; nada em outra camada) entra em 0,3 s enquanto a Cauda
+	-- termina sozinha (o giro do corpo segue a Cauda ate o fim); M.cancelar mantem essa faixa em vez de reinicia-la.
+	-- RETORNO: apagar este bloco e o uso de est.restoJa em M.cancelar.
+	if est.montadoFase ~= "montado" and not est.naAgua then
+		table.insert(est.cons, RS.Heartbeat:Connect(function()
+			if est.gen ~= g or est.restoJa or not f.IsPlaying or f.Length <= 0 then return end
+			if f.TimePosition >= f.Length - 0.35 then est.restoJa = "Crocodilo_Repouso"; T.faixa("Crocodilo_Repouso"):Play(0.3) end
+		end))
+	end
 	log("CAUDA DE MARE em %s", naAgua and "AGUA (onda maior, empurra mais)" or "TERRA (lama, empurra menos)")
 	modelo:SetAttribute("Nivel", nivel); modelo:SetAttribute("CaudaVarre", naAgua and "agua" or "terra")
 	local atingidos, angs = {}, {}
@@ -1861,8 +1965,8 @@ end
 -- sempre na horizontal -> na descida as patas da frente ficavam no ar e as de tras dentro do chao. Agora o chao e
 -- amostrado sob as 4 patas (posicoes medidas no rig, no referencial do pivo) e o corpo assume a altura e a inclinacao
 -- (arfagem/rolagem) do plano das patas. Sem apoio sob as patas = queda com gravidade (nao "puxa" para o chao).
-local PATAS = {{3.5, -7.7}, {-3.7, -7.7}, {3.4, -0.8}, {-3.0, -0.8}}   -- MaoD, MaoE, PeD, PeE (x, z no pivo)
-local Z_FRENTE, Z_TRAS = -7.7, -0.8
+local PATAS = {{3.67, -9.6}, {-4.04, -9.6}, {3.34, -0.9}, {-3.34, -0.9}}   -- MaoD, MaoE, PeD, PeE (x, z no pivo) -- 07/12 P1: medido no Repouso P1 (antes {3.5,-7.7},{-3.7,-7.7},{3.4,-0.8},{-3.0,-0.8})
+local Z_FRENTE, Z_TRAS = -9.6, -0.9   -- 07/12 P1 (antes -7,7 / -0,8)
 local function apoioTerreno(pos, yaw)
 	local ry = CFrame.Angles(0, yaw, 0); local h = {}
 	for i, p in ipairs(PATAS) do
@@ -1877,7 +1981,7 @@ local function apoioTerreno(pos, yaw)
 	local hF, hB = (h[1] + h[2]) / 2, (h[3] + h[4]) / 2
 	local hR, hL = (h[1] + h[3]) / 2, (h[2] + h[4]) / 2
 	local pitch = math.atan((hF - hB) / (Z_TRAS - Z_FRENTE))
-	local roll = math.atan((hR - hL) / 6.8)
+	local roll = math.atan((hR - hL) / 7.2)   -- 07/12 P1: bitola media 7,2 (antes 6,8)
 	local h0 = hB + (hF - hB) * (0 - Z_TRAS) / (Z_FRENTE - Z_TRAS)       -- chao do plano das patas sob o pivo
 	return h0 + C_.pivo, math.clamp(pitch, -math.rad(MC.incl_max), math.rad(MC.incl_max)), math.clamp(roll, -math.rad(MC.rolag_max), math.rad(MC.rolag_max)), h, bruto
 end
@@ -1888,6 +1992,7 @@ local function alturaPivo(h, pitch)
 	local hF, hB = (h[1] + h[2]) / 2, (h[3] + h[4]) / 2
 	return math.max(hF + C_.pivo * cp + Z_FRENTE * sp, hB + C_.pivo * cp + Z_TRAS * sp)
 end
+M.alturaPivo = alturaPivo                                   -- 02/12: usado pelo posicionar (apoio sem cavaleiro)
 local function hrpDe(plr) local c = plr and plr.Character; return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid") end
 -- conduz a HRP (ancorada) por uma curva ate o destino, acompanhando o crocodilo (destino em coordenadas do crocodilo)
 -- r2 20/11 (usuario: "quero a montaria igual haviamos montado no blender"): o cavaleiro segue o movimento do cavaleiro de
@@ -1901,7 +2006,9 @@ local function cavQuadro(acao, t)                          -- CFrame local (pivo
 	local function p(k) return Vector3.new(a.lt[3 * k + 1], a.lt[3 * k + 2], a.lt[3 * k + 3]) end
 	local r = a.r.LowerTorso
 	local function q(k) return CFrame.new(0, 0, 0, r[4 * k + 1], r[4 * k + 2], r[4 * k + 3], r[4 * k + 4]) end
-	return CFrame.new(p(i):Lerp(p(j), u)) * q(i):Lerp(q(j), u)
+	-- 07/12 P1: a sela P1 andou para a frente; CavDesvio (atributo do modelo, espaco do pivo) leva o caminho do Blender junto
+	local d = modelo:GetAttribute("CavDesvio"); d = typeof(d) == "Vector3" and d or Vector3.zero
+	return CFrame.new(d + p(i):Lerp(p(j), u)) * q(i):Lerp(q(j), u)
 end
 local function hrpParaLT(plr, ltWorld)                      -- HRP tal que o LowerTorso (Root sem Transform) caia em ltWorld
 	local c = plr.Character; local root = c and c:FindFirstChild("LowerTorso") and c.LowerTorso:FindFirstChild("Root")
@@ -1911,6 +2018,45 @@ local function hrpParaLT(plr, ltWorld)                      -- HRP tal que o Low
 	end
 	return ltWorld * CFrame.new(0, 0.8, 0)                     -- (sem R15: aproximado)
 end
+-- 08/12 lote "Montar e descer com realismo": AJUSTE AO CHAO REAL. A coreografia do Blender supoe chao plano no y do pivo
+-- (eixos do crocodilo). Com o crocodilo inclinado (duna: 20 graus, terreno 0,45 acima) o cavaleiro em pe ficava inclinado
+-- junto, com os pes na areia, e era endireitado de uma vez ao soltar. Nas fases com os pes no chao a HRP vai ao terreno
+-- real (peso wT) e gira em torno do ponto dos pes para a vertical do mundo (peso wR); sobre o crocodilo, pesos 0. O
+-- cliente (MontariaCrocodilo_Cliente: giroChao) aplica o MESMO giro ao corpo. RETORNO: apagar este bloco e as linhas
+-- marcadas "ajusteChaoSrv" (copia em ServerStorage.Crocodilo_ANTES_Realismo_0812.PoderesTeste).
+local CHAO_Y = -2.89
+-- 08/12 refacao r2: chao FIRME para o ajuste (o raio do chaoMont acertava a Presa_Viva/bonecos, que nascem em lugar
+-- aleatorio: o cavaleiro subia 2,9 no meio da subida pela esquerda). Ignora modelos com Humanoid e pecas sem colisao.
+local function chaoFirme(pos)
+	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.IgnoreWater = true
+	local ign = {modelo, workspace.Teste_Crocodilo:FindFirstChild("Arena"), workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela")}
+	for _, pl in ipairs(Players_:GetPlayers()) do if pl.Character then table.insert(ign, pl.Character) end end
+	for _ = 1, 8 do
+		p.FilterDescendantsInstances = ign
+		local r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 12, pos.Z), Vector3.new(0, -80, 0), p)
+		if not r then return nil end
+		local m = r.Instance:FindFirstAncestorOfClass("Model")
+		if m and m:FindFirstChildOfClass("Humanoid") then table.insert(ign, m)
+		elseif r.Instance ~= workspace.Terrain and not r.Instance.CanCollide then table.insert(ign, r.Instance)
+		else return r.Position.Y end
+	end
+	return nil
+end
+local function suaveC(a, b, t) local u = math.clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u) end
+local function ajusteChaoSrv(acao, t)
+	local montar = (acao == "Montar" or acao == "MontarDireita"); local desce = (acao == "Desmontar" or acao == "DesmontarDireita")
+	if not (montar or desce) then return nil end
+	local wR, wT
+	if montar then wR = 1 - suaveC(0.05, 0.38, t); wT = 1 - suaveC(1.10, 1.70, t)   -- r2: junto com a subida do quadril (sem afundar)
+	else wT = suaveC(2.30, 2.62, t); wR = suaveC(2.85, 3.45, t) end
+	if wR <= 0 and wT <= 0 then return nil end
+	local a = CAV.acoes[acao]; local k = montar and 0 or (a.n - 1)
+	local d = modelo:GetAttribute("CavDesvio"); d = typeof(d) == "Vector3" and d or Vector3.zero
+	local piv = modelo:GetPivot(); local Pw = piv * (d + Vector3.new(a.lt[3 * k + 1], CHAO_Y, a.lt[3 * k + 3]))
+	local y = chaoFirme(Pw); local Tw = (y and math.abs(y - Pw.Y) < 6) and Vector3.new(Pw.X, y, Pw.Z) or Pw
+	local Qc = CFrame.fromRotationBetweenVectors(piv.UpVector, Vector3.yAxis)
+	return CFrame.new(Pw:Lerp(Tw, wT)) * CFrame.identity:Lerp(Qc, wR) * CFrame.new(-Pw)
+end
 local function marcarAcao(acao) modelo:SetAttribute("CavAcao", acao); modelo:SetAttribute("CavT0", workspace:GetServerTimeNow()) end
 -- conduz a HRP (ancorada) pelo caminho do Blender; nos primeiros `junta` s mistura a partir de onde o jogador estava
 local function seguirCaminho(plr, hrp, acao, tok, junta)
@@ -1918,6 +2064,7 @@ local function seguirCaminho(plr, hrp, acao, tok, junta)
 	while t < dur do
 		t += RS.Heartbeat:Wait(); if mont.tok ~= tok or not hrp.Parent then return false end
 		local alvo = hrpParaLT(plr, modelo:GetPivot() * cavQuadro(acao, t))
+		local G = ajusteChaoSrv(acao, t); if G then alvo = G * alvo end   -- 08/12 ajusteChaoSrv
 		if junta and t < junta then local u = t / junta; u = u * u * (3 - 2 * u); alvo = de:Lerp(alvo, u) end
 		hrp.CFrame = alvo
 	end
@@ -1945,8 +2092,23 @@ local function desmontar(motivo, imediato)
 	log("DESMONTAR (%s): %s pelo lado %s", motivo, plr and plr.Name or "?", lado)
 	if imediato or not (hrp and hum and hum.Health > 0) then
 		if hrp then hrp.Anchored = false end
-		liberarMont(seat); T.tocar("Crocodilo_Repouso", 0.2); return
+		-- 02/12: cavaleiro morto na SUBIDA: o Montar era cortado na hora e o Repouso subia de 0 (B: peso 0,25). Troca cruzada
+		-- em 0,2 s. RETORNO: tirar o 4o argumento.
+		liberarMont(seat)
+		-- 02/12 lote Mordida/agarrao: cavaleiro saiu A FORCA com o AGARRAO SEGURANDO a presa (o servidor segue segurando ate o
+		-- fim normal): o Repouso de corpo inteiro parava o par da cabeca e a boca fechava dentro da presa (penetracao 2,09).
+		-- Agora o par "so cabeca" troca (cruzado) para o MESMO par de corpo inteiro (T.parcial ja e falso) e a locomocao sai;
+		-- sem o mesmo clipe em duas camadas (deixar o Repouso da locomocao por baixo apagava as faixas no observador no fim).
+		-- Outras fases e poderes: como antes. RETORNO: so a linha do else.
+		if est.poder == "Agarrao" and est.fase == "segurando" and est.par then
+			tocarPar(est.par[3], (est.pegada and est.pegada.w) or 0.5, 0.2); T.pararLoco(0.25)
+		else T.tocar("Crocodilo_Repouso", 0.2, nil, 0.2) end
+		return
 	end
+	-- 02/12: descer DURANTE a Cauda: o Desmontar parava a Cauda, cujo fim (M.cancelar) parava o Desmontar e tocava o Repouso
+	-- (medido no servidor: fase descendo com Repouso Action). Encerra a Cauda antes. So a Cauda (outros poderes: sem mudanca).
+	-- RETORNO: apagar a linha abaixo.
+	if est.poder == "CaudaDeMare" then M.cancelar("desmontar") end
 	faseMont("descendo"); mont.v = 0
 	local acao = (lado == "E") and "Desmontar" or "DesmontarDireita"
 	T.tocar("Crocodilo_" .. acao, 0.15); marcarAcao(acao)
@@ -1955,12 +2117,24 @@ local function desmontar(motivo, imediato)
 		seguirCaminho(plr, hrp, acao, tok, 0.15)
 		if mont.tok ~= tok then return end
 		if hrp.Parent then
-			local p = hrp.CFrame; local y = chaoMont(p.Position)
-			local _, ry = p:ToOrientation()
-			hrp.CFrame = CFrame.new(p.X, (y or (p.Y - 3)) + 3.0, p.Z) * CFrame.Angles(0, ry, 0)   -- em pe no chao real
+			-- 08/12 lote "Montar e descer com realismo": solta no MESMO ponto do chao que o cliente usa (ajusteChao em
+			-- MontariaCrocodilo_Cliente): sob o fim do caminho do Blender, em pe na vertical do mundo. Antes: x,z da HRP inclinada
+			-- com o crocodilo (na duna de 20 graus = ~1 stud fora) e giro tirado da HRP inclinada. RETORNO: as 3 linhas antigas
+			-- (ServerStorage.Crocodilo_ANTES_Realismo_0812.PoderesTeste).
+			local p = hrp.CFrame
+			local a_ = CAV.acoes[acao]; local k_ = a_.n - 1
+			local d_ = modelo:GetAttribute("CavDesvio"); d_ = typeof(d_) == "Vector3" and d_ or Vector3.zero
+			local pv_ = modelo:GetPivot(); local Pw = pv_ * (d_ + Vector3.new(a_.lt[3 * k_ + 1], -2.89, a_.lt[3 * k_ + 3]))
+			local y = chaoFirme(Pw); if y and math.abs(y - Pw.Y) >= 6 then y = nil end
+			local Qc = CFrame.fromRotationBetweenVectors(pv_.UpVector, Vector3.yAxis)
+			local look = (Qc * (p - p.Position)).LookVector; local ry = math.atan2(-look.X, -look.Z)
+			hrp.CFrame = CFrame.new(Pw.X, (y or Pw.Y) + 3.0, Pw.Z) * CFrame.Angles(0, ry, 0)   -- em pe no chao real
 			hrp.Anchored = false
 		end
-		liberarMont(seat); T.tocar("Crocodilo_Repouso", 0.25)
+		-- 02/12 FIM DA DESCIDA: T.tocar parava o Desmontar NA HORA e o Repouso subia de 0 em 0,25 s sem nada por baixo (medido em
+		-- B: peso 0,20 -> 1,00 em ~0,2 s = pose de bind). Agora troca cruzada: o Desmontar sai em 0,25 s enquanto o Repouso entra.
+		-- RETORNO: tirar o 4o argumento (0.25).
+		liberarMont(seat); T.tocar("Crocodilo_Repouso", 0.25, nil, 0.25)
 		log("DESMONTADO: %s no chao do lado %s (caminho do Blender)", plr.Name, lado)
 	end)
 end
@@ -1977,23 +2151,69 @@ local function montar(plr)
 	local xl = modelo:GetPivot():PointToObjectSpace(hrp.Position).X
 	local lado = (xl < 0) and "E" or "D"                                        -- E = -X local (convencao giro180y medida)
 	mont.plr = plr; mont.lado = lado; mont.v = 0; mont.dir = nil; mont.correr = false; mont.tIn = 0
+	-- 02/12: a inclinacao da montaria parte da pose ATUAL do corpo (antes guardava a da montaria anterior e o corpo
+	-- "pulava" ao montar). RETORNO: apagar a linha abaixo.
+	do local px, _, rz = modelo:GetPivot():ToOrientation(); mont.pitch, mont.roll = px, rz end
 	do local sp, fp = medirAgua(modelo:GetPivot().Position); mont.naAgua = sp ~= nil and (sp - fp) >= C_.olhos end   -- estado inicial (nao toca SaidaAgua ao montar)
 	mont.tok = (mont.tok or 0) + 1; local tok = mont.tok
 	seat:FindFirstChildOfClass("ProximityPrompt").Enabled = false
 	faseMont("subindo"); modelo:SetAttribute("CavaleiroUserId", plr.UserId)
 	local acao = (lado == "E") and "Montar" or "MontarDireita"
 	log("MONTAR: %s pelo lado %s (x local %.1f, a %.1f da sela) - caminho do Blender %s", plr.Name, lado, xl, d, acao)
-	T.tocar("Crocodilo_" .. acao, 0.15); marcarAcao(acao)
-	hrp.Anchored = true
+	-- 02/12 ENTRADA DO MONTAR: o repouso sem cavaleiro (Action) parava na hora e o Montar subia de 0 (B: peso 0,44). Troca
+	-- cruzada: o repouso sai em 0,15 s enquanto o Montar entra. RETORNO: tirar o 4o argumento.
+	-- 08/12 refacao r2 (APROXIMACAO ANDANDO, decisao do usuario): antes o servidor ancorava a HRP e a arrastava de pe ate o
+	-- comeco do caminho do Blender em 0,35 s (deslize). Agora o cliente do cavaleiro ANDA ate o ponto de partida (Animate
+	-- de andar), vira no lugar e avisa "pronto_montar"; so entao o Montar (4,0 s) comeca. Sem aviso em 2,4 s: comeca de
+	-- onde estiver (a juncao de 0,35 s cobre o resto). RETORNO: as 3 linhas antigas (T.tocar/marcarAcao/Anchored antes do
+	-- task.spawn) e apagar o bloco "aproximacao" (copia em studio/versao_antes_Refacao_r2_0812).
+	-- 08/12 refacao r2: cavaleiro MORTO no meio da subida so era solto no FIM do caminho (medido: morte em t=1,5 s, DESMONTAR
+	-- em t=4,0 s; HRP ancorada e fase "subindo" por 2,5 s). Agora solta na hora (mesmo desmontar imediato de antes).
+	-- RETORNO: apagar as 2 linhas abaixo.
+	local cMorte = hum.Died:Connect(function() if mont.tok == tok and mont.fase == "subindo" then desmontar("morreu_subindo", true) end end)
+	task.delay(12, function() cMorte:Disconnect() end)
 	task.spawn(function()
+		do                                                                      -- aproximacao
+			local alvo0 = hrpParaLT(plr, modelo:GetPivot() * cavQuadro(acao, 0))
+			local G0 = ajusteChaoSrv(acao, 0); if G0 then alvo0 = G0 * alvo0 end
+			mont.prontoTok = nil
+			remotoMont("Comando", "RemoteEvent"):FireClient(plr, "aproximar", alvo0.Position, alvo0.LookVector)
+			local t0 = os.clock()
+			while os.clock() - t0 < 2.4 and mont.prontoTok ~= tok do
+				task.wait(); if mont.tok ~= tok or not modelo.Parent then return end
+				if not (hrp.Parent and hum.Parent and hum.Health > 0) then break end
+			end
+			if mont.tok ~= tok then return end
+			if not (hrp.Parent and hum.Parent and hum.Health > 0) then desmontar("morreu_subindo", true); return end
+			-- a posicao do personagem chega ao servidor ~0,1 s atrasada (andando a 16 = 1,2-1,6 studs): espera (ate 0,4 s) a
+			-- posicao vista aqui alcancar a posicao final que o cliente mandou, SEM teleportar (teleportar = salto no observador)
+			local cf = mont.prontoTok == tok and mont.prontoCF
+			if cf and cf == cf and (cf.Position - hrp.Position).Magnitude < 4 then
+				local te = os.clock()
+				while os.clock() - te < 0.4 and (cf.Position - hrp.Position).Magnitude > 0.1 do task.wait(); if mont.tok ~= tok then return end end
+			end
+			-- pes plantados 0,2 s: os OUTROS clientes veem o cavaleiro ~0,1 s atrasado; comecar na hora cortava os ultimos passos
+			-- no observador (B: salto de 0,43-0,57 no 1o quadro da subida)
+			task.wait(0.2); if mont.tok ~= tok then return end
+			log("APROXIMACAO: %.2f s andando, resto %.2f do ponto de partida (%s)", os.clock() - t0,
+				((hrp.Position - alvo0.Position) * Vector3.new(1, 0, 1)).Magnitude, mont.prontoTok == tok and "pronto" or "tempo esgotado")
+		end
+		T.tocar("Crocodilo_" .. acao, 0.15, nil, 0.15); marcarAcao(acao)
+		hrp.Anchored = true
 		local ok = seguirCaminho(plr, hrp, acao, tok, MC.junta_inicio)
 		if mont.tok ~= tok or not ok then return end
 		hrp.Anchored = false
 		if not (hum.Parent and hum.Health > 0) then desmontar("morreu_subindo", true); return end
 		seat:Sit(hum); mont.sentouEm = os.clock()
 		task.wait(); sentarComoBlender(plr, hum, seat)
-		faseMont("montado"); marcarAcao("Sentado"); T.tocar("Crocodilo_Repouso", 0.25); mont.anim = "Repouso"
+		-- 29/11: montado PARADO logo apos montar ficava sem faixa (T.tocar ignora repouso no modo parcial e mont.anim ja dizia
+		-- "Repouso", entao a camada de locomocao nao o iniciava). Agora: para o clipe de Montar e deixa mont.anim vazio; o
+		-- proximo passoMont escolhe o estado REAL (terra parado = Repouso pela camada Movement; agua = NadoParado).
+		-- 02/12 FIM DO MONTAR: T.parar() cortava o Montar na hora e a locomocao montada entrava de 0 em 0,35 s (servidor e B:
+		-- peso 0,05-0,19). Agora o Montar sai em 0,35 s enquanto a locomocao entra. RETORNO: voltar para T.parar().
+		faseMont("montado"); marcarAcao("Sentado"); T.parar(0.35); mont.anim = nil
 		log("MONTADO: %s na sela (lado %s), pose sentada do Blender", plr.Name, lado)
+		if mont.descerPedido == tok then mont.descerPedido = nil; task.wait(0.3); if mont.tok == tok and mont.fase == "montado" then desmontar("pedido_na_subida", false) end end   -- 08/12 (ver Comando)
 	end)
 end
 
@@ -2021,11 +2241,21 @@ local function passoMont(dt)
 	if os.clock() - (mont.tIn or 0) > MC.timeout then dir = nil end            -- pacote velho = solta o comando
 	local cf = modelo:GetPivot(); local pos = cf.Position
 	local sup, fundo = medirAgua(pos)
-	local naAgua = sup ~= nil and (sup - fundo) >= C_.olhos
+	-- 01/12 HISTERESE na margem: saindo na diagonal por barranco irregular o estado alternava agua/terra/agua (clipes de
+	-- entrada/saida em sequencia). Entra com profundidade >= olhos; so sai abaixo de olhos - 0,6 [PROVISORIO].
+	local prof = sup ~= nil and (sup - fundo) or -1
+	local naAgua = prof >= (mont.naAgua and (C_.olhos - 0.6) or C_.olhos)
 	if naAgua ~= mont.naAgua then
 		mont.naAgua = naAgua; est.naAgua = naAgua
 		log("MONTADO: %s", naAgua and "ENTROU NA AGUA -> nada na superficie" or "SAIU DA AGUA -> anda em terra")
 		mont.anim = nil; mont.track = T.tocarLoco(naAgua and "Crocodilo_EntradaAgua" or "Crocodilo_SaidaAgua", 0.2); mont.transAte = os.clock() + (naAgua and 1.2 or 1.4)
+		-- 01/12 SAIDA COM APOIO: SaidaAgua 0-0,6 s repete as patas recolhidas do nado (pe 2,0-2,2 acima da sola no rig) e so
+		-- desce as patas em 0,6-1,2 s; aqui o corpo ja esta apoiado no chao ao virar "terra" -> ~0,7 s de 4 patas no ar
+		-- (medido em B: sola +1,0 a +1,7 por 0,6-0,8 s). Comeca em 0,5 s, onde a pose ainda e a do nado e a descida do proprio
+		-- clipe comeca (testado 1,0 s: a mistura Nado->pata apoiada passa por baixo do chao, -1,1 em B, e a transicao curta
+		-- piscava a Corrida). O fim continua em 1,4 s do clipe (0,9 s de transicao).
+		-- RETORNO: MC.saida_inicio = 0 (ou apagar estas linhas). [PROVISORIO]
+		if not naAgua then local ini = MC.saida_inicio or 0.5; if ini > 0 then mont.track.TimePosition = ini; mont.transAte = os.clock() + math.max(0.3, 1.4 - ini) end end
 	end
 	local alvoV = 0
 	if dir then alvoV = naAgua and (mont.correr and MC.vel_nado * MC.nado_rapido or MC.vel_nado) or (mont.correr and MC.vel_corrida or MC.vel_andar) end
@@ -2045,7 +2275,13 @@ local function passoMont(dt)
 	if naAgua then
 		local s2 = select(1, medirAgua(novo)) or sup
 		y = yEspreita(s2) + MC.nado_extra
-		y = pos.Y + math.clamp(y - pos.Y, -MC.subida_agua * dt, MC.subida_agua * dt)   -- 23/11: volta da submersao rasa sem salto
+		-- 01/12 BEIRA DO LAGO: na agua rasa o fundo sobe acima da altura de flutuacao e as patas atravessavam o barranco
+		-- (medido: ate 3,4 studs). So quando o PISO das patas passa da flutuacao o corpo apoia nele (e inclina como em terra);
+		-- em agua funda o piso fica abaixo e nada muda (sem grudar no fundo).
+		local subir = MC.subida_agua
+		do local ya2, pt2, _, h2 = apoioTerreno(novo, yaw)
+			if ya2 and h2 then local piso = alturaPivo(h2, mont.pitch or 0); if piso > y then y = piso; pAlvo = pt2 or 0; subir = math.max(MC.subida_agua, MC.subida_s) end end end
+		y = pos.Y + math.clamp(y - pos.Y, -MC.subida_agua * dt, subir * dt)   -- 23/11: volta da submersao rasa sem salto
 		mont.vy = 0; mont.caindo = false
 	else
 		-- 27/11: altura e inclinacao pelo chao sob as 4 patas; parede/degrau alto a frente = para; sem apoio = queda
@@ -2141,8 +2377,16 @@ function M.montariaIniciar()
 			r = ok and tostring(r) or ("erro: " .. tostring(r)); log("PODER MONTADO (%s): %s", plr.Name, r)
 			Cmd:FireClient(plr, "msg", r); return
 		end
+		if acao == "pronto_montar" then                                                   -- 08/12 refacao r2 (aproximacao)
+			if plr == mont.plr and mont.fase == "subindo" then mont.prontoTok = mont.tok; mont.prontoCF = (typeof(nome) == "CFrame") and nome or nil end
+			return
+		end
 		if acao == "desmontar" then
 			if plr ~= mont.plr then log("DESMONTAR recusado: %s nao e o cavaleiro", plr.Name); return end
+			-- 08/12 lote realismo: pedido de descer NO MEIO DA SUBIDA comecava o Desmontar (que parte sentado) a partir da pose da
+			-- subida: o corpo saltava (B: quadril 3,1, pes ate 5,6 num quadro). Agora o pedido fica guardado e a descida comeca
+			-- logo apos sentar. Morte/saida forcada seguem imediatas. RETORNO: apagar a linha abaixo.
+			if mont.fase == "subindo" then mont.descerPedido = mont.tok; log("DESMONTAR pedido na subida: desce ao sentar"); return end
 			desmontar("pedido", false)
 		end
 	end)
@@ -2232,7 +2476,13 @@ function M.poderMontado(plr, nome)
 		BASE = modelo:GetPivot()
 		return string.format("Mordida andando em %s a %.0f studs (%s): %s", a.Name, d, cena, tostring(M.agarrao(a, cena)))
 	end
-	mont.corpo = true; T.parcial = false; T.pararLoco(0.15); mont.v = 0; mont.anim = nil; BASE = modelo:GetPivot()
+	-- 02/12 RETORNO DA CAUDA: a locomocao montada so voltava DEPOIS do fim do clipe; no cliente observador o fim da Cauda e
+	-- local e o Play da locomocao chega pela rede -> lacuna (medido em B, terra + comando de movimento: peso total 0,07 por
+	-- ~0,27 s). Na Cauda a camada de locomocao fica no REPOUSO do meio (Movement, por baixo do clipe Action de corpo inteiro:
+	-- invisivel durante o golpe) e aparece por baixo quando a Cauda some. Outros poderes de corpo: sem mudanca.
+	-- RETORNO: voltar para T.pararLoco(0.15) tambem na Cauda.
+	if nome == "cauda" then animMont(mont.naAgua and "NadoParado" or "Repouso", 1, 0.15) else T.pararLoco(0.15) end
+	mont.corpo = true; T.parcial = false; mont.v = 0; mont.anim = nil; BASE = modelo:GetPivot()
 	local r
 	if nome == "emboscada" then r = "Emboscada: " .. tostring(M.emboscada())
 	elseif nome == "submersao" then r = (mont.naAgua and "Submersao rasa: " or "Submersao (camuflagem): ") .. tostring(M.submersao(not mont.naAgua and "terra" or nil))
@@ -2261,14 +2511,14 @@ function M.virarPara(alvo, tol, maxS)
 		local d = math.atan2(-l.X, -l.Z)                           -- >0 = presa a esquerda (giro anti-horario)
 		if math.abs(d) <= tol then break end
 		local nome = d > 0 and "Crocodilo_VirarEsquerda" or "Crocodilo_VirarDireita"
-		if tocando ~= nome then T.tocar(nome, 0.2); tocando = nome end
+		if tocando ~= nome then T.tocar(nome, 0.2, nil, 0.2); tocando = nome end   -- 02/12: troca cruzada
 		local dt = RS.Heartbeat:Wait(); t += dt
 		local passo = math.clamp(d, -taxa * dt, taxa * dt); total += passo
 		BASE = CFrame.new(cf.Position) * CFrame.Angles(0, passo, 0) * cf.Rotation; modelo:PivotTo(BASE)
 		if t > (maxS or 6) then break end
 	end
 	modelo:SetAttribute("Virando", false)
-	if tocando then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25) end
+	if tocando then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25, nil, 0.25) end   -- 02/12
 	log("VIROU %.0f graus em %.2f s (com as patas)", math.deg(total), t)
 	return string.format("virou %.0f graus em %.1f s", math.deg(total), t)
 end
@@ -2297,7 +2547,7 @@ function M.aproximarPara(alvo, maxDist)
 			if c and cf:PointToObjectSpace(c).Z > E.CENTRO_LOCAL.Z then break end end
 		local clipe = agua and "Crocodilo_Nado" or "Crocodilo_Andar"
 		local v = agua and MCf.vel_nado * 0.6 or MCf.vel_andar
-		if tocou ~= clipe then T.tocar(clipe, 0.2, agua and 0.8 or v / MCf.vel_andar_clipe); tocou = clipe end
+		if tocou ~= clipe then T.tocar(clipe, 0.2, agua and 0.8 or v / MCf.vel_andar_clipe, 0.2); tocou = clipe end   -- 02/12
 		local dt = RS.Heartbeat:Wait()
 		local passo = math.min(v * dt, maxDist - andou)
 		local novo = cf.Position + Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit * passo
@@ -2313,7 +2563,7 @@ function M.aproximarPara(alvo, maxDist)
 		est.naAgua = s2 ~= nil and (s2 - f2) > 1
 	end
 	if est.virar == tok then modelo:SetAttribute("Virando", false) end
-	if tocou then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25) end
+	if tocou then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25, nil, 0.25) end   -- 02/12
 	log("APROXIMOU %.1f studs com as patas (dentes a %.2f de %s)", andou, alvo.Parent and bocaNoCorpo(alvo) or -1, alvo.Name)
 	return string.format("andou %.1f", andou)
 end

@@ -1,0 +1,18 @@
+{
+ "Crocodilo_Espreita": {
+  "keyframes": 181,
+  "kf_studio": 181,
+  "tmax": 6.0,
+  "poses": 5068,
+  "poses_studio": 5068,
+  "mesmos_ossos": true,
+  "loop": "true",
+  "loop_studio": "true",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 1.1220554782198633e-05,
+  "marcadores": [],
+  "marcadores_studio": [],
+  "marcadores_iguais": true
+ }
+}

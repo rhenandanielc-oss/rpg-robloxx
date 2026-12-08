@@ -8,6 +8,22 @@ local pasta = workspace:WaitForChild("Teste_Crocodilo")
 local arena = pasta:WaitForChild("Arena")
 local modelo = pasta:WaitForChild("Crocodilo_Primordial")
 local MOLDE_CROC = modelo:Clone()                            -- 27/11 robustez: copia limpa para o teste "crocodilo novo" (sem reiniciar)
+-- 07/12 P1 (usuario: "faltou arrumar a montaria"): a sela e um Model separado soldado ao corpo; o "crocodilo novo" nao a
+-- trazia (a velha caia junto com o corpo removido). Guarda a sela e a posicao dela no corpo e recoloca a cada crocodilo novo.
+local selaIni = pasta:FindFirstChild("Crocodilo_Sela")
+local MOLDE_SELA = selaIni and selaIni:Clone()
+local selaParte = selaIni and selaIni:FindFirstChildWhichIsA("BasePart")
+local SELA_REL = selaParte and modelo.PrimaryPart and modelo.PrimaryPart.CFrame:ToObjectSpace(selaParte.CFrame)
+local function selaNoCroc(n)
+	if not (MOLDE_SELA and SELA_REL and n.PrimaryPart) then return "sem molde da sela" end
+	local velha = pasta:FindFirstChild("Crocodilo_Sela"); if velha then velha:Destroy() end
+	local s = MOLDE_SELA:Clone(); local p = s:FindFirstChildWhichIsA("BasePart")
+	for _, d in ipairs(s:GetDescendants()) do if d:IsA("WeldConstraint") or d:IsA("JointInstance") then d:Destroy() end end
+	p.CFrame = n.PrimaryPart.CFrame * SELA_REL
+	local w = Instance.new("WeldConstraint"); w.Part0 = n.PrimaryPart; w.Part1 = p; w.Parent = p
+	s.Parent = pasta
+	return "sela recolocada"
+end
 
 local ev = RepS:FindFirstChild("PainelCrocodilo") or Instance.new("RemoteEvent")
 ev.Name = "PainelCrocodilo"; ev.Parent = RepS
@@ -206,9 +222,11 @@ ACOES.remover_croc = function()
 end
 ACOES.novo_croc = function()
 	if modelo:IsDescendantOf(workspace) then return "ja existe um crocodilo (remova antes)" end
-	local n = MOLDE_CROC:Clone(); n:PivotTo(CROC_INICIO); n.Parent = pasta
+	local n = MOLDE_CROC:Clone(); n:PivotTo(CROC_INICIO)
+	local rs = selaNoCroc(n)                                  -- 07/12 P1: sela soldada antes de entrar no mundo
+	n.Parent = pasta
 	modelo = n
-	return "Crocodilo NOVO: " .. tostring(M.vincular(n)) .. " | " .. tostring(M.posicionar(CROC_INICIO))
+	return "Crocodilo NOVO: " .. tostring(M.vincular(n)) .. " | " .. tostring(M.posicionar(CROC_INICIO)) .. " | " .. rs
 end
 ACOES.croc_agua = function()                                  -- no lago, de frente para o centro, nadando na superficie
 	if not SEM_PODER() then return "Espere o poder terminar (ou X para cancelar)" end

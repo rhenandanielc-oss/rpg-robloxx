@@ -29,7 +29,7 @@ end
 
 -- formas (x lateral, h altura, z frente); a boca normal aberta fica em x 0,3 h 2,3 z 14,8; de lado E em x 2,2 h 1,8 z 14,4
 function X.filhote(dx, dz, alt, nome)           -- filhote de cervo em pe: tronco atravessado na frente da boca
-	alt = alt or 1.0; dx = dx or 0.3; dz = dz or 14.8
+	alt = alt or 1.0; dx = dx or 0.3; dz = dz or 15.15   -- 07/12 P1: centro da boca avancou 0,35
 	local hc = 2.3
 	local t = {{"Tronco", Vector3.new(2.2, alt, 0.9), dx, hc, dz}}
 	for _, o in ipairs({{-0.8, -0.3}, {-0.8, 0.3}, {0.8, -0.3}, {0.8, 0.3}}) do

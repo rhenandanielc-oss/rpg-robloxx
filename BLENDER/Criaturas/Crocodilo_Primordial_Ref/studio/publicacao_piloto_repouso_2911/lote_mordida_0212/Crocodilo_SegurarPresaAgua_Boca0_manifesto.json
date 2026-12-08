@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_SegurarPresaAgua_Boca0",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 60,
+ "duracao_json_s": 2.0,
+ "keyframes_gerados": 61,
+ "tempo_ultimo": 2.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "05cd7badd3839beef41eeff6f55915653196d35782c78434ef6c12b46d793012",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "c8d088c39d30a0ad2c97344b4984f1fb01ead04702cd4dfdfe6071812cfba9d0",
+ "bytes_rbxmx": 830282,
+ "so_cabeca": false
+}

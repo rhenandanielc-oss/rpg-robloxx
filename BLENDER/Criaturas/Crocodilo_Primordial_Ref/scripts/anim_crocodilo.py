@@ -19,6 +19,10 @@ REPOUSO = {k: o.location.copy() for k, o in ALVO.items()}
 # a traseira direita do Meshy esta aberta para o lado (x -3,6 contra 2,7 da esquerda) e quase esticada: a base dela vai
 # 0,6 para dentro em todos os clipes (mais alcance e mais simetria; a malha nao e reposicionada)
 BASE = {"PeD": V((0.6, 0.0, 0.0))}
+if "proporcoes" in arm:   # P1 07/12: tronco mais longo = coluna com alavanca maior ate o ombro; com o corpo arfando a
+    # dianteira passava do alcance (MaoE ate 0,26 de erro; Frenagem escorregava 1,9 studs/s). Base das dianteiras um pouco
+    # mais para tras/dentro (sob o ombro) da folga ao IK sem mudar passada, tempos ou velocidade.
+    BASE.update({"MaoE": V((-0.15, 0.20, 0.0)), "MaoD": V((0.0, 0.20, 0.0))})
 for k, d in BASE.items(): REPOUSO[k] = REPOUSO[k] + d
 ROT0 = {k: o.rotation_quaternion.copy() for k, o in ALVO.items()}
 CAUDA = ["Cauda%d" % i for i in range(1, 9)]
@@ -56,7 +60,7 @@ def onda_cauda(t, T, amp_base, amp_ponta, atraso=0.10, eixo="Z", fase0=0.0):
 # ------------------------------------------------------------------ definicao dos clipes: t (s) -> pose
 def clipe_repouso(t):
     T = 4.0; r = {}
-    r.update(onda_cauda(t, T, 0.6, 2.2, 0.06))                     # Lote 1: cauda mais calma (sem oscilacao constante exagerada)
+    r.update(onda_cauda(t, T, 0.6, 2.4, 0.10))                     # Lote 1: cauda calma; P1 07/12: atraso 0,06->0,10 (onda, nao peca rigida), ponta 2,2->2,4
     r["Coluna1"] = [(V((0, 0, 1)), math.radians(0.5) * math.sin(2 * math.pi * t / T))]
     r["Cabeca"] = [(V((1, 0, 0)), math.radians(-1.0) * math.sin(2 * math.pi * t / T)), (V((0, 0, 1)), math.radians(2.0) * math.sin(2 * math.pi * t / T + 1))]
     r["Mandibula"] = [(V((1, 0, 0)), FECHADA + math.radians(0.6) * (0.5 + 0.5 * math.sin(2 * math.pi * t / T)))]
@@ -75,7 +79,7 @@ def marcha(T, L, apoio, alt, flex_col, amp_cauda, bob):
         r["Pelve"] = [(V((0, 0, 1)), -ang * 0.6)]
         r["Coluna1"] = [(V((0, 0, 1)), ang * 0.7)]; r["Coluna2"] = [(V((0, 0, 1)), ang * 0.6)]
         r["Pescoco"] = [(V((0, 0, 1)), -ang * 0.8)]; r["Cabeca"] = [(V((0, 0, 1)), -ang * 0.5)]
-        r.update(onda_cauda(t, T, amp_cauda * 0.5, amp_cauda, 0.09, fase0=-0.6))
+        r.update(onda_cauda(t, T, amp_cauda * 0.4, amp_cauda, 0.13, fase0=-0.6))   # P1 07/12: base 0,5->0,4, atraso 0,09->0,13 (onda base->ponta)
         r["Mandibula"] = [(V((1, 0, 0)), FECHADA)]
         raiz = V((0, 0, bob * math.cos(4 * math.pi * u)))
         return r, raiz, pes
@@ -87,7 +91,7 @@ def clipe_nado(t):
     for k, (par, sx, fase) in PATAS.items():
         if par == "dian": pes[k] = (V((-0.55 * sx, 2.10, 1.35)), 140.0)      # dedos para tras, sola para cima e para fora
         else: pes[k] = (V((-0.30 * sx, 2.00, 1.20)), 140.0)
-    r.update(onda_cauda(t, T, 10.0, 24.0, 0.12))
+    r.update(onda_cauda(t, T, 11.0, 28.0, 0.15))                    # P1 07/12: era 10/24/0,12 (cauda empurra mais, onda mais longa)
     ang = math.radians(5.0) * math.sin(2 * math.pi * u + 0.9)
     r["Pelve"] = [(V((0, 0, 1)), -ang * 0.8)]
     r["Coluna1"] = [(V((0, 0, 1)), ang * 0.6)]; r["Coluna2"] = [(V((0, 0, 1)), ang * 0.3)]
@@ -128,7 +132,7 @@ GAIT_F = [(0.0, 0.0), (0.4, 0.40), (1.85, 1 / 1.5), (8.75, 30 / 16)]       # cic
 GAIT_DUTY = [(0.0, 0.70), (1.85, 0.65), (8.75, 0.45)]
 GAIT_ALT = [(0.0, 0.35), (1.85, 0.42), (8.75, 0.55)]
 GAIT_FLEX = [(0.0, 0.0), (1.85, 7.0), (8.75, 11.0)]            # parado: coluna e cauda voltam ao neutro (emenda com o Repouso)
-GAIT_CAUDA = [(0.0, 0.0), (1.85, 12.0), (8.75, 18.0)]
+GAIT_CAUDA = [(0.0, 0.0), (1.85, 15.0), (8.75, 20.0)]   # P1 07/12 (era 12/18), igual ao Andar/Corrida
 PIVO = V((0, (REPOUSO["MaoE"].y + REPOUSO["PeE"].y + REPOUSO["MaoD"].y + REPOUSO["PeD"].y) / 4, 0))   # centro entre as patas
 R_GIRO = 4.0                                                     # raio efetivo (pe-pivo) para cadencia no giro
 LIM_APOIO = {"dian": 1.10, "tras": 1.15}                         # pe apoiado levanta ao passar disto atras do neutro (alcance)
@@ -147,8 +151,8 @@ def corpo_gait(r, t, fase_mae, u_eq, freq, sinal_curva=0.0):
     r["Pescoco"] = [(V((0, 0, 1)), -ang * 0.8 + cv * 0.8)]; r["Cabeca"] = [(V((0, 0, 1)), -ang * 0.5 + cv * 0.6)]
     amp = _interp(u_eq, GAIT_CAUDA)
     for i, nm in enumerate(CAUDA):
-        a = math.radians(amp * (0.5 + 0.5 * i / 7)) * math.sin(2 * math.pi * (fase_mae - 0.09 * i) - 0.6)
-        r[nm] = [(V((0, 0, 1)), a - cv * 0.35 * (i / 7))]
+        a = math.radians(amp * (0.4 + 0.6 * i / 7)) * math.sin(2 * math.pi * (fase_mae - 0.13 * i) - 0.6)
+        r[nm] = [(V((0, 0, 1)), a - cv * 0.6 * (i / 7))]          # P1 07/12: cauda segue a curva (0,35->0,6) e onda com mais atraso
     r["Mandibula"] = [(V((1, 0, 0)), FECHADA)]
 
 # ---- viradas no lugar (laco): o jogo gira o modelo em torno do PIVO; o pe apoiado gira ao contrario no espaco do modelo
@@ -254,7 +258,7 @@ def nado_corpo(r, t, T, amp_b, amp_p, curva=0.0, flex=5.0):
     u = t / T
     r.update(onda_cauda(t, T, amp_b, amp_p, 0.12))
     cv = math.radians(8.0) * curva
-    for nm in CAUDA: r[nm] = [(r[nm][0][0], r[nm][0][1] - cv * 0.5)]
+    for i, nm in enumerate(CAUDA): r[nm] = [(r[nm][0][0], r[nm][0][1] - cv * (0.25 + 0.5 * i / 7))]   # P1 07/12: mesma curva total, crescendo para a ponta (antes 0,5 em todos)
     ang = math.radians(flex) * math.sin(2 * math.pi * u + 0.9)
     r["Pelve"] = [(V((0, 0, 1)), -ang * 0.8 - cv * 0.3)]
     r["Coluna1"] = [(V((0, 0, 1)), ang * 0.6 + cv * 0.5)]; r["Coluna2"] = [(V((0, 0, 1)), ang * 0.3 + cv * 0.5)]
@@ -294,7 +298,7 @@ def curva_lenta(sentido, T=3.0):
     return f
 def curva_aquatica(sentido, T=2.0):
     def f(t):
-        r = {}; nado_corpo(r, t, T, 10.0, 24.0, sentido, 4.0)
+        r = {}; nado_corpo(r, t, T, 11.0, 28.0, sentido, 4.0)       # P1 07/12: era 10/24
         return r, V((0, 0, 0.03 * math.sin(4 * math.pi * t / T))), pes_recolhidos()
     return f
 def mergulho(subindo):
@@ -349,8 +353,8 @@ def saida_agua():
 
 CLIPES = {  # nome: (funcao, duracao s, loop, velocidade de deslocamento em studs/s para o jogo)
     "Repouso": (clipe_repouso, 4.0, True, 0.0),
-    "Andar": (marcha(1.5, 1.8, 0.65, 0.42, 7.0, 12.0, 0.05), 1.5, True, 1.8 / (0.65 * 1.5)),
-    "Corrida": (marcha(16 / 30, 2.1, 0.45, 0.55, 11.0, 18.0, 0.08), 16 / 30, True, 2.1 / (0.45 * 16 / 30)),   # ciclo = 16 quadros inteiros
+    "Andar": (marcha(1.5, 1.8, 0.65, 0.42, 7.0, 15.0, 0.05), 1.5, True, 1.8 / (0.65 * 1.5)),          # P1 07/12: cauda 12->15
+    "Corrida": (marcha(16 / 30, 2.1, 0.45, 0.55, 11.0, 20.0, 0.08), 16 / 30, True, 2.1 / (0.45 * 16 / 30)),   # P1 07/12: cauda 18->20   # ciclo = 16 quadros inteiros
     "Nado": (clipe_nado, 2.0, True, 0.0),
     "Mordida": (clipe_mordida, 1.0, False, 0.0),
     "Ameaca": (clipe_ameaca, 2.0, False, 0.0),
@@ -559,7 +563,26 @@ def clipe_aproximacao_submersa(t):
     r["Cabeca"] = [(Z_, math.radians(-0.4) * math.sin(2 * math.pi * t / T)), (X_, math.radians(-1.0))]
     return r, V((0, 0, 0.0)), pes_recolhidos()
 def clipe_bote_aquatico(t):
-    """bote saindo da agua (1,6 s): afunda e encolhe a cauda -> chicotada da cauda lanca o corpo para cima/frente com a
+    """03/12/2026 decisao do usuario "bote baixo na agua": bote RENTE (1,6 s, mesmos eventos). O corpo NAO empina nem sobe
+    (raiz sem altura e sem arfagem): a cauda da o impulso, o corpo avanca pouco (0,8), o pescoco/cabeca esticam para a
+    frente rente a agua com a cabeca virando ~20 graus de lado; so a mandibula abre (por baixo d'agua) e fecha de estalo no
+    fecha_boca (0,62); depois volta a pose da espreita segurando. RETORNO: clipe_bote_aquatico_empinado (abaixo)."""
+    r = {}
+    ant = suave(t / 0.28) * (1 - suave((t - 0.30) / 0.10))                 # antecipacao: recolhe a cabeca, enrola a cauda
+    lan = suave((t - 0.28) / 0.30) * (1 - suave((t - 0.85) / 0.60))        # lancada da cabeca para a frente (rente)
+    cauda = math.sin(math.pi * max(0.0, min(1.0, (t - 0.22) / 0.45)))       # chicotada lateral da cauda (impulso)
+    for i, nm in enumerate(CAUDA):
+        r[nm] = [(Z_, math.radians(-14.0 * ant * (i / 7) + 26.0 * cauda * (0.4 + 0.6 * i / 7) * math.sin(math.pi * (i / 7) + 0.6)))]
+    r["Pelve"] = [(Z_, math.radians(-5.0 * cauda))]; r["Coluna1"] = [(Z_, math.radians(4.0 * cauda))]
+    vira = suave((t - 0.25) / 0.25) * (1 - suave((t - 0.95) / 0.45))        # cabeca de lado
+    soma(r, "Pescoco", Z_, 6.0 * vira)
+    soma_cab(r, Y_, 20.0 * vira); soma_cab(r, X_, -3.0)                                    # nivelada como na espreita (focinho na superficie)
+    abre = suave((t - 0.30) / 0.20) * (1 - suave((t - 0.56) / 0.06))       # abre na lancada, fecha de estalo
+    r["Mandibula"] = boca_frac(abre)
+    raiz = V((0, 0.20 * ant - 0.8 * lan, 0.0))                              # so para a frente; nunca para cima
+    return r, raiz, pes_recolhidos()
+def clipe_bote_aquatico_empinado(t):
+    """(ate 03/12/2026) bote saindo da agua (1,6 s): afunda e encolhe a cauda -> chicotada da cauda lanca o corpo para cima/frente com a
     cabeca virada de lado e a boca bem aberta -> fecha no ponto mais alto (agarra) -> volta para a agua segurando"""
     r = {}
     ant = suave(t / 0.30) * (1 - suave((t - 0.30) / 0.10))                 # antecipacao
@@ -626,7 +649,7 @@ for nome_, fn_, dur_, loop_, ext_ in (
         ("Espreita", clipe_espreita, 6.0, True, {"obs": "emboscada: o jogo deixa so olhos/narinas/cristas fora d'agua"}),
         ("AproximacaoSubmersa", clipe_aproximacao_submersa, 3.0, True, {"obs": "velocidade e profundidade do jogo"}),
         ("BoteAquatico", clipe_bote_aquatico, 1.6, False, {"eventos": {"chicotada": 0.30, "fecha_boca": 0.62, "volta_agua": 1.0},
-                                                         "de": "Espreita", "para": "Espreita/RolarDaMorte", "avanco_no_clipe_studs": 1.2}),
+                                                         "de": "Espreita", "para": "Espreita/RolarDaMorte", "avanco_no_clipe_studs": 0.8}),   # 03/12 rente (era 1,2)
         ("MordidaLateralEsquerda", mordida_lateral(+1), 1.0, False, {"eventos": {"fecha_boca": 0.45}, "de": "Repouso", "para": "Repouso"}),
         ("MordidaLateralDireita", mordida_lateral(-1), 1.0, False, {"eventos": {"fecha_boca": 0.45}, "de": "Repouso", "para": "Repouso"}),
         ("ArrastarPresa", clipe_arrastar_presa, 1.8, True, {"velocidade_re_studs_s": round(1.0 / (0.70 * 1.8), 3), "obs": "anda de re"}),
@@ -1078,6 +1101,8 @@ def mandibula_segue_cabeca(rots):
 # Aplicado depois da pose de cada quadro: cada osso da cauda (3 a 8) gira em arfagem para levar a pele de baixo da junta
 # ate a altura-alvo (Cauda3 a meio caminho, 4 a 8 no chao). k = 0 na agua; nas transicoes terra<->agua acompanha as patas.
 RAIO_CAUDA = {"Cauda2": 1.43, "Cauda3": 1.32, "Cauda4": 1.11, "Cauda5": 0.92, "Cauda6": 0.77, "Cauda7": 0.56, "Cauda8": 0.22}  # junta -> pele de baixo (repouso)
+if "proporcoes" in arm:   # P1 07/12: cauda mais grossa (medido na malha P1, mesmo metodo que reproduz os valores antigos)
+    RAIO_CAUDA = {"Cauda2": 1.96, "Cauda3": 1.75, "Cauda4": 1.38, "Cauda5": 1.06, "Cauda6": 0.84, "Cauda7": 0.58, "Cauda8": 0.22}
 PELE_ALVO = {"Cauda3": 0.40, "Cauda4": 0.04, "Cauda5": 0.04, "Cauda6": 0.04, "Cauda7": 0.04, "Cauda8": 0.04}
 SEM_CHAO = ("Nado", "NadoParado", "CurvaAquaticaEsquerda", "CurvaAquaticaDireita", "Mergulho", "Emersao", "CurvaLentaEsquerda", "CurvaLentaDireita", "Espreita", "AproximacaoSubmersa", "BoteAquatico", "RolarDaMorte", "BatidaDeCabeca", "Bramido", "CaudaDeMare", "SegurarPresaAgua", "GiroSaida")
 def k_cauda(nome, t):
@@ -1233,5 +1258,5 @@ _ant = json.load(open(_mp, encoding="utf-8")) if os.path.exists(_mp) else {}
 for nome, d_ in manifesto.items():
     _ant[nome] = {**{k_: v_ for k_, v_ in _ant.get(nome, {}).items() if k_ not in d_}, **d_}
 json.dump(_ant, open(_mp, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(bpy.data.filepath), "CR_Crocodilo_Anim.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(bpy.data.filepath), "CR_Crocodilo_Anim_P1.blend" if "proporcoes" in arm else "CR_Crocodilo_Anim.blend"))
 print("ANIM_OK", list(QUADROS))

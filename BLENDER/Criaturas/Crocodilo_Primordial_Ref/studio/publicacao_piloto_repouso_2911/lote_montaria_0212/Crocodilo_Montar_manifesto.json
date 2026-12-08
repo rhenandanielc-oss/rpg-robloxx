@@ -1,0 +1,17 @@
+{
+ "nome": "Crocodilo_Montar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 121,
+ "duracao_json_s": 4.0,
+ "keyframes_gerados": 121,
+ "tempo_ultimo": 4.0,
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "7eb91c5c239ab113619f9a59a508208c9a0fd1a2b5d5fbd9a6e8ccb1b80d885c",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "da7c36354bc34aede8029b20a0c171f271049e4f042252042ea5f9f28811daa3",
+ "bytes_rbxmx": 1547529
+}

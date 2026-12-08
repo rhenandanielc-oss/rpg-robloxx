@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Repouso",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 120,
+ "duracao_json_s": 4.0,
+ "keyframes_gerados": 121,
+ "tempo_ultimo": 4.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "31f9b0d8f2f5285d7812b4f8be9dab70fbd2bb36edc2d8618940895002c9c894",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "00029c7e632cd3488b6c062b9e4786c13f6307c3e36de6e20deea4aa01dc4bb8",
+ "bytes_rbxmx": 1568762,
+ "so_cabeca": false
+}

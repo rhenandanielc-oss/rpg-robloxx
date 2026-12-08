@@ -113,7 +113,8 @@ RS.PreSimulation:Connect(function(dt)
 		local k = 1 - math.exp(-dt / 0.03)
 		e.olharAtual[i] = e.olharAtual[i]:Lerp(dir, k).Unit
 		o.Transform = girarPara(o, e.olharAtual[i])
-		e.sup[i].Transform = CFrame.Angles(FECHA_SUP * f, 0, 0)
-		e.inf[i].Transform = CFrame.Angles(FECHA_INF * f, 0, 0)
+		local sx = (e.croc:GetAttribute("Convencao") == "bruta") and -1 or 1   -- 07/12 P1: convencao bruta = X do osso invertido
+		e.sup[i].Transform = CFrame.Angles(sx * FECHA_SUP * f, 0, 0)
+		e.inf[i].Transform = CFrame.Angles(sx * FECHA_INF * f, 0, 0)
 	end
 end)

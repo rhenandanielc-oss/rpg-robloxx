@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_VirarDireita",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 45,
+ "duracao_json_s": 1.5,
+ "keyframes_gerados": 46,
+ "tempo_ultimo": 1.5,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "936172f3491f87f7ba2ae498b4b2c6468675e3b8db592cf8660b1dbcde060979",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "3c6615a579206894bcf0a13a424d452c070dfa030c6f5b8bf353c8e0d5789c53",
+ "bytes_rbxmx": 619667,
+ "so_cabeca": false
+}

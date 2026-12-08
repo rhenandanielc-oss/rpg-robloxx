@@ -693,6 +693,37 @@ Testado em Play. **APROVADO pelo usuário em 20/11.**
 - **No place:** backup `ServerStorage.Crocodilo_ANTES_Montaria_r2`; place local salvo.
 - **Para a versão do jogo:** publicar a pose do cavaleiro como animação na conta do usuário. Hoje ela é aplicada direto nas juntas, o que serve só para teste.
 
+### Montar e descer com realismo (08/12/2026) — APROVADO pelo usuário em 08/12 (itens 1–4: subida, descida, sincronização, demonstração)
+- **Decisões do usuário:** na subida, pé no cotovelo da pata dianteira; na descida, escorrega pelo flanco.
+- **Feito:**
+  - coreografia r7 (`scripts/coreografia_cavaleiro.py` → `studio/CavaleiroCrocodilo.luau`);
+  - ajuste ao chão inclinado: na duna o crocodilo inclina 20°; o cavaleiro começa e termina de pé no terreno real (servidor `ajusteChaoSrv` + cliente `giroChao`);
+  - troca cruzada de 0,3 s no início da subida e no fim da descida;
+  - pedido de descer durante a subida espera sentar (antes o corpo saltava 3,1 num quadro).
+- **Medido no cliente B (servidor local, 2 clientes):**
+  - giro máximo por quadro: descida 25,0–25,3°; subida 31–40° nas mãos e antebraços só no 1º 0,3 s;
+  - solas: no fim da descida, 0,00–0,06 do chão; pé de apoio a 0,12–0,15 acima do apoio;
+  - A×B: desvio médio 0,005–0,042;
+  - interrupções: descer na subida, montar duas vezes, morrer na subida, descer durante a Cauda, crocodilo removido e recriado.
+- **Pendências:**
+  - pico de giro das mãos no início da subida;
+  - deslize de 0,35 s do jogador até o ponto de partida (comportamento antigo; andar até o ponto mudaria o tempo — perguntar antes).
+- **Evidências:** `review/realismo_0812/realismo_montar_descer_r1.mp4`, `criterios_realismo.txt`, `opiniao_codex_r1.txt`, pranchas em `review/realismo_0812/`.
+- **Place:** mudanças só no Edit, sem salvar (nuvem v39). Backup dos scripts em `studio/versao_antes_Realismo_0812/`.
+- **Refação r2 (decisão do usuário, 08/12):**
+  - refazer mesmo com a r1 aprovada; a r1 fica como base;
+  - aproximação: o jogador ANDA até o ponto de partida com a animação normal de andar (sem deslize) e depois sobe; a subida continua com 4,0 s.
+  - Status (08/12): refação EXECUTADA e ENTREGUE (vídeo r2). **APROVADA por inteiro pelo usuário em 08/12: "Aprovo os 4" (itens 1–4).** Place SALVO na nuvem em 08/12 (versão 71 do Team Create, a pedido do usuário: "Salvar e commitar"); scripts e ficha commitados.
+  - Pendência registrada (revisão automática do Codex, não decidida pelo usuário): se o aviso "pronto_montar" não chegar em 2,4 s, o servidor começa a subida de onde o jogador estiver (volta a juncão de 0,35 s). Não ocorreu nos testes (sempre "pronto"); caso de tempo esgotado NÃO testado. Opções: cancelar e liberar nova tentativa, ou manter.
+  - Mudanças (só Edit; place NÃO salvo, nuvem v39; backup dos 3 scripts em `studio/versao_antes_Refacao_r2_0812/`):
+    - cliente `MontariaCrocodilo_Cliente` (66 841 bytes, sha256 e784229c7c90…): aproximação ANDANDO (`Humanoid:Move` até 0,1 do ponto, colisão do crocodilo desligada só no cliente do cavaleiro até ancorar, vira no lugar e avisa `pronto_montar`); braços vão direto à pose de apoio nos primeiros 0,6 s (`bracoSubida`); FallingDown desligado enquanto o jogador é o cavaleiro (antes: na descida ancorada o Humanoid entrava em FallingDown em t=1,47 s e, solto, tombava e escorregava ~4,7 na duna);
+    - servidor `PoderesTeste` (176 548 bytes, sha256 787220e205f9…): espera o `pronto_montar` (até 2,4 s) e a posição do cliente chegar, sem teletransporte, + 0,2 s parado; `chaoFirme` (o raio do chão acertava a Presa_Viva, que nasce em lugar aleatório: subida pela esquerda levantava 2,9); morte na subida solta NA HORA (`hum.Died`; antes só no fim do caminho, 2,5 s depois);
+    - `CavaleiroCrocodilo` sem mudança (r7).
+  - Medido (2 clientes no Studio, cliente B): giro máx. 24,6–25,3°/quadro, 0 quadros > 25,5 (r1: 31–40° nas mãos); entrada da subida corpo 0,00, pés 0,01, mãos 0,00–0,02; aproximação 0,95–1,07 s, resto 0,01–0,17; pé de apoio 0,12–0,15 acima, outro pé 0,01–0,02; solas no fim da descida 0,00–0,05; inclinação depois de soltar 0–3° (estado Running). A×B pelo relógio do servidor: mediana 0,02–0,03, máx. 0,144 por execução, atraso 0,00 s (morte: 0,77, corpo morto com física própria em cada cliente).
+  - Interrupções (A = cavaleiro/controla, B = observador): descer na subida espera sentar; pedidos de montar repetidos ignorados; morte solta em 0,3 s (fase livre); descer na Cauda de Maré encerra o poder e desce; remover/recriar com sela recolocada. Depois de cada caso: raiz solta, 1 painel (86 elementos), sela presente, 1 PoderesTeste ativo (31 cópias de backup paradas no ServerStorage).
+  - Evidências: `review/realismo_0812/r2/realismo_montar_descer_r2.mp4` (4:14; capítulos 0:00 Início da subida · 0:45.7 Descida · 1:37 Sincronização e interrupções · 3:05.1 Demonstração), `criterios_r2.txt`, `opiniao_codex_r2.txt` (a ferramenta marcou 1/3), medições em `r2/medicoes/`, brutos em `r2/brutos/`; tomadas descartadas (com o tombo / morte atrasada) em `r2/descartados_tombo/`.
+  - Limites: Studio com 2 clientes no mesmo PC e emulador de celular (não é app publicado nem celular físico); grama decorativa desligada só no cliente B nas câmeras que seguem o cavaleiro.
+
 ## 6. Pendências
 1. **Decisões do criador:**
    - ~~conflito do agarrão PvP~~ **decidido 19/11: Versão B** (prende, aliados soltam); números aprovados e protótipo com bonecos/jogador feitos;
@@ -1329,7 +1360,7 @@ Place: `Crocodilo-testes.rbxl` (local, salvo). Cópias: `Crocodilo-testes_ANTES_
 - **Evidências** em `review/interface_vibrante_2811/`: `comparacao_celular_XR_cenas.jpg` (cenas 1–4), `comparacao_celular_pequeno.jpg`, `comparacao_pc.jpg`, `prancha_tamanhos_vibrante.jpg`, capturas individuais, `Crocodilo_Interface_Vibrante_2811.mp4` (68 s, velocidade normal). Nome da conta desfocado nas capturas do PC/iPad.
 - **Limites:** aparelho físico não testado; desempenho no celular não medido; EditableImage no jogo publicado não verificado; notificação do Roblox ainda pode cobrir o Descer em celular deitado enquanto aparece; animações seguem sem tocar em clientes reais (id temporário) — pendência anterior preservada.
 
-### HUD compacto — 28/11/2026 (usuário jogou no celular físico: "tela poluída, botões menores, mais espaço") — AGUARDA NOVO TESTE DO USUÁRIO NO CELULAR
+### HUD compacto — 28/11/2026 (usuário avaliou pelo Studio/emulador no PC — NÃO foi celular físico, correção 29/11: "tela poluída, botões menores, mais espaço") — AGUARDA NOVO TESTE DO USUÁRIO NO CELULAR
 - **Place:** `Crocodilo-testes.rbxl` (local, SALVO). Instalado = local (hashes: Montaria 308631170, Painel 616245442). Nada commitado/publicado.
 - **Cópia anterior (vibrante):** `ServerStorage.Crocodilo_ANTES_Compacto` (Montaria 693793852 + Painel 161941714, desativados).
 - **O que mudou (só interface; mecânica intocada):**
@@ -1356,3 +1387,557 @@ Place: `Crocodilo-testes.rbxl` (local, salvo). Cópias: `Crocodilo-testes_ANTES_
 - **Roteiro para o celular real (2 min):** montar; ver a ajuda (nomes sobre os botões); arrastar a câmera passando por cima dos botões; analógico até a água; Submersão → Emergir; Mordida, Emboscada, Cauda (tocar também perto das bordas); Correr liga/desliga; Descer; dizer se os ícones são reconhecíveis sem nome e se o tamanho está bom para o polegar.
 
 - **28/11 (usuário: "gostei, deixe somente o HUD que aparece ao jogador"):** a aba "Testes" nasce ESCONDIDA; F2 (PC) mostra/esconde para quem testa (no celular não há acesso à gaveta). Conferido em Play: ScreenGuis visíveis = só `HUD_MontariaCrocodilo` (poderes, Correr, Descer, ?) + analógico do Roblox; F2 liga/desliga. Painel instalado = local (hash 789480098); place SALVO. Evidência: `review/hud_compacto_2811/final_so_hud.png` (iPad, nome da conta desfocado). Os nomes/placas no mundo (bonecos, "10 m") são objetos da arena de teste, não HUD.
+
+### Acabamento do HUD compacto — 29/11/2026 — AGUARDA TESTE DO USUÁRIO NO CELULAR
+- **Place:** `Crocodilo-testes.rbxl` (local, SALVO). Instalado = local (Montaria 304937595; Painel 789480098 inalterado). Nada commitado/publicado.
+- **Baseline:** `ServerStorage.Crocodilo_ANTES_Acabamento` (Montaria 308631170 + Painel, desativados) = commit b4b206a.
+- **Mudanças (só HUD; mecânica intocada):**
+  - **Correr** ancorado ao anel do analógico do Roblox em repouso (`ThumbstickStart`), na diagonal acima-direita, canto a 12·s da borda do anel; lido uma vez por tamanho de tela (não segue o dedo). Antes ficava acima de toda a área do analógico dinâmico (celular pequeno: ~123 px acima do anel; tablet: no alto, y 187).
+  - **Nomes:** etiquetas sobre cada botão removidas (a da Mordida encostava na Cauda). Agora: rótulo único acima do bloco ao tocar (1,1 s, nunca sobre outro botão) + **legenda ícone + nome** dentro da ajuda (celular).
+  - **Ajuda:** o cartão é um botão — tocar fecha e o toque não passa para trás; a ajuda inicial aparece uma vez por sessão (atributo `CrocAjudaVista` no jogador, sobrevive a recriar crocodilo/renascer); "?" reabre.
+  - **Autoverificação:** Correr só não pode encostar no anel; no retrato a área do analógico (que o Roblox estende pela largura toda embaixo) conta até a metade da tela. Medidas incluem a distância Correr–anel.
+  - Defeito do próprio acabamento achado e corrigido: o botão invisível de fechar entrou na lista do cartão e a ajuda ficou 572×707 → o cartão virou o botão.
+- **Testes no emulador do Studio (toque simulado, um dedo por vez) e PC:**
+
+| Tela | Resultado |
+|---|---|
+| PC 1736×743 | nenhum problema; 4 = Cauda, Shift "CORRENDO", E desce |
+| Celular pequeno 666×316 | nenhum problema; Correr a 81 px do centro do anel (raio 37) |
+| iPad deitado 1179×761 | nenhum problema; Correr a 130 px do centro do anel (raio 74), embaixo junto dele |
+| iPad retrato 819×1121 | nenhum problema (após ajuste da autoverificação); captura cortada pelo painel do Studio, posições conferidas por script |
+
+  - Toques: ajuda abre no "?", fecha tocando no cartão sem acionar nada; rótulo acima do bloco (y 135–154; Cauda começa em 159) dentro da tela; Correr liga/desliga.
+  - Arrasto: começando fora e soltando sobre a Mordida = câmera (101°), nada acionado; começando na Emboscada e saindo = nem câmera nem poder.
+  - Status (atributo injetado SÓ no cliente, para teste): nome longo cortado com "…" (cartão 181 px), troca de alvo atualiza, some sem presa e após 3 s.
+  - Ciclo de vida: descer = 0 HUD; remontar = 1; morte montado = 0 HUD e renasce com pulo/andar normais; remover/recriar crocodilo = 1 HUD; ajuda não reaparece.
+  - Vídeo `review/hud_acabamento_2911/Crocodilo_HUD_Acabamento_2911.mp4` (26 s, velocidade normal, toque simulado, sem movimento injetado): Mordida, Submersão, Cauda recusada "ocupado", Emboscada recusada "sem alvo", Descer — todos recebidos pelo servidor.
+- **Multitouch NÃO validado** (o emulador só faz um dedo por vez): segurar analógico + Mordida; dirigir na água + Submersão/Emergir; arrastar câmera + Emboscada; segundo dedo não cancelar o primeiro. Depende do teste do usuário no celular.
+- **Observações fora da UI (não alteradas):** parado submerso a energia vai de 100 a 0 em ~20 s e o crocodilo emerge sozinho; no retrato, com a câmera padrão, a sela pode ficar fora da tela e o botão Montar não aceita até girar a câmera.
+- **Evidências:** `review/hud_acabamento_2911/` — `comparacao_acabamento.jpg` (antes 28/11 × depois 29/11; câmera livre, não idêntica), `final_pequeno_terra.png`, `final_pequeno_submerso.png`, `final_tablet.png`, `pequeno_ajuda.png`, `pc_ajuda.png`, vídeo.
+- **Pendência preservada:** animações com id temporário não tocam em clientes reais.
+- **Roteiro no celular (3 min):** 1) montar, ver a ajuda (legenda) e fechar tocando nela; 2) segurar o analógico e, com o outro dedo, tocar Mordida; 3) virar a câmera enquanto dirige; 4) ligar/desligar Correr com o polegar esquerdo sem soltar muito o analógico; 5) entrar na água, Submersão, parar, Mordida, Emergir; 6) Emboscada e Cauda; 7) descer e remontar. Dizer: Correr alcança bem? ícones reconhecíveis? algum toque perdido ou poder disparado sem querer?
+- **Acesso no aparelho:** o place é um arquivo local; para abrir no celular é preciso o mesmo caminho do teste de 28/11 (place publicado/Team Test). Se exigir publicar, pedir autorização — nada foi publicado.
+
+### Teste no celular real — 29/11/2026 — AGUARDANDO ACESSO / TESTE FÍSICO (pedido `DOCS/pedidos/2026-11-29-crocodilo-teste-real-celular.md`)
+- **Correção de registro:** o "teste no celular físico" de 28/11 foi, segundo o usuário (29/11), uma avaliação pelo Studio/emulador no PC. Nenhum aparelho físico abriu o Crocodilo até agora.
+- **Versão atual conferida (só leitura):** instalado = local (Montaria 304937595, Painel 789480098); backup `ServerStorage.Crocodilo_ANTES_Acabamento` presente; place `Crocodilo-testes.rbxl` 37,2 MB, **PlaceId 0 (nunca publicado)**. A Montaria tem mudanças não commitadas (acabamento 29/11) sobre o commit b4b206a.
+- **Acesso no aparelho:** impossível sem publicar. Decisão do usuário (29/11): **não publicar por enquanto**. Nada foi publicado, commitado ou enviado.
+- **Quando houver autorização, o que publicar e o que já se sabe:**
+  - destino a combinar (ex.: experiência PRIVADA própria só para testes, como o Cérbero fez com `testes-cerbero`); conteúdo = o place inteiro (arena de teste + crocodilo + scripts do piloto), ~37 MB (< 100 MB);
+  - as animações usam ids temporários → no cliente do aparelho o crocodilo NÃO anima (pendência já registrada; exige publicar os clipes, etapa própria);
+  - os ícones usam EditableImage: no jogo publicado podem exigir a opção de APIs de malha/imagem nas configurações da experiência — NÃO verificado; se não carregarem, o HUD cai para quadros simples (funciona, sem desenho);
+  - o painel de testes (F2) não existe no celular → as posições de teste (água/presa) não ficam acessíveis no aparelho; o percurso é feito andando até o lago.
+- **Instruções de entrada (para quando estiver publicado):** abrir a experiência pelo app Roblox no celular deitado → andar até o crocodilo → tocar "Montar" na sela.
+- **Roteiro (~3 min):**
+  1. Montar; ler a legenda da ajuda (4 ícones + nomes); fechar tocando no cartão — nenhum poder deve disparar.
+  2. Segurar o analógico e, com o outro dedo, tocar Mordida (repetir perto da borda do botão) — o crocodilo deve continuar andando.
+  3. Virar a câmera enquanto anda; arrastar começando fora dos botões e soltando em cima deles — nenhum poder.
+  4. Ligar/desligar Correr com o polegar esquerdo — alcança sem largar o analógico? algum conflito?
+  5. Entrar no lago, dirigir e tocar Submersão com o outro dedo; parar, Mordida, Emergir — anotar energia e mensagens (a energia acaba em ~20 s parado; regra atual, não mexer).
+  6. Emboscada (perto de uma presa na água) e Cauda — separar: recusa com mensagem (prevista) × toque que não respondeu (input) × poder que não fez nada (habilidade).
+  7. Descer e remontar — um só HUD, controle normal, "?" reabre a ajuda.
+- **Retorno pedido:** modelo do aparelho e orientação; etapa que falhou; o que aconteceu; posição incômoda; gravação de tela se possível.
+- **Aceite desta rodada — tudo PENDENTE (sem aparelho):** versão no aparelho; analógico + ataque sem cancelar; analógico + Submersão; câmera sem disparo; Correr alcançável; ícones legíveis (e se aparecem no cliente publicado); HUD único ao remontar. Já validado só no emulador (1 dedo) e no Play do Studio no PC — não conta como cliente real nem aparelho.
+
+### Auditoria das animações para clientes reais — 29/11/2026 (só leitura; nada alterado/publicado; Studio não usado)
+- Documento completo: `DOCS/criaturas/crocodilo-primordial-animacoes-auditoria.md` (inventário, causas, arquivos, lote futuro).
+- **54 clipes acionados** pelo piloto (todos com JSON; 18 deles são pares _Boca0/_Boca1 do agarrão) + variante runtime `Mordida#cabeca`; **27 JSON sem uso**; nenhuma chamada sem clipe.
+- **Causa comprovada:** todos tocam no SERVIDOR com id temporário de `RegisterAnimationClip`; medido 27/11 no Repouso (servidor 4,00 s × cliente 0,00 s/peso 0). Demais clipes = mesmo caminho, inferido (não medido um a um).
+- Rig: 28 ossos dos clipes ⊂ GLB de 34 (estático). Cavaleiro, sela, olhos e patas são procedurais no cliente e independem de id, mas acompanham a pose que chegar.
+- **Próximo lote proposto (aguarda aprovação e publicação autorizada):** publicar só `Crocodilo_Repouso`, id fixo com retorno fácil, validar com servidor local + 2 clientes; depois migrar o resto em ordem.
+
+### Pacote piloto do Repouso (sem publicar) — 29/11/2026
+- Pasta: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/studio/publicacao_piloto_repouso_2911/` — `Crocodilo_Repouso.rbxmx` (KeyframeSequence, XML do Roblox), `gerar_kfs_repouso.py` (cópia própria da conversão em uso), `conferencia.json`, `referencia_studio_instalado.txt`, `LEIA-ME.md` (manifesto, ligação futura, retorno, roteiro de 2 clientes).
+- **Conferido contra o KFS instalado** (leitura no Studio, nada alterado/salvo): 121 keyframes 0–4 s, laço fechado, 28 poses com peso = ossos do JSON, árvore `Crocodilo_Corpo(w0) > Raiz > …` idêntica, Loop/Action iguais, transformações com diferença ≤ 5,4e-6 (limite dos 6 decimais lidos).
+- **Não verificado:** importação do `.rbxmx` no Studio (exige Insert from File pelo usuário); Easing das Poses (padrão nos dois).
+- **Id publicado: PENDENTE.** Nada publicado; piloto instalado intacto; nenhum outro clipe migrado. Replicação NÃO corrigida — depende de publicação autorizada e do teste com 2 clientes descrito no LEIA-ME.
+
+### Importação real do pacote do Repouso — 29/11/2026
+- `Crocodilo_Repouso.rbxmx` importado no Studio pelo usuário (Insert from File): **formato aceito**; importado × instalado = 121/121 keyframes, 3.509 poses iguais em caminho/peso/Easing (Linear/In), tempos idênticos, CFrame ≤ 1,8e-7, Loop/Action iguais. Temporários removidos, place não salvo, piloto intacto. Resultados em `studio/publicacao_piloto_repouso_2911/conferencia.json` e `LEIA-ME.md`.
+- Isso prova que o ARQUIVO está correto; **não** prova reprodução em clientes reais (id temporário). Publicação + teste com 2 clientes continuam pendentes (decisão do usuário: não publicar por enquanto).
+
+### Autorização de publicação única — 29/11/2026
+- **Decisão do usuário (29/11, "Autorizo assim"):** publicar SOMENTE o asset de animação `Crocodilo_Repouso` (arquivo `studio/publicacao_piloto_repouso_2911/Crocodilo_Repouso.rbxmx`), dono = conta Roblox 4975569556 (mesma do Lobo Ancestral); NÃO publicar o place nem outros clipes; depois ligar só esse id no Repouso (`TestePlayCrocodilo` M.faixa/M.loco) + pré-carga no cliente, com backup; testar com servidor local + 2 clientes. Retorno desfaz a integração local, não o upload.
+
+### Repouso publicado e testado com 2 clientes — 29/11/2026
+- Asset **121827514537231** (Animation, conta 4975569556, autorizado só este clipe) — conferido idêntico ao instalado após baixar.
+- Place: o usuário publicou o place do Crocodilo como `Yxx_Winner's Place: 11292026_2` (placeId 132737040932713) e mandou seguir nele; ligação instalada lá (TestePlay 373198017 + PreCarga 191938873; backup `ServerStorage.Crocodilo_ANTES_Repouso_Publicado`); salvo como versão 4. O `Crocodilo-testes.rbxl` local NÃO tem esta ligação.
+- **Servidor local + Player1 (A) + Player2 (B):** Repouso visível em A e B (4,00 s, peso 1, faixa única, ossos ≤ 0,57° do clipe) sem cavaleiro, montado depois de andar/parar, depois de descer e após remover/recriar. ACEITE TÉCNICO DO REPOUSO nesses casos; aprovação visual do usuário pendente; app publicado e celular não testados.
+- **Defeito ANTERIOR achado (não corrigido):** montado e parado logo após montar, nenhuma faixa toca. **Observação:** deslocamento constante ~2 studs em BracoD/BracoE só nos clientes (apoio procedural), sem acúmulo.
+- Demais clipes (53 + #cabeca) seguem com id temporário: não animam nos clientes.
+
+### Repouso publicado: APROVADO pelo usuário — 29/11/2026
+- Aprovação visual do usuário (pelo vídeo de 2 clientes) do `Crocodilo_Repouso` publicado (asset 121827514537231). Limites mantidos: testado só em servidor local + 2 clientes do Studio; app publicado e celular físico não testados.
+- **Correção preparada (local, ainda não instalada/testada):** `PoderesTeste.luau` (826308322 → 630349150), fim de `montar`: `T.tocar("Crocodilo_Repouso")` + `mont.anim = "Repouso"` → `T.parar(); mont.anim = nil`, para o passo da locomoção montada iniciar o Repouso (Movement) logo após montar parado. Aguarda Studio livre (Lobo Ancestral e Cérbero em uso).
+
+### Repouso ao montar parado — 30/11/2026 (correção instalada e testada; place SALVO na nuvem, versão 6, com autorização do usuário)
+- **Causa confirmada:** fim de `montar` em `PoderesTeste.luau` marcava `mont.anim = "Repouso"` enquanto `T.tocar` ignorava o repouso no modo parcial montado → nenhuma faixa até mudar o movimento.
+- **Correção:** `T.parar(); mont.anim = nil` (hash 826308322 → 630349150); o `passoMont` seguinte escolhe o estado real (terra parado = Repouso Movement; água = NadoParado; poder/transição = nada). Backup `ServerStorage.Crocodilo_ANTES_RepousoMontar`. Instalada no place 132737040932713 (Edit).
+- **Servidor local + 2 clientes (A Player1, B Player2), sessão aberta DEPOIS da correção (hash conferido no servidor):** montar sem mover → Repouso publicado começa no mesmo instante da fase "montado" (servidor 19,62 s, B 19,75 s), Movement, faixa única, 4,00 s, peso 1 em A e B; andar/parar, descer (Action), remontar parado (imediato), descer durante a subida (sem faixa tardia), morte montado (HUD 0, fase livre), remover/recriar + montar parado (imediato) — todos OK, sem duplicação.
+- Vídeo: `review/repouso_ao_montar_3011/Crocodilo_RepousoAoMontar_2clientes_3011_A-esq_B-dir.mp4` (velocidade normal). A 1ª gravação saiu com o mundo em branco (janelas escondidas) e foi descartada.
+- **Achado:** nos clientes deste place publicado os ícones do HUD aparecem como quadrados (fallback) — EditableImage provavelmente não liberado na experiência; não verificado a fundo.
+- Montar/Descer e demais clipes seguem com id temporário (não animam nos clientes). Deslocamento constante BracoD/BracoE não alterado.
+
+### Andar e Corrida publicados e testados com 2 clientes — 30/11/2026
+- Autorização do usuário ("Prossiga" ao lote proposto). Assets: **Andar 117626922825821**, **Corrida 92752595464599** (conta 4975569556; conferidos idênticos aos instalados, CFrame ≤ 1,2e-7).
+- Ligados no place 132737040932713 (TestePlay 870746620; pré-carga 86341369; backup `ServerStorage.Crocodilo_ANTES_AndarCorrida`). Pacote em `studio/publicacao_piloto_repouso_2911/lote_andar_corrida_3011/`.
+- **2 clientes (A controla, B observa; movimento injetado pelo atributo de teste):** Repouso → Andar → Corrida → Andar → Repouso visíveis em A e B, com transições suaves e faixa única por estado. Vídeo em `review/andar_corrida_publicados_3011/`. **APROVADO pelo usuário 30/11.**
+- Pendentes com id temporário: giro parado (VirarE/D), nado/NadoParado, Entrada/Saída da água, montar/descer, poderes, #cabeca. Place salvo na nuvem, versão 7, com autorização do usuário.
+
+### Giro parado (VirarEsquerda/VirarDireita) publicado — 30/11/2026
+- Assets **VirarEsquerda 82471416307303**, **VirarDireita 97123195839330** (autorizado "Pode seguir"; conferidos idênticos aos instalados). Ligados no place (TestePlay 316231572; pré-carga 733329843; backup `ServerStorage.Crocodilo_ANTES_Virar`).
+- 2 clientes: em B os giros carregam com o asset publicado (1,50 s) e, no giro parado sem cavaleiro, aparecem com peso total. Montado, o giro só aparece por instantes (o controle passa logo ao Andar — comportamento existente).
+- Artefato do teste: o `require` do módulo pela ferramenta criou uma 2ª cópia do PoderesTeste e causou Repouso duplicado no 1º giro; não é defeito do jogo. Detalhes em `studio/publicacao_piloto_repouso_2911/lote_virar_3011/LEIA-ME.md`. **APROVADO pelo usuário 30/11; place salvo na nuvem versão 8.**
+
+### Lote água publicado e testado com 2 clientes — 01/12/2026
+- Assets: **Nado 98374193582785**, **NadoParado 139656538196694**, **EntradaAgua 82314102290960**, **SaidaAgua 72402530505858** (autorizado; conferidos idênticos). Ligados no place (TestePlay 460645599; pré-carga 222745629 com 9 clipes; backup `ServerStorage.Crocodilo_ANTES_Agua`).
+- 2 clientes: em B a locomoção inteira (terra e água, com entrada/saída) aparece com assets publicados, sem clipe temporário. Vídeo `review/agua_publicada_0112/`. Aguarda avaliação; place NÃO salvo após este lote.
+- **Locomoção montada completa em multiplayer** (Repouso, Andar, Corrida, Virar E/D, Nado, NadoParado, EntradaAgua, SaidaAgua = 9 clipes publicados). Pendentes: montar/descer, poderes, #cabeca.
+
+### Contato na margem (terra–água–terra) — 01/12/2026
+**Status:** lote água NÃO aprovado pelo usuário (correção do registro anterior). Esta etapa só revisou o contato na margem; montar/descer e poderes não foram tocados.
+
+**Diagnóstico (servidor local + medições por pata):**
+- Terra/rampa/crista montado: sem defeito (patas no apoio 0,80; inclinação do corpo segue a encosta, +23° na crista, −18° descendo).
+- **Defeito 1 (reproduzido):** na água rasa junto à margem o corpo ficava na altura fixa de flutuação e as patas da frente entravam no barranco (MaoE −3,36).
+- **Defeito 2 (reproduzido):** na saída em diagonal o estado oscilava terra→água→terra (12,2/13,5/14,6 s).
+
+**Correção instalada no Edit (`PoderesTeste` 630349150 → 133363751; backup `ServerStorage.Crocodilo_ANTES_Margem`):**
+1. Histerese de 0,6 stud para sair do estado água (`prof >= olhos − 0,6` enquanto está na água).
+2. Na água, piso pelo apoio do terreno: se o apoio das 4 patas pedir pivô mais alto que a flutuação, sobe até ele (velocidade de subida em terra).
+
+**Resultados depois da correção:** MaoE −3,36 → −0,32; 4 transições limpas (saída reta + diagonal). ~1 s de patas a ~2 studs logo após sair = pose do clipe SaidaAgua (pivô na altura certa), não do controlador. Descida mais íngreme (−31° a −34°): correção da frente satura (2,2) e sobra −0,39 → limite do `incl_max` 35 (parâmetro aprovado, não alterado).
+
+**Demonstração com 2 clientes** (A = Player1 controla, B = Player2 observa; movimento pelo atributo `TESTE_MontariaDir` — não valida teclado/toque; sem Corrida; nenhum teleporte no trecho de contato):
+- Parte 1 (entrada): terra → margem → entrar → nadar → parar → voltar. Faixas iguais em A e B: Repouso → Andar → EntradaAgua → NadoParado → Nado → SaidaAgua → Andar → Repouso. Vídeo: `review/margem_terra_agua_terra_0112/Crocodilo_Margem_TerraAguaTerra_0112_A-geral-esq_B-lateral-dir.mp4` (30 s; o limite de 30 s da captura cortou a saída).
+- Parte 2 (saída, sentido inverso, regravada): parado na água → nada de volta → sai (6,5 s) → anda 5 s em terra → para → Repouso (15,5 s). Vídeo: `.../Crocodilo_Margem_Saida_0112_A-geral-esq_B-lateral-dir.mp4` (20 s). A entrada até a água antes da parte 2 foi feita andando (sem teleporte), fora da gravação.
+- Repouso final em B: patas MaoD/MaoE/PeD/PeE todas a 0,80 do chão (apoio), estado terra, uma única faixa = Repouso publicado (Length 4,00, peso 1).
+- Quadros: `quadros_parte1.jpg`, `quadros_saida.jpg`; comparação com a referência (só proporção): `comparacao_referencia.jpg`. O vídeo anterior (`agua_publicada_0112`) não mostra a margem; a comparação de contato com a versão anterior é pelas medições acima.
+
+**Limitações:** em B, a folga mínima geral −5,95/−4,79 ocorreu parado no pé da rampa externa da ilha (mais íngreme que 35°), fora da margem do lago; não corrigido (sem defeito reproduzido na margem). Dois clientes no Studio ≠ app publicado nem celular. **Place salvo na nuvem versão 11** (01/12, autorizado pelo usuário: lote água + correção da margem). Salvar não equivale a aprovar o lote.
+
+### Saída da água com apoio + término em terreno quase plano — 01–02/12/2026
+**Status:** lote água continua SEM aprovação do usuário; esta etapa só tratou a aparência de patas suspensas na saída. Montar/descer e poderes não foram tocados.
+
+**Medição usada:** "sola" = menor altura acima do terreno entre 4 pontos da sola de cada pé (dedos, calcanhar, lado interno, lado externo), tirados da malha do GLB (vértices com peso > 0,3 no osso do pé, faixa de 0,12 acima do ponto mais baixo) e levados ao osso no Studio. No GLB o osso do pé fica 0,78–0,80 acima da sola com o pé plano, então "osso a 0,80" = sola encostada se o pé estiver plano.
+
+**Causa comprovada (servidor + 2 clientes, mesma rota, código anterior 133363751):** o SaidaAgua repete nos primeiros 0,6 s as patas recolhidas do nado (pé 2,0–2,2 acima da sola no rig, conferido por cinemática a partir do JSON) e só desce as patas em 0,6–1,2 s; o servidor já apoia o corpo no chão ao virar "terra". Em B: 4 solas +1,0 a +1,7 por 0,6–0,8 s, depois pontas da frente −0,52. Não era histerese, resíduo de fade nem acúmulo do apoio procedural.
+
+**Correção (PoderesTeste 133363751 → 175861205; backup `ServerStorage.Crocodilo_ANTES_SaidaApoio`):** ao sair da água o SaidaAgua começa em 0,5 s do clipe (pose ainda de nado, início da descida do próprio clipe); o fim da transição continua em 1,4 s do clipe (0,9 s). `MC.saida_inicio` [PROVISÓRIO]; retorno = `saida_inicio = 0`. JSON, rig e asset 72402530505858 intactos; histerese e apoio na água rasa preservados.
+- Tentativa intermediária rejeitada (por mim): início em 1,0 s → a mistura Nado→pata apoiada girou as patas por baixo do chão (−1,1 por ~0,1 s) e a transição curta fez a Corrida piscar (peso até 0,30). Simulação fora do Studio: início ≥ 0,8 s gera −0,8 a −0,97; início 0,5 s = 4 patas no ar por 0,15 s, mínimo −0,28 (igual ao clipe original).
+
+**Depois (2 clientes; A = Player1 controla, B = Player2 observa; movimento pelo atributo de teste `TESTE_MontariaDir`, não valida teclado/toque; sem teleporte no trecho):** duas passagens iguais — 4 patas no ar ~0,13–0,14 s após virar "terra" (antes 0,6–0,8 s); sola mínima −0,46/−0,50 por ~0,4 s (pata esticando no próprio clipe; antes −0,52); sem Corrida; sequência igual em A e B: NadoParado → Nado → SaidaAgua → Andar → Repouso, no máximo 2–3 faixas.
+- **Término:** nenhuma encosta externa chega ao chão plano dentro de 35° (todas ≥ 36° + degrau de 2–4 studs na base); término no platô sul do alto da margem (3° frente / 8° lado). Repouso: ossos 0,80; solas −0,35/−0,17/+0,10/−0,17; estado terra; uma faixa (Repouso publicado, peso 1); sem acúmulo em 16 s.
+- Na volta de câmera a pata traseira esquerda parece no ar vista do lado do lago: oclusão (câmera abaixo da borda; sola medida −0,17). Do lado do platô as 4 patas aparecem apoiadas. No 1º diagnóstico, −0,50 numa ponta veio de ondulação do terreno (0,9 stud em 1,5 stud) — relevo, não controle.
+- Evidência: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/saida_apoio_0112/` (LEIA-ME lá).
+
+**Limpeza do place de teste (02/12, autorizada pelo usuário):** 3,70 M → 150.532 objetos. Removidos: `ServerStorage.Dragoes_Fora_do_Teste` (3,37 M), `Crocodilo_Piloto.Animacoes_ANTES_O1` (115 k), `RBX_ANIMSAVES` (63 k), `ConfigDev_Montaria`; no Workspace os 5 dragões, 4 cenas de importação e `Laboratorio_IA`; scripts/pastas dos dragões (RS: Combate/Montaria/VFX_Dragoes, MovimentoVivo, Comportamento_Dragoes; SSS: IA_Dragao, Combate_Dragao e 4 servidores; 5 LocalScripts). Nenhum script do croc os usava; 81 clipes e hashes do croc iguais. Teste com 2 clientes no place limpo: monta, entra/sai da água, Repouso; 9 clipes pré-carregados; sem erro de script (aviso `rbxassetid://203785492 Asset type does not match` não está no place — vem do ambiente de teste). Restauração: versão 11 na nuvem tem tudo.
+
+**Salvo na nuvem:** versão 16 (02/12, autorizado pelo usuário; o número pulou de 11 para 16 por salvamentos intermediários do Team Create). Salvar não equivale a aprovar o lote.
+
+**Limitações:** dois clientes no Studio ≠ app publicado/celular; 0,5 s é provisório; o platô não é perfeitamente plano.
+
+### Montar/descer publicados e testados com 2 clientes — 02/12/2026
+- Assets (autorizado, conta 4975569556): **Montar 122767854317027**, **MontarDireita 132319615303119**, **Desmontar 121253110497637**, **DesmontarDireita 131118931085284**; conferidos idênticos ao instalado (CFrame ≤ 1,8×10⁻⁷).
+- Ligados no place (TestePlay 771103137, pré-carga 608630529, 13 clipes publicados; backup `ServerStorage.Crocodilo_ANTES_Montaria_Publicada`).
+- 2 clientes: B vê os 4 clipes publicados (4,00/3,60 s, peso 1), sincronia com o cavaleiro ≤ 0,02 s, sem duplicata nem clipe temporário. Vídeos em `review/montaria_publicada_0212/`. Place salvo na nuvem versão 17 (autorizado). Aguarda avaliação do usuário.
+- Observação pré-existente: montado em encosta o corpo segue a inclinação; parado sem cavaleiro fica reto.
+- Pendentes: poderes e `#cabeca` ainda temporários; app publicado/celular não testados.
+
+### Poder Cauda de Maré publicado e testado com 2 clientes — 02/12/2026
+- Assets (autorizado, conta 4975569556): **CaudaDeMare 124530233980549**, **CaudaDeMareTerra 78907488657414**, com os marcadores `arma`/`impacto_cauda`/`fim_varredura` (o gerador deste lote passou a gravar KeyframeMarkers igual ao AdaptadorCrocodilo; conferidos idênticos).
+- Ligados (TestePlay 866146266, pré-carga 885899776, 15 publicados; backup `Crocodilo_ANTES_Cauda_Publicada`).
+- 2 clientes: B vê os clipes publicados; o servidor dispara a onda no `impacto_cauda` com o asset publicado (terra: acerto no boneco; água: onda alcança a presa). Vídeo `review/cauda_publicada_0212/`. Place salvo na nuvem versão 18 (autorizado). Aguarda avaliação.
+- Achado: `Espreita` (temporário) toca ao fim da Cauda na água → 1 quadro sem faixa em B; entra no lote Emboscada/Submersão.
+- **Lição:** clipes de poder têm marcadores que o servidor usa para dano/soltura; todo lote de poder precisa publicar com marcadores e testar o efeito no servidor.
+
+### Retorno da Cauda ao estado aquático (e terrestre) — 02/12/2026
+**Status:** sem aprovação do usuário (lotes água, montaria e Cauda continuam em avaliação). Medição quadro a quadro (servidor, A e B no relógio do servidor; peso total = soma de WeightCurrent das faixas).
+
+**Medido antes (versão 18, PoderesTeste 175861205):**
+| Caso | Em B | Causa |
+|---|---|---|
+| Sem cavaleiro, água | peso total 0,00 depois da Cauda (> 7 s) = pose de bind | `Crocodilo_Espreita` (estado correto) com id temporário |
+| Montado, terra + comando de movimento | peso 0,07 por ~0,27 s | locomoção montada só começava no FIM da Cauda; fim local × Play pela rede |
+| Montado, água | sem lacuna nesta medição; servidor tocava Espreita temporária 1 quadro (concorrente) | `M.cancelar` tocava o repouso sem cavaleiro mesmo montado |
+| Sem cavaleiro, terra | sem lacuna | Repouso publicado |
+O "quadro sem faixa" do teste anterior não se reproduziu quadro a quadro; o mecanismo (latência) explica a intermitência.
+
+**Mudanças (PoderesTeste 175861205 → 850495194; backups `Crocodilo_ANTES_RetornoCauda`, `Crocodilo_ANTES_Espreita_Publicada`):**
+1. Poder montado Cauda: a camada de locomoção fica no repouso do meio (Repouso/NadoParado, Movement) por baixo do clipe Action em vez de parar.
+2. `M.cancelar`: montado não toca o repouso sem cavaleiro (a locomoção montada assume).
+3. Cauda sem cavaleiro NA ÁGUA: `NadoParado` (Movement) por baixo; `M.cancelar` o retira (`pararLoco 0.3`) quando a Espreita entra. Terra sem cavaleiro: sem camada de baixo.
+4. Descer durante a Cauda: encerra a Cauda antes do Desmontar (antes o fim da Cauda parava o Desmontar e tocava Repouso). Só a Cauda.
+5. **Espreita publicada** (autorizado): **80474146755728**, conferida idêntica (CFrame ≤ 2,4×10⁻⁷); TestePlay 252602892, pré-carga 37803689 (16 publicados).
+- Tentativa rejeitada no caminho: o mesmo clipe (Espreita) nas duas camadas → no cliente as duas faixas viram uma e parar a de baixo apagou a de cima (B ficou sem faixa). Regra: **nunca o mesmo clipe em duas camadas**.
+- Nenhuma mudança em dano, tempo, alcance, regras, rig ou clipes.
+
+**Depois (2 clientes; A = Player1 por eventos disparados por script — painel e `Comando`; B = Player2):**
+- Sem cavaleiro, água: peso mínimo 1,00 (Cauda → NadoParado por baixo → Espreita); Espreita contínua depois.
+- Montado, terra + movimento: 1,00 (antes 0,07). Montado, água + movimento: 1,00.
+- Onda/dano uma única vez por lançamento, disparada no marcador `impacto_cauda`.
+- Interrupções: cancelar pelo painel aos 0,47 s → FIM "painel", sem onda; remover o crocodilo aos 0,45 s → FIM "crocodilo_removido", sem onda nem ação tardia, novo crocodilo com Repouso em B; descer aos 0,47 s → FIM "desmontar", sem onda, B vê o Desmontar publicado.
+- Nenhuma faixa duplicada e nenhum id temporário nos caminhos testados.
+- Vídeos (emulador de celular, 272×608): `review/retorno_cauda_0212/` (sem cavaleiro na água; montado em terra com movimento).
+- Teste aberto pelo próprio Claude com `StudioTestService:ExecuteMultiplayerTestAsync(2, {})`.
+
+**Pendências separadas:** fim de QUALQUER descida: o Desmontar termina no cliente antes do Repouso chegar (B: peso 0,25 por alguns quadros) — fluxo de montaria, não tratado aqui. Saída da água (início 0,5 s) segue em avaliação; ícones do HUD em fallback; poderes Mordida/Emboscada/Submersão ainda temporários. Dois clientes no Studio ≠ app publicado/celular.
+
+**Complementos do retorno da Cauda (02/12, mesmo código PoderesTeste 850495194; teste aberto pelo Claude):**
+- **Ordem dos marcadores no servidor** (faixa CaudaDeMareTerra publicada, sem cavaleiro em terra): `arma` em 0,217 s → `impacto_cauda` 0,567 s → `fim_varredura` 0,783 s → fim 1,500 s; onda de lama 0,90 s após o Play (= impacto), acerto único no Boneco_Cauda.
+- **Sem cavaleiro em terra (remedido):** fim da Cauda → Repouso com queda em B (peso 0,22 → 0,00 por ~0,13 s; latência). NÃO corrigido: a única camada de baixo seria o mesmo Repouso, e o mesmo clipe em duas camadas apaga a faixa no cliente. Início de qualquer poder sem cavaleiro: 1 quadro com peso 0,17 (repouso parado na hora + clipe novo com mistura 0,1) — já existia. Proposta (para decidir): repouso-base sem cavaleiro em camada própria permanente ou um idle de terra distinto para cobrir trocas.
+- **Cavaleiro morre aos 0,45 s da Cauda montada:** DESMONTAR (cavaleiro_invalido), FIM fim_cauda; `arma` disparou, `impacto_cauda` não → sem onda/dano; fase livre (sem estado preso); B: Repouso → Cauda → Repouso, peso mínimo 1,00, sem duplicata nem temporário.
+- **Observação (já existia):** interrompida no início, a Cauda deixa o corpo girado 4–11° do rumo inicial (sem estalo). Recuperar o giro na interrupção = decisão de regra/sensação, não alterado.
+- Vídeos: `review/retorno_cauda_0212/` (sem cavaleiro na água, sem cavaleiro em terra, montado em terra com movimento); prancha `comparacao_referencia_antes_depois.jpg` (referência só para proporção; antes × agora em B).
+
+### Fim da descida (Desmontar → Repouso) sem lacuna — 02/12/2026
+**Status:** sem aprovação do usuário. Pedido: `DOCS/pedidos/2026-12-02-crocodilo-corrigir-fim-descida.md` (atualiza o de "descer-retorno-sem-lacuna").
+
+**Causa comprovada (código anterior, 2 clientes, servidor/A/B no relógio do servidor):** no fim da descida `T.tocar("Crocodilo_Repouso", 0.25)` parava o Desmontar NA HORA (`Stop(0)`) e o Repouso subia de 0 em 0,25 s sem nada por baixo — ordem de parada/início com mistura de um lado só (não fim natural nem latência). B: peso 0,20 / 0,05 / 0,07 (lado E / lado D / descer durante a Cauda), ~0,2 s de pose de bind. O início da descida já cruzava certo (Repouso Movement sai 0,2 s, Desmontar entra 0,15 s).
+
+**Mudança (backup `ServerStorage.Crocodilo_ANTES_FimDescida`):**
+- `TestePlayCrocodilo` 252602892 → **875592733**: `M.parar(fade)` e `M.tocar(nome, misturar, vel, pararFade)` — parâmetro opcional; sem ele tudo continua parando na hora como antes.
+- `PoderesTeste` 850495194 → **225177534**: fim da descida `T.tocar("Crocodilo_Repouso", 0.25, nil, 0.25)` (troca cruzada). Duração da descida, liberação do cavaleiro, estado final e camadas iguais; sem o mesmo clipe em duas camadas.
+- Retorno: tirar o 4º argumento (ou restaurar o backup).
+
+**Depois (2 clientes; A = Player1 por eventos disparados por script):**
+- Lado E: peso mínimo em B 0,94 (Desmontar segura a pose final 3,60 enquanto sai; Repouso entra). Lado D: 1,00. Duas descidas seguidas: 1,00. Descer durante a Cauda: 1,00 (FIM "desmontar", sem onda). Cavaleiro morre no meio da descida: uma só liberação, 1,00. Remover o crocodilo no meio da descida: CROCODILO REMOVIDO + cavaleiro liberado, sem DESMONTADO tardio; novo crocodilo com Repouso; nada no modelo antigo.
+- Em todos: cavaleiro solto (Sit falso, sem assento, raiz não ancorada), HUD removido; sem faixa duplicada; sem id temporário.
+- Regressão: Cauda montada terra e água e sem cavaleiro na água = peso mínimo 1,00; onda/dano uma vez.
+- Vídeo (emulador de celular 288×624; o crocodilo não aparece inteiro no quadro vertical): `review/fim_descida_0212/` + câmera lenta antes/depois e prancha (antes = vídeo paisagem de 02/12, depois = vertical; escala diferente).
+
+**Achados (não alterados):**
+- Descer DENTRO da água termina em Repouso (idle de terra) — já era assim; trocar por Espreita = mudança de regra, aguarda decisão.
+- Início de Montar às vezes com peso 0,44 em B (o repouso para na hora quando o clipe começa) — mesmo padrão geral de início; fora do escopo.
+- No cliente o Repouso tocado sem cavaleiro aparece com prioridade Movement (o cliente reaproveita a faixa já carregada pela locomoção montada).
+- Pendente separado: Cauda sem cavaleiro em terra (queda ~0,13 s no fim) e início de poderes sem cavaleiro. Saída da água em avaliação; ícones em fallback; Mordida/Emboscada/Submersão temporários.
+- A ponte de integração do Studio caiu uma vez no meio dos testes e voltou sozinha (Studio seguiu aberto).
+
+### Lote — Continuidade das animações de montaria e Cauda — 02/12/2026
+**Status:** lista do lote aprovada pelo usuário no chat da criatura ("APROVO"); itens **aguardam avaliação item por item** (nada aprovado ainda). Pedido: `DOCS/pedidos/2026-12-02-pantano-crocodilo-continuidade-montaria-cauda.md`.
+
+**Base:** TestePlay 875592733 / PoderesTeste 225177534 (backup `ServerStorage.Crocodilo_ANTES_LoteContinuidade`). **Final:** TestePlay **653597239**, PoderesTeste **17938095**, pré-carga 37803689 (sem mudança). Mesmas mudanças no arquivo local e no Edit.
+
+**Mudanças (todas troca cruzada local, com RETORNO comentado no código):**
+- `TestePlay`: `M.parar(fade, exceto)` — `exceto` = faixa que continua tocando.
+- Entrada do Montar: `T.tocar(acao, 0.15, nil, 0.15)` (antes B 0,44).
+- Fim do Montar: `T.parar(0.35)` no lugar de `T.parar()` (antes servidor/B 0,05–0,19).
+- Início da Cauda: `T.tocar(clipe, 0.1, nil, 0.1)` (antes 1 quadro 0,17).
+- Fim da Cauda sem cavaleiro em terra: o Repouso (mesma faixa Action) começa 0,35 s antes do fim do clipe e não é parado pelo `M.cancelar` (antes 0,22 → 0 por ~0,13 s). Sem o mesmo clipe em duas camadas.
+- `M.cancelar`: o clipe do poder sai em 0,2 s (`T.parar(0.2, exceto)`) enquanto o repouso entra (antes B 0,31 ao cancelar).
+- Cavaleiro morto na SUBIDA (achado no lote): `T.tocar("Crocodilo_Repouso", 0.2, nil, 0.2)` no caminho imediato do `desmontar` (antes B 0,25).
+- Correções anteriores preservadas (fim da descida, NadoParado por baixo na água, descer durante a Cauda, `saida_inicio` 0,5, histerese da margem).
+
+**Testes (2 clientes do Studio abertos pelo Claude; A = Player1 por eventos disparados por script; B = observador; peso somado das faixas por quadro no relógio do servidor):**
+- Cauda sem cavaleiro em terra + Montar E/D: B mínimo 1,00; marcadores arma 0,217 → impacto_cauda 0,567 → fim_varredura 0,783; uma onda e um acerto.
+- Descer E, montar/descer D, duas descidas; Cauda montada em terra e na água; descer na água; Cauda sem cavaleiro na água: B 1,00.
+- Cancelar aos 0,47 s (sem onda) e 1,10 s (onda já tinha saído, 1x): B 1,00. Descer aos 0,45 s da Cauda: FIM "desmontar", sem onda.
+- Remover durante a descida: cavaleiro liberado 1x, nada no modelo antigo; novo crocodilo com Repouso.
+- Morte na subida: B 1,00; morte na descida: B 0,97, DESMONTADO 1x. HUD removido e cavaleiro solto em todos.
+- Sequência normal completa (terra → montar D → Cauda → água → Cauda → sai → descer D): B 1,00, sem duplicata, sem id temporário.
+
+**Vídeo:** `review/lote_continuidade_0212/Crocodilo_LoteContinuidade_0212_capitulos.mp4` (1280×720; A em cima, B embaixo, painel de resultados). Cap. 1 Lacunas 0:00–0:42 · Cap. 2 Continuidade 0:42–3:23 · Cap. 3 Demonstração 3:23–4:28. Brutos `bruto_cap*`; prancha `comparacao_referencia_lote.jpg` (referência só para proporção).
+
+**Limitações / pendências (não alteradas):**
+- 1º uso de um clipe publicado no servidor demora ~0,33 s para carregar (servidor com Desm/Montar a peso 0 nesse intervalo; 1ª onda da Cauda sai em 0,90 s em vez de 0,57). B não mostrou queda. Proposta: pré-carga no servidor (decisão pendente).
+- "Novo crocodilo" do painel: em B, 1 quadro sem faixa + Repouso subindo de 0 ao nascer; `croc_agua` troca Repouso→Espreita na hora (0,08). Ambos são ferramentas de teste (posicionar), não fluxo de jogo.
+- Captura de vídeo do Studio para em 30 s: a sequência do cap. 3 foi gravada em 2 partes da mesma execução; ~11 s de nado parado fora do vídeo (registro por quadro contínuo, B 1,00). O 2c do vídeo ainda mostra o cancelamento antigo (refeito no 2d).
+- Provisórios sem mudança: `saida_inicio` 0,5; ícones em fallback; Repouso após descer na água; rumo residual 4–11° após interromper a Cauda.
+- Dois clientes do Studio ≠ aplicativo publicado ou celular. Place NÃO salvo na nuvem (versão 18 na nuvem).
+- Consultas ao Codex: nenhuma.
+
+### Lote — Chão sem cavaleiro, botões à direita, sem tutorial, ícones como imagens — 02/12/2026
+**Decisões do usuário (02/12/2026, chat da criatura):** ícones dos poderes enviados como IMAGENS pequenas (os 14 ícones já desenhados, só um "iconezinho" por poder); Correr do celular ACIMA do arco de poderes; no PC também tudo à direita; nada de tutorial ao montar, mas o botão "?" continua (abre só ao tocar). Lista do lote aprovada ("Aprovo"); o "aprovo" autoriza enviar só as 14 imagens dos ícones. Salvar na nuvem continua exigindo autorização à parte.
+
+**Execução (02/12, em andamento; nada aprovado ainda).** Backup `ServerStorage.Crocodilo_ANTES_ChaoBotoes` (HUD, PatasNoChao, PoderesTeste, TestePlay, Painel). PoderesTeste **957205150**, MontariaCrocodilo_Cliente **682406954** (local = Edit).
+- **Item 1 — chão sem cavaleiro:** `posicionar` em terra usa o apoio das 4 patas (`apoioTerreno` + `alturaPivo`, agora `M.alturaPivo`); ao montar, a inclinação da montaria parte da pose atual do corpo. Medido no servidor (2 clientes): prainha (inclinada) 22,9°, patas +0,57 a +0,71 do chão; pose antiga reproduzida (reta, chão do centro): mãos -2,3 a -2,5 (dentro da areia). Montar/descer na prainha e na encosta (parado no meio da rampa, 20,6°), Cauda sem cavaleiro na encosta: corpo parado, nenhum salto por quadro. Vídeos `review/lote_chao_botoes_0212/bruto_item1*`.
+- **Itens 2/3 — celular (emulador deitado 750×323):** Correr acima do arco (alinhado à Cauda), Descer e "?" no alto à direita; autoverificação "Problemas nenhum"; a ajuda não abre ao montar (atributo CrocAjudaVista nunca definido); "?" abre a ajuda por toque e toque nela fecha; Correr liga por toque ("CORRENDO"). Capturas `hud_celular_*.jpg`. **PC não testado ainda** (emulador precisa ser trocado na interface).
+- **Item 4 — ícones:** 14 PNG 128×128 exportados em `studio/ui/png_icones/` (script `ui/exportar_png_icones.py`). Envio RECUSADO pela ferramenta: a pasta não está aprovada nas permissões MCP do Studio. Nesse teste com 2 clientes os ícones também apareceram como quadrados (EditableImage falha no cliente do teste).
+
+**Conclusão da execução (02/12; aguarda avaliação item por item — nada aprovado).** MontariaCrocodilo_Cliente final **699958503**, PoderesTeste **957205150** (local = Edit).
+- **Item 4 — ícones enviados** (autorização só para estes 14; conta 4975569556; tipo Decal, moderação "Approved"); ids da IMAGEM usados no HUD:
+
+| Ícone | Decal | Imagem |
+|---|---|---|
+| mordida | 122387178661454 | 101951907624274 |
+| bote | 102378796326191 | 136299150335246 |
+| mergulho | 131387470791404 | 140513979673058 |
+| emergir | 123741285647050 | 90843475623475 |
+| cauda | 71856733340109 | 75885164153942 |
+| correr | 133031981168914 | 106439300482766 |
+| descer | 100644154235773 | 108718570240126 |
+| emblema | 79957625672924 | 73034310311022 |
+| energia | 126596393415896 | 93262438982790 |
+| alvo | 87757533677035 | 73644091922643 |
+| alerta | 87328403747455 | 105717279839686 |
+| info | 118014311568518 | 120587590877633 |
+| espera | 81425281164959 | 123535037421763 |
+| ajuda | 112590520709548 | 131077296236879 |
+
+  O HUD usa a imagem enviada sempre que o ícone tem id em `IMAGENS` (todos os 14); o EditableImage e o quadrado só entram para nomes SEM id. **Não há reserva se uma imagem cadastrada falhar ao carregar** (correção proposta: mostrar o desenho até a imagem carregar — aguarda decisão do usuário). Retorno: esvaziar `IMAGENS` (não apaga os assets).
+- **Testes:** celular em pé (401×720, 2 clientes): ícones visíveis, Correr acima do arco liga/desliga ao toque, autoverificação sem problemas. PC (Play de 1 jogador na janela principal, emulador desligado, 1736×743): poderes 1-4, Correr (Shift · CORRENDO), E·Descer e ? no canto direito, ícones visíveis, ajuda fechada, autoverificação sem problemas. Os clientes do teste com 2 jogadores continuaram emulando celular mesmo com o emulador desligado na janela principal.
+- **Vídeo:** `review/lote_chao_botoes_0212/Crocodilo_ChaoBotoesIcones_0212_capitulos.mp4` — Cap. 1 Chão 0:00–1:01 · Cap. 2 Botões à direita 1:01–1:35 · Cap. 3 Sem tutorial 1:35–1:44 · Cap. 4 Ícones 1:44–2:04.
+- **Limitações:** celular físico e app publicado não testados; celular deitado gravado antes dos ícones (mesmo layout); na pista de encostas a câmera baixa de B fica atrás do capim em parte do trecho; "antes" do chão é uma reprodução da pose antiga (reto pelo chão do centro), não o código antigo rodando. Place NÃO salvo na nuvem (v18). Consultas ao Codex: nenhuma.
+
+**Salvo na nuvem — 02/12/2026** (autorização do usuário: "Pode salvar"): place 132737040932713 versão **30** (Team Create). Inclui tudo que estava só no Edit desde a v18: retorno da Cauda, Espreita publicada, fim da descida, lote de continuidade e lote chão/botões/ícones. Hashes no momento: PoderesTeste 957205150, TestePlayCrocodilo 653597239, MontariaCrocodilo_Cliente 699958503. Salvar não publica para jogadores. Itens dos lotes seguem aguardando avaliação do usuário.
+
+**Reserva dos ícones — 02/12/2026** (pedido do usuário: "Pode fazer"). MontariaCrocodilo_Cliente **17312145** (local = Edit; depois da v30 na nuvem, NÃO salvo). O ícone nasce com o desenho anterior (EditableImage; se faltar, quadrado colorido) e só troca para a imagem enviada quando ela carrega (`ContentProvider:PreloadAsync` com um ImageLabel — o id em texto puro dava Failure); se falhar, o desenho fica. Vale também na troca Submersão↔Emergir. Atributos de diagnóstico no ícone: `Nome` e `Fonte` (enviada / desenho (imagem falhou)).
+- **Teste (Play de 1 jogador, PC):** carregando: os 9 ícones do HUD com Fonte=enviada; Submersão→Emergir com imagem 90843475623475 (enviada). Falha (variante temporária só no Edit: id da Cauda = 1): Cauda ficou com o quadrado colorido (Fonte "desenho (imagem falhou)"), os outros carregaram; id restaurado e hash conferido. Capturas `review/lote_chao_botoes_0212/reserva_*.jpg`.
+
+**Salvo na nuvem — 02/12/2026** ("Pode salvar"): versão **32** (Team Create), com a reserva dos ícones. Hashes: PoderesTeste 957205150, TestePlayCrocodilo 653597239, MontariaCrocodilo_Cliente 17312145. Não publicado. Itens dos lotes aguardam avaliação do usuário.
+
+**APROVADO pelo usuário — 02/12/2026** ("Aprovo o lote, já terminou tudo"): lote chão sem cavaleiro + botões à direita (celular e PC) + sem tutorial ao montar + ícones como imagens (com a reserva). Versão na nuvem: 32. Pendentes fora do lote: celular físico e app publicado não testados; commit não autorizado.
+
+**APROVADO pelo usuário — 02/12/2026** ("Sim, aprovado"): lote Continuidade das animações de montaria e Cauda (itens 1 Lacunas, 2 Continuidade e interrupções, 3 Demonstração consolidada). Nuvem v32. Provisórios do lote seguem como estavam (saida_inicio 0,5; Repouso após descer na água; rumo residual 4–11° após interromper a Cauda); pré-carga dos clipes no servidor segue como proposta.
+
+### Lote — Mordida e agarrão em multiplayer — M0 02/12/2026
+**M0 (só leitura):** nenhum clipe da Mordida/agarrão está publicado (id temporário = invisível em cliente real). Clipes de corpo inteiro acionados: Mordida, MordidaLateralEsquerda/Direita, BoteAquatico, SegurarPresa/SegurarPresaAgua/SegurarLadoE/D (pares _Boca0/_Boca1), MordidaEsmagadora/EsmagarLadoE/D (pares), SoltarPresa, ArremessarPresaE/D (pares) = 22. Marcadores: fecha_boca 0,47 (laterais), chicotada 0,30/fecha_boca 0,63/volta_agua 1,00 (bote), crava1 0,50/crava2 1,23 (esmagar), solta 0,13 (SoltarPresa) e 0,43 (arremesso); Mordida frontal sem marcador (estalo por tempo no código). Montado: cópias "#cabeca" criadas em tempo de execução.
+**Decisões do usuário (02/12/2026):** montado = medir quais cópias "só cabeça" são realmente pedidas e publicar só essas (com autorização específica); Giro (RolarDaMorte) FORA deste lote; ArrastarPresa (Finalização) fora.
+
+**Medição dos clipes pedidos (02/12, 2 clientes, log "id TEMPORARIO" do servidor):**
+- Sem cavaleiro: Mordida; SegurarPresa_Boca0/1; SegurarLadoE_Boca0/1; ArremessarPresaE_Boca0/1 e D_Boca0/1; BoteAquatico; SegurarPresaAgua_Boca0/1; SoltarPresa.
+- Montado (cópias "#cabeca"): Mordida, SegurarPresa_Boca0/1, SegurarLadoD_Boca0/1, ArremessarPresaD_Boca0/1, BoteAquatico, SegurarPresaAgua_Boca0/1. Por simetria/cone também entram as do lado E, SoltarPresa e as MordidaLateral E/D (cone montado 25° > bote frontal 20°).
+- MordidaEsmagadora/EsmagarLado só são usadas na Finalização (fora do lote). Os clipes que a PRESA de teste toca (Levantar, DescansoDeitado, Morte) também ficam fora (bonecos de teste).
+- Observações (sem mudança): a mesma presa pequena em terra às vezes dá "não cabe" (HumanoidRootPart, "parte de trás 1,92 não entra") e às vezes é capturada — depende do estado da presa; montado em terra, uma pegada soltou aos 3,45 s ("seção 2,70 não cabe mais no vão"); montado na água, uma tentativa deu só mordida (ajuste 2,12 > 1,5).
+- Incidente: um `require` do PoderesTeste pela ferramenta pode ter criado uma 2ª instância; o teste foi reiniciado do zero e as medições acima são do teste limpo (exceto a comparação reto x inclinado, refeita depois).
+
+**Execução (02/12, em andamento; nada aprovado ainda).** Backup `ServerStorage.Crocodilo_ANTES_MordidaMultiplayer`.
+- **Publicação (autorização do usuário "Autorizo os 34"):** 34 animações na conta 4975569556 (17 de corpo inteiro + 17 "_cabeca" com peso 0 fora de cabeça/pescoço/boca/olhos), geradas de `clipes/*.json` por `studio/publicacao_piloto_repouso_2911/lote_mordida_0212/gerar_kfs_clipe.py` (opção `cabeca`), conferidas antes (rbxmx x instalado: quadros, poses, laço, marcadores e 2 somas de controle — `comparar.py`, 17/17) e depois (asset baixado x instalado, 34/34). Moderação "Approved".
+
+| Clipe | Asset |
+|---|---|
+| Crocodilo_Mordida | 72004981078940 |
+| Crocodilo_MordidaLateralEsquerda | 114892657992087 |
+| Crocodilo_MordidaLateralDireita | 70992993502170 |
+| Crocodilo_BoteAquatico | 129087476974434 |
+| Crocodilo_SegurarPresa_Boca0 | 108392140876823 |
+| Crocodilo_SegurarPresa_Boca1 | 134564666180807 |
+| Crocodilo_SegurarPresaAgua_Boca0 | 75360754363165 |
+| Crocodilo_SegurarPresaAgua_Boca1 | 134425263178864 |
+| Crocodilo_SegurarLadoE_Boca0 | 95139224181077 |
+| Crocodilo_SegurarLadoE_Boca1 | 115847774517709 |
+| Crocodilo_SegurarLadoD_Boca0 | 113223739495027 |
+| Crocodilo_SegurarLadoD_Boca1 | 90834414689234 |
+| Crocodilo_SoltarPresa | 138815185476805 |
+| Crocodilo_ArremessarPresaE_Boca0 | 115620562008654 |
+| Crocodilo_ArremessarPresaE_Boca1 | 93397545092509 |
+| Crocodilo_ArremessarPresaD_Boca0 | 115950471469008 |
+| Crocodilo_ArremessarPresaD_Boca1 | 90070290532869 |
+| Crocodilo_Mordida_cabeca | 116030693334621 |
+| Crocodilo_MordidaLateralEsquerda_cabeca | 76882314346355 |
+| Crocodilo_MordidaLateralDireita_cabeca | 113398396469759 |
+| Crocodilo_BoteAquatico_cabeca | 70932716536313 |
+| Crocodilo_SegurarPresa_Boca0_cabeca | 138370445147582 |
+| Crocodilo_SegurarPresa_Boca1_cabeca | 133528330506658 |
+| Crocodilo_SegurarPresaAgua_Boca0_cabeca | 102542561359601 |
+| Crocodilo_SegurarPresaAgua_Boca1_cabeca | 73769824506940 |
+| Crocodilo_SegurarLadoE_Boca0_cabeca | 71827929707151 |
+| Crocodilo_SegurarLadoE_Boca1_cabeca | 98795067380729 |
+| Crocodilo_SegurarLadoD_Boca0_cabeca | 75078469642539 |
+| Crocodilo_SegurarLadoD_Boca1_cabeca | 111656997198515 |
+| Crocodilo_SoltarPresa_cabeca | 120242391879928 |
+| Crocodilo_ArremessarPresaE_Boca0_cabeca | 110241271733650 |
+| Crocodilo_ArremessarPresaE_Boca1_cabeca | 107660554076019 |
+| Crocodilo_ArremessarPresaD_Boca0_cabeca | 87181533729143 |
+| Crocodilo_ArremessarPresaD_Boca1_cabeca | 131863247659924 |
+
+- **Ligação:** `TestePlayCrocodilo` `PUBLICADOS` (+34; cópias como `"<clipe>#cabeca"`) e pré-carga do cliente (+34). Hash TestePlay 767503467, PreCarga 119059378.
+- **Correções (PoderesTeste 496305128):** troca cruzada em `tocarPar`, início da mordida/bote, SoltarPresa, virar/aproximar; repouso antecipado (0,35 s antes do fim, só sem cavaleiro) na mordida sem pegada, arremesso e SoltarPresa; `aposBote` uma vez só; cavaleiro que sai à força com o AGARRAO em curso deixa o corpo no repouso da locomoção e o par da cabeça segue (antes: Repouso de corpo inteiro parava o par e a boca fechava dentro da presa, penetração 2,09; + faixa duplicada). Cauda inalterada.
+- **Pré-carga no servidor (proposta antes; necessária aqui):** `TestePlay.preCarregar` carrega as faixas dos publicados no Animator ao iniciar e ao recriar o crocodilo. Motivo medido: 1º uso de cada clipe publicado ficava 0,4–0,9 s sem peso no servidor e a pegada (medida na pose da boca do servidor) saía errada. Depois: servidor sem quedas além do reposicionamento do painel; pegada direta.
+- **Medido (2 clientes, celular em pé no emulador):** sem cavaleiro em terra (captura, 3,07 s, arremesso 8 studs) e água (captura, 3,50 s, SoltarPresa no marcador), boneco humano (mordida simples, dano 10 uma vez); montado: mordida andando com cópias "_cabeca" por cima da locomoção (captura de lado, arremesso), mordida no vazio, bote na água (mordida simples — ajuste 3,13 > 1,5, já existia). B: todas as trocas do agarrão em 1,00 (montado ≥ 0,90); sem id temporário nem faixa duplicada; distância presa–boca igual em servidor e B. Marcadores em ordem.
+- **Robustez:** porte médio escapa aos 2,43 s (pela verificação de seção, 0,07 s antes do temporizador; a presa cai em vez de fugir — já existia, sem mudança); cancelar solta na hora; presa morta solta na hora; crocodilo removido solta a presa (bonecos são ancorados de fábrica, sem resíduo) e o novo crocodilo vem limpo; cavaleiro morto na pegada → corrigido (reteste pendente).
+- **Observações:** o "não cabe" que aparecia às vezes em terra vinha do boneco de teste ainda na pose de caída do arremesso anterior ("Bonecos de pé" reposiciona mas não para a animação do boneco).
+
+- **Atualização (02/12, noite):** cavaleiro morto com a presa na boca — a 1ª correção (repouso da locomoção por baixo) segurou a presa certo, mas no fim deixou o MESMO clipe Repouso em duas camadas (locomoção + repouso antecipado; servidor `dup1`) e o observador ficou ~0,5 s sem pose. Trocada por: par "só cabeça" → mesmo par de CORPO INTEIRO (troca cruzada) + locomoção sai (PoderesTeste **662203720**). Reteste pendente.
+- **Instabilidade do encaixe (achado, já existia — também com clipes temporários antes das mudanças):** na mesma cena (presa pequena em terra), cerca de 4 em 9 tentativas deram "não cabe" na entrada (seção 2,0–2,2 x folga 1,52) e cerca de 5 em 13 pegadas soltaram antes do tempo pela reverificação ("seção 2,1–2,7 não cabe mais no vão", aos 1,9/2,4/3,95 s); as demais seguraram 3,07 s e arremessaram. Não corrigido: é o algoritmo de encaixe aprovado — decisão do usuário.
+- **Vídeos gravados (deitado, 733×391):** `review/lote_mordida_0212/V1_terra`, `V2_agua`, `V3_humano`, `V4_montado` (código antes da última correção; esses fluxos não usam o trecho corrigido), `V9_cavaleiro_morre` (com a correção anterior, mostra o defeito no fim); tentativas com falha em `extras/`.
+
+**Fechamento da execução (02/12; aguarda avaliação item por item — nada aprovado).** PoderesTeste **662203720**, TestePlayCrocodilo **767503467**, PreCarga **119059378** (local = Edit). Place NÃO salvo (nuvem v32).
+- **Cavaleiro morto segurando (reteste):** o par "só cabeça" passa para o par de corpo inteiro; segura até o fim (penetração 0,39), arremessa; B mínimo 0,84 (1 quadro no início da locomoção montada, fora do agarrão), sem faixa duplicada.
+- **Robustez (gravado):** cancelar, presa morta e crocodilo removido soltam na hora; novo crocodilo limpo. **Regressão:** Cauda sem cavaleiro + montar + Cauda montada + descer: B ≥ 0,92 (1 quadro no fim do Montar), marcadores da Cauda em ordem.
+- **Vídeo:** `review/lote_mordida_0212/Crocodilo_MordidaAgarrao_0212_capitulos.mp4` — Cap. 1 Mordida 0:00–0:22 · Cap. 2 Agarrão por tamanho 0:22–0:52 · Cap. 3 Segurar e soltar 0:52–1:23 · Cap. 4 Robustez 1:23–2:29. Brutos `V*_A/B.mp4`; falhas em `extras/`.
+- **Pendência principal (decisão do usuário):** instabilidade do encaixe já existente — "não cabe" falso na entrada (~4/9) e soltura antecipada pela reverificação (~5/13, inclusive no porte médio: escape limpo não gravado). Não alterado.
+- **Limitações:** capítulos 1–3 gravados com o emulador deitado; capítulo 4 em pé (a orientação dos clientes do teste voltou sozinha), câmeras afastadas para caber o corpo; trechos V1–V4 gravados antes da última correção (não usam o trecho corrigido). Celular físico e app publicado não testados. Consultas ao Codex: nenhuma.
+
+**Decisão do usuário (03/12/2026):** a instabilidade do encaixe ("não cabe" falso na entrada e soltura antecipada pela reverificação) vai para um **lote próprio depois**; não entra neste lote. Dados para esse lote: ~4/9 "não cabe" falso e ~5/13 solturas antecipadas na presa pequena em terra; água estável; vídeos em `review/lote_mordida_0212/extras/`.
+
+**Salvo na nuvem — 03/12/2026** ("Pode salvar"): versão **39** (Team Create), com o lote Mordida e agarrão. Hashes conferidos antes de salvar: PoderesTeste 662203720, TestePlayCrocodilo 767503467, PreCarga 119059378, MontariaCrocodilo_Cliente 17312145. Não publicado. Itens do lote aguardam avaliação do usuário.
+
+**Decisão do usuário (03/12/2026) — agarrar NA ÁGUA:** o corpo do crocodilo fica parado na altura em que está (não afunda antes nem sobe no bote; sem escorregar); só a cabeça/boca faz o bote e a PRESA vem até a boca ao fechar. Só na água (terra fica como está). Substitui a regra de 20/11 "bote na água sobe até a presa".
+
+**Resultado — agarrar na água parado (03/12/2026, só no Edit, NÃO salvo na nuvem; nuvem = v39):** PoderesTeste hash 251353914 (backup `ServerStorage.Crocodilo_ANTES_AguaParado`). Teste com servidor local + 2 clientes, 5 pegadas na presa pequena da água: corpo com Y 9,87 constante (variação 0,00) e deslocamento no plano 0,00 do fechar da boca até soltar; log "corrigiu 0.00, subiu 0.00"; a presa desliza ~2,3 studs até a boca em 0,25 s; segura 3,5 s e solta no marcador. A aproximação nadando ANTES do bote (7–10 studs, clipe Nado) continua como antes. **Achado:** o próprio clipe `BoteAquatico` levanta a cabeça bem acima da água no bote (o corpo não se move, mas a cabeça empina) — pode ser o "subir" que o usuário vê; aguarda decisão. Vídeo: `review/lote_mordida_0212/Crocodilo_AgarrarNaAgua_Parado_0312.mp4` (brutos em `agua_parado_0312/`). Gravar o observador B ao mesmo tempo falhou (timeout) e apagou a gravação de A; vídeo só do controlador.
+
+**Decisão do usuário (03/12/2026) — bote rente na água:** "Bote baixo na água" → clipe `BoteAquatico` NOVO, sem empinar: corpo e raiz sem subir, cabeça avança rente à água virando ~20° de lado, patas recolhidas, mesmos tempos (abre 0,30 / fecha_boca 0,62 / volta_agua 1,0). Vale para o agarrão na água E a emboscada submersa; terra não muda. Lote aprovado com publicação de 2 clipes (corpo + só cabeça). Aceite: cabeça não sai da água acima da linha dos olhos da espreita; corpo parado; presa vem até a boca. Provisório: ângulos e avanço da cabeça. Retorno: ids antigos 129087476974434 / 70932716536313.
+
+**Resultado — bote rente na água (03/12/2026; Edit, NÃO salvo na nuvem; nuvem = v39):**
+- Clipe: `scripts/anim_crocodilo.py` `clipe_bote_aquatico` novo (o antigo ficou como `clipe_bote_aquatico_empinado`); JSON antigo em `versao_bote_empinado_0312/`. No Blender: raiz sem subir (0,00), focinho sobe no máximo 0,01 (antigo: 6,01), avanço 0,76. Sem `CR_Crocodilo_Anim.blend` alterado (gerado em pasta temporária).
+- Publicados (autorizado no lote): corpo **79430438889860**, só cabeça **70467657980395** (`studio/publicacao_piloto_repouso_2911/lote_bote_rente_0312/ids.txt`). Trocados no Edit: `TestePlayCrocodilo` (hash 656550897), `PreCargaAnimCrocodilo_Cliente` (hash 267834716), KFS `Animacoes.Crocodilo_BoteAquatico` (49 quadros, marcadores chicotada/fecha_boca/volta_agua). Backup: `ServerStorage.Crocodilo_ANTES_BoteRente`. Pendente: StringValue `Dados_Clipes.Crocodilo_BoteAquatico` ainda é do clipe antigo (só usado por `TestePlay.verificar`).
+- Teste com 2 jogadores (servidor local): agarrão na água em 3 tomadas — osso da cabeça sobe no máximo 0,04 (antigo ~3,7); corpo Y constante e plano 0,00 na pegada; captura, segura 3,5 s, solta no marcador. Observador B: só o id novo, sem faixa duplicada, peso mínimo 1,00.
+- Emboscada submersa: sobe até a espreita e morde sem empinar (cabeça nunca acima do início, máx. 0,01). **Achado:** a investida levou a boca para além da presa ("parte de trás 1,90 não entra") → só mordida, sem agarrar; sem a correção do corpo na água (decisão de 03/12), a investida precisa parar mais cedo. Também no B: peso 0 em quadros da emboscada por `Mergulho`/`AproximacaoSubmersa` com id temporário (já existia, fora do lote).
+- Vídeo: `review/lote_bote_rente_0312/Crocodilo_BoteRente_0312_capitulos.mp4` (Antes 0:00; Cap. 1 Agarrão 0:14; Cap. 2 Emboscada 0:41).
+
+**Lote aprovado pelo usuário (07/12/2026) — "Emboscada aquática: contato, continuidade e demonstração"** (pedido `DOCS/pedidos/2026-12-07-pantano-crocodilo-emboscada-aquatica-contato.md`): (1) investida para pela posição real da boca no fechamento (sem mudar boca/alcance/dano/critério de tamanho; várias tentativas contadas); (2) publicar 3 clipes de corpo inteiro — Mergulho, AproximacaoSubmersa, Emersao (autorizado "Aprovo, pode publicar os 3") — ligar ids/pré-carga; interrupções e regressão curta; (3) regenerar Dados_Clipes do bote novo; vídeo 3 capítulos A+B + opinião do Codex. Fora: encaixe em terra e provisórios. Salvar na nuvem continua pedindo autorização. M0: causa provável — parada calculada do pivô ao CENTRO da presa com `ponta_bote` 13,8 − `parar_antes` 0,5 (`PoderesTeste.luau:787`) + avanço de 0,8 do bote novo.
+
+**Resultado — lote Emboscada aquática (07/12/2026; só no Edit/Team Create, NÃO salvo na nuvem; nuvem = v39). Aguarda avaliação item por item.**
+- Causa medida (M0): o bote parava `bote_abaixo` 2,0 abaixo da espreita e a investida usava a ponta dos dentes até o centro da presa → no fechamento a presa ficava 4,1 acima e 0,95 atrás do ponto de pegada ("parte de trás 1,90 não entra").
+- Correções em `PoderesTeste` (hash final 544002444; backups em `ServerStorage.Crocodilo_ANTES_Emboscada0712`, inclusive `PoderesTeste_antesMira` e `TestePlayCrocodilo_antesTroca`):
+  1. o bote da emboscada termina NA espreita (mesma altura do agarrão direto);
+  2. a investida para com o ponto de pegada da boca no centro da presa — `ConfigPoderes_Teste.Submersao.pega_frente = 15,25` [PROVISÓRIO, medido] (hash 40163454);
+  3. a investida MIRA a presa detectada: o corpo gira até ela durante o bote (limitado ao cone de detecção de 40°) e avança nessa direção (antes ia reto: presa a 9° = boca 4 ao lado);
+  4. trocas cruzadas na Submersão (Espreita → Mergulho → AproximaçãoSubmersa → Emersão) e, em `TestePlayCrocodilo.tocar` (hash 312231334), a nova faixa entra ANTES de parar as outras (o B via peso 0,17–0,33 por 1 quadro na troca para o bote).
+- Publicados (autorizado "Aprovo, pode publicar os 3"): Mergulho 114150215051527, AproximacaoSubmersa 132964828171959 (loop), Emersao 91238124795990 — ids e pré-carga ligados (`PreCargaAnimCrocodilo_Cliente` hash 298510454). `Dados_Clipes.Crocodilo_BoteAquatico` regenerado do clipe novo (42 comparações com a KFS, diferença 0,0000).
+- Tentativas (servidor local + 2 jogadores, presa pequena da água): 26 execuções. Antes da mira: 3 capturas (24/20/32 studs) + 1 erro lateral (9°). Depois da mira: 12 capturas (0°, ±9,5°, -14°, 16 e 24 studs; também com crocodilo recriado), 2 só mordida (+14°, repetido), 1 sem bote (19°: fora do cone de detecção, regra existente). Nas capturas, no fechamento: presa a F 0,36–0,37 / U 2,11–2,14 / R 0,00–0,01 do ponto de pegada; corpo Y 9,87 constante e plano 0,00 na pegada.
+- **Achado (fora do lote — encaixe):** a +14° só morde porque o `BoteAquatico` vira a cabeça ~20° para um lado (decisão 03/12) e a presa (caixa 1×2,4) fica ~34° atravessada na boca; o contato é igual ao das capturas (F 0,38 / U 2,08 / R 0,03), quem recusa é o critério de tamanho/encaixe ("parte de trás 1,51 não entra"). A -14° fica ~6° e captura. Também: agarrão direto com a presa já a 15 (sem nadar) → só mordida; a 24 (nada 8,2 antes) captura como em 03/12.
+- Interrupções (todas sem erro, presa nunca agarrada inválida, volta à espreita): cancelar no bote (2), presa morta no bote (2, "alvo_invalido"), presa removida (1), crocodilo removido no bote e recriado (2; o novo captura em seguida). Observador B: depois da troca cruzada, peso mínimo 1,00 em todas as medições; sem faixa duplicada.
+- Regressão curta: agarrão direto na água (captura, corpo parado), Cauda na água (sem estalo, 0 erros), montar → andar 11,3 studs → desmontar ok. Log: só o aviso antigo do asset 203785492.
+- Vídeo: `review/lote_emboscada_0712/Crocodilo_Emboscada_0712_capitulos.mp4` (99,6 s; Cap. 1 Contato 0:00; Cap. 2 Continuidade 0:40; Cap. 3 Demonstração 1:08). Brutos T1–T7 na mesma pasta. A cartela do Cap. 1 diz "11 de 11 tentativas medidas" — leia como 11 tentativas medidas no item 1 (9 capturas, 1 erro antes da mira, 1 fora do cone), não 11 capturas. Opinião do Codex (1/3) em `opiniao_codex_1.txt`.
+
+**Decisão do usuário (07/12/2026) — avaliação do lote Emboscada aquática** (pedido `DOCS/pedidos/` de refação; o usuário confirmou com "ok" a pergunta da supervisão):
+- **Item 1 — Contato: APROVADO pelo usuário.**
+- **Item 2 — Continuidade e interrupções: APROVADO pelo usuário.**
+- **Item 3 — Demonstração: refazer só a evidência** (contato e centralização visíveis, observador B com o mesmo caso e vista geral, cartela com contagem sem ambiguidade, limitação de +14° separada). Aguarda nova avaliação. O lote ainda NÃO está aprovado por inteiro.
+- A assimetria do encaixe por ângulo fica para lote próprio; nesta refação não se altera algoritmo, cabeça nem regras de tamanho.
+- Estado conferido no Edit antes da refação: PoderesTeste 544002444, ConfigPoderes_Teste 40163454, TestePlayCrocodilo 312231334, PreCarga 298510454 (iguais ao encerramento); nuvem = v39.
+
+**Refação da evidência do item 3 (07/12/2026; lista confirmada pelo usuário: "Pode seguir com toda a refação do item 3"). Aguarda avaliação do usuário; o lote NÃO está aprovado por inteiro.**
+- Nada mudou em código, mecânica, animação, assets ou nuvem. Hashes conferidos antes: PoderesTeste 544002444, ConfigPoderes_Teste 40163454, TestePlay 312231334, PreCarga 298510454; nuvem = v39.
+- Teste com servidor local + 2 jogadores, comandos por script pelo painel (não é controle físico nem o jogo publicado). Mesmo caso: presa pequena da água de frente a 24 studs. 7 execuções novas, cada vista numa execução separada: 7 capturas, com o fechamento sempre em F 0,36–0,37 / U 2,11–2,14 / R 0,00–0,01 e o corpo parado (Y 9,87, plano 0,00). E2 (A frontal) ficou fora do vídeo por enquadramento distante e foi refeita como E4.
+- Vistas: A lateral próxima (E1), A frontal/oblíqua (E4), A subaquática de diagnóstico (E3); B geral (E6), B lateral próxima (E5), B subaquática (E7). Na visão normal a água cobre a presa durante a sustentação; a subaquática (rotulada como diagnóstico) mostra a presa entre as arcadas em A e em B.
+- Vídeo: `review/refacao_item3_0712/Crocodilo_Emboscada_Item3_Refacao_0712.mp4` (118 s; Cap. 1 Contato e centralização 0:00; Cap. 2 Observador B 0:52; Cap. 3 Contagens e limitação 1:28). O trecho de +14° reaproveita a tomada T6 do lote original, rotulada como limitação fora da refação. Comparação com a referência: `comparacao_referencia.png`. Opinião do Codex 2/3: `opiniao_codex_2.txt`.
+- Ponto apontado pelo Codex (não corrigido, aguarda decisão): a cartela "Lote completo 07/12 - 26 execuções" lista também as 7 da refação; as 7 são ADICIONAIS (26 do lote + 7 da refação = 33).
+
+**Correção da cartela de contagens — item 3 (07/12/2026; confirmada pelo usuário: "Pode seguir"). Item 3 continua aguardando avaliação; itens 1 e 2 seguem aprovados.**
+- Só edição de vídeo: sem regravação, sem Studio, sem mudança no jogo.
+- Novo arquivo: `review/refacao_item3_0712/Crocodilo_Emboscada_Item3_Refacao_0712_r2.mp4`. O vídeo anterior foi mantido sem alteração.
+- Trocada só a cartela de 1:34,8 a 1:41,8. Texto novo: "26 execuções do lote original + 7 adicionais da refação = 33 execuções no total", em três grupos:
+  - lote original antes da mira: 3 capturas + 1 erro lateral;
+  - lote original depois da mira: 12 capturas + 2 só mordida (+14°) + 1 sem bote + 7 interrupções;
+  - refação: 7 adicionais do mesmo caso, 7 capturas; E2 fora do vídeo.
+- Conferência:
+  - mesma duração (117,97 s) e mesmos 3539 quadros do vídeo anterior;
+  - trechos antes e depois da cartela idênticos quadro a quadro;
+  - capítulos mantidos (0:00 / 0:52 / 1:28);
+  - cartela "11 tentativas medidas" preservada.
+- Opinião do Codex 3/3 (a última deste lote): `opiniao_codex_3.txt`.
+
+**Decisão do usuário (07/12/2026): "Aprovo o item 3"** (vídeo r2 `review/refacao_item3_0712/Crocodilo_Emboscada_Item3_Refacao_0712_r2.mp4`). Com os itens 1 e 2 já aprovados, o lote "Emboscada aquática: contato, continuidade e demonstração" está **APROVADO por inteiro**.
+- As mudanças estão só no Edit/Team Create: PoderesTeste 544002444, ConfigPoderes_Teste 40163454, TestePlay 312231334, PreCarga 298510454. O place NÃO foi salvo na nuvem (continua v39); salvar exige autorização própria. Sem commit.
+- Continuam fora do lote:
+  - assimetria do encaixe por ângulo (+14°): vai para lote próprio;
+  - instabilidade do encaixe em terra;
+  - provisórios: `pega_frente` 15,25, saida_inicio 0,5, Repouso ao descer na água, giro residual da Cauda.
+
+**07/12/2026 — Lote "Proporções naturais e cauda viva": M0 (só leitura) e decisões do usuário.**
+- Referência nova preservada: `REFERENCIAS/pantano-nebuloso/crocodilo-primordial/crocodilo-real-proporcoes-corpo-cauda-2026-12-07.png` (md5 igual ao arquivo temporário enviado), com `.txt` de origem e finalidade.
+- Modelo instalado vem de `CR_Crocodilo_Rig_Olhos.blend` → `export/CR_Crocodilo_Primordial_Olhos.glb`. Malha `CR_Croc_LOW`: 19.449 faces, 34 ossos. Medidas: 10,1 × 32,0 × 5,74. Frente em −Y.
+- Medidas antes (malha, faixas de 1 stud em Y, largura sem patas):
+  - cabeça ~6 (focinho −16 até a dobradiça −10,3), largura 1,6–2,4;
+  - pescoço ~3;
+  - tronco ~7 (ombro −7,3 até o quadril ~−1,2), largura 5,6–6,9;
+  - cauda ~17,2 (53%), largura da base 3,6 em +2, afinando até 0,4.
+- **Decisões do usuário (07/12/2026):**
+  - manter o comprimento total em 32, redistribuindo: cabeça menor, tronco maior e mais largo, base da cauda mais grossa;
+  - deformar a malha atual por regiões, preservando boca, olhos, textura e escamas;
+  - manter os 8 ossos da cauda (hierarquia de 34 ossos).
+  - Os números da proposta (cabeça ~4,6, tronco ~9,5, base da cauda ~5,5, cauda ~17,5) são PROVISÓRIOS.
+- Dependências anatômicas a recalibrar:
+  - boca: `boca_medidas.json`, `EncaixeBoca`, `Agarrao.ponta` 4,5, `Corpo.ponta_bote` 13,8, `Submersao.pega_frente` 15,25, `Corpo.cabeca` 16;
+  - olhos: `Corpo.olhos` 5,0 e a altura de espreita;
+  - sela, assento e cavaleiro: `altura_hrp`, `lado_x/z`;
+  - patas no chão;
+  - Cauda de Maré;
+  - 83 clipes JSON;
+  - publicados (34 + Mergulho/Aproximação/Emersão).
+
+**07/12/2026 — Lote P1 aprovado para execução ("Pode seguir", 07/12): parte Blender feita. Studio: só backup em Edit e 1 clipe publicado (ver abaixo). Troca da malha, recalibração e teste com 2 clientes PENDENTES.**
+- Baseline: `versao_antes_P1_0712/` (blends, export, clipes, scripts, studio/*.luau, md5.txt).
+- `scripts/proporcoes_p1.py` (r2c) gera cópias `*_P1.blend` de Rig, Rig_Olhos, Sela e Sela_Atlas (originais intactos).
+  - Cabeça ×0,70 em volta da dobradiça; pescoço ×0,85; tronco ×1,361 (6,04 → 8,22).
+  - Largura: tronco até ×1,32, base da cauda ×1,65. Altura: tronco ×1,08 a partir do dorso, base da cauda ×1,38.
+  - Total segue 32,0; cauda 17,2 (54%). Patas só transladam, pés no chão. A sela não estica: anda e alarga com o dorso.
+  - Todos esses valores são PROVISÓRIOS.
+- Medidas (malha), antes → depois:
+  - cabeça à frente da dobradiça: 5,75 → 4,03;
+  - largura do tronco em y −4: 5,6 → 7,4;
+  - base da cauda em +2: 3,6 → 5,9 de largura, 3,1 → 4,3 de altura;
+  - envelope: 10,1 × 32,0 × 5,74 → 10,8 × 32,0 × 5,78.
+- QA da malha:
+  - arestas 0,54–1,91× (p99 1,52); nenhuma face virada;
+  - r2b (suavizar o deslocamento) foi descartada: gerava 25 faces viradas.
+- Clipes `clipes_P1/` (81 + manifesto). Mudanças de movimento da cauda (PROVISÓRIO):
+  - Repouso: atraso 0,10.
+  - Andar 15 / Corrida 20, base 40%, atraso 0,13.
+  - A cauda segue a curva (0,6).
+  - Nado 11/28, atraso 0,15.
+  - Curva aquática progressiva até a ponta.
+- `RAIO_CAUDA` remedido na malha P1.
+- Regressão de anatomia achada e corrigida: com o tronco longo, a dianteira E passava do alcance (Frenagem escorregava 1,9 studs/s). Base das dianteiras +0,2 para trás → Frenagem/Andar/Corrida com IK 0 e escorregão 0.
+- Resíduos: EmboscadaSaida IK 0,076 (antes 0,015), CaudaDeMare 0,118 (antes 0,089), GiroSaida/RolarDaMorte 0,051 (pé no ar).
+- GLB:
+  - `export/CR_Crocodilo_Primordial_Olhos_P1.glb`: 19.877 tris, 34 ossos, 10,84 × 32,01 × 5,78;
+  - `export/CR_Crocodilo_Sela_P1.glb`: 6.156 tris, 28 ossos.
+- Evidência: `review/P1_0712/` (pranchas antes×depois, closes de transição, referências, medidas_*.json, anim_log.txt).
+- No Studio (instância do place 132737040932713, só leitura): corpo atual MeshId 93267383569335; sela 134812209146242. Os 53 clipes publicados (36 de corpo + 17 `#cabeca`) estão listados em `review/P1_0712/lista_publicacao.txt` e precisam ser republicados para o teste com 2 clientes.
+- **07/12 — Autorizações do usuário (lote P1):**
+  - "Claude importa (Open Cloud)": subir os 2 GLB P1 como Model na conta 4975569556.
+  - "Autorizo as 53": republicar as 53 animações.
+- Backup no place (Edit): `ServerStorage.Crocodilo_ANTES_P1_0712` (modelo, sela e 6 scripts do piloto).
+- Upload dos GLB **barrado**: a pasta `export/` não está entre as aprovadas para upload nas permissões MCP do Assistant. Não copiei os arquivos para contornar; aguardo o usuário aprovar a pasta.
+- Os 53 `.rbxmx` foram gerados em `studio/publicacao_piloto_repouso_2911/lote_P1_0712/` a partir de `clipes_P1` e do GLB P1.
+- 1 já publicado, para validar o caminho (`contentType model/x-rbxm`): Crocodilo_Repouso P1 = **138426280951425** (Approved).
+- Os outros 52 ficam para depois da malha nova estar no place e conferida, como combinado. Assim evito republicar tudo se a anatomia precisar de ajuste.
+- **07/12 — Lote P1 executado e entregue (aguarda aprovação item por item):**
+  - Malha P1 (corpo 89901445110639 / mesh 134383880880451; sela 73583126835022) no place, com o atributo `Convencao="bruta"`.
+  - 53 clipes republicados com a malha P1 (`lote_P1_0712/ids.txt`, todos Approved; mapa antigo→novo em `mapa_antigo_novo.json`). O primeiro Repouso P1 (138426280951425, ainda em giro180y) foi descartado: 54 publicações no total.
+  - Recalibração: `EncaixeBoca` (profundidades 1,75–3,85, ponta 4,017, centros transferidos), `PoderesTeste` (dEst, D_BOCA, patas e solas da Emboscada), `ConfigPoderes_Teste` (Agarrao.ponta 3,15; Corpo pivo 2,89, olhos 4,7, topo 5,78, ponta_bote 14,2), `TesteEncaixe`, `PatasNoChao_Cliente`, `OlhosCrocodilo_Cliente`.
+  - **Convenção bruta**: o osso não tem o giro de 180° em Y. LookVector e RightVector ficam invertidos em relação ao giro180y. Por isso o eixo da boca usa U = `+LookVector`, e `alfaAtual` e o sinal das pálpebras foram trocados conforme o atributo.
+  - PROVISÓRIOS: `CENTRO_*` da boca (estimados por transferência), `Submersao.pega_frente` 15,6, `ponta_bote` 14,2.
+  - Teste com 2 clientes:
+    - montar e desmontar funcionam;
+    - olhos ficam a 0,01 da linha d'água;
+    - patas no declive entre −0,26 e −0,05;
+    - agarrão capturou na água, em terra e no bote da Emboscada, com penetração de 0,38 a 0,41;
+    - a Cauda de Maré atingiu 1 alvo (dano 12);
+    - o cliente B vê os ids P1;
+    - não apareceu nenhum "id TEMPORARIO".
+  - Achados:
+    - A cabeça menor reduz a folga da boca. Numa rodada montada anterior, a pose ladoE resultou em só mordida.
+    - `novo_croc` perde a `Crocodilo_Sela` separada. O problema já existia antes do lote.
+  - Vídeo: `review/P1_0712/video/P1_proporcoes_cauda_r1.mp4` (3:32, 4 capítulos), com opinião do Codex em `opiniao_codex_r1.txt`.
+  - Place NÃO salvo na nuvem (nuvem continua na v39). Sem commit.
+- **07/12 — Lote P1 APROVADO pelo usuário** ("Ok, aprovo, só faltou arrumar a montaria"). Pendência apontada: montaria. No vídeo, o croc montado aparece SEM a sela (a `Crocodilo_Sela` separada se perdeu no `novo_croc` durante o teste) e o cavaleiro fica com as pernas enterradas nas placas. Correção a combinar.
+- **07/12 18:02 (local)**: queda de rede (`DnsResolve`) fechou a janela de edição do place 132737040932713. O lote Lobo também foi afetado. O teste com 2 clientes continuou até o fim.
+  - Arquivo de recuperação: `%LOCALAPPDATA%\Roblox\RobloxStudio\AutoSaves\132737040932713_AutoRecovery_0.rbxl` (18:02).
+  - As edições P1 foram feitas só no Edit, sem salvar na nuvem (v39). Ao reabrir o place, conferir se elas estão lá. Se faltarem, reaplicar a partir dos arquivos locais (`studio/*.luau`, `lote_P1_0712/ids.txt`) ou do AutoRecovery.
+- **07/12 — Refação da montaria do P1** (o usuário escolheu "Sela e cavaleiro"). Só Edit; place NÃO salvo (nuvem v39). Backup em `ServerStorage.Crocodilo_ANTES_MontariaP1_0712`; originais locais em `studio/versao_antes_MontariaP1_0712/`.
+  - `PainelCrocodilo_Servidor`: guarda a sela e a posição dela no corpo. O `novo_croc` recria e solda a sela ("sela recolocada").
+  - `MontariaCrocodilo_Cliente`: ao surgir um crocodilo ou uma sela nova, religa os ossos, a coluna e os atributos.
+  - Cavaleiro: o atributo `CavDesvio = (0, 0.053, −1.256)` no modelo P1 é o quanto o assento P1 andou em relação ao antigo. O `cavQuadro` (servidor) e a pose sentada (cliente) somam esse valor ao caminho do Lote 5. O quadril foi de z −4,60 para −5,86, com o assento em −6,21.
+  - Teste com 2 clientes:
+    - montar, andar, desmontar, remover e recriar o croc, montar de novo: tudo OK;
+    - a sela segue os ossos (desvio 0,0002);
+    - o cliente B vê o quadril no mesmo lugar;
+    - nenhum erro no log.
+  - Vídeo: `review/P1_0712/video/P1_montaria_r1.mp4` (1:30). Opinião do Codex 2/3: `opiniao_codex_montaria_r1.txt`.
+  - Pendência fora do escopo: `OlhosCrocodilo_Cliente` e `PatasNoChao_Cliente` também guardam o croc do início. Não foi verificado se eles seguem o "crocodilo novo".
+- **08/12 — Subida e descida do cavaleiro no P1** (pedido do usuário: "e a animação de subida e descida"). Só Edit; place NÃO salvo (nuvem v39).
+  - `scripts/cavaleiro_p1.py` passa o caminho do quadril do cavaleiro (`CavaleiroCrocodilo`, aprovado no Lote 5) pelo mesmo campo do corpo P1:
+    - comprimento: `remap_y`;
+    - largura: sobre o flanco escala por GX, longe do corpo anda só o que a pata andou (+0,27);
+    - altura: acima do dorso sobe no máximo 0,06, igual ao assento.
+  - As rotações das partes não mudaram. O atributo `CavDesvio` foi removido, porque o caminho já inclui esse deslocamento.
+  - Backup: `ServerStorage.Crocodilo_ANTES_MontariaP1_0812`, com o atributo `CavDesvio_antes`, e localmente `studio/versao_antes_MontariaP1_0712/CavaleiroCrocodilo.luau`.
+  - Teste com 2 clientes: montar e desmontar pelos dois lados sem erro no log.
+    - Pé a 0,60 (esquerda) e 0,54 (direita) do osso do cotovelo.
+    - Sentado com o quadril em (0; 3,668; −5,836).
+  - Vídeo: `review/P1_0712/video/P1_subida_descida_r1.mp4` (1:24). Opinião do Codex 3/3: `opiniao_codex_subida_r1.txt`; as opiniões deste lote esgotaram.
+
+### Lote — Montar e descer com realismo — M0 08/12/2026
+Pedido: `DOCS/pedidos/2026-12-08-pantano-crocodilo-montar-descer-realismo.md`. Status (atualizado 08/12): lote executado e entregue (vídeo r1), APROVADO pelo usuário em 08/12, ver a seção "Montar e descer com realismo (08/12/2026)". Refação de fluidez e evidência pedida pela supervisão (`DOCS/pedidos`, despacho de 08/12).
+- Diagnóstico (só leitura, `CavaleiroCrocodilo` atual):
+  - Cotovelos e joelhos não dobram: a parte inferior gira junto com a superior, com no máximo 1,8° de diferença.
+  - Os membros saltam de pose em um quadro de 1/15 s: braço 65–122° (Montar q13, q14, q28), perna esquerda 122° (q15).
+  - Esses defeitos vêm do manequim de blocos do Lote 5. O cliente aplica as rotações em PreSimulation por Motor6D.Transform; isso ainda vai ser conferido nos 2 clientes.
+- Decisões do usuário (08/12):
+  - Subida: o pé apoia no cotovelo da pata dianteira, como no Lote 5. Sem estribo novo.
+  - Descida: escorrega pelo flanco segurando a sela e pousa com os joelhos dobrados antes de se erguer.

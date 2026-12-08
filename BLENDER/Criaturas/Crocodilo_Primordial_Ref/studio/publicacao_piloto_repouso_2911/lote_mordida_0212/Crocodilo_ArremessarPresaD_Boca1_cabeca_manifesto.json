@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_ArremessarPresaD_Boca1",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 31,
+ "duracao_json_s": 1.0,
+ "keyframes_gerados": 31,
+ "tempo_ultimo": 1.0,
+ "marcadores": {
+  "13": [
+   [
+    "solta",
+    "0.440"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "4ca35695371c9146208472210af42f9474998cd2147aa848c1465ea1bb0e0e00",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "3c381e0b8b3292391c5a7097d0e3fc59b5c9b131a1be0f04cfe61f794bed9188",
+ "bytes_rbxmx": 408858,
+ "so_cabeca": true
+}

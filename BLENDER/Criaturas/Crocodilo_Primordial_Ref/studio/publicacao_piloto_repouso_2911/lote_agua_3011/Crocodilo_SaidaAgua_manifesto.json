@@ -1,0 +1,17 @@
+{
+ "nome": "Crocodilo_SaidaAgua",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 73,
+ "duracao_json_s": 2.4,
+ "keyframes_gerados": 73,
+ "tempo_ultimo": 2.4,
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "3e269d4921f4acd607216733491fd6034603e610124a662eec3e473c14ab1b68",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "6f63f223015af38ceac697c466af02cf79530f96cdf591f62d0707b5d5049fa5",
+ "bytes_rbxmx": 941081
+}

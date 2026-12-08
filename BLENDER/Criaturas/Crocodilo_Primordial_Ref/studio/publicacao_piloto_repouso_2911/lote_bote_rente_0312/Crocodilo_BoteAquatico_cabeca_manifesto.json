@@ -1,0 +1,38 @@
+{
+ "nome": "Crocodilo_BoteAquatico",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 49,
+ "duracao_json_s": 1.6,
+ "keyframes_gerados": 49,
+ "tempo_ultimo": 1.6,
+ "marcadores": {
+  "9": [
+   [
+    "chicotada",
+    "0.300"
+   ]
+  ],
+  "19": [
+   [
+    "fecha_boca",
+    "0.620"
+   ]
+  ],
+  "30": [
+   [
+    "volta_agua",
+    "1.000"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "042a2a52408e97c604f8028410ecfd0bd7a94255bf43777c8fbadc93880376cb",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "cf760ea65231aed7e262a3c1478369eee14b35a71de0b9c63b3867b94dbbbb2b",
+ "bytes_rbxmx": 594688,
+ "so_cabeca": true
+}

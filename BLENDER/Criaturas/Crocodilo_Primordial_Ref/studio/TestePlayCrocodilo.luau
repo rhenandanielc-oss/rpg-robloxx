@@ -9,6 +9,71 @@ local AD = require(PASTA.AdaptadorCrocodilo)
 local modelo = workspace:WaitForChild("Teste_Crocodilo"):WaitForChild("Crocodilo_Primordial")
 local estado = {ids = {}, faixas = {}, atual = nil}
 
+-- 29/11 PILOTO DE REPLICACAO: clipes PUBLICADOS (asset de animacao fixo, toca em clientes reais). So o Repouso foi
+-- autorizado/publicado (studio/publicacao_piloto_repouso_2911/LEIA-ME.md); 30/11 + Andar e Corrida (lote_andar_corrida_3011).
+-- RETORNO: apagar a entrada abaixo.
+-- Copias #cabeca (parciais) continuam no id temporario. Demais clipes: id TEMPORARIO = so Studio (nao toca em cliente real).
+-- 07/12 lote P1 (proporcoes/cauda): os 53 ids abaixo trocados pelos P1 (convencao bruta; publicacao_piloto_repouso_2911/lote_P1_0712/ids.txt).
+-- RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.TestePlayCrocodilo.
+local PUBLICADOS = {Crocodilo_Repouso = "rbxassetid://126830490613702",
+	Crocodilo_Andar = "rbxassetid://98646112164706", Crocodilo_Corrida = "rbxassetid://115272333784340",   -- 30/11 lote locomocao em terra
+	Crocodilo_VirarEsquerda = "rbxassetid://88739288667951", Crocodilo_VirarDireita = "rbxassetid://137228868819230",   -- 30/11 lote giro parado
+	Crocodilo_Nado = "rbxassetid://94945692347692", Crocodilo_NadoParado = "rbxassetid://129814641798657",   -- 30/11 lote agua
+	Crocodilo_EntradaAgua = "rbxassetid://89955095625568", Crocodilo_SaidaAgua = "rbxassetid://119745400492715",
+	Crocodilo_Montar = "rbxassetid://132275347125439", Crocodilo_MontarDireita = "rbxassetid://139319022754014",   -- 02/12 lote montaria
+	Crocodilo_Desmontar = "rbxassetid://125324391705049", Crocodilo_DesmontarDireita = "rbxassetid://137046524857997",
+	Crocodilo_CaudaDeMare = "rbxassetid://92621230916323", Crocodilo_CaudaDeMareTerra = "rbxassetid://112720252914077",   -- 02/12 poder Cauda (com marcadores)
+	Crocodilo_Espreita = "rbxassetid://125302587991250",   -- 02/12 repouso aquatico sem cavaleiro
+	Crocodilo_Mergulho = "rbxassetid://110162509330815", Crocodilo_AproximacaoSubmersa = "rbxassetid://76981883245802",   -- 07/12 lote Emboscada
+	Crocodilo_Emersao = "rbxassetid://91876222332320",   -- 07/12 lote Emboscada (aquatica). RETORNO: apagar estas 2 linhas
+	-- 02/12 lote Mordida/agarrao (34 publicados com autorizacao do usuario; conferidos 34/34 contra o instalado). As copias
+	-- "#cabeca" (montado) usam assets proprios _cabeca (poses fora da cabeca com Weight 0). RETORNO: apagar este bloco.
+	Crocodilo_Mordida = "rbxassetid://90621448243182",
+	Crocodilo_MordidaLateralEsquerda = "rbxassetid://106502510215370",
+	Crocodilo_MordidaLateralDireita = "rbxassetid://103334618069970",
+	Crocodilo_BoteAquatico = "rbxassetid://73553278181355",
+	Crocodilo_SegurarPresa_Boca0 = "rbxassetid://120811409452725",
+	Crocodilo_SegurarPresa_Boca1 = "rbxassetid://108578390051527",
+	Crocodilo_SegurarPresaAgua_Boca0 = "rbxassetid://128311079752208",
+	Crocodilo_SegurarPresaAgua_Boca1 = "rbxassetid://133458191258582",
+	Crocodilo_SegurarLadoE_Boca0 = "rbxassetid://97762140732752",
+	Crocodilo_SegurarLadoE_Boca1 = "rbxassetid://84707231494271",
+	Crocodilo_SegurarLadoD_Boca0 = "rbxassetid://131997669267733",
+	Crocodilo_SegurarLadoD_Boca1 = "rbxassetid://101032428866846",
+	Crocodilo_SoltarPresa = "rbxassetid://123977079930290",
+	Crocodilo_ArremessarPresaE_Boca0 = "rbxassetid://105005227251513",
+	Crocodilo_ArremessarPresaE_Boca1 = "rbxassetid://136174779480142",
+	Crocodilo_ArremessarPresaD_Boca0 = "rbxassetid://100376120838899",
+	Crocodilo_ArremessarPresaD_Boca1 = "rbxassetid://80643918046782",
+	["Crocodilo_Mordida#cabeca"] = "rbxassetid://122170836035991",
+	["Crocodilo_MordidaLateralEsquerda#cabeca"] = "rbxassetid://135504884570544",
+	["Crocodilo_MordidaLateralDireita#cabeca"] = "rbxassetid://99810052057949",
+	["Crocodilo_BoteAquatico#cabeca"] = "rbxassetid://124830008149908",
+	["Crocodilo_SegurarPresa_Boca0#cabeca"] = "rbxassetid://89010901928331",
+	["Crocodilo_SegurarPresa_Boca1#cabeca"] = "rbxassetid://133521586260449",
+	["Crocodilo_SegurarPresaAgua_Boca0#cabeca"] = "rbxassetid://132771344800139",
+	["Crocodilo_SegurarPresaAgua_Boca1#cabeca"] = "rbxassetid://111621021029739",
+	["Crocodilo_SegurarLadoE_Boca0#cabeca"] = "rbxassetid://137203686760588",
+	["Crocodilo_SegurarLadoE_Boca1#cabeca"] = "rbxassetid://118989810212933",
+	["Crocodilo_SegurarLadoD_Boca0#cabeca"] = "rbxassetid://72459606692411",
+	["Crocodilo_SegurarLadoD_Boca1#cabeca"] = "rbxassetid://127948103897166",
+	["Crocodilo_SoltarPresa#cabeca"] = "rbxassetid://130901764287883",
+	["Crocodilo_ArremessarPresaE_Boca0#cabeca"] = "rbxassetid://76901089561505",
+	["Crocodilo_ArremessarPresaE_Boca1#cabeca"] = "rbxassetid://138740132666076",
+	["Crocodilo_ArremessarPresaD_Boca0#cabeca"] = "rbxassetid://96755398899370",
+	["Crocodilo_ArremessarPresaD_Boca1#cabeca"] = "rbxassetid://85691130710637",
+}
+M.PUBLICADOS = PUBLICADOS
+local avisados = {}
+local function idDe(chave, kfs)
+	if PUBLICADOS[chave] then return PUBLICADOS[chave] end
+	if not avisados[chave] then                                -- uma vez por clipe (a faixa fica em cache), nunca por quadro
+		avisados[chave] = true
+		print("[Anim Crocodilo] " .. chave .. ": id TEMPORARIO (so Studio; nao toca em cliente real)")
+	end
+	return ACP:RegisterAnimationClip(kfs)
+end
+
 local function animator()
 	local ac = modelo:FindFirstChildOfClass("AnimationController")
 	local an = ac:FindFirstChildOfClass("Animator") or Instance.new("Animator")
@@ -39,25 +104,42 @@ function M.faixa(nome)
 	if estado.faixas[chave] then return estado.faixas[chave] end
 	local kfs = M.parcial and parcialDe(nome) or PASTA.Animacoes:FindFirstChild(nome)
 	assert(kfs, "clipe nao montado: " .. nome)
-	estado.ids[chave] = estado.ids[chave] or ACP:RegisterAnimationClip(kfs)
+	estado.ids[chave] = estado.ids[chave] or idDe(chave, kfs)
 	local a = Instance.new("Animation"); a.AnimationId = estado.ids[chave]
 	estado.faixas[chave] = animator():LoadAnimation(a)
 	return estado.faixas[chave]
 end
 
-function M.parar()
-	for _, f in pairs(estado.faixas) do if f.IsPlaying then f:Stop(0) end end
+function M.parar(fade, exceto)                             -- 02/12: fade opcional (padrao 0 = como antes); exceto = faixa que continua
+	for _, f in pairs(estado.faixas) do if f.IsPlaying and f ~= exceto then f:Stop(fade or 0) end end
 	estado.atual = nil
 end
 
+-- 02/12 lote Mordida/agarrao: PRE-CARGA NO SERVIDOR. O 1o uso de um clipe PUBLICADO no servidor ficava 0,4-0,9 s sem peso
+-- (asset carregando): a pose da boca no servidor ficava neutra e a medicao da pegada (feita no servidor) saia errada.
+-- Carrega as faixas de todos os publicados no Animator do crocodilo (mesmo cache de M.faixa; nao toca nada).
+-- Copias "#cabeca" ficam com a mesma chave usada por M.faixa no modo parcial. RETORNO: nao chamar M.preCarregar.
+function M.preCarregar()
+	local an = animator(); local n = 0
+	for chave, id in pairs(PUBLICADOS) do
+		if not estado.faixas[chave] then
+			estado.ids[chave] = id
+			local a = Instance.new("Animation"); a.AnimationId = id
+			estado.faixas[chave] = an:LoadAnimation(a); n += 1
+		end
+	end
+	return n
+end
 estado.loco = {}
 function M.vincular(novo)                                     -- 27/11 robustez: crocodilo novo (as faixas antigas morrem com o Animator antigo)
 	modelo = novo; estado.faixas = {}; estado.loco = {}; estado.atual = nil
+	task.defer(M.preCarregar)                                  -- 02/12: pre-carga tambem no crocodilo novo
 end
+task.defer(M.preCarregar)                                      -- 02/12: pre-carga ao iniciar o servidor
 function M.loco(nome)                                       -- camada de locomocao (montado): clipe inteiro, prioridade Movement
 	if estado.loco[nome] then return estado.loco[nome] end
 	local kfs = PASTA.Animacoes:FindFirstChild(nome); assert(kfs, "clipe nao montado: " .. nome)
-	estado.ids[nome] = estado.ids[nome] or ACP:RegisterAnimationClip(kfs)
+	estado.ids[nome] = estado.ids[nome] or idDe(nome, kfs)
 	local a = Instance.new("Animation"); a.AnimationId = estado.ids[nome]
 	local f = animator():LoadAnimation(a); f.Priority = Enum.AnimationPriority.Movement
 	estado.loco[nome] = f
@@ -73,11 +155,14 @@ function M.pararLoco(fade)
 	for _, o in pairs(estado.loco) do if o.IsPlaying then o:Stop(fade or 0.2) end end
 end
 
-function M.tocar(nome, misturar, vel)
-	M.parar()
+function M.tocar(nome, misturar, vel, pararFade)            -- 02/12: pararFade opcional = troca cruzada (sem ele: para na hora, como antes)
+	-- 07/12 lote Emboscada (medido): na troca cruzada a nova faixa ENTRA antes de parar as outras; antes o observador B via a
+	-- parada 1 quadro antes da entrada (peso 0,17-0,33 na troca AproximacaoSubmersa -> BoteAquatico). RETORNO: M.parar(pararFade) no topo
+	if not pararFade or (M.parcial and REPOUSO[nome]) then M.parar(pararFade) end
 	if M.parcial and REPOUSO[nome] then return nil end      -- montado: o repouso vem da locomocao
 	local f = M.faixa(nome)
 	f:Play(misturar or 0, 1, vel or 1)
+	if pararFade then M.parar(pararFade, f) end
 	estado.atual = f
 	return f
 end

@@ -1,0 +1,50 @@
+{
+ "nome": "Crocodilo_MontarDireita",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 121,
+ "duracao_json_s": 4.0,
+ "keyframes_gerados": 121,
+ "tempo_ultimo": 4.0,
+ "marcadores": {
+  "30": [
+   [
+    "maos_no_ombro",
+    "1.000"
+   ]
+  ],
+  "42": [
+   [
+    "pe_no_cotovelo_D",
+    "1.400"
+   ]
+  ],
+  "56": [
+   [
+    "pe_atras_do_cotovelo_E",
+    "1.850"
+   ]
+  ],
+  "72": [
+   [
+    "perna_sobre_o_dorso",
+    "2.400"
+   ]
+  ],
+  "93": [
+   [
+    "sentado",
+    "3.100"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "34abbc4328ee2b5866751d196159b22a3ccca6216cf3169ce319b3357ceed9cc",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "ef7cd1fbc21ab3fa33791bbc0f4fb89d90ed57099a8225b64eb2ad99881b5f28",
+ "bytes_rbxmx": 1550985,
+ "so_cabeca": false
+}

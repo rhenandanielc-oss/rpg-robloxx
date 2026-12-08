@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Emersao",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 46,
+ "duracao_json_s": 1.5,
+ "keyframes_gerados": 46,
+ "tempo_ultimo": 1.5,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "2e3597e4350f6a7a5fc8fdffb09f7505164c7db3b6bfe10e0b87d9cc0cd7939b",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "9851010537446a6b6ab57faefe6c15f16107e9156fdd5d64e13bc8f9789d1c26",
+ "bytes_rbxmx": 622057,
+ "so_cabeca": false
+}

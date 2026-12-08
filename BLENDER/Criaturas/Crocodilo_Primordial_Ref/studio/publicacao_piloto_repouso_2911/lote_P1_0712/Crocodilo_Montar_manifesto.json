@@ -1,0 +1,50 @@
+{
+ "nome": "Crocodilo_Montar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 121,
+ "duracao_json_s": 4.0,
+ "keyframes_gerados": 121,
+ "tempo_ultimo": 4.0,
+ "marcadores": {
+  "30": [
+   [
+    "maos_no_ombro",
+    "1.000"
+   ]
+  ],
+  "42": [
+   [
+    "pe_no_cotovelo_E",
+    "1.400"
+   ]
+  ],
+  "56": [
+   [
+    "pe_atras_do_cotovelo_D",
+    "1.850"
+   ]
+  ],
+  "72": [
+   [
+    "perna_sobre_o_dorso",
+    "2.400"
+   ]
+  ],
+  "93": [
+   [
+    "sentado",
+    "3.100"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "d3c894d89164115394f2125fd7fa875025f87cf063c8cd6eefe1c4cc1915a5b3",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "6edbc43047f72b08bc38eed6d0be5da1f0e01a90d6a2a69185453e80a591e90c",
+ "bytes_rbxmx": 1551304,
+ "so_cabeca": false
+}

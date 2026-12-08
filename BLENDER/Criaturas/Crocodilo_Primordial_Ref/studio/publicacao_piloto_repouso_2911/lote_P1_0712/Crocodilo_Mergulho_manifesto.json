@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Mergulho",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 46,
+ "duracao_json_s": 1.5,
+ "keyframes_gerados": 46,
+ "tempo_ultimo": 1.5,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "ceb95a08190493b75f7013b71677355b225ebd6878cac9c5e819b8c8d7888bbb",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "98e07d9b2f3607be2300fb1e2cdb9876b6a8eccc8fb25ab172d72d176cc1b5c4",
+ "bytes_rbxmx": 622009,
+ "so_cabeca": false
+}

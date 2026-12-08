@@ -1,0 +1,17 @@
+{
+ "nome": "Crocodilo_DesmontarDireita",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 109,
+ "duracao_json_s": 3.6,
+ "keyframes_gerados": 109,
+ "tempo_ultimo": 3.6,
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "111a48c021bbf6ee4685850c56a20390d7b56e9717e4cc1cc31f3ce0ce151909",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "cc407df575be1c9189fed04d2ebc893a3fcf1b4ab8be7d3bc719e65ceb102ff5",
+ "bytes_rbxmx": 1400080
+}

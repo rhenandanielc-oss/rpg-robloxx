@@ -1,0 +1,37 @@
+{
+ "nome": "Crocodilo_CaudaDeMare",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 46,
+ "duracao_json_s": 1.5,
+ "keyframes_gerados": 46,
+ "tempo_ultimo": 1.5,
+ "marcadores": {
+  "6": [
+   [
+    "arma",
+    "0.200"
+   ]
+  ],
+  "17": [
+   [
+    "impacto_cauda",
+    "0.560"
+   ]
+  ],
+  "23": [
+   [
+    "fim_varredura",
+    "0.750"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "giro180y",
+ "prioridade": "Action",
+ "sha256_json": "4b43a74f38b7f955daec00a526d0a907361d273089e2ba555335ca8a59c61754",
+ "sha256_glb": "c260b5042dfd858233e82ca5f66b3d65b00cda10b4f371d9bfe86fcc6ac4ecb6",
+ "sha256_rbxmx": "36c010bb54ec93d99ec050b69494384bbb676ee50424ebed535c53968bdce6a8",
+ "bytes_rbxmx": 612667
+}

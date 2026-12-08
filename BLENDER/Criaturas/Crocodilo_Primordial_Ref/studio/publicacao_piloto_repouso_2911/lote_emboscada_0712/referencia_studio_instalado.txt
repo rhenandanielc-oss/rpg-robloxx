@@ -1,0 +1,17 @@
+Mordida kf=31 poses=868 loop=false prio=Action s1=2586.61827 s2=18045.48809 mk=
+MordidaLateralEsquerda kf=31 poses=868 loop=false prio=Action s1=2583.61602 s2=17920.82345 mk=0.4667:fecha_boca:0.450
+MordidaLateralDireita kf=31 poses=868 loop=false prio=Action s1=2583.76017 s2=17976.94518 mk=0.4667:fecha_boca:0.450
+BoteAquatico kf=49 poses=1372 loop=false prio=Action s1=3165.77844 s2=19915.85837 mk=0.3000:chicotada:0.300,0.6333:fecha_boca:0.620,1.0000:volta_agua:1.000
+SegurarPresa_Boca0 kf=61 poses=1708 loop=true prio=Action s1=5071.60374 s2=35219.06749 mk=
+SegurarPresa_Boca1 kf=61 poses=1708 loop=true prio=Action s1=5068.26634 s2=35145.47396 mk=
+SegurarPresaAgua_Boca0 kf=61 poses=1708 loop=true prio=Action s1=4659.12426 s2=31452.24084 mk=
+SegurarPresaAgua_Boca1 kf=61 poses=1708 loop=true prio=Action s1=4658.38048 s2=31395.33897 mk=
+SegurarLadoE_Boca0 kf=61 poses=1708 loop=true prio=Action s1=5016.13689 s2=34142.93609 mk=
+SegurarLadoE_Boca1 kf=61 poses=1708 loop=true prio=Action s1=5027.66654 s2=34252.63779 mk=
+SegurarLadoD_Boca0 kf=61 poses=1708 loop=true prio=Action s1=4989.99422 s2=35056.53546 mk=
+SegurarLadoD_Boca1 kf=61 poses=1708 loop=true prio=Action s1=4973.00562 s2=34815.86559 mk=
+SoltarPresa kf=31 poses=868 loop=false prio=Action s1=2578.97195 s2=17905.77362 mk=0.1333:solta:0.120
+ArremessarPresaE_Boca0 kf=31 poses=868 loop=false prio=Action s1=2576.81772 s2=17926.63007 mk=0.4333:solta:0.440
+ArremessarPresaE_Boca1 kf=31 poses=868 loop=false prio=Action s1=2574.49155 s2=17891.19113 mk=0.4333:solta:0.440
+ArremessarPresaD_Boca0 kf=31 poses=868 loop=false prio=Action s1=2577.97617 s2=17878.82772 mk=0.4333:solta:0.440
+ArremessarPresaD_Boca1 kf=31 poses=868 loop=false prio=Action s1=2574.75014 s2=17831.47092 mk=0.4333:solta:0.440

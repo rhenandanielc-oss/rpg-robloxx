@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Mordida",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 31,
+ "duracao_json_s": 1.0,
+ "keyframes_gerados": 31,
+ "tempo_ultimo": 1.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "0c5ea998e96855d6f496c5245a6bd5b7f6a66d1393c37e8097ff4f0a409a20d3",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "c5fc111a9d9495f513d70dddb28d62d192e68585f23e3522c0e64b31cfb764b5",
+ "bytes_rbxmx": 383673,
+ "so_cabeca": true
+}

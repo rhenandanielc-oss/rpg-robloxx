@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Espreita",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 180,
+ "duracao_json_s": 6.0,
+ "keyframes_gerados": 181,
+ "tempo_ultimo": 6.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "4ca95821dcfd4148f927e25284ac74b36ed2a898dc0d8a05b92965d6751c7dee",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "df667d4c45e8a8340c9fb1e18f37110ecac71503a5cc3224bbd0308081a920fb",
+ "bytes_rbxmx": 2365321,
+ "so_cabeca": false
+}

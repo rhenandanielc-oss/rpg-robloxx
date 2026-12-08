@@ -1,0 +1,54 @@
+{
+ "Crocodilo_Montar": {
+  "keyframes": 121,
+  "kf_studio": 121,
+  "tmax": 4.0,
+  "poses": 3388,
+  "poses_studio": 3388,
+  "mesmos_ossos": true,
+  "loop": "false",
+  "loop_studio": "false",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 1.0586740998519417e-05
+ },
+ "Crocodilo_MontarDireita": {
+  "keyframes": 121,
+  "kf_studio": 121,
+  "tmax": 4.0,
+  "poses": 3388,
+  "poses_studio": 3388,
+  "mesmos_ossos": true,
+  "loop": "false",
+  "loop_studio": "false",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 6.823388304155742e-06
+ },
+ "Crocodilo_Desmontar": {
+  "keyframes": 109,
+  "kf_studio": 109,
+  "tmax": 3.6,
+  "poses": 3052,
+  "poses_studio": 3052,
+  "mesmos_ossos": true,
+  "loop": "false",
+  "loop_studio": "false",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 6.833623253044152e-06
+ },
+ "Crocodilo_DesmontarDireita": {
+  "keyframes": 109,
+  "kf_studio": 109,
+  "tmax": 3.6,
+  "poses": 3052,
+  "poses_studio": 3052,
+  "mesmos_ossos": true,
+  "loop": "false",
+  "loop_studio": "false",
+  "prio_token": "2",
+  "prio_studio": "Action",
+  "max_dif_soma": 7.193749780753933e-06
+ }
+}

@@ -1,0 +1,1212 @@
+{
+ "Repouso": {
+  "duracao": 4.0,
+  "loop": true,
+  "quadros": 120,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18
+ },
+ "Andar": {
+  "duracao": 1.5,
+  "loop": true,
+  "quadros": 45,
+  "velocidade_studs_s": 1.85,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.068
+ },
+ "Corrida": {
+  "duracao": 0.5333333333333333,
+  "loop": true,
+  "quadros": 16,
+  "velocidade_studs_s": 8.75,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.056
+ },
+ "Nado": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 1.123
+ },
+ "Mordida": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18
+ },
+ "Ameaca": {
+  "duracao": 2.0,
+  "loop": false,
+  "quadros": 61,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18
+ },
+ "VirarEsquerda": {
+  "sola_malha_max_studs_s": 0.119,
+  "versao_qa": "L2b",
+  "duracao": 1.5,
+  "loop": true,
+  "quadros": 45,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.073,
+  "sincronizacao": {
+   "giro_graus_s": 13.33,
+   "pivo_y": -5.249
+  }
+ },
+ "VirarDireita": {
+  "sola_malha_max_studs_s": 0.135,
+  "versao_qa": "L2b",
+  "duracao": 1.5,
+  "loop": true,
+  "quadros": 45,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.073,
+  "sincronizacao": {
+   "giro_graus_s": -13.33,
+   "pivo_y": -5.249
+  }
+ },
+ "Arrancada": {
+  "duracao": 1.4,
+  "loop": false,
+  "quadros": 43,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.054,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON",
+   "v_inicio": 0.0,
+   "v_fim": 8.75
+  }
+ },
+ "Frenagem": {
+  "duracao": 1.6,
+  "loop": false,
+  "quadros": 49,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.059,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON",
+   "v_inicio": 8.75,
+   "v_fim": 0.0
+  }
+ },
+ "RepousoParaAndar": {
+  "duracao": 1.4,
+  "loop": false,
+  "quadros": 43,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.072,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON",
+   "v_inicio": 0.0,
+   "v_fim": 1.85
+  }
+ },
+ "AndarParaRepouso": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.09,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON",
+   "v_inicio": 1.85,
+   "v_fim": 0.0
+  }
+ },
+ "AndarParaCorrida": {
+  "duracao": 1.1,
+  "loop": false,
+  "quadros": 34,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.052,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON",
+   "v_inicio": 1.85,
+   "v_fim": 8.75
+  }
+ },
+ "CorridaParaAndar": {
+  "duracao": 1.1,
+  "loop": false,
+  "quadros": 34,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0206,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.059,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON",
+   "v_inicio": 8.75,
+   "v_fim": 1.85
+  }
+ },
+ "NadoParado": {
+  "duracao": 3.0,
+  "loop": true,
+  "quadros": 90,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.596
+ },
+ "CurvaAquaticaEsquerda": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.038,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 1.123,
+  "sincronizacao": {
+   "giro_graus_s_proposto": 25.0
+  }
+ },
+ "CurvaAquaticaDireita": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 1.123,
+  "sincronizacao": {
+   "giro_graus_s_proposto": -25.0
+  }
+ },
+ "Mergulho": {
+  "duracao": 1.5,
+  "loop": false,
+  "quadros": 46,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.078
+ },
+ "Emersao": {
+  "duracao": 1.5,
+  "loop": false,
+  "quadros": 46,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.627
+ },
+ "EntradaAgua": {
+  "duracao": 2.2,
+  "loop": false,
+  "quadros": 67,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.702,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON"
+  }
+ },
+ "SaidaAgua": {
+  "duracao": 2.4,
+  "loop": false,
+  "quadros": 73,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.41,
+  "sincronizacao": {
+   "deslocamento_studs": "por quadro no JSON"
+  }
+ },
+ "definicao_metricas": {
+  "erro_ik_max": "distancia alvo IK x punho/tornozelo (studs)",
+  "desliza_pe_max_studs_s": "velocidade no mundo do osso Mao/Pe em apoio (2 quadros seguidos), com giro/pivo/deslocamento do bloco sincronizacao aplicado",
+  "sola_malha_max_studs_s": "velocidade do centroide dos vertices da sola (peso>0,5, z<0,35) no mundo; inclui deformacao da pele; medido so onde indicado (scripts/qa_pe_mundo.py)"
+ },
+ "ReacaoGolpe": {
+  "duracao": 0.8,
+  "loop": false,
+  "quadros": 25,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "impacto": 0.0
+   },
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "Morte": {
+  "duracao": 2.4,
+  "loop": false,
+  "quadros": 73,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "patas_cedem": 0.25,
+    "impacto_chao": 0.75
+   },
+   "de": "Repouso",
+   "para": "(fica no ultimo quadro)"
+  }
+ },
+ "Comer": {
+  "duracao": 3.0,
+  "loop": false,
+  "quadros": 91,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "abocanha": 0.62,
+    "engole": 1.25,
+    "engole2": 1.95
+   },
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "Deitar": {
+  "duracao": 2.0,
+  "loop": false,
+  "quadros": 61,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "barriga_no_chao": 1.7
+   },
+   "de": "Repouso",
+   "para": "DescansoDeitado"
+  }
+ },
+ "DescansoDeitado": {
+  "duracao": 6.0,
+  "loop": true,
+  "quadros": 180,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18
+ },
+ "Levantar": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "de": "DescansoDeitado",
+   "para": "Repouso"
+  }
+ },
+ "Observar": {
+  "duracao": 4.0,
+  "loop": false,
+  "quadros": 121,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "Alerta": {
+  "duracao": 2.5,
+  "loop": false,
+  "quadros": 76,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "vira_para_estimulo": 0.18
+   },
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "Montar": {
+  "duracao": 4.0,
+  "loop": false,
+  "quadros": 121,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "maos_no_ombro": 1.0,
+    "pe_no_cotovelo_E": 1.4,
+    "pe_atras_do_cotovelo_D": 1.85,
+    "perna_sobre_o_dorso": 2.4,
+    "sentado": 3.1
+   },
+   "de": "Repouso",
+   "para": "Repouso (montado)",
+   "lado_do_teste": "esquerdo (+X)",
+   "obs": "eventos = demonstracao do cavaleiro de teste; sem regra de jogo"
+  }
+ },
+ "Desmontar": {
+  "duracao": 3.6,
+  "loop": false,
+  "quadros": 109,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "maos_na_sela": 0.7,
+    "perna_sobre_o_dorso": 1.1,
+    "solta": 2.15,
+    "pes_no_chao": 2.5
+   },
+   "de": "Repouso (montado)",
+   "para": "Repouso",
+   "lado_do_teste": "esquerdo (+X)",
+   "obs": "eventos = demonstracao do cavaleiro de teste; sem regra de jogo"
+  }
+ },
+ "MontarDireita": {
+  "duracao": 4.0,
+  "loop": false,
+  "quadros": 121,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "maos_no_ombro": 1.0,
+    "pe_no_cotovelo_D": 1.4,
+    "pe_atras_do_cotovelo_E": 1.85,
+    "perna_sobre_o_dorso": 2.4,
+    "sentado": 3.1
+   },
+   "de": "Repouso",
+   "para": "Repouso (montado)",
+   "lado": "direito (-X)",
+   "espelho_de": "Montar",
+   "obs": "eventos = demonstracao do cavaleiro de teste"
+  }
+ },
+ "DesmontarDireita": {
+  "duracao": 3.6,
+  "loop": false,
+  "quadros": 109,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "maos_na_sela": 0.7,
+    "perna_sobre_o_dorso": 1.1,
+    "solta": 2.15,
+    "pes_no_chao": 2.5
+   },
+   "de": "Repouso (montado)",
+   "para": "Repouso",
+   "lado": "direito (-X)",
+   "espelho_de": "Desmontar",
+   "obs": "eventos = demonstracao do cavaleiro de teste"
+  }
+ },
+ "CurvaLentaEsquerda": {
+  "duracao": 3.0,
+  "loop": true,
+  "quadros": 90,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.596,
+  "sincronizacao": {
+   "giro_graus_s_proposto": 12.0,
+   "obs": "nado lento: patas guiando (referencia real)"
+  }
+ },
+ "CurvaLentaDireita": {
+  "duracao": 3.0,
+  "loop": true,
+  "quadros": 90,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.596,
+  "sincronizacao": {
+   "giro_graus_s_proposto": -12.0,
+   "obs": "nado lento: patas guiando (referencia real)"
+  }
+ },
+ "DeitadoBocaAberta": {
+  "duracao": 6.0,
+  "loop": true,
+  "quadros": 180,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "de": "DescansoDeitado (cruzar ~0,6 s)",
+   "para": "DescansoDeitado",
+   "obs": "gaping: sol/calor (referencia real)"
+  }
+ },
+ "Espreita": {
+  "duracao": 6.0,
+  "loop": true,
+  "quadros": 180,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.021,
+  "sincronizacao": {
+   "obs": "emboscada: o jogo deixa so olhos/narinas/cristas fora d'agua"
+  }
+ },
+ "AproximacaoSubmersa": {
+  "duracao": 3.0,
+  "loop": true,
+  "quadros": 90,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 1.153,
+  "sincronizacao": {
+   "obs": "velocidade e profundidade do jogo"
+  }
+ },
+ "BoteAquatico": {
+  "duracao": 1.6,
+  "loop": false,
+  "quadros": 49,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0184,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 1.153,
+  "sincronizacao": {
+   "eventos": {
+    "chicotada": 0.3,
+    "fecha_boca": 0.62,
+    "volta_agua": 1.0
+   },
+   "de": "Espreita",
+   "para": "Espreita/RolarDaMorte",
+   "avanco_no_clipe_studs": 0.8
+  }
+ },
+ "MordidaLateralEsquerda": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "fecha_boca": 0.45
+   },
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "MordidaLateralDireita": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "fecha_boca": 0.45
+   },
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "ArrastarPresa": {
+  "duracao": 1.8,
+  "loop": true,
+  "quadros": 54,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.084,
+  "sincronizacao": {
+   "velocidade_re_studs_s": 0.794,
+   "obs": "anda de re"
+  }
+ },
+ "Engolir": {
+  "duracao": 2.2,
+  "loop": false,
+  "quadros": 67,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "tranco1": 0.7,
+    "tranco2": 1.35
+   },
+   "de": "Repouso",
+   "para": "Repouso"
+  }
+ },
+ "RolarDaMorte": {
+  "duracao": 1.2,
+  "loop": true,
+  "quadros": 36,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.051,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -1.229,
+  "sincronizacao": {
+   "voltas_por_ciclo": 1,
+   "obs": "so animacao; habilidade/agarrao = decisao do criador"
+  }
+ },
+ "AmeacaInflada": {
+  "duracao": 2.6,
+  "loop": false,
+  "quadros": 79,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "sibilo": 0.3,
+    "bote_curto": 1.72
+   },
+   "de": "Repouso",
+   "para": "Repouso",
+   "obs": "sem canal de escala: inflar = postura alta e dorso arqueado"
+  }
+ },
+ "BatidaDeCabeca": {
+  "duracao": 2.6,
+  "loop": false,
+  "quadros": 79,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.263,
+  "sincronizacao": {
+   "eventos": {
+    "batida_agua": 1.2
+   },
+   "de": "NadoParado/Espreita",
+   "para": "NadoParado",
+   "obs": "som de estalo + respingo no evento (jogo)"
+  }
+ },
+ "Bramido": {
+  "duracao": 4.0,
+  "loop": false,
+  "quadros": 121,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.233,
+  "sincronizacao": {
+   "eventos": {
+    "vibracao_inicio": 0.8,
+    "vibracao_fim": 2.1,
+    "bramido": 2.2
+   },
+   "de": "NadoParado",
+   "para": "NadoParado",
+   "obs": "VFX de gotas no dorso durante a vibracao (desempenho a medir)"
+  }
+ },
+ "FugaDeBarriga": {
+  "duracao": 0.8,
+  "loop": true,
+  "quadros": 24,
+  "velocidade_studs_s": 3.64,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.096,
+  "sincronizacao": {
+   "obs": "fuga rapida para a agua (barriga no chao)"
+  }
+ },
+ "EscorregarBarranco": {
+  "duracao": 1.2,
+  "loop": true,
+  "quadros": 36,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.027,
+  "sincronizacao": {
+   "obs": "descida da rampa e do jogo (deslize, sem passos)"
+  }
+ },
+ "CaudaDeMare": {
+  "duracao": 1.5,
+  "loop": false,
+  "quadros": 46,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.1178,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.055,
+  "sincronizacao": {
+   "eventos": {
+    "arma": 0.2,
+    "impacto_cauda": 0.56,
+    "fim_varredura": 0.75
+   },
+   "de": "NadoParado",
+   "para": "NadoParado",
+   "obs": "PROTOTIPO de poder (Cauda de Mare = referencia historica); varre de +X para -X"
+  }
+ },
+ "SegurarPresa": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "de": "MordidaLateralE/D",
+   "para": "SoltarPresa/RolarDaMorte",
+   "obs": "PROTOTIPO do agarrao em terra: segura no lugar (substitui ArrastarPresa)"
+  }
+ },
+ "SoltarPresa": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "solta": 0.12
+   },
+   "de": "SegurarPresa",
+   "para": "Repouso"
+  }
+ },
+ "SegurarPresaAgua": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.011,
+  "sincronizacao": {
+   "de": "BoteAquatico",
+   "para": "RolarDaMorte/NadoParado",
+   "obs": "PROTOTIPO do agarrao na agua"
+  }
+ },
+ "GiroSaida": {
+  "duracao": 0.6,
+  "loop": false,
+  "quadros": 19,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.051,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.69,
+  "sincronizacao": {
+   "eventos": {
+    "impulso": 0.33
+   },
+   "de": "Espreita/NadoParado",
+   "para": "RolarDaMorte (laco, no ar)",
+   "obs": "PROTOTIPO Giro de Emboscada: voo e rotacao do jogo"
+  }
+ },
+ "GiroPouso": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.051,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.294,
+  "sincronizacao": {
+   "eventos": {
+    "impacto": 0.06
+   },
+   "de": "RolarDaMorte (fim da volta)",
+   "para": "Repouso",
+   "obs": "PROTOTIPO Giro de Emboscada: pouso em terra com peso"
+  }
+ },
+ "CaudaDeMareTerra": {
+  "duracao": 1.5,
+  "loop": false,
+  "quadros": 46,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "arma": 0.2,
+    "impacto_cauda": 0.56,
+    "fim_varredura": 0.75
+   },
+   "de": "Repouso",
+   "para": "Repouso",
+   "obs": "PROTOTIPO: variante em terra da Cauda de Mare (patas plantadas, cauda rente ao chao)"
+  }
+ },
+ "Piscar": {
+  "duracao": 0.3,
+  "loop": false,
+  "quadros": 10,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "fechado": 0.08,
+    "aberto": 0.3
+   },
+   "obs": "SO OLHOS (O1): tocar por cima dos clipes de corpo; prioridade Action"
+  }
+ },
+ "PiscarLento": {
+  "duracao": 0.7,
+  "loop": false,
+  "quadros": 22,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "fechado": 0.25,
+    "aberto": 0.7
+   },
+   "obs": "SO OLHOS (O1): tocar por cima dos clipes de corpo; prioridade Action"
+  }
+ },
+ "FecharOlhosAgua": {
+  "duracao": 0.8,
+  "loop": false,
+  "quadros": 25,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "fechado": 0.07,
+    "abre": 0.45
+   },
+   "obs": "SO OLHOS (O1): tocar por cima dos clipes de corpo; prioridade Action"
+  }
+ },
+ "MordidaEsmagadora": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "de": "SegurarPresa",
+   "para": "SegurarPresa/SoltarPresa",
+   "obs": "finalizacao (usuario 20/11): mexe a boca para cravar os dentes; corpo firme, sem girar"
+  }
+ },
+ "SegurarPresa_Boca0": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "alfa_base_graus": 0.0,
+   "obs": "par de encaixe"
+  }
+ },
+ "SegurarPresa_Boca1": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "alfa_base_graus": 25.57,
+   "obs": "par de encaixe"
+  }
+ },
+ "SegurarPresaAgua_Boca0": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.011,
+  "sincronizacao": {
+   "alfa_base_graus": 0.0,
+   "obs": "par de encaixe"
+  }
+ },
+ "SegurarPresaAgua_Boca1": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.011,
+  "sincronizacao": {
+   "alfa_base_graus": 25.57,
+   "obs": "par de encaixe"
+  }
+ },
+ "MordidaEsmagadora_Boca0": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "alfa_base_graus": 0.0,
+   "obs": "par de encaixe (_Boca0/_Boca1): o jogo mistura pelos pesos para a abertura da presa"
+  }
+ },
+ "MordidaEsmagadora_Boca1": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "alfa_base_graus": 25.57,
+   "obs": "par de encaixe (_Boca0/_Boca1): o jogo mistura pelos pesos para a abertura da presa"
+  }
+ },
+ "SegurarLadoE_Boca0": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "alfa_base_graus": 0.0,
+   "lado": "E",
+   "obs": "mordida de lado (presa no chao), par de encaixe"
+  }
+ },
+ "SegurarLadoE_Boca1": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "alfa_base_graus": 25.57,
+   "lado": "E",
+   "obs": "mordida de lado (presa no chao), par de encaixe"
+  }
+ },
+ "SegurarLadoD_Boca0": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "alfa_base_graus": 0.0,
+   "lado": "D",
+   "obs": "mordida de lado (presa no chao), par de encaixe"
+  }
+ },
+ "SegurarLadoD_Boca1": {
+  "duracao": 2.0,
+  "loop": true,
+  "quadros": 60,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "alfa_base_graus": 25.57,
+   "lado": "D",
+   "obs": "mordida de lado (presa no chao), par de encaixe"
+  }
+ },
+ "EsmagarLadoE_Boca0": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "alfa_base_graus": 0.0,
+   "lado": "E",
+   "obs": "Mordida esmagadora de lado, par de encaixe"
+  }
+ },
+ "EsmagarLadoE_Boca1": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "alfa_base_graus": 25.57,
+   "lado": "E",
+   "obs": "Mordida esmagadora de lado, par de encaixe"
+  }
+ },
+ "EsmagarLadoD_Boca0": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "alfa_base_graus": 0.0,
+   "lado": "D",
+   "obs": "Mordida esmagadora de lado, par de encaixe"
+  }
+ },
+ "EsmagarLadoD_Boca1": {
+  "duracao": 1.8,
+  "loop": false,
+  "quadros": 55,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "crava1": 0.49,
+    "crava2": 1.24
+   },
+   "alfa_base_graus": 25.57,
+   "lado": "D",
+   "obs": "Mordida esmagadora de lado, par de encaixe"
+  }
+ },
+ "ArremessarPresaE_Boca0": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "solta": 0.44
+   },
+   "alfa_base_graus": 0.0,
+   "lado": "E",
+   "de": "SegurarPresa/SegurarLado",
+   "para": "Repouso",
+   "obs": "arremesso (usuario 20/11): arma e chicoteia de lado; par de encaixe; o jogo gira o corpo ~6 graus"
+  }
+ },
+ "ArremessarPresaE_Boca1": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "solta": 0.44
+   },
+   "alfa_base_graus": 25.57,
+   "lado": "E",
+   "de": "SegurarPresa/SegurarLado",
+   "para": "Repouso",
+   "obs": "arremesso (usuario 20/11): arma e chicoteia de lado; par de encaixe; o jogo gira o corpo ~6 graus"
+  }
+ },
+ "ArremessarPresaD_Boca0": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "solta": 0.44
+   },
+   "alfa_base_graus": 0.0,
+   "lado": "D",
+   "de": "SegurarPresa/SegurarLado",
+   "para": "Repouso",
+   "obs": "arremesso (usuario 20/11): arma e chicoteia de lado; par de encaixe; o jogo gira o corpo ~6 graus"
+  }
+ },
+ "ArremessarPresaD_Boca1": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": 0.18,
+  "sincronizacao": {
+   "eventos": {
+    "solta": 0.44
+   },
+   "alfa_base_graus": 25.57,
+   "lado": "D",
+   "de": "SegurarPresa/SegurarLado",
+   "para": "Repouso",
+   "obs": "arremesso (usuario 20/11): arma e chicoteia de lado; par de encaixe; o jogo gira o corpo ~6 graus"
+  }
+ },
+ "EmboscadaSaida": {
+  "duracao": 0.6,
+  "loop": false,
+  "quadros": 19,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0758,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.073,
+  "sincronizacao": {
+   "eventos": {
+    "impulso": 0.33
+   },
+   "de": "Espreita/NadoParado",
+   "para": "EmboscadaVoo",
+   "obs": "Emboscada sem giro (usuario 20/11): sai reto, boca abrindo"
+  }
+ },
+ "EmboscadaVoo": {
+  "duracao": 0.5,
+  "loop": true,
+  "quadros": 15,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.073,
+  "sincronizacao": {
+   "de": "EmboscadaSaida",
+   "para": "EmboscadaPouso",
+   "obs": "no ar: corpo reto, boca aberta (o jogo move o corpo em arco baixo)"
+  }
+ },
+ "EmboscadaPouso": {
+  "duracao": 1.0,
+  "loop": false,
+  "quadros": 31,
+  "velocidade_studs_s": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "ponta_pe_min_z": -0.496,
+  "sincronizacao": {
+   "eventos": {
+    "morde": 0.06
+   },
+   "de": "EmboscadaVoo",
+   "para": "Repouso",
+   "obs": "pouso com peso; a boca fecha de estalo (mordida) no impacto"
+  }
+ }
+}

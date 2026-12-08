@@ -7,7 +7,7 @@
 local RS, Players = game:GetService("RunService"), game:GetService("Players")
 local croc = workspace:WaitForChild("Teste_Crocodilo"):WaitForChild("Crocodilo_Primordial")
 local PERNAS = {                                             -- osso que desloca a perna, osso do pe, altura do pe em repouso no pivo
-	{"BracoD", "MaoD", -2.063}, {"BracoE", "MaoE", -2.070}, {"CoxaD", "PeD", -2.082}, {"CoxaE", "PeE", -2.093},
+	{"BracoD", "MaoD", -2.085}, {"BracoE", "MaoE", -2.090}, {"CoxaD", "PeD", -2.100}, {"CoxaE", "PeE", -2.120},   -- 07/12 P1 (Repouso P1 medido)
 }
 local PE_SOLO = 0.80                                         -- no plano, o osso do pe fica 0,80 acima do chao (Repouso medido)
 local LIM, DIST_MAX = 2.2, 160
