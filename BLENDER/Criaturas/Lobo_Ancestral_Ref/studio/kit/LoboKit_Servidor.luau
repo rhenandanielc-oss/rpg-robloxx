@@ -1034,9 +1034,25 @@ end
 K.reagir = reagir
 
 -- ------------------------------------------------------------------ basicos (fora dos slots)
-local function basico(L, nome)
+local GIRO_MIRA_MAX, GIRO_MIRA_T = 45, 0.15   -- 07/12 r3 (lote mira circular, decisao do usuario) [PROVISORIO]
+local O_GIRO = CFrame.new(0, 0, -2.196)        -- = O_IA: gira em volta do meio do corpo (mesmo ponto das curvas)
+local function basico(L, nome, alvoMira)
 	local c = CFG.Basico[nome]
 	local ok, por = podeUsar(L, nome, c); if not ok then return false, por end
+	-- r3: pedido do JOGADOR com alvo travado -> o lobo vira ate 45 graus para o centro do alvo em 0,15 s antes do contato.
+	-- O alvo so orienta: o servidor confere que e um alvo valido; o acerto continua sendo o contato real da boca/pata
+	-- (alcance, prioridade de corpo, protecoes e dano inalterados). Sem alvo (ou IA) = golpe a frente, como antes.
+	local giro = 0
+	if typeof(alvoMira) == "Instance" and alvoMira:IsA("Model") and alvoMira:IsDescendantOf(workspace) and alvoMira ~= L.modelo and alvoValido(alvoMira) then
+		local piv = L.modelo:GetPivot(); local cA = centro(alvoMira)
+		local d = cA and Vector3.new(cA.X - piv.Position.X, 0, cA.Z - piv.Position.Z)
+		if d and d.Magnitude > 0.5 then
+			local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
+			local ang = math.atan2(fr:Cross(d.Unit).Y, fr:Dot(d.Unit))
+			giro = math.clamp(ang, -math.rad(GIRO_MIRA_MAX), math.rad(GIRO_MIRA_MAX))
+			logc("HABILIDADE", L, string.format("%s virando para %s: %.0f graus (pedido %.0f)", nome, alvoMira.Name, math.deg(giro), math.deg(ang)))
+		end
+	end
 	-- r7 (18/11, pedido do usuario: atacar ANDANDO para haver PvP de verdade): em movimento o basico NAO para o lobo.
 	-- Usa o clipe PARCIAL (cabeca/pescoco; Garra + pata dianteira D) por cima da marcha e o estado continua "Livre"
 	-- (o seguir/IA seguem andando); L.basicoAte impede outra habilidade ate o fim do golpe. Parado = clipe inteiro, como antes.
@@ -1050,6 +1066,16 @@ local function basico(L, nome)
 	logc("HABILIDADE", L, nome .. (andando and " ANDANDO (clipe parcial, marcha continua)" or " parado"))
 	tarefa(L, function()
 		local t0 = os.clock()
+		if math.abs(giro) > 0.01 then                                    -- r3: virada curta, distribuida por quadro (sem salto)
+			local feito, amostras, tv = 0, {}, os.clock()
+			while vivo(L) and feito < 1 do
+				local dt = RS.Heartbeat:Wait()
+				local passo = math.min(1 - feito, dt / GIRO_MIRA_T); feito += passo
+				L.modelo:PivotTo(L.modelo:GetPivot() * O_GIRO * CFrame.Angles(0, giro * passo, 0) * O_GIRO:Inverse())
+				table.insert(amostras, string.format("%.3f:%.1f", os.clock() - tv, math.deg(giro * feito)))   -- r4: prova da virada por quadro
+			end
+			logc("HABILIDADE", L, string.format("%s virada aplicada %.1f graus em %.3f s, %d quadros do servidor [%s]", nome, math.deg(giro * feito), os.clock() - tv, #amostras, table.concat(amostras, " ")))
+		end
 		if not ate(L, t0, tC or 0.5) then return end
 		-- 20/11: acerta so com CONTATO real: boca (Mordida) ou patas dianteiras (Garra) ate HB.contato da superficie do corpo
 		local pontos = (nome == "Garra") and patas(L) or {boca(L)}
@@ -1456,6 +1482,8 @@ end
 local ACOES = {SaltoPredatorio = function(L, d) return salto(L, d) end, UivoAncestral = function(L) return uivo(L) end,
 	Investida = function(L, d) return investida(L, d) end, Mordida = function(L) return basico(L, "Mordida") end,
 	Garra = function(L) return basico(L, "Garra") end,
+	-- r3 (07/12): so o pedido do JOGADOR leva o alvo da mira para Mordida/Garra (a IA segue chamando sem alvo, como antes)
+	MordidaMira = function(L, d) return basico(L, "Mordida", d) end, GarraMira = function(L, d) return basico(L, "Garra", d) end,
 	-- 01/12: ORDEM DO DONO para finalizar um alvo caido (o lobo do dono nunca finaliza sozinho; nao agir = poupar)
 	Finalizar = function(L, d) return K.ordemFinalizar(L, d) end}
 -- 01/12 (decisoes do usuario 30/11): o dono PEDE, o servidor decide. Nada do cliente e confiado: o alvo enviado so diz QUAL
@@ -1483,7 +1511,9 @@ function K.pedido(jogador, modelo, acao, dados)
 	local L = K.lobos[modelo]
 	if not L then return false, "lobo desconhecido" end
 	if L.dono ~= jogador then return false, "nao e o dono" end
+	if acao == "MordidaMira" or acao == "GarraMira" then return false, "acao invalida" end
 	local f = ACOES[acao]; if type(acao) ~= "string" or not f then return false, "acao invalida" end
+	if acao == "Mordida" or acao == "Garra" then f = ACOES[acao .. "Mira"] end      -- r3: alvo da mira so orienta
 	local ok, por = f(L, dados)
 	logc("HABILIDADE", L, string.format("pedido do jogador %s -> %s %s", acao, ok and "executada" or "recusada", por or ""))
 	return ok, por

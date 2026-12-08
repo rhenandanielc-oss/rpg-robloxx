@@ -3188,3 +3188,156 @@ Lote 2 aprovado pelo usuário: Montar_D, Desmontar_D, Andar, AndarCurvaE/D, Corr
   - Também lembra que a conta do alcance restante é provisória e que o Salto não foi testado por entrada real.
 - **Place:** salvo v205 (Team Create, 07/12; inclui o lote PvP montado completo). Script de teste removido.
 - **Consultas ao Codex:** nenhuma.
+
+### Lote "mira do Salto em alvos reais" (07/12/2026) — aguarda aprovação item por item
+
+- **Pedido:** Despachante (`DOCS/pedidos/2026-12-07-lobo-ancestral-mira-alvos-reais.md`). Lote aprovado pelo usuário em 07/12.
+- **Decisões do usuário:**
+  - celular: toque curto no corpo seleciona exatamente esse corpo; o toque no vazio limpa; sem botão Travar;
+  - PC: T trava o lobo montado, o 2º T passa ao cavaleiro e o 3º destrava;
+  - alvo que o servidor recusaria fica com contorno cinza e o motivo.
+- **Contrato (item 1, sem regra nova):** o cliente aceita os mesmos corpos que o `alvoValido` do servidor: personagem com Humanoid vivo; criatura com Criatura ou GuardiaoNinho, Vida > 0 e sem Incapacitado. Exclui o próprio jogador e os animais dele.
+  - **Motivo estimado no cliente:** aliado; PvP desligado (jogador ou criatura de outro dono); zona segura (tag ZonaSegura); distância fora de 8–50 studs; sem visão (raio do peito ao centro, ignorando personagens).
+  - **Quem decide:** o servidor continua decidindo tudo e envia a recusa real.
+- **Mudança** (só `LoboKit_Cliente.luau`, hash 234582226; o servidor não mudou, hash 611120628):
+  - `alvoValidoCli`, `modeloAlvoCli`, `motivoMira`, `selecionar`/`destravar` (Highlight Occluded + rótulo `BillboardGui`) e `travar` (T: lobo, cavaleiro, destrava; cone de 60° até 50 studs);
+  - `TouchTapInWorld` (coordenadas de viewport, medido) e `atualizarMarcaMira` (5×/s; solta alvo inválido ou a mais de 80 studs);
+  - registro `LoboMiraLog` e `LoboMiraAlvo` no jogador local.
+- **Testes** (2 clientes; escolha e Salto por toque ou tecla reais do Jogador 2; posições e câmera do Jogador 2 por script):
+  - **Toque em pé:** lobo montado acertado (400 → 386,8); cavaleiro montado (100 → 87,8); criatura real sem dono e sem IA (`clonarSemDono`; 400 → 386,8); Jogador 1 a pé (100 → 87,8).
+  - **Toque deitado:** lobo (−13,2) e cavaleiro (−13,2).
+  - **PC:** T, T, T = lobo, cavaleiro, destrava; T + Z acerta o lobo.
+  - **Recusas:** parede (cinza "sem visão", depois "sem linha de visao" do servidor); zona segura (cinza; "alvo protegido (zona segura)"); PvP desligado (cinza; "alvo protegido (PvP desligado...)").
+  - **Regressão:** toque no vazio limpa; Salto sem alvo continua sendo salto de mobilidade (30 studs); Mordida, Garra, Uivo e Investida por toque aceitas; Salto encadeado registrado.
+  - **Desempenho:** 60 fps com alvo travado; atualização da mira ≈ 0,01 ms, 5×/s.
+- **Achados de teste:**
+  - o lobo selvagem com IA se move e ataca, por isso não serviu de alvo parado;
+  - um clone feito com o cavaleiro montado herda CavaleiroUserId e FaseMontaria, e o cliente põe o cavaleiro no clone (atributos limpos na sessão);
+  - no cliente do Jogador 2, `GetPlayers()[1]` é o próprio Jogador 2.
+- **Não testado:** celular físico, servidor publicado, mouse passando sobre o alvo e seleção com câmera livre em combate.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_mira_alvos_reais.mp4` (106 s, 1920x1080), gerado por `video_mira_alvos.py`; critérios em `criterios_mira_alvos.txt`.
+- **Opinião do Codex sobre o vídeo (1/3):** "parece bom" nos 6 capítulos. Ele pede para conferir:
+  - a nitidez do contorno com corpos sobrepostos;
+  - o contato onde o atacante encobre o alvo;
+  - se o aviso cinza fica legível;
+  - se o destaque some atrás da parede.
+- **Place:** NÃO salvo; script de teste removido.
+- **Consultas ao Codex:** nenhuma.
+
+### Lote corretivo "rótulo da mira" (07/12/2026) — item 2 da mira; aguarda aprovação item por item
+
+- **Pedido:** Despachante (`DOCS/pedidos/2026-12-07-lobo-ancestral-rotulo-mira-oclusao.md`). Lote aprovado pelo usuário em 07/12.
+- **Mudança** (só `LoboKit_Cliente.luau`, hash 146379773; servidor sem mudança, hash 611120628; backup no Studio `ServerStorage.Backup_Mira_2026-12-07`):
+  - o rótulo fica ancorado na parte-raiz, 1,5 stud acima do topo da silhueta visível (`topoVisivel`). Antes ele caía no RootPart, porque `Cabeca` do lobo é osso, e ficava dentro do corpo;
+  - atrás de obstáculo, o contorno (Highlight Occluded) e o rótulo (AlwaysOnTop = false) continuam ocultos. A tela mostra só o aviso genérico `AvisoMiraSemVisao` ("Alvo sem visão", sem nome), no alto e no centro. Ele some ao trocar, perder ou limpar o alvo e quando a visão volta.
+- **Testes** (2 clientes; escolha e Salto por toque real do Jogador 2; posições, câmera, parede, zona e PvP por script):
+  - **deitado:** rótulo do lobo a Y 9,99 (topo 8,49); cavaleiro 11,3; parede → aviso, rótulo e contorno ocultos, Salto recusado "sem linha de visao"; sem a parede, o aviso some; zona/PvP mostram rótulo cinza com motivo e recusa;
+  - **em pé, os dois jogadores** (câmera do Jogador 2 deslocada para o lado): Salto no lobo 400 → 386,8; no cavaleiro 100 → 97,9; troca lobo → cavaleiro → lobo com um rótulo por vez; parede + Salto recusado; toque no vazio destrava e apaga o aviso;
+  - **HUD:** em pé o aviso ocupa 95,60–295,88 e não cobre o painel (12,6–232,30) nem o botão Descer.
+- **Observação:** o Salto no cavaleiro em pé tirou 2,1 de vida (antes 12,2). O servidor não mudou neste lote; o dano depende da posição do contato e fica fora deste escopo.
+- **Não testado:** celular físico e servidor publicado.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_rotulo_mira_corretivo.mp4` (131 s), gerado por `video_rotulo_mira.py`; critérios em `criterios_rotulo_mira.txt`.
+- **Opinião do Codex sobre o vídeo (1/3):** "parece bom" nos 5 capítulos. Ele pede para conferir piscadas na troca de alvo e o instante em que o aviso some.
+- **Place:** NÃO salvo; `TESTE_Mira` removido. **Consultas ao Codex:** nenhuma.
+
+### Lote "mira circular e direção dos ataques" (07/12/2026) — revisão do lote de mira; aguarda aprovação item por item
+
+- **Pedido:** Despachante (`DOCS/pedidos/2026-12-07-lobo-ancestral-mira-circular-ataques.md`). Lote aprovado pelo usuário em 07/12.
+- **Decisões do usuário:** anel fino branco (~28 px, ponto no centro) no peito do alvo; protegido = anel cinza tracejado; sem alvo = anel menor (20 px, semitransparente) no chão, no ponto do Salto/Investida; Mordida e Garra viram até 45° em 0,15 s.
+- **Mudança** (só o kit do Lobo; backup no Studio `ServerStorage.Backup_MiraCircular_2026-12-07`):
+  - `LoboKit_Cliente.luau` (hash 349240568):
+    - saíram o Highlight, o rótulo e o aviso "Alvo sem visão"; entraram `MiraAnelAlvo` e `MiraAnelChao` (Frame + UIStroke; tracejado = 8 traços);
+    - âncora no peito, calculada uma vez na seleção e presa à parte-raiz (não treme com os ossos); posição suavizada a cada quadro;
+    - visão da câmera e ponto do chão checados 10×/s; o anel some sem linha de visão;
+    - Mordida/Garra enviam o alvo travado.
+  - `LoboKit_Servidor.luau` (hash 566276486):
+    - `basico(L, nome, alvoMira)`: com alvo válido vira até 45° em 0,15 s (em volta do meio do corpo) antes do contato;
+    - só o pedido do jogador leva o alvo (ações internas `MordidaMira`/`GarraMira`, bloqueadas no remoto); a IA segue sem virada;
+    - acerto, alcance, prioridade de corpo, dano e proteções: sem mudança.
+- **Testes** (servidor local + 2 clientes iPhone 16; escolha e golpes por toque/tecla reais; posições, câmera, parede, zona e PvP por script):
+  - **anel:** chão sem alvo; lobo, cavaleiro e troca; toque no vazio limpa; PC T/T/T e T+Z; deitado: lobo, cavaleiro e lobo;
+  - **Salto:** no lobo 13,2; no cavaleiro 13,2 (Humanoid); sem alvo, 30 studs;
+  - **Investida:** no lobo, contato 0,73, 12,0. **Uivo:** de área;
+  - **Mordida:** sem alvo, a frente erra (1,82 > 1,0); com alvo vira -35° e acerta 10,0 (contato -0,03); mirando o cavaleiro, a boca encosta no lobo e dá 10,0 no lobo (cavaleiro 100);
+  - **Garra:** com alvo a 7 studs vira e erra (1,71); a 5,5 acerta 8,0 (0,59);
+  - **montado** (Jogador 1 mira o lobo do Jogador 2): Mordida vira 35° e acerta 10,0;
+  - **estados:** parede → anel some e "sem linha de visao"; zona segura e PvP desligado → tracejado e recusa; alvo a mais de 80 studs → destrava; deitado igual;
+  - **custo do anel:** 0,023–0,043 ms por quadro.
+- **Diferença 2,1 x 12,2 no cavaleiro:** o Salto aplica 13,2 (10 × 1,2 × 1,1 com a presa marcada). O personagem regenera 1 de vida por segundo (script Health do Roblox, medido 1,01/s). A vida lida cerca de 10 s depois parecia 2,1. Não é regressão nem posição do contato.
+- **Achados:** Salto deitado aplicou 0 (o lobo-alvo esquivou pelo próprio ReceberDano); nas cenas de Investida/Uivo, o boneco do Jogador 2 passa na frente da câmera fixa.
+- **Não testado:** celular físico e servidor publicado.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_mira_circular_ataques.mp4`, gerado por `video_mira_circular.py`; critérios em `criterios_mira_circular.txt`.
+- **Place:** NÃO salvo; `TESTE_Mira` removido.
+- **Opinião do Codex sobre o vídeo (1/3):**
+  - "parece bom" na abertura, nos itens 1, 3 e 4 e no fim;
+  - item 2 "não dá para ver nos quadros": os quadros espaçados não permitem medir a virada de 45° em 0,15 s;
+  - ele pede para conferir em movimento a estabilidade do anel e a virada dos golpes.
+- **Consultas ao Codex:** nenhuma.
+
+### Corretivo dos itens 1 e 2 da mira circular (07/12/2026) — aguarda aprovação item por item
+
+Pedido do Despachante, lote aprovado pelo usuário. Itens 3 e 4 travados. Marca da Presa: "manter como está" (decisão do usuário).
+
+- **Item 1 — texto acima do alvo** (`LoboKit_Cliente.luau`, hash 756865602): ao selecionar, o `Humanoid.DisplayDistanceType` do alvo vira `None` só no cliente de quem mira e volta ao valor anterior ao trocar, perder ou limpar. Lido no cliente do J2: lobo → Viewer; cavaleiro → None; T destrava → Viewer; T lobo → Viewer; T cavaleiro → None; parede → None (anel some); toque no vazio → Viewer. No cliente do J1, no mesmo momento: Viewer. Antes (lote anterior): anel + "Player1" em cima do cavaleiro.
+  - **Limite:** na câmera da gravação nova o nome do Roblox não aparece nem com o lobo selecionado. A causa provável é a oclusão pelo pelo do lobo do J2 ou o texto pequeno em 608x272. Não há prova visual do "depois"; a prova é a leitura.
+- **Item 2 — virada** (`LoboKit_Servidor.luau`, hash 640866739; só foi acrescentado o registro por quadro; 45°/0,15 s, dano, alcance e energia iguais). Câmera lateral do J2:
+  - Mordida sem alvo: sem virada; contato 1,19 → sem alvo.
+  - Mordida a 35°: -35,0° em 0,135 s, 9 quadros do servidor; o cavaleiro foi tocado (0,11) e o golpe foi no lobo montado (0,21) → 10,0.
+  - Garra a 7 studs: virou -35,0° em 0,134 s e errou (1,10 > 1,0).
+  - Garra a 5,5: contato 0,58 → 8,0.
+  - Golpe montado (J1 morde o lobo do J2): pedido 46 → 45,0° em 0,133 s; contato -0,88 → 10,0.
+- **Regressão:** toque e T entre lobo e cavaleiro, anel no peito, parede; zona segura → tracejado (lido); limpar → nome volta (lido).
+- **Captura:** 15 quadros/s reais (pts.json), 608x272. A gravação a 54/s foi sobrescrita pela ferramenta, que guarda só a última. Na regravação o Studio ficou em 15/s mesmo em primeiro plano. A virada aparece em 2–3 quadros. O `video_capture` corta em 30 s. Com a janela minimizada, a captura sai em branco.
+- **Incidente:** a internet caiu às 18:01. O Team Create não reconectou e o Studio fechou o place às 18:02. A cópia `AutoSaves/73543092389791_AutoRecovery_0.rbxl` (18:02) foi conferida e tem os scripts atuais e o TESTE_Mira. Ela foi copiada para o scratchpad. O place não foi salvo nem reaberto. TESTE_Mira continua nessa cópia (não removido).
+- **Observação fora do escopo:** o anel fica tracejado com o motivo "perto demais (6)" (distância mínima do Salto) mesmo para Mordida/Garra a 5,5 studs.
+- Vídeo: `montaria/clipes_publicados/review_finalizacao/Lobo_mira_corretivo_itens1e2.mp4` (95 s; capítulos 0 Abertura, 7 Texto acima do alvo, 19 Virada da Mordida/Garra, 59,5 Regressão, 89,4 Fim). Script: `video_mira_corretivo.py`; critérios: `criterios_mira_corretivo.txt`.
+- **Opinião do Codex sobre o vídeo (1/3):**
+  - abertura, virada, regressão e fim: "parece bom";
+  - item 1: "não dá para ver nos quadros", porque o nome também está invisível quando deveria aparecer; a leitura None/Viewer apoia a ocultação local;
+  - sem confirmação visual: o tracejado na zona e o nome voltando;
+  - a captura a 15 fps pode esconder trancos curtos.
+- **Consultas ao Codex:** nenhuma.
+
+## 2º corretivo dos itens 1 e 2 da mira circular, após a queda de rede (07/12/2026)
+
+- **Recuperação:**
+  - Original preservado: `AutoSaves/73543092389791_AutoRecovery_0.rbxl` (18:02, 621.619 bytes, SHA-256 c0090dab…93f6).
+  - Cópia de trabalho: `studio/recuperacao/Testes-loboancestral_TRABALHO_2026-12-07.rbxl`, com o mesmo SHA-256 e fora do git (`*.rbxl`).
+  - TESTE_Mira foi removido só da cópia. O único script "teste" que sobra é `Teste_LoboSelvagem`, o cenário antigo.
+  - A cópia não foi salva.
+  - Remoto 73543092389791, versão 216 (autosave do Team Create): foi aberto só para ler e fechado sem salvar. Os scripts do kit são iguais aos do repositório (Cliente 756865602, Servidor 640866739, LoboMontaria_Cliente 217361201, LoboMontaria 239258551). **TESTE_Mira continua ATIVO no remoto.**
+- **Teste:** Play da cópia com 3 jogadores (J1 alvo/cavaleiro, J2 mira, J3 observador).
+  - O harness entrou só em tempo de execução (TESTE_Mira_PLAY).
+  - O código do kit NÃO foi alterado.
+- **Item 1 — prova em quadros reais (PrintWindow, cerca de 10 por segundo, J2 e J3 lado a lado):**
+  - Montado:
+    - toque no cavaleiro esconde o nome e o toque no vazio mostra de novo;
+    - troca lobo ↔ cavaleiro: o nome volta com o lobo e some com o cavaleiro;
+    - ciclo do T: destrava, lobo, cavaleiro (some) e limpar (volta).
+  - A pé: toque, vazio, toque, T destrava, T seleciona, T destrava. **Sem troca para o lobo** nesta tomada (o lobo do J1 estava fora da câmera); a troca lobo ↔ cavaleiro só foi filmada montado.
+  - Nas duas situações, o J3 vê "Player1" o tempo todo e o J2 continua vendo "Player3".
+- **Item 2 — vídeo de lado, cliente do J2:**
+  - Medição: 15 quadros/s reais (pts.json). Com a janela à frente também ficou em 15/s, com render de 5,9 ms; o limite é do Studio com 3 jogadores. **A suavidade visual não está comprovada.**
+  - Sem alvo: sem virada; erro a 7,11 do focinho.
+  - Mordida a 35°: -35,0° em 0,156 s, 9 passos — **6 ms acima do limite de 0,15 s** (o último passo chegou 1 quadro do servidor depois: 0,115 → 0,156). Nas outras viradas: 0,149, 0,134 e 0,134 s. A boca tocou o cavaleiro (0,24) com o lobo dele fora do alcance (1,25), então pela regra do raspão o golpe foi no cavaleiro: 10,0.
+  - Garra a 7 studs: -30,0° em 0,149 s, 10 passos; errou (1,47 > 1,0).
+  - Garra a 5,5 studs: -30,0° em 0,134 s; contato 0,48; 8,0 (vida 400 → 392).
+  - Montado: pedido 46 → 45,0° em 0,134 s; contato -0,91; 10,0 no lobo do J2.
+- **Regressão:** anel no peito, troca para o cavaleiro, anel some atrás da parede, tracejado na zona protegida.
+- **Erros e limites do teste:**
+  - Ao soltar a âncora, o lobo do J1 caiu no vazio e foi destruído (erro meu no teste). Recriei por clone de Lobo_J2, registrado pelo kit para o Player1, e a montaria funcionou.
+  - O toque no vazio a y = 40 caía na faixa do topo; com a HUD de toque, o toque em y = 110 abre a caixa de chat do Roblox (o jogo também processou o toque).
+  - Na cena montada, o lobo do J2 fica à frente na câmera.
+- **Achado fora do escopo:**
+  - A pé e ao lado do próprio lobo, a colisão da malha do lobo (Lobo_Ancestral_LOW, fidelidade Default) envolve a cabeça do jogador.
+  - Por isso o nome dele fica oculto para observadores em vários ângulos (NameOcclusion OccludeAll padrão).
+  - Pelo mesmo motivo, toques e raios a partir de câmeras próximas pegam o lobo em vez do jogador.
+- Vídeo: `montaria/clipes_publicados/review_finalizacao/Lobo_mira_corretivo2_itens1e2.mp4`.
+  - Script: `video_mira_corretivo2.py`.
+  - Critérios: `criterios_mira_corretivo2.txt`.
+- Capítulos: 0 Recuperação, 12 Nome antes/selecionado/restaurado, 74,6 Virada da Mordida/Garra, 117,3 Regressão, 135,3 Referência (141 s).
+- **Opinião do Codex sobre o vídeo:**
+  - recuperação, nome e virada: "não dá para ver nos quadros" (o nome a pé aparece nos recortes; montado depende da tomada contínua; virada depende dos registros; 15 fps sem fluidez comprovada);
+  - regressão e referência: "parece bom" (pelagem mais escura; o ângulo dificulta comparar as patas).
+- **Consultas ao Codex:** nenhuma.
+- **Decisão do usuário (08/12/2026): itens 1 e 2 APROVADOS.** Com os itens 3 e 4 já aprovados, o lote "mira circular e direção dos ataques" está completo. O código do kit está no repositório (Cliente 756865602, Servidor 640866739). O remoto não foi salvo nesta rodada e ainda tem TESTE_Mira ativo.

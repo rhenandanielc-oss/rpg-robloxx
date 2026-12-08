@@ -1,0 +1,14 @@
+Corretivo dos itens 1 e 2 do lote "mira circular e direcao dos ataques" do Lobo Ancestral (07/12/2026). Itens 3 e 4 ja aprovados.
+1. Texto acima do alvo: o nome padrao do Roblox do personagem selecionado (inclusive cavaleiro montado) some SO na tela de quem
+   mira; os outros nomes continuam; volta ao trocar, perder ou limpar o alvo; o anel e o unico indicador sobre o corpo.
+2. Virada da Mordida/Garra mostrada de verdade, de lado: golpe sem alvo, alvo dentro de 45 graus, virada sem acerto por falta
+   de alcance, golpe montado; quadros reais (ideal >= 30/s; camera lenta montada de 8/s nao vale); eventos do servidor:
+   direcao pedida, angulo aplicado, contato, corpo atingido, dano. Limites 45 graus / 0,15 s, dano, alcance e energia iguais.
+3. Regressao: toque e T alternando lobo/cavaleiro, anel no peito, anel some atras de parede, tracejado em protegido, nome volta.
+Intervencoes: posicoes, camera fixa do J2, cura, parede e zona por script; escolha e golpes = toque/tecla reais.
+Limites declarados: captura a 15 quadros/s reais (pts.json), 608x272; a gravacao a 54/s foi sobrescrita pela ferramenta e o
+Studio ficou preso em 15/s na regravacao; a virada de 0,15 s aparece em 2-3 quadros (o servidor registra 9-10 passos).
+Item 1: o nome do Roblox nao aparece nesta camera nem quando deveria (lobo selecionado); prova = leitura do
+DisplayDistanceType no cliente do J2 (None so com o cavaleiro selecionado) e Viewer no cliente do J1.
+Zona segura e limpar final ficaram fora do video (corte de 30 s da ferramenta; trecho seguinte saiu em branco) - so leitura.
+NAO testado: celular fisico, servidor publicado.

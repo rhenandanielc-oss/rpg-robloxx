@@ -1,0 +1,19 @@
+Lote "mira do Salto em alvos reais" do Lobo Ancestral (07/12/2026). Quatro itens.
+Decisoes do usuario: no celular, toque curto no corpo do alvo seleciona exatamente esse corpo (sem botao Travar); PC: T trava
+o lobo montado, T de novo o cavaleiro dele, T de novo destrava; alvo que o servidor recusaria fica com contorno CINZA + motivo.
+
+1. Contrato e escolha: alvos validos = os mesmos do servidor (personagens com Humanoid vivo, criaturas Criatura/GuardiaoNinho),
+   sem regra nova. Lobo e cavaleiro escolhidos de forma explicita (nunca troca sozinho).
+2. Mira no cliente do Lobo: busca limitada (50 studs), contorno branco + nome; cinza + motivo; destaque nao atravessa parede;
+   toque no vazio limpa; o botao do Salto nunca vira ponto de mira. HUD aprovado so ganha o contorno/rotulo.
+3. Pedido real e validacao: Salto por toque/tecla REAL do Jogador 2 em lobo montado, cavaleiro montado, jogador a pe e criatura
+   real; recusas verdadeiras (parede = 'sem linha de visao', zona segura, PvP desligado). Servidor decide tudo (nao mudou).
+4. Regressao/prova: PC (T) e toque em pe e deitado; Salto sem alvo e outras acoes inalteradas; desempenho.
+
+O video mostra: as duas telas (Jogador 1 = alvo; Jogador 2 = quem escolhe e salta), tempo real e camera lenta x0,25 nos
+contatos, e caixas com os eventos do registro (selecao, toque no botao, dano/recusa) no instante em que aconteceram.
+Provisorio: raio de busca 50, frequencia de atualizacao, cores e textos dos rotulos.
+Intervencoes: posicoes e camera do Jogador 2 (Scriptable, olhando o alvo) por script; parede/zona/PvP alternados por script;
+criatura real = lobo do kit sem dono e sem IA (o lobo selvagem com IA se movia). Limite de enquadramento: o personagem do
+Jogador 2 fica entre a camera dele e o alvo em parte das cenas em pe. NAO testado: celular fisico, servidor publicado,
+mouse passando sobre o alvo. Captura ~7 quadros/s por janela. Referencia: lobo-ancestral-referencia.png (visual, nao hitbox).

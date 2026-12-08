@@ -1,0 +1,9 @@
+Lote corretivo "rotulo da mira" do Lobo Ancestral (07/12/2026), item 2 do lote "mira do Salto em alvos reais". Tres itens.
+1. Alvo visivel: o rotulo do lobo selecionado fica legivel ACIMA da silhueta (antes ficava dentro do corpo); o do cavaleiro
+   continua legivel. Conferir com o Jogador 2 deitado e em pe, por toque.
+2. Alvo atras de obstaculo: contorno e rotulo do mundo continuam OCULTOS pela parede (nao revelam o alvo; o rotulo NAO usa
+   AlwaysOnTop); a tela do Jogador 2 mostra so o aviso generico "Alvo sem visao" (sem nome/posicao). Selecao mantida;
+   o servidor recusa o Salto ("sem linha de visao"). O aviso nao cobre o HUD e some ao remover a parede, trocar ou perder o alvo.
+3. Regressao: lobo e cavaleiro, zona segura e PvP desligado (rotulo cinza + motivo, recusa), troca de alvo, Salto acerta.
+Intervencoes: posicoes, camera do Jogador 2 (deslocada para o lado), parede, zona e PvP por script; escolha e Salto = toque real.
+NAO testado: celular fisico, servidor publicado. Captura ~7 quadros/s por janela. Referencia = visual, nao hitbox.

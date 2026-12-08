@@ -78,43 +78,267 @@ task.spawn(function()
 	end
 end)
 
+-- 07/12 (lote "mira do Salto em alvos reais", decisoes do usuario): o cliente aceita como alvo os MESMOS corpos que o servidor
+-- aceita (alvoValido do kit): Model com Humanoid vivo (personagem) ou criatura com atributo Criatura/GuardiaoNinho, Vida > 0
+-- e sem Incapacitado - nao so a pasta de teste. O cliente so ESCOLHE e MOSTRA; o servidor decide tudo de novo (alcance 8-50,
+-- linha de visao, protecao, energia, recarga, dano). Escolha sempre explicita: toque/mouse = exatamente o corpo tocado;
+-- T = lobo montado primeiro, T de novo = o cavaleiro dele, T de novo = destrava. Alvo que o servidor recusaria = contorno
+-- CINZA + motivo (estimativa do cliente; a resposta real do servidor continua aparecendo). Destaque nao atravessa paredes.
+local CS = game:GetService("CollectionService")
+local MIRA_RAIO = 50                                   -- = SaltoPredatorio.alcanceMax (busca limitada) [PROVISORIO]
+local MIRA_MIN = 8                                     -- = SaltoPredatorio.alcanceMin
+local function ehCriaturaCli(m) return m:GetAttribute("Criatura") == true or m:GetAttribute("GuardiaoNinho") == true end
 local function alvoValidoCli(m)
-	local pa = AREA:FindFirstChild("Alvos")
-	local h = m and m:FindFirstChildOfClass("Humanoid")
-	return m ~= nil and pa ~= nil and m:IsDescendantOf(pa) and h ~= nil and h.Health > 0
+	if typeof(m) ~= "Instance" or not m:IsA("Model") or not m:IsDescendantOf(workspace) then return false end
+	if m == eu.Character or m:GetAttribute("DonoUserId") == eu.UserId then return false end      -- eu e meus animais
+	local h = m:FindFirstChildOfClass("Humanoid")
+	if h then return h.Health > 0 and (m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")) ~= nil end
+	if ehCriaturaCli(m) then
+		if m:GetAttribute("Incapacitado") or m:GetAttribute("Estado") == "Morto" then return false end
+		return (m:GetAttribute("Vida") or 1) > 0
+	end
+	return false
+end
+local function modeloAlvoCli(inst)                     -- sobe da parte ao Model do alvo (personagem/criatura)
+	local m = inst and inst:FindFirstAncestorOfClass("Model")
+	while m do
+		if m:FindFirstChildOfClass("Humanoid") or ehCriaturaCli(m) then return m end
+		m = m:FindFirstAncestorOfClass("Model")
+	end
+end
+local function centroCli(m) local cf, sz = m:GetBoundingBox(); return cf.Position end
+local function montariaDeCli(m)                        -- personagem montado -> lobo dele (atributos replicados do kit)
+	local plr = Players:GetPlayerFromCharacter(m); if not plr then return nil end
+	for _, x in ipairs(AREA:GetChildren()) do
+		if x:IsA("Model") and x:GetAttribute("CavaleiroUserId") == plr.UserId then
+			local f = x:GetAttribute("FaseMontaria"); if f == "montado" or f == "subindo" then return x end
+		end
+	end
+end
+local function cavaleiroDeCli(lobo)                    -- lobo montado -> personagem do cavaleiro
+	local f = lobo:GetAttribute("FaseMontaria")
+	if not (f == "montado" or f == "subindo") then return nil end
+	local plr = Players:GetPlayerByUserId(lobo:GetAttribute("CavaleiroUserId") or 0)
+	return plr and plr.Character
+end
+local function emZonaSeguraCli(pos)
+	for _, z in ipairs(CS:GetTagged("ZonaSegura")) do
+		if z:IsA("BasePart") then
+			local p = z.CFrame:PointToObjectSpace(pos); local s = z.Size / 2
+			if math.abs(p.X) <= s.X and math.abs(p.Y) <= s.Y and math.abs(p.Z) <= s.Z then return true end
+		end
+	end
+	return false
+end
+local function motivoMira(lobo, m)                     -- estimativa do cliente do que o servidor recusaria (nil = parece valido)
+	local dono = m:GetAttribute("DonoUserId")
+	if m:GetAttribute("AliadoDe") == eu.UserId then return "aliado" end
+	if Players:GetPlayerFromCharacter(m) and workspace:GetAttribute("PvPAtivo") ~= true then return "PvP desligado" end
+	if dono and dono ~= 0 and dono ~= eu.UserId and workspace:GetAttribute("PvPAtivo") ~= true then return "PvP desligado" end
+	local c = centroCli(m)
+	if emZonaSeguraCli(c) then return "zona segura" end
+	local p = lobo:GetPivot().Position; local d = Vector3.new(c.X - p.X, 0, c.Z - p.Z).Magnitude
+	if d > MIRA_RAIO then return string.format("longe (%.0f)", d) end
+	if d < MIRA_MIN then return string.format("perto demais (%.0f)", d) end
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = {lobo}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
+	rp.FilterDescendantsInstances = ex
+	local a = p + Vector3.new(0, 4.5, 0)
+	local hit = workspace:Raycast(a, c - a, rp)
+	if hit and not hit.Instance:IsDescendantOf(m) then return "sem visao" end
+	return nil
+end
+local function logMira(txt)                            -- registro curto (testes): atributo LoboMiraLog do jogador local
+	local s = (eu:GetAttribute("LoboMiraLog") or "") .. string.format("%.2f %s\n", workspace:GetServerTimeNow(), txt)
+	if #s > 3000 then s = string.sub(s, -3000) end
+	eu:SetAttribute("LoboMiraLog", s)
 end
 local function alvoSobMouse()
 	local t = mouse.Target
-	local m = t and t:FindFirstAncestorOfClass("Model")
+	local m = modeloAlvoCli(t)
 	if alvoValidoCli(m) then return m end
 	return nil
 end
--- mira (§1 do documento de poderes): ALVO TRAVADO -> MOUSE -> CAMERA. T trava o alvo valido mais proximo num cone frontal
--- de 60 graus (da camera) ate 40 studs do lobo; T de novo destrava. O servidor valida tudo de novo (alcance, linha de visao).
-local travado, marcaTrava = nil, nil
-local function destravar() travado = nil; if marcaTrava then marcaTrava:Destroy(); marcaTrava = nil end end
-local function travar(m)
-	destravar()
-	local cam = workspace.CurrentCamera; local frente = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z).Unit
-	local p = m:GetPivot().Position; local melhor, md = nil, math.huge
-	local pa = AREA:FindFirstChild("Alvos")
-	for _, a in ipairs(pa and pa:GetChildren() or {}) do
-		if alvoValidoCli(a) then
-			local d = a:GetPivot().Position - p; local dh = Vector3.new(d.X, 0, d.Z)
-			if dh.Magnitude <= 40 and dh.Magnitude > 0.1 and math.deg(math.acos(math.clamp(dh.Unit:Dot(frente), -1, 1))) <= 30 and dh.Magnitude < md then
-				melhor, md = a, dh.Magnitude
+-- mira (§1 do documento de poderes): ALVO TRAVADO -> MOUSE -> CAMERA. O servidor valida tudo de novo.
+-- 07/12 r3 (lote "mira circular", decisoes do usuario): a selecao aparece SO como um anel fino branco (~28 px, ponto no meio)
+-- no peito do alvo - sem contorno no corpo e sem texto sobre ele. Protegido (estimativa do cliente: zona segura, PvP desligado,
+-- aliado, perto/longe) = anel cinza TRACEJADO. Sem visao (parede entre o lobo e o alvo, ou entre a camera e o ponto) = anel
+-- escondido: nao revela corpo nem posicao. Sem alvo travado = anel menor semitransparente no CHAO, no ponto do Salto/Investida
+-- (mouse no PC; camera no toque), sem escolher alvo. A recusa real continua vindo do servidor (aviso da Resposta).
+local RunService = game:GetService("RunService")
+local travado, miraAncora, miraMot = nil, nil, nil   -- miraAncora = {parte, off}: ponto do peito preso a parte-raiz (nao treme com os ossos)
+local COR_MIRA, COR_PROT = Color3.fromRGB(250, 250, 245), Color3.fromRGB(165, 165, 165)
+local function novoAnel(nome, px, transp)
+	local f = Instance.new("Frame"); f.Name = nome; f.AnchorPoint = Vector2.new(0.5, 0.5); f.Size = UDim2.fromOffset(px, px)
+	f.BackgroundTransparency = 1; f.Visible = false
+	local anel = Instance.new("Frame"); anel.Name = "Anel"; anel.Size = UDim2.fromScale(1, 1); anel.BackgroundTransparency = 1; anel.Parent = f
+	Instance.new("UICorner", anel).CornerRadius = UDim.new(0.5, 0)
+	local st = Instance.new("UIStroke"); st.Name = "Traco"; st.Thickness = 2; st.Color = COR_MIRA; st.Transparency = transp; st.Parent = anel
+	local pt = Instance.new("Frame"); pt.Name = "Ponto"; pt.AnchorPoint = Vector2.new(0.5, 0.5); pt.Position = UDim2.fromScale(0.5, 0.5)
+	pt.Size = UDim2.fromOffset(4, 4); pt.BackgroundColor3 = COR_MIRA; pt.BackgroundTransparency = transp; pt.BorderSizePixel = 0; pt.Parent = f
+	Instance.new("UICorner", pt).CornerRadius = UDim.new(0.5, 0)
+	local tr = Instance.new("Folder"); tr.Name = "Tracejado"; tr.Parent = f               -- 8 tracos = anel tracejado (protegido)
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local s = Instance.new("Frame"); s.AnchorPoint = Vector2.new(0.5, 0.5); s.BorderSizePixel = 0; s.Visible = false
+		s.Size = UDim2.fromOffset(math.floor(px * 0.22), 2); s.Rotation = math.deg(a) + 90; s.BackgroundColor3 = COR_PROT
+		s.Position = UDim2.new(0.5, math.cos(a) * (px / 2 - 1), 0.5, math.sin(a) * (px / 2 - 1)); s.Parent = tr
+	end
+	f.Parent = gui
+	return f
+end
+local anelAlvo = novoAnel("MiraAnelAlvo", 28, 0)          -- [PROVISORIO] 28 px, branco; protegido cinza tracejado
+local anelChao = novoAnel("MiraAnelChao", 20, 0.45)       -- [PROVISORIO] 20 px, semitransparente
+local function tracejar(sim)
+	anelAlvo.Anel.Traco.Enabled = not sim; anelAlvo.Ponto.BackgroundColor3 = sim and COR_PROT or COR_MIRA
+	for _, s in ipairs(anelAlvo.Tracejado:GetChildren()) do s.Visible = sim end
+end
+-- r4 (07/12, corretivo): so o anel sobre o alvo -> o nome padrao do Roblox do personagem SELECIONADO some so na tela de quem
+-- mira (Humanoid.DisplayDistanceType local); volta exatamente como estava ao trocar, perder ou limpar o alvo.
+local nomeOculto = nil                                  -- {h = Humanoid, antes = DisplayDistanceType}
+local function restaurarNome()
+	if nomeOculto and nomeOculto.h.Parent then nomeOculto.h.DisplayDistanceType = nomeOculto.antes end
+	nomeOculto = nil
+end
+local function destravar(por)
+	if travado and por then logMira("destravou: " .. por) end
+	travado, miraAncora, miraMot = nil, nil, nil; anelAlvo.Visible = false          -- apaga NA HORA (nao espera o proximo quadro)
+	restaurarNome()
+end
+-- ponto do PEITO do alvo, em coordenadas da parte-raiz: personagem = tronco; criatura = 22% do comprimento a frente do meio
+-- da silhueta visivel e a 55% da altura (frente = LookVector do pivo, como no servidor). Calculado uma vez, na selecao.
+local function ancoraPeito(alvo)
+	local raiz = alvo:FindFirstChild("HumanoidRootPart") or alvo.PrimaryPart or alvo:FindFirstChildWhichIsA("BasePart", true)
+	if not raiz then return nil end
+	if alvo:FindFirstChildOfClass("Humanoid") then return {parte = raiz, off = CFrame.new(0, 0.6, 0)} end
+	local piv = alvo:GetPivot(); local mn, mx
+	for _, p in ipairs(alvo:GetDescendants()) do
+		if p:IsA("BasePart") and p.Transparency < 0.95 then
+			local h = p.Size / 2
+			for _, s in ipairs({Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1),
+				Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)}) do
+				local q = piv:PointToObjectSpace(p.CFrame:PointToWorldSpace(h * s))
+				mn = mn and mn:Min(q) or q; mx = mx and mx:Max(q) or q
 			end
 		end
 	end
-	if not melhor then ultima = "Trava: nenhum alvo a frente (40 studs, 60 graus)"; return end
-	travado = melhor
-	marcaTrava = Instance.new("Highlight"); marcaTrava.Name = "TravaLobo"; marcaTrava.FillTransparency = 1
-	marcaTrava.OutlineColor = Color3.fromRGB(235, 235, 220); marcaTrava.OutlineTransparency = 0.35; marcaTrava.Parent = melhor
-	ultima = "Alvo travado: " .. melhor.Name
+	if not mn then return {parte = raiz, off = CFrame.new()} end
+	local meio = (mn + mx) / 2; local comp = mx.Z - mn.Z
+	local peito = Vector3.new(meio.X, mn.Y + 0.55 * (mx.Y - mn.Y), meio.Z - 0.22 * comp)    -- frente = -Z do pivo
+	return {parte = raiz, off = raiz.CFrame:ToObjectSpace(piv * CFrame.new(peito))}
 end
+local function selecionar(alvo, origem)
+	destravar()
+	travado = alvo; miraAncora = ancoraPeito(alvo)
+	local hum = alvo:FindFirstChildOfClass("Humanoid")
+	if hum then nomeOculto = {h = hum, antes = hum.DisplayDistanceType}; hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
+	local lobo = meuLobo(); miraMot = lobo and motivoMira(lobo, alvo) or nil
+	tracejar(miraMot ~= nil and miraMot ~= "sem visao")
+	ultima = "Alvo: " .. alvo.Name
+	logMira("selecionou " .. alvo.Name .. " por " .. origem)
+end
+local function atualizarMarcaMira()                    -- estado do alvo travado (5x/s); solta o alvo invalido ou muito longe
+	if not travado then return end
+	local lobo = meuLobo()
+	if not lobo or not alvoValidoCli(travado) then destravar("alvo invalido"); return end
+	local c = centroCli(travado); local p = lobo:GetPivot().Position
+	if (Vector3.new(c.X - p.X, 0, c.Z - p.Z)).Magnitude > MIRA_RAIO * 1.6 then destravar("alvo muito longe"); return end
+	miraMot = motivoMira(lobo, travado)
+	tracejar(miraMot ~= nil and miraMot ~= "sem visao")
+	eu:SetAttribute("LoboMiraAlvo", travado.Name .. "|" .. (miraMot or "ok"))
+end
+task.spawn(function() while true do pcall(atualizarMarcaMira); task.wait(0.2) end end)
+-- desenho do anel a cada quadro (posicao suavizada) + checagens de visao/chao a 10x/s. Custo medido em LoboMiraCusto (ms/quadro).
+local visCam, chaoPt, tCheque, telaAlvo = false, nil, 0, nil
+local custoAc, custoN = 0, 0
+local function camVe(w, alvo)                          -- a camera ve o ponto? (so obstaculos: personagens e lobos nao contam)
+	local cam = workspace.CurrentCamera
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = {alvo}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
+	local lb = meuLobo(); if lb then table.insert(ex, lb) end
+	local mt = montariaDeCli(alvo); if mt then table.insert(ex, mt) end
+	rp.FilterDescendantsInstances = ex
+	return workspace:Raycast(cam.CFrame.Position, w - cam.CFrame.Position, rp) == nil
+end
+local function pontoChao(m)                            -- ponto do Salto/Investida sem alvo, no chao
+	local p
+	if UIS.MouseEnabled and not ehToque() then p = mouse.Hit.Position
+	else
+		local cam = workspace.CurrentCamera; local f = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+		p = m:GetPivot().Position + (f.Magnitude > 0.01 and f.Unit or m:GetPivot().LookVector) * 30
+	end
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = {m}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
+	rp.FilterDescendantsInstances = ex
+	local hit = workspace:Raycast(p + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), rp)
+	return hit and hit.Position + Vector3.new(0, 0.2, 0) or p
+end
+RunService:BindToRenderStep("LoboMiraAnel", Enum.RenderPriority.Camera.Value + 5, function()
+	local t0 = os.clock()
+	local cam = workspace.CurrentCamera; local m = meuLobo()
+	local cheque = t0 - tCheque > 0.1; if cheque then tCheque = t0 end
+	if travado and miraAncora and miraAncora.parte.Parent then
+		local w = (miraAncora.parte.CFrame * miraAncora.off).Position
+		if cheque then visCam = camVe(w, travado) end
+		local v, na = cam:WorldToScreenPoint(w)
+		if na and visCam and miraMot ~= "sem visao" then
+			local alvoP = Vector2.new(v.X, v.Y)
+			telaAlvo = (telaAlvo and (telaAlvo - alvoP).Magnitude < 60) and telaAlvo:Lerp(alvoP, 0.6) or alvoP   -- suaviza sem arrastar
+			anelAlvo.Position = UDim2.fromOffset(telaAlvo.X, telaAlvo.Y); anelAlvo.Visible = true
+		else anelAlvo.Visible = false; telaAlvo = nil end
+	else anelAlvo.Visible = false; telaAlvo = nil end
+	if m and not travado then
+		if cheque or not chaoPt then chaoPt = pontoChao(m) end
+		local v, na = cam:WorldToScreenPoint(chaoPt)
+		anelChao.Visible = na; anelChao.Position = UDim2.fromOffset(v.X, v.Y)
+	else anelChao.Visible = false end
+	custoAc += os.clock() - t0; custoN += 1
+	if custoN >= 120 then eu:SetAttribute("LoboMiraCusto", string.format("%.4f", custoAc / custoN * 1000)); custoAc, custoN = 0, 0 end
+end)
+-- lista LIMITADA de corpos candidatos (personagens + criaturas da area de teste e do workspace raiz), so ao travar/tocar
+local function candidatosMira()
+	local lista, vistos = {}, {}
+	local function add(m) if m and not vistos[m] and alvoValidoCli(m) then vistos[m] = true; table.insert(lista, m) end end
+	for _, pl in ipairs(Players:GetPlayers()) do add(pl.Character) end
+	for _, x in ipairs(AREA:GetChildren()) do if x:IsA("Model") then add(x) end end
+	local pa = AREA:FindFirstChild("Alvos"); if pa then for _, x in ipairs(pa:GetChildren()) do add(x) end end
+	for _, x in ipairs(workspace:GetChildren()) do if x:IsA("Model") and ehCriaturaCli(x) then add(x) end end
+	return lista
+end
+-- T: lobo montado primeiro; T de novo no mesmo lobo = o cavaleiro dele; T de novo = destrava
+local function travar(m)
+	if travado then
+		local cav = cavaleiroDeCli(travado)
+		if cav and alvoValidoCli(cav) then selecionar(cav, "T (cavaleiro do lobo travado)"); return end
+		destravar("T"); ultima = "Alvo destravado"; return
+	end
+	local cam = workspace.CurrentCamera; local frente = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z).Unit
+	local p = m:GetPivot().Position; local melhor, md = nil, math.huge
+	for _, a in ipairs(candidatosMira()) do
+		local c = centroCli(a); local dh = Vector3.new(c.X - p.X, 0, c.Z - p.Z)
+		if dh.Magnitude <= MIRA_RAIO and dh.Magnitude > 0.1 and math.deg(math.acos(math.clamp(dh.Unit:Dot(frente), -1, 1))) <= 30 and dh.Magnitude < md then
+			melhor, md = a, dh.Magnitude
+		end
+	end
+	if not melhor then ultima = "Trava: nenhum alvo a frente (50 studs, 60 graus)"; logMira("T: nenhum alvo"); return end
+	local mont = montariaDeCli(melhor); if mont and alvoValidoCli(mont) then melhor = mont end   -- lobo montado primeiro
+	selecionar(melhor, "T")
+end
+-- TOQUE: toque curto num corpo da cena seleciona EXATAMENTE esse corpo; toque no vazio limpa. Toques em botoes nao contam.
+UIS.TouchTapInWorld:Connect(function(pos, processado)
+	if processado then return end
+	local m = meuLobo(); if not m then return end
+	local cam = workspace.CurrentCamera; local raio = cam:ViewportPointToRay(pos.X, pos.Y)   -- TouchTapInWorld entrega coordenadas de VIEWPORT (com a faixa do topo; medido 07/12)
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.FilterDescendantsInstances = {m, eu.Character}
+	local hit = workspace:Raycast(raio.Origin, raio.Direction * 300, rp)
+	local alvo = hit and modeloAlvoCli(hit.Instance)
+	if alvo and alvoValidoCli(alvo) then selecionar(alvo, "toque")
+	elseif travado then destravar("toque no vazio") end
+end)
 local function pontoMira(m, semMouse)   -- 02/12: semMouse = pedido pelo BOTAO de toque (o ponto do toque e o proprio botao)
 	if travado and alvoValidoCli(travado) then return travado end
-	if travado then destravar() end
+	if travado then destravar("alvo invalido") end
 	if UIS.MouseEnabled and not semMouse then return alvoSobMouse() or mouse.Hit.Position end
 	local cam = workspace.CurrentCamera                                       -- celular/controle: para onde a camera olha
 	local f = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
@@ -278,6 +502,8 @@ local function pedirPoder(m, acao, origem)
 	local dados
 	local semMouse = origem == "toque" or origem == "botao"   -- botao: mira = alvo travado ou camera (igual ao celular sem mouse)
 	if acao == "SaltoPredatorio" then dados = pontoMira(m, semMouse)
+	elseif acao == "Mordida" or acao == "Garra" then   -- r3: com alvo travado o lobo vira ate 45 graus para ele (o servidor decide); sem alvo = a frente
+		if travado and alvoValidoCli(travado) then dados = travado end
 	elseif acao == "Investida" then
 		local alvo = pontoMira(m, semMouse)
 		local pt = typeof(alvo) == "Instance" and alvo:GetPivot().Position or alvo
@@ -426,7 +652,7 @@ UIS.InputBegan:Connect(function(inp, gp)
 	local k = inp.KeyCode
 	if k == Enum.KeyCode.G or k == Enum.KeyCode.ButtonY then finPedir(k == Enum.KeyCode.G and "G" or "Y")
 	elseif k == Enum.KeyCode.T and finCiclar() then -- 01/12: com caidos perto, T alterna entre eles
-	elseif k == Enum.KeyCode.T then if travado then destravar(); ultima = "Alvo destravado" else travar(m) end
+	elseif k == Enum.KeyCode.T then travar(m)   -- 07/12: lobo montado -> cavaleiro -> destrava
 	elseif k == Enum.KeyCode.Z then pedirPoder(m, "SaltoPredatorio", "Z")
 	elseif k == Enum.KeyCode.X then pedirPoder(m, "UivoAncestral", "X")
 	elseif k == Enum.KeyCode.C then pedirPoder(m, "Investida", "C")
@@ -444,7 +670,6 @@ end)
 --  * um RenderStepped para TODOS os lobos (mixer de brilho por camadas + vento); fora de 150 studs da camera nada e criado
 --    (§5.10); celular = metade das faixas. Custo medido em atributos do jogador: LoboFxMs (ms/quadro) e LoboFxN (faixas+luzes).
 -- O LocalScript nao troca a mascara (medido 16/11): so forca (EmissiveStrength) e tinta (EmissiveTint) sao animadas.
-local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local VENTO = Color3.fromRGB(150, 235, 125)            -- 18/11 (referencia do usuario): ventania VERDE em volta do corpo (aura)
 local VENTO_TEX = "rbxasset://textures/particles/smoke_main.dds"   -- textura macia do proprio Roblox (nenhum asset novo)

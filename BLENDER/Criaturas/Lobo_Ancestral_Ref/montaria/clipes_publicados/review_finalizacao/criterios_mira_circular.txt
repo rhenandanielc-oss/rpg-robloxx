@@ -1,0 +1,15 @@
+Lote "mira circular e direcao dos ataques" do Lobo Ancestral (07/12/2026), revisao do lote de mira ainda aberto. Quatro itens.
+Decisoes do usuario: anel fino branco (~28 px, ponto no centro) no peito do alvo; protegido = anel cinza tracejado; sem alvo =
+anel menor semitransparente no chao no ponto do Salto/Investida; Mordida/Garra viram ate 45 graus em 0,15 s.
+1. Mira circular: so o anel indica a selecao (sem contorno no corpo, sem nome/motivo/caixa sobre o alvo); acompanha o alvo sem
+   tremer; toque escolhe o corpo tocado, toque no vazio limpa; PC: T lobo -> cavaleiro -> destrava; sem alvo, anel do chao.
+2. Ataques: Salto e Investida seguem o alvo/ponto da mira; Mordida e Garra viram para o alvo e so acertam por contato real
+   (mirar o cavaleiro nao garante dano nele se a boca encosta no lobo); sem alvo = a frente; Uivo = area. Servidor decide.
+3. Estados: atras de parede o anel some (nao revela o alvo); aviso "Alvo sem visao" removido; protegido = tracejado; recusa
+   vem do servidor; trocar/perder o alvo apaga o anel na hora.
+4. Teste: 2 clientes, toque em pe e deitado, PC, a pe e montado; 5 ataques com resultado do servidor; custo medido; antes/depois;
+   comparacao com a referencia (visual, nao hitbox).
+Intervencoes: posicoes, camera fixa do jogador que mira, parede, zona e PvP por script; escolha e golpes = toque/tecla reais.
+Achados: Salto no cavaleiro aplica 13,2 (a vida lida depois sobe 1/s pela regeneracao do Roblox; explica 2,1 x 12,2);
+Salto deitado aplicou 0 porque o lobo-alvo esquivou (ReceberDano); Garra a 7 studs virou e errou (contato decide).
+NAO testado: celular fisico, servidor publicado. Captura ~8 quadros/s por janela; Studio a 15 fps com 3 sessoes.

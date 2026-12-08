@@ -1,0 +1,16 @@
+2o corretivo dos itens 1 e 2 do lote "mira circular e direcao dos ataques" do Lobo Ancestral (07/12/2026), apos queda de rede.
+Itens 3 e 4 do lote ja aprovados. Codigo do kit NAO foi alterado nesta rodada (so prova).
+Recuperacao: AutoRecovery original preservado; teste numa copia local (TESTE_Mira removido da copia); remoto so lido, ainda com TESTE_Mira ativo.
+1. Nome acima do alvo: tomada continua com "Player1" visivel antes, some na tela de quem mira (J2) apos toque ou T, volta ao trocar
+   ou limpar; ao mesmo tempo o J3 (observador) continua vendo o nome. Montado e a pe. DisplayDistanceType = prova auxiliar.
+2. Virada da Mordida/Garra de lado com corpo inteiro: sem alvo; Mordida a 35 graus; Garra vira e erra (7 studs); Garra acerta
+   (5,5 studs); montado pedido 46 -> 45. Registros do servidor: angulo por passo, contato, corpo, dano. Limites 45 graus/0,15 s.
+   Se 15 quadros/s: suavidade visual declarada sem comprovacao. Sem repeticao/interpolacao como prova.
+3. Regressao breve: anel no peito, troca de alvo, parede (anel some), protegido (tracejado). Comparacao com a referencia.
+Intervencoes: posicoes, cameras fixas, cura, parede e zona por script; selecao e golpes = toque/tecla reais.
+Limites declarados: 15 quadros/s reais no cliente observado (Studio, 3 jogadores); PrintWindow ~10/s para o item 1 (tomadas x2);
+o lobo do J1 foi recriado no meio do Play (caiu no vazio por erro de teste meu) - clone registrado pelo kit, mesmas regras;
+na cena montada o lobo do J2 fica na frente; o toque no vazio abriu o chat do Roblox no emulador.
+Achado (fora do escopo): a pe, ao lado do proprio lobo, o nome do jogador fica oculto para observadores em varios angulos
+(colisao do lobo envolve a cabeca; NameOcclusion padrao) e toques podem pegar o lobo em vez do jogador.
+NAO testado: celular fisico, servidor publicado.
