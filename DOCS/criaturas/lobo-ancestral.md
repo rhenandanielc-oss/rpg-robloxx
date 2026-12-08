@@ -3341,3 +3341,5 @@ Pedido do Despachante, lote aprovado pelo usuário. Itens 3 e 4 travados. Marca 
   - regressão e referência: "parece bom" (pelagem mais escura; o ângulo dificulta comparar as patas).
 - **Consultas ao Codex:** nenhuma.
 - **Decisão do usuário (08/12/2026): itens 1 e 2 APROVADOS.** Com os itens 3 e 4 já aprovados, o lote "mira circular e direção dos ataques" está completo. O código do kit está no repositório (Cliente 756865602, Servidor 640866739). O remoto não foi salvo nesta rodada e ainda tem TESTE_Mira ativo.
+- 08/12: commit b733932 + push. TESTE_Mira foi removido do remoto, e o place foi salvo como v218. No remoto, o kit tem os mesmos hashes do repositório; o único script ativo da área de teste é o Teste_LoboSelvagem. A cópia de recuperação foi fechada sem salvar e ficou com o SHA-256 original.
+- 08/12: o usuário decidiu MANTER `Lobo_pvp_corretivo_capitulos.json` (capítulos do vídeo do corretivo PvP aprovado em 07/12) no commit b733932.
