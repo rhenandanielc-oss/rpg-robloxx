@@ -1,0 +1,15 @@
+Lote "Lobo Ancestral - interacao do jogador a pe junto ao lobo" (08/12/2026). Correcao so no Lobo (decisao do usuario).
+Aceite: nome de jogador exposto e nao selecionado visivel ao observador; nome do alvo selecionado escondido so para quem mira;
+toque no jogador exposto seleciona o jogador; toque no lobo seleciona o lobo; sem regressoes.
+1. Problema: reproducao com 2 clientes, medida dos raios (24 angulos) e toques reais ANTES. Causas separadas:
+   lobo do dono parava com o centro a 6 do dono (focinho 7,02 a frente = cabeca sobre o jogador) e sela invisivel respondendo a raios.
+   Nao era colisao fisica nem formato da caixa de consulta. Limite: caixa de consulta = pose de repouso.
+2. Correcao: seguir/parar pela folga focinho-dono (seguir > 5,5, parar 2,5, provisorio) e partes invisiveis sem consulta de raio.
+   Antes/depois no mesmo enquadramento; medidas depois (Player1 22/24 raios).
+3. Selecao nos dois clientes: seguir natural com nome visivel; toques reais no braco/tronco -> Player1; toque no corpo do lobo -> lobo;
+   vazio destrava; retrato (iPhone 16 em pe); PC com T no lobo montado -> cavaleiro -> destrava; toques no cavaleiro e no lobo montado.
+4. Regressoes: parede (toque nao atravessa, anel some), Mordida 10/Garra 8 por contato, PvP off 0, zona segura 0, Salto 13,2,
+   prioridade do lobo montado, movimento curto, chao, montar/descer, colisao, custo. Comparacao com a referencia.
+Intervencoes: posicoes, cameras, montar/descer, parede e zona por script; toques e teclas reais. Copia local; nada salvo/publicado.
+Limites declarados: PrintWindow ~10 quadros/s; 2 jogadores (o observador e o proprio Player2); barra do topo do Roblox so no Play novo;
+sem celular fisico nem servidor publicado; erro pre-existente do Teste_LoboSelvagem no inicio do Play.

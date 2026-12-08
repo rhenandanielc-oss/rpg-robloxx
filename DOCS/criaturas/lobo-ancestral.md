@@ -3343,3 +3343,95 @@ Pedido do Despachante, lote aprovado pelo usuário. Itens 3 e 4 travados. Marca 
 - **Decisão do usuário (08/12/2026): itens 1 e 2 APROVADOS.** Com os itens 3 e 4 já aprovados, o lote "mira circular e direção dos ataques" está completo. O código do kit está no repositório (Cliente 756865602, Servidor 640866739). O remoto não foi salvo nesta rodada e ainda tem TESTE_Mira ativo.
 - 08/12: commit b733932 + push. TESTE_Mira foi removido do remoto, e o place foi salvo como v218. No remoto, o kit tem os mesmos hashes do repositório; o único script ativo da área de teste é o Teste_LoboSelvagem. A cópia de recuperação foi fechada sem salvar e ficou com o SHA-256 original.
 - 08/12: o usuário decidiu MANTER `Lobo_pvp_corretivo_capitulos.json` (capítulos do vídeo do corretivo PvP aprovado em 07/12) no commit b733932.
+
+## Lote "jogador a pé junto ao lobo" (08/12/2026) — aguarda aprovação item por item
+
+Pedido do Despachante: `DOCS/pedidos/2026-12-08-lobo-ancestral-jogador-a-pe-colisao-selecao.md`. Decisão do usuário: correção **só no Lobo** (regra geral do nome dos jogadores intacta).
+Teste numa cópia local (`studio/recuperacao/Testes-loboancestral_LOTE_APE_2026-12-08.rbxl`, fora do git, NÃO salva); Play com 2 jogadores; remoto 73543092389791 não foi aberto nem salvo.
+
+- **Item 1 — diagnóstico (2 clientes, antes):**
+  - Raios do cliente observador até o Player1 (24 ângulos, 12 studs). Seguir natural: cabeça LOW 16 / Player1 8; tronco Player1 11 / LOW 12 / SELA 1. Flanco: cabeça Player1 22; tronco Player1 19 / LOW 2 / SELA 3.
+  - Grade de pontos da tela no flanco: 1189 pontos do Player1 → toque pega Player1 708, LOW 453 (perna coberta de verdade), SELA 28.
+  - Toque real no braço → `Lobo_Ancestral_Sela` → selecionou o lobo; no tronco → Player1.
+  - **Causa principal:** o lobo do dono parava com o centro a 6 do dono, mas o focinho fica 7,02 à frente do centro; a cabeça do lobo ficava sobre o jogador (nome oculto pelo corpo do lobo; toques no lobo).
+  - **Causa secundária:** a sela invisível (transparência 1) respondia a raios.
+  - Não era colisão física (o corpo já tinha CanCollide falso) nem o formato da caixa de consulta (justa, ±1,85).
+  - Limite: a caixa de consulta do lobo é a pose de repouso (não acompanha a animação).
+- **Item 2 — correção (LoboKit_Servidor + ConfigKitLobo):**
+  - `frenteDe(L)`: ponta da frente das partes visíveis (7,02), medida uma vez por lobo (0,126 ms; depois 0,00004 ms).
+  - Folga = distância horizontal do pivô ao dono menos a extensão frontal do lobo (7,02). Equivale ao espaço focinho-dono só com o dono à frente do lobo; com o dono atrás ou ao lado à mesma distância do pivô a folga calculada é a mesma (não é a distância real ao corpo). O lobo segue se folga > `folgaSeguir` 5,5 e para com `folgaParar` 2,5 **[PROVISÓRIO]**; `distSeguir/distParar` ficam só como registro; corrida > 25 igual.
+  - A folga 2,5 na parada foi observada no cenário de teste: o lobo vira para o dono ao segui-lo e parou com o dono à frente (posição local x 0,00, z -9,52 → espaço focinho-dono 2,50).
+  - Em `registrar`: partes com transparência ≥ 0,99, sem colisão e que não são a RootPart ficam com CanQuery falso (hoje só a sela; a caixa dela fica dentro da do corpo).
+  - Depois: lobo parou com folga 2,50; raios cabeça/tronco Player1 22/22 (LOW 2, vindos de trás do lobo); flanco Player1 21/21, SELA 0.
+- **Item 3 — seleção nos dois clientes (toques/teclas reais):**
+  - Celular deitado: braço → Player1 (mesmo ponto da tela que antes ia ao lobo), tronco → Player1, dorso do lobo → lobo, vazio destrava; nome some só na tela de quem mira.
+  - Celular em pé (iPhone 16, giro pela barra do emulador do cliente): braço → Player1, corpo do lobo → lobo, vazio destrava.
+  - PC (T) com lobo montado: lobo → cavaleiro → destrava; toques no cavaleiro → Player2, no lobo montado → Lobo_J2.
+  - Perto e longe: seguir natural com nome visível; afastado continua visível.
+- **Item 4 — regressões:** parede (toque pega a parede, nada selecionado; T atrás da parede sem anel); Mordida 10 / Garra 8 por contato; PvP desligado 0; zona segura 0; Salto 13,2 (12 × 1,10 presa); lobo montado leva a Mordida pedida no cavaleiro (cavaleiro 0); movimento curto (2 studs não move o lobo; 2,9/4/8 seguem e param com folga 2,46-2,48); pivô no chão 0,00; montar/descer 'montado' → 'livre'; nenhum CanCollide mudou.
+- Erro pré-existente no log ao iniciar o Play: `LoboKit_Servidor:1811 attempt to index nil with 'modelo'` do Teste_LoboSelvagem (gancho chamado antes de o lobo registrar; tenta de novo e cria o lobo). Não mexido.
+- NÃO testado: celular físico, servidor publicado, 3 jogadores (o observador foi o próprio Player2).
+- Vídeo: `montaria/clipes_publicados/review_finalizacao/Lobo_ape_junto_lobo.mp4` (188 s; capítulos 0 Problema, 40,9 Correção, 68,9 Seleção nos dois clientes, 153,8 Regressões); script `video_ape_junto_lobo.py`; critérios `criterios_ape_junto_lobo.txt`.
+- **Opinião do Codex sobre o vídeo:** Problema, Correção e Regressões "parece bom"; Seleção "não dá para ver nos quadros" (pede conferir no vídeo retrato, T no PC, lobo montado e nome só para quem mira); avisa ~10 quadros/s e teste só emulado/local.
+- **Consultas ao Codex:** nenhuma.
+- Código no repositório (sem commit): LoboKit_Servidor hash 811750131 (antes 640866739), ConfigKitLobo 502183421 (antes 968480294). Depois do teste só mudaram comentários (descrição da folga, revisão do Codex); o código testado na cópia era o mesmo, com hashes 576938669/815848033.
+
+### Corretivo: distância de seguir/parar (08/12/2026) — APROVADO pelo usuário (itens 1, 2 e 3, "Approve all 3", 08/12)
+Pedido do usuário: corrigir **só** a distância de seguir/parar do lote acima, preservando a correção da sela invisível (CanQuery falso) e o resto em avaliação. Mesma cópia local (NÃO salva); Play com 2 jogadores; remoto não aberto.
+
+- **Item 1 — medida ANTES (código "radial − 7,02"):**
+  - Bateria parada, espaço real 2/4/6/8, medido por raios do jogador até a malha, menos 1,0:
+    - frente: fica / fica / segue (para a 1,81) / segue (1,88);
+    - flancos: fica nos quatro casos (até 8,41);
+    - trás: gira no lugar a 6 e a 8.
+  - Teclas reais, afastando-se:
+    - frente: segue a 6,32 e para a 1,84;
+    - direita/esquerda: dono a 8,81 do corpo e o lobo não se mexe;
+    - trás: a 7,58 gira no lugar (~2,4 s), anda em curva e para a 1,90 (~7,6 s).
+  - Contorno real: o lobo orbita a 14–20 do corpo enquanto o dono corre em volta.
+  - O salto de 90° no yaw ao fim do giro no lugar é a troca do clipe VirarE/D para o pivô; não aparece nos quadros.
+  - Nome: o raio câmera→nome só foi bloqueado em 2/7 amostras num instante.
+- **Item 2 — correção (LoboKit_Servidor; comentário no ConfigKitLobo):**
+  - `caixaDe(L)` guarda a caixa das partes visíveis (transparência < 0,95) no espaço do pivô, uma vez por lobo: x ±1,85, z −7,02..+6,37.
+  - `folgaDe(L, piv, pos)` = distância horizontal de pos até essa caixa (0 dentro). O laço de seguir usa `folga = folgaDe(L, piv, alvo)` em vez de `dist − frenteDe(L)`.
+  - `frenteDe` passa a ser `−caixa.z0` (= 7,02, como antes).
+  - `folgaSeguir` 5,5 / `folgaParar` 2,5 mantidos **[PROVISÓRIO]**. Com o dono à frente a conta é idêntica, e as paradas medidas ficam a 1,80–1,90 de espaço real, sem sobrepor e sem cabeça por cima.
+  - Mantidos: histerese, velocidades (andar 3,02; corrida > 25), clipes, curva e giro no lugar (VIRAR_ANG 120°), montaria.
+  - Custo: caixa 0,13 ms uma vez por lobo; folga 0,0004 ms por chamada.
+- **Depois (mesmos testes):**
+  - Bateria:
+    - frente igual;
+    - flancos a 6 seguem e param a 2,33/1,85; a 8, param a 2,45;
+    - trás a 6/8 gira, segue e para a 2,00/1,84.
+  - Teclas reais:
+    - frente segue a 6,73 e para a 1,80;
+    - direita/esquerda seguem a 7,21 e param a 2,57 (dono à frente-lado, 27°);
+    - trás gira e para a 1,90.
+  - Contorno: o lobo para a 2,58 cerca de 2 s depois do dono, com espaço mínimo 1,84.
+  - Nenhuma sobreposição em nenhum teste.
+- **Limite que fica (não pedido mudar):** o lobo só anda para a frente em curva (30°/s a 3,02).
+  - Do flanco ele faz um arco de ~5,5 s; o espaço sobe de 6,4 para 7,4 antes de fechar.
+  - Com o dono correndo em volta (~16/s), o lobo fica a 14–21 até o dono parar, como antes.
+- **Item 3 — seleção e regressões (toques/teclas reais):**
+  - Retrato, dono parado à frente depois de seguir: jogador → Player1, lobo → lobo, vazio destrava.
+  - Retrato e paisagem, dono no flanco depois do arco: jogador → Player1, lobo → lobo, vazio destrava. Offset do toque em paisagem: (−59, +58).
+  - PC: T → lobo, depois T → destrava.
+  - Parede: o toque pega a parede.
+  - Nome do Player1: `Viewer`.
+  - Montar/descer: 'montado' → 'livre'. Depois de descer, o dono fica a 2,76 do flanco e o lobo não anda.
+  - Combate:
+    - Mordida 10;
+    - Garra 8,8 (= 8 × 1,10, presa marcada; log do kit);
+    - PvP desligado 0 e zona segura 0;
+    - Salto aplicado 13,2.
+  - Chão: pivô 0,00, chão 2,00, igual ao lote anterior.
+  - Não refeitos (código não tocado): prioridade do lobo montado no PvP, anel atrás da parede, golpes montado, Investida.
+- Vídeo: `montaria/clipes_publicados/review_finalizacao/Lobo_folga_corrigida.mp4`, com os capítulos "Frente, flancos e trás antes", "Folga corrigida" e "Seleção e regressões".
+  - Script: `video_folga_lobo.py`.
+  - Critérios: `criterios_folga_lobo.txt`.
+- Código no repositório (sem commit): LoboKit_Servidor hash 787246719, ConfigKitLobo 785444198. A cópia do Studio foi testada com esses mesmos hashes.
+- Capítulos do vídeo (242,7 s): 0 "Frente, flancos e trás antes", 80,3 "Folga corrigida", 167,5 "Seleção e regressões".
+- **Opinião do Codex sobre o vídeo:**
+  - Itens 1 e 2: "parece bom". No item 2 ele pede conferir a aproximação por trás e a separação nas curvas.
+  - Item 3: "não dá para ver nos quadros". Pede conferir toques, T, parede, nome, montar/descer e referência.
+- **Consultas ao Codex:** nenhuma.

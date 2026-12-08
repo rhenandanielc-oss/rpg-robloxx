@@ -350,6 +350,11 @@ local function registrar(modelo, dono)
 	modelo:SetAttribute("DonoUserId", dono and dono.UserId or 0)
 	-- r8: contrato de criatura (mesmo do Lobo Artico): Criatura, Vida/VidaMax e ReceberDano(valor, elemento, fonte)
 	modelo:SetAttribute("Criatura", true); modelo:SetAttribute("VidaMax", CFG.Vida); modelo:SetAttribute("Vida", CFG.Vida)
+	-- 08/12: partes INVISIVEIS do lobo (ex.: Lobo_Ancestral_Sela, transparencia 1) nao respondem a raios: antes o toque no braco
+	-- visivel de um jogador ao lado do lobo batia na sela invisivel e selecionava o lobo. A parte-raiz fica como estava.
+	for _, p in ipairs(modelo:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= modelo.PrimaryPart and p.Transparency >= 0.99 and not p.CanCollide then p.CanQuery = false end
+	end
 	local fn = modelo:FindFirstChild("ReceberDano") or Instance.new("BindableFunction"); fn.Name = "ReceberDano"; fn.Parent = modelo
 	fn.OnInvoke = function(valor, elemento, fonte)
 		if type(valor) ~= "number" or valor <= 0 then return 0, "invalido" end
@@ -1660,6 +1665,34 @@ local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (
 	f.Stopped:Once(concluir)
 	task.delay(f.Length / (vel or 1) + 0.5, concluir)  -- seguranca: nunca fica preso no giro
 end
+-- 08/12 (lote "jogador a pe junto ao lobo"): o lobo do dono parava com o CENTRO a 6 studs do dono, mas o focinho fica ~7 a
+-- frente do centro -> a cabeca do lobo terminava SOBRE o jogador (nome escondido para os outros, toque no jogador pegava o
+-- lobo). Corretivo 08/12: a folga e a distancia horizontal do dono ate a PEGADA do lobo (caixa das partes visiveis no espaco
+-- do pivo: x +-1,85, z -7,02 focinho .. +6,37 cauda), calculada uma vez por lobo. Vale igual a frente (= ao focinho, como
+-- antes), nos flancos (ao lado do corpo) e atras (ate a cauda); antes "radial menos frente" so era real com o dono a frente.
+-- Velocidades, clipes, histerese e o resto do seguir ficam iguais.
+local function caixaDe(L)
+	if L.caixa then return L.caixa end
+	local piv = L.modelo:GetPivot(); local c = {x0 = 0, x1 = 0, z0 = 0, z1 = 0}
+	for _, p in ipairs(L.modelo:GetDescendants()) do
+		if p:IsA("BasePart") and p.Transparency < 0.95 then
+			local h = p.Size / 2
+			for _, s in ipairs({Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1),
+				Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)}) do
+				local o = piv:PointToObjectSpace(p.CFrame:PointToWorldSpace(h * s))
+				c.x0 = math.min(c.x0, o.X); c.x1 = math.max(c.x1, o.X); c.z0 = math.min(c.z0, o.Z); c.z1 = math.max(c.z1, o.Z)
+			end
+		end
+	end
+	L.caixa = c; return c
+end
+local function frenteDe(L) return -caixaDe(L).z0 end                     -- extensao frontal (focinho = -Z do pivo)
+local function folgaDe(L, piv, pos)                                        -- distancia horizontal de pos ate a pegada (0 dentro)
+	local c = caixaDe(L); local o = piv:PointToObjectSpace(pos)
+	local dx = math.max(c.x0 - o.X, 0, o.X - c.x1); local dz = math.max(c.z0 - o.Z, 0, o.Z - c.z1)
+	return math.sqrt(dx * dx + dz * dz)
+end
+K.frenteDe = frenteDe; K.folgaDe = folgaDe
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
 		if vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.parado and not L.virando and not L.dashando and not L.montada and not L.ordemFin then
@@ -1667,7 +1700,8 @@ RS.Heartbeat:Connect(function(dt)
 			local d = Vector3.new(alvo.X - piv.Position.X, 0, alvo.Z - piv.Position.Z)
 			local dist = d.Magnitude
 			local mv = CFG.Movimento
-			if dist > mv.distSeguir or (L.seguindo and dist > mv.distParar) then
+			local folga = folgaDe(L, piv, alvo)                                 -- espaco real dono->pegada do lobo em qualquer direcao
+			if folga > mv.folgaSeguir or (L.seguindo and folga > mv.folgaParar) then
 				local dir = d.Unit
 				local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
 				local ang = math.atan2(fr:Cross(dir).Y, fr:Dot(dir))       -- + = dono a esquerda

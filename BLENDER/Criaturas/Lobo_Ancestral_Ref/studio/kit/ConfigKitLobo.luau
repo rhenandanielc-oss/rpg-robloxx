@@ -83,7 +83,10 @@ return {
 	-- 19/11: esquiva VISIVEL (ativa da IA e passiva sorteada): pequeno "teleporte" lateral validado no servidor [A TESTAR]
 	EsquivaVisual = {dist = 5, dur = 0.12, intervalo = 0.7, desnivel = 2.5, largura = 3.2, comprimento = 10,
 		diagonal = 0.8, distCurta = 3.5},   -- 19/11: diagonais afastando do atacante e lateral curta antes de desistir [A TESTAR]
-	Movimento = {andar = 3.02, trote = 0, corrida = 21.43, distSeguir = 9, distParar = 6}, -- velocidades = as dos clipes (sem patinar)
+	Movimento = {andar = 3.02, trote = 0, corrida = 21.43, distSeguir = 9, distParar = 6, -- velocidades = as dos clipes (sem patinar)
+		-- 08/12 [PROVISORIO]: o lobo do dono segue/para pela folga = distancia horizontal do dono ate a pegada do lobo (caixa visivel: focinho -7,02, cauda +6,37, lados +-1,85; corretivo 08/12: antes era radial menos a frente, real so com o dono a frente;
+		-- antes: centro a 9/6 = cabeca do lobo sobre o jogador). distSeguir/distParar ficam so como registro; a mesma diferenca de 3 entre seguir e parar foi mantida.
+		folgaSeguir = 5.5, folgaParar = 2.5},
 	-- 20/11 MONTARIA (decisoes do usuario: igual ao Crocodilo, poderes montado, cavaleiro igual ao Blender, Espaco pula) [PROPOSTA]
 	-- raiz = osso Raiz (repouso) no espaco do pivo do modelo, MEDIDO no Studio (base do caminho do cavaleiro exportado do Blender).
 	Montaria = {

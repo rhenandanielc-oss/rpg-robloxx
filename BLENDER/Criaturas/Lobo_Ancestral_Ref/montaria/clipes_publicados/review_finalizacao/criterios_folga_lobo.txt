@@ -1,0 +1,20 @@
+Corretivo do lote "Lobo Ancestral - jogador a pe junto ao lobo" (08/12/2026): SO a distancia de seguir/parar. Correcao so no Lobo.
+Pedido: medir dono a frente, nos dois flancos e atras (andando, contornando e se afastando); corrigir seguir/parar com a menor
+solucao local do Lobo para ter folga coerente em todas as direcoes, sem tratar "distancia radial menos extensao frontal" como
+distancia real em qualquer angulo; preservar histerese, velocidades, clipes, montaria e desempenho com muitos lobos; justificar os
+numeros provisorios; preservar a correcao da sela invisivel (CanQuery falso) e o resto em avaliacao.
+Aceite por item:
+1. "Frente, flancos e tras antes": reproducao com 2 clientes e teclas reais. Antes: na frente segue/para a ~1,8; nos flancos nao
+   segue com o dono a 8,8 do corpo; atras gira no lugar e segue; contorno rapido faz o lobo orbitar a 14-20.
+2. "Folga corrigida": folga = distancia horizontal do dono ate a caixa das partes visiveis do lobo no espaco do pivo (x +-1,85,
+   z -7,02..+6,37), medida uma vez por lobo. 5,5/2,5 mantidos (frente identica). Depois: frente, direita, esquerda e tras seguem
+   com espaco real ~6-7 e param a 1,80-2,57 sem sobrepor; nenhuma sobreposicao em nenhum teste. Antes x depois no mesmo angulo,
+   as duas telas legiveis. Limite declarado: o lobo so anda para a frente em curva (arco nos flancos; contorno rapido ainda o deixa
+   para tras) porque velocidades/curva foram preservadas.
+3. "Selecao e regressoes": toque no jogador seleciona o jogador, toque no lobo seleciona o lobo, vazio destrava, em retrato e em
+   paisagem; T no PC; parede bloqueia o toque; nome do jogador exposto visivel ao observador; montar/descer; Mordida 10, Garra 8x1,10,
+   PvP off 0, zona segura 0, Salto 13,2; chao igual; custo 0,0004 ms/chamada. Comparacao com a referencia.
+Intervencoes: cenas, cameras, posicoes, montar/descer, parede e zona por script; movimento do dono por teclas reais; toques reais no
+emulador do Studio. Copia local do place; nada salvo/publicado; sem commit.
+Limites: PrintWindow ~10 quadros/s; 2 jogadores; sem celular fisico, servidor publicado, terreno inclinado; tempos de reacao das
+teclas diferem ~1 s entre os Plays; erro pre-existente do Teste_LoboSelvagem no inicio do Play.
