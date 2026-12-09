@@ -1,0 +1,6 @@
+Lote "Lobo acompanha o dono em curvas" (Lobo Ancestral, 08/12/2026). Critérios de aceite por item:
+1. Atraso atual: medir com 2 clientes e teclas reais do dono o pico de folga e o tempo de retomada em flanco, meia-volta, zigue-zague, círculo e corre-e-para.
+2. Curvas e retomada: reduzir de forma mensurável o pico (antes 13-23) e a retomada (antes 3,6-6,5 s), com direção, velocidade e animação coerentes: sem teleporte, sem giro instantâneo, sem pé deslizando; mesmo percurso e ângulo antes/depois.
+3. Parada junto ao dono: manter a folga segura do commit 2b7dffa (segue > 5,5, para com 2,5), histerese e parada sem cobrir o dono nem oscilar (frente, flancos, trás, paradas curtas, dono lento).
+4. Regressões: montar/descer, outro jogador, toques jogador/lobo/vazio em retrato e paisagem, ataques por contato, custo com vários lobos; nada fora do laço de seguir do dono a pé foi alterado.
+Números são provisórios. Comparar com a referência visual do lobo (postura dos clipes já aprovados).

@@ -83,7 +83,24 @@ return {
 	-- 19/11: esquiva VISIVEL (ativa da IA e passiva sorteada): pequeno "teleporte" lateral validado no servidor [A TESTAR]
 	EsquivaVisual = {dist = 5, dur = 0.12, intervalo = 0.7, desnivel = 2.5, largura = 3.2, comprimento = 10,
 		diagonal = 0.8, distCurta = 3.5},   -- 19/11: diagonais afastando do atacante e lateral curta antes de desistir [A TESTAR]
-	Movimento = {andar = 3.02, trote = 0, corrida = 21.43, distSeguir = 9, distParar = 6, -- velocidades = as dos clipes (sem patinar)
+	Movimento = {andar = 3.02, trote = 7.67, corrida = 21.43, distSeguir = 9, distParar = 6, -- velocidades = as dos clipes (sem patinar)
+		-- 08/12 [PROVISORIO] lote "lobo acompanha o dono em curvas": marcha escolhida pela folga (com histerese) e pelo angulo
+		-- ate o dono; Trote/Corrida andam so para a frente com giro limitado (mesmos tetos da IA: 110 e 75 graus/s), passada no
+		-- ritmo da velocidade real (sem patinar). Andar -> Trote: folga > troteDesde, ou dono a mais de troteAng graus com folga
+		-- > troteAngFolga (vira trotando, o Andar so gira 30/s). Trote -> Corrida: folga > corridaDesde e angulo <= corridaAngEntra.
+		-- Corrida -> Trote: folga < corridaAte ou angulo > corridaAngMax. Trote -> Andar: folga < troteAte e angulo < troteAng.
+		-- Corrida acompanha o dono: v = vDono + ganhoAlcance x (folga - folgaCorrida), entre corridaMin x corrida e corrida
+		-- (com o dono correndo a 16 o lobo galopa atras dele a ~folgaCorrida, sem alternar galope/trote). Trote com o dono andando
+		-- (vDono > 1,3 x andar): v = vDono + ganhoAlcance x (folga - folgaTrote), entre troteMin x trote e trote; nesse caso
+		-- Trote -> Andar so com o dono abaixo de 1,3 x andar (sem alternar andar/trotar com o dono devagar).
+		-- Chegada: v <= vDono + raiz(2 x frear x (folga - folgaParar)) (para na folga de parada sem passar; vDono negativo
+		-- = dono vindo de encontro). Corrida so enquanto esse teto >= corridaMin x corrida (senao galope em camera lenta: trota).
+		-- acel/frear em studs/s2; frearForte = freada quando a velocidade passa do teto de chegada (dono parou de repente
+		-- ou vem de encontro correndo). margemEncontro: com o dono vindo de encontro a folga de parada cresce
+		-- margemEncontro x velocidade de aproximacao (s x studs/s); dono parado/se afastando = folgaParar sem mudanca.
+		giroTrote = 110, giroCorrida = 75, troteDesde = 7, troteAte = 4, troteAng = 45, troteAngFolga = 3.5,
+		corridaDesde = 12, corridaAte = 6, corridaAngEntra = 45, corridaAngMax = 60, corridaMin = 0.74, ganhoAlcance = 1.5, folgaCorrida = 8, folgaTrote = 4.5, troteMin = 0.55,
+		acel = 16, frear = 14, frearForte = 28, margemEncontro = 0.3,
 		-- 08/12 [PROVISORIO]: o lobo do dono segue/para pela folga = distancia horizontal do dono ate a pegada do lobo (caixa visivel: focinho -7,02, cauda +6,37, lados +-1,85; corretivo 08/12: antes era radial menos a frente, real so com o dono a frente;
 		-- antes: centro a 9/6 = cabeca do lobo sobre o jogador). distSeguir/distParar ficam so como registro; a mesma diferenca de 3 entre seguir e parar foi mantida.
 		folgaSeguir = 5.5, folgaParar = 2.5},

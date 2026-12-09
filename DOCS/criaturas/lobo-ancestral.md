@@ -3435,3 +3435,53 @@ Pedido do usuário: corrigir **só** a distância de seguir/parar do lote acima,
   - Itens 1 e 2: "parece bom". No item 2 ele pede conferir a aproximação por trás e a separação nas curvas.
   - Item 3: "não dá para ver nos quadros". Pede conferir toques, T, parede, nome, montar/descer e referência.
 - **Consultas ao Codex:** nenhuma.
+
+
+## Lote "Lobo acompanha o dono em curvas" (08/12/2026) — itens 1-4 APROVADOS pelo usuário em 09/12/2026 (números seguem provisórios)
+
+Base: commit 2b7dffa (folga até a pegada do lobo). Teste na cópia local `studio/recuperacao/Testes-loboancestral_LOTE_APE_2026-12-08.rbxl` (fora do git; NÃO salva). Remoto 73543092389791 (v218) não aberto nem salvo. Só o laço de seguir do lobo do dono a pé (`LoboKit_Servidor`, Heartbeat) e chaves novas em `ConfigKitLobo.Movimento` mudaram; IA de combate, montaria, golpes, clipes e outras criaturas intactos.
+
+**Causa medida (item 1):** o lobo do dono andava a 3,02 até a folga passar de 25; só então galopava girando por Lerp enquanto andava para o dono (deslize lateral 9,05 no pivô, giro até 171°/s). Dono a 16 abria 13-23 de folga e o lobo levava 3,6-6,5 s para parar junto dele.
+
+**Mudança (item 2, números [PROVISÓRIO]):**
+- Marchas com histerese pela folga e pelo ângulo do dono: Andar → Trote (folga > 7, ou dono > 45° com folga > 3,5) → Corrida (folga > 12 e ângulo ≤ 45°). Volta: Corrida → Trote (folga < 6 ou ângulo > 60°); Trote → Andar (folga < 4, ângulo < 45° e dono abaixo de 1,3 × andar).
+- Trote/Corrida sempre andam para onde o lobo olha e viram no máximo 110°/s (trote) e 75°/s (galope), sobre o mesmo ponto de giro da curva do Andar. Não há deslize lateral.
+- Galope acompanha o dono: v = vDono + 1,5 × (folga − 8), entre 0,74 × e 1 × corrida. O trote faz o mesmo com o dono andando devagar (folgaTrote 4,5, mínimo 0,55 × trote; v6).
+- Chegada: v ≤ vDono + √(2 × 14 × (folga − 2,5)). A freada sobe para 28 se a velocidade passar desse teto. O galope só é usado se esse teto ≥ 0,74 × corrida (sem galope em câmera lenta).
+- Dono vindo de frente: as folgas de parar e seguir sobem 0,3 s × a velocidade de aproximação.
+- A velocidade é zerada se o seguir ficou parado mais de 0,3 s.
+- Ritmo do clipe = velocidade / velocidade do clipe. Os valores-base segue > 5,5 / para com 2,5 não mudaram e valem com o dono parado, andando ao lado ou se afastando; com o dono vindo de frente os DOIS limiares efetivos sobem 0,3 s × velocidade de aproximação (comportamento novo deste lote, aprovado com os itens 1-4). O giro no lugar (VirarE/D) não mudou.
+
+**Resultados (2 clientes, teclas reais do dono, mesma cena/câmera; v4 nos takes, v6 conferida):**
+
+| Percurso | Pico antes → depois | Retomada antes → depois |
+|---|---|---|
+| Flanco | 13,0 → 10,6 | 3,6 → 1,4 s |
+| Meia-volta | 18,9 → 14,6 | 6,1 → 1,9 s |
+| Zigue-zague | 18,4 → 12,7 (v6: 13,2) | 4,5 → 0,8 s (v6: 0,6) |
+| Círculo | 22,9 → 10,9 | 6,5 → 0,8 s |
+| Corre e para | 18,8 → 14,2 | 5,2 → 1,0 s |
+
+- Parada final: 2,46-2,48 (antes 2,45-2,49).
+- Deslize lateral (meio do corpo) ≤ 0,82; giro ≤ 112°/s.
+- Passada × velocidade: mediana 1-5%, máximo 15-30% nas trocas de marcha.
+- Dono lento (WalkSpeed 6): na v6, 3 trocas de clipe (na v5 eram 6). Pico 7,3, parada a 2,48.
+
+**Regressões (item 3):**
+- Bateria frente, flancos e trás: folga 4 fica parado; folga 7 segue e para a 2,46-2,49, liga/desliga 2 vezes.
+- Paradas curtas: liga/desliga 2, parada a 2,46.
+- Montar/descer (E): o seguir recomeça em Andar, para a 2,50.
+- Lobo_J2 segue o Player2 e para a 2,48.
+- Toques jogador/lobo/vazio OK em retrato e paisagem (emulador).
+- Montado, a Garra acertou por contato 0,88 (vida 400 → 381,2).
+- Custo: 5 lobos extras parados 0,158 ms; seguindo 0,873 ms (HeartbeatTimeMs do servidor).
+
+**Limitações:**
+- Dono correndo de frente a 16 (aproximação ~37 studs/s): folga mínima 0,97 no meio da meia-volta, e o lobo para vindo de ~15. É o limite do freio sem teleporte.
+- Clipes Freada/Partida não usados: a Freada é uma rampa de trote com passos.
+- Lateral do ANTES medida no pivô (o do DEPOIS, no meio do corpo).
+- T com a câmera de teste de cima deu "nenhum alvo" (mira não tocada).
+- Não testados: obstáculos/rampas no percurso, celular físico, servidor publicado, 3+ jogadores.
+- Erro pré-existente `LoboKit_Servidor:1848` (Teste_LoboSelvagem) não mexido.
+
+**Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_curvas_acompanha_dono.mp4` (179 s; capítulos Atraso atual 0 / Curvas e retomada 39,1 / Parada junto ao dono 87,3 / Regressões 127,4), script `video_curvas_lobo.py`, critérios `criterios_curvas_lobo.txt`, mais a opinião do Codex (1/3). Cópia e remoto NÃO salvos, sem commit.

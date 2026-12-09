@@ -1701,33 +1701,76 @@ RS.Heartbeat:Connect(function(dt)
 			local dist = d.Magnitude
 			local mv = CFG.Movimento
 			local folga = folgaDe(L, piv, alvo)                                 -- espaco real dono->pegada do lobo em qualquer direcao
-			if folga > mv.folgaSeguir or (L.seguindo and folga > mv.folgaParar) then
+			-- 08/12 [PROVISORIO] lote curvas: dono vindo de encontro correndo = para antes (margemEncontro s x velocidade de
+			-- aproximacao, e o seguir sobe junto: mesma histerese de 3); parado ou se afastando = 5,5/2,5 aprovadas sem mudanca
+			local vdH = L.dono.Character.PrimaryPart.AssemblyLinearVelocity; vdH = Vector3.new(vdH.X, 0, vdH.Z)
+			local extra = mv.margemEncontro * math.max(0, -vdH:Dot(dist > 0.01 and d.Unit or Vector3.zero))
+			local folgaPara = mv.folgaParar + extra
+			if folga > mv.folgaSeguir + extra or (L.seguindo and folga > folgaPara) then
 				local dir = d.Unit
 				local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
 				local ang = math.atan2(fr:Cross(dir).Y, fr:Dot(dir))       -- + = dono a esquerda
 				if not L.seguindo and math.abs(ang) > VIRAR_ANG then
 					virarNoLugar(L, ang > 0 and 1 or -1)
 				else
+					-- 08/12 [PROVISORIO] lote "lobo acompanha o dono em curvas": antes so havia Andar (3,02) ate 25 de raio e a
+					-- Corrida girava por Lerp andando na direcao do dono (deslizava de lado); com o dono a 16 studs/s o lobo ficava
+					-- 14-23 atras e levava 4-6 s para chegar. Agora a marcha sai da folga e do angulo (Movimento.*), Trote/Corrida
+					-- andam so para a frente com giro limitado e a passada segue a velocidade real. Andar = curva aprovada (igual).
+					-- recomeca do passo se estava parado ou se o seguir ficou suspenso (golpe, salto, giro, ordem) por mais de 0,3 s
+					local agoraS = os.clock()
+					if not L.seguindo or agoraS - (L.segT or 0) > 0.3 then L.segV = mv.andar * L.velMult; L.segMarcha = "Andar" end
+					L.segT = agoraS
 					L.seguindo = true
-					local corre = dist > 25
-					local v = (corre and mv.corrida or mv.andar) * L.velMult
-					L.C.base(corre and "Corrida" or "Andar", 0.25, L.velMult)      -- a passada acelera junto: sem patinar
-					if corre then
-						pararCurvas(L)
-						local yaw = piv.LookVector:Lerp(dir, math.min(1, dt * 6))
-						local novo = piv.Position + dir * math.min(v * dt, dist)
-						L.modelo:PivotTo(CFrame.lookAt(novo, novo + Vector3.new(yaw.X, 0, yaw.Z)))
-					else
+					local aa = math.abs(ang); local m = L.segMarcha or "Andar"
+					local vDono = vdH:Dot(fr)                                             -- + dono se afastando pela frente; - vindo de encontro
+					-- chegada pela velocidade de aproximacao: teto para parar na folga de parada (dono vindo de encontro = freia antes)
+					local vCheg = vDono + math.sqrt(2 * mv.frear * math.max(folga - folgaPara, 0))
+					local correCabe = vCheg >= mv.corridaMin * mv.corrida                -- galope abaixo de corridaMin ficaria em camera lenta
+					if m == "Corrida" then
+						if folga < mv.corridaAte or aa > math.rad(mv.corridaAngMax) or not correCabe then m = "Trote" end
+					elseif m == "Trote" then
+						if folga > mv.corridaDesde and aa <= math.rad(mv.corridaAngEntra) and correCabe then m = "Corrida"
+						elseif folga < mv.troteAte and aa < math.rad(mv.troteAng) and vDono < mv.andar * 1.3 then m = "Andar" end
+					elseif folga > mv.troteDesde or (aa > math.rad(mv.troteAng) and folga > mv.troteAngFolga) then
+						m = "Trote"
+					end
+					L.segMarcha = m
+					local VEL = {Andar = mv.andar, Trote = mv.trote, Corrida = mv.corrida}
+					local fator = (m ~= "Andar") and math.clamp(1 - aa / math.rad(120), 0.45, 1) or 1   -- curva fechada = passo menor
+					local vAlvo = VEL[m] * fator
+					if m == "Corrida" then vAlvo = math.clamp(math.max(vDono, 0) + mv.ganhoAlcance * (folga - mv.folgaCorrida), mv.corridaMin * mv.corrida, mv.corrida) * fator end
+					-- dono andando devagar (analogico meio inclinado, lentidao): o trote acompanha a velocidade dele em vez de
+					-- alternar andar/trotar a cada segundo; dono parado = trote normal ate a chegada
+					if m == "Trote" and vDono > mv.andar * 1.3 then vAlvo = math.clamp(vDono + mv.ganhoAlcance * (folga - mv.folgaTrote), mv.troteMin * mv.trote, mv.trote) * fator end
+					vAlvo = math.max(math.min(vAlvo, vCheg), mv.andar) * L.velMult
+					-- freada firme so quando a velocidade passa do teto de chegada (dono parou de repente ou vem de encontro)
+					local frear = (L.segV and L.segV > vCheg * L.velMult) and mv.frearForte or mv.frear
+					L.segV = (L.segV or vAlvo) + math.clamp(vAlvo - (L.segV or vAlvo), -frear * dt, mv.acel * dt)
+					local v = L.segV
+					-- clipe pela velocidade real (acelerando/freando entre marchas a passada acompanha)
+					local clipe = m
+					if clipe == "Andar" and v > mv.andar * 1.3 * L.velMult then clipe = "Trote" end
+					if clipe ~= "Corrida" and v > mv.trote * 1.4 * L.velMult then clipe = "Corrida" end
+					if clipe == "Corrida" and v < mv.trote * 1.4 * L.velMult then clipe = "Trote" end
+					if clipe == "Andar" then v = mv.andar * L.velMult; L.segV = v end
+					L.C.base(clipe, 0.25, v / VEL[clipe])                                 -- passada no ritmo da velocidade: sem patinar
+					if clipe == "Andar" then
 						local alvoPc = math.clamp(GANHO_CURVA * ang / GIRO_CURVA, -1, 1)
 						L.pc = (L.pc or 0) + math.clamp(alvoPc - (L.pc or 0), -SUAVE_CURVA * dt, SUAVE_CURVA * dt)
 						misturarCurva(L, L.pc)
 						local cf = piv + fr * (v * dt)                                   -- anda so para a frente (sem deslizar de lado)
 						cf = cf * O_CURVA * CFrame.Angles(0, L.pc * GIRO_CURVA * L.velMult * dt, 0) * O_CURVA:Inverse()
 						L.modelo:PivotTo(cf)
+					else
+						pararCurvas(L)
+						local giroMax = math.rad(clipe == "Corrida" and mv.giroCorrida or mv.giroTrote) * L.velMult
+						local cf = piv * O_CURVA * CFrame.Angles(0, math.clamp(ang, -giroMax * dt, giroMax * dt), 0) * O_CURVA:Inverse()
+						L.modelo:PivotTo(cf + Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit * (v * dt))   -- so para a frente
 					end
 				end
 			elseif L.seguindo then
-				L.seguindo = false; pararCurvas(L, 0.3); L.C.base("Repouso", 0.3)
+				L.seguindo = false; L.segMarcha = nil; pararCurvas(L, 0.3); L.C.base("Repouso", 0.3)
 			end
 		end
 	end
