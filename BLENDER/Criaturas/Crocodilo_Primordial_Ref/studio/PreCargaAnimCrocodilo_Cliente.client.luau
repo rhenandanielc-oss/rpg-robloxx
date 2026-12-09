@@ -3,7 +3,9 @@
 -- Length 0 (licao do Lobo Ancestral). Nao toca nada; quem toca e o servidor (TestePlayCrocodilo). RETORNO: apagar este script.
 -- 07/12 lote P1: os 53 ids trocados pelos P1 (RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.PreCargaAnimCrocodilo_Cliente).
 local CP = game:GetService("ContentProvider")
-local IDS = {Repouso = 126830490613702, Andar = 98646112164706, Corrida = 115272333784340,   -- 30/11 + Andar e Corrida
+local IDS = {
+	EmboscadaSaida = 99249814038459, EmboscadaVoo = 92083858974007, EmboscadaPouso = 72657538004085, Deitar = 120214273446295, DescansoDeitado = 83458800130779, Levantar = 109448436591295, CurvaAquaticaEsquerda = 115877872313710, CurvaAquaticaDireita = 92986723025108,   -- 09/12 lote visivel para todos
+	Repouso = 126830490613702, Andar = 98646112164706, Corrida = 115272333784340,   -- 30/11 + Andar e Corrida
 	VirarEsquerda = 88739288667951, VirarDireita = 137228868819230,   -- 30/11 + giro parado
 	Nado = 94945692347692, NadoParado = 129814641798657, EntradaAgua = 89955095625568, SaidaAgua = 119745400492715,   -- 30/11 + agua
 	Montar = 132275347125439, MontarDireita = 139319022754014, Desmontar = 125324391705049, DesmontarDireita = 137046524857997,   -- 02/12 + montaria

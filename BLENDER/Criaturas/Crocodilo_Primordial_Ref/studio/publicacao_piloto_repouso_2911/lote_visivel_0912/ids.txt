@@ -1,0 +1,8 @@
+Crocodilo_EmboscadaSaida 99249814038459
+Crocodilo_EmboscadaVoo 92083858974007
+Crocodilo_EmboscadaPouso 72657538004085
+Crocodilo_Deitar 120214273446295
+Crocodilo_DescansoDeitado 83458800130779
+Crocodilo_Levantar 109448436591295
+Crocodilo_CurvaAquaticaEsquerda 115877872313710
+Crocodilo_CurvaAquaticaDireita 92986723025108

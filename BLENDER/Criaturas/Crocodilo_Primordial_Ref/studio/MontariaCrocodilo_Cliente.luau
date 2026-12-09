@@ -848,10 +848,13 @@ end)
 task.spawn(function()
 	while not Cmd do task.wait(0.5) end
 	local function plano(v) return Vector3.new(v.X, 0, v.Z) end
+	local pedido = 0                                          -- 09/12: o servidor cancela a subida se nao chegar em 2,4 s (para de andar e volta o controle)
 	Cmd.OnClientEvent:Connect(function(tipo, alvo, olhar)
+		if tipo == "cancelar_aproximacao" then pedido += 1; return end
 		if tipo ~= "aproximar" or typeof(alvo) ~= "Vector3" or typeof(olhar) ~= "Vector3" then return end
 		local ch = lp.Character; local hum = ch and ch:FindFirstChildOfClass("Humanoid"); local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 		if not (hum and hrp) then return end
+		pedido += 1; local meu = pedido
 		local ctl; pcall(function() local ps = lp:FindFirstChild("PlayerScripts"); local pm = ps and ps:FindFirstChild("PlayerModule"); if pm then ctl = require(pm):GetControls() end end)
 		if ctl then pcall(function() ctl:Disable() end) end
 		-- a caixa de colisao do crocodilo (Crocodilo_Corpo, 10,8 de largura, ancorada) cobre o ponto de partida (o flanco
@@ -861,28 +864,29 @@ task.spawn(function()
 		local caixas = {}
 		for _, cp in ipairs(croc:GetDescendants()) do if cp:IsA("BasePart") and cp.CanCollide and cp.Anchored then cp.CanCollide = false; table.insert(caixas, cp) end end
 		task.spawn(function()
-			local tl = os.clock(); repeat RS.Heartbeat:Wait() until hrp.Anchored or not hrp.Parent or os.clock() - tl > 4
+			local tl = os.clock(); repeat RS.Heartbeat:Wait() until hrp.Anchored or not hrp.Parent or pedido ~= meu or os.clock() - tl > 4
 			task.wait(0.1); for _, cp in ipairs(caixas) do cp.CanCollide = true end
 		end)
 		local t0 = os.clock()
-		while os.clock() - t0 < 2.5 and hrp.Parent and not hrp.Anchored and hum.Health > 0 do
+		while pedido == meu and os.clock() - t0 < 2.5 and hrp.Parent and not hrp.Anchored and hum.Health > 0 do
 			local d = plano(alvo) - plano(hrp.Position); if d.Magnitude < 0.1 then break end
 			hum:Move(d.Unit); RS.Heartbeat:Wait()
 		end
 		hum:Move(Vector3.zero)
+		if pedido ~= meu then if ctl then pcall(function() ctl:Enable() end) end return end
 		local look = plano(olhar)
 		if look.Magnitude > 0.1 and hrp.Parent and not hrp.Anchored then             -- vira no lugar (passo curto)
 			hum.AutoRotate = false
 			local c0 = hrp.CFrame - hrp.Position; local c1 = CFrame.lookAt(Vector3.zero, look.Unit)
 			local _, ang = (c0:Inverse() * c1):ToAxisAngle(); local dur = math.clamp(math.abs(ang) / math.rad(450), 0.06, 0.35)
 			local ts = os.clock()
-			while os.clock() - ts < dur and hrp.Parent and not hrp.Anchored do
+			while pedido == meu and os.clock() - ts < dur and hrp.Parent and not hrp.Anchored do
 				hrp.CFrame = CFrame.new(hrp.Position) * c0:Lerp(c1, suaveC(0, dur, os.clock() - ts)); RS.Heartbeat:Wait()
 			end
 			if hrp.Parent and not hrp.Anchored then hrp.CFrame = CFrame.new(hrp.Position) * c1 end
 			hum.AutoRotate = true
 		end
-		Cmd:FireServer("pronto_montar", hrp.CFrame)                -- posicao final (o servidor ve ~0,1 s atrasado)
+		if pedido == meu then Cmd:FireServer("pronto_montar", hrp.CFrame) end                -- posicao final (o servidor ve ~0,1 s atrasado)
 		if ctl then pcall(function() ctl:Enable() end) end
 	end)
 end)

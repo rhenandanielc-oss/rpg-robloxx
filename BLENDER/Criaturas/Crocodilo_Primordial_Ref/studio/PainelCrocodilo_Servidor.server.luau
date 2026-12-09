@@ -237,13 +237,18 @@ ACOES.agarrao = function(plr)
 	if preparando then return "Agarrao: aguarde (girando/andando ate a presa)" end
 	preparando = true
 	local ok, r = pcall(function()
+	local m0 = modelo                                         -- 09/12: pedido deste crocodilo; removido/trocado durante a aproximacao = termina aqui
+	local function sumiu() return modelo ~= m0 or not m0:IsDescendantOf(workspace) end
+	if sumiu() then return "Agarrao: sem crocodilo no mundo" end
 	local a, d = presaMaisPerto(CORPO.cabeca + 18, true)
 	if not a then return "Nenhuma presa a ate 18 studs da cabeca (contando o giro). Leve o crocodilo para perto (montado) e desca." end
 	local virou = ""                                          -- 20/11: fora da frente, vira com as patas antes (sem estalo)
 	-- 26/11: modo de teste sem cavaleiro = alinha a boca com a presa (giro com as patas) antes de andar e dar o bote; a presa
 	-- longe a poucos graus do pivo fica varios studs ao lado da boca e a pegada nao encaixa
 	if math.abs(angulo(a)) > 3 then virou = " | " .. tostring(M.virarPara(a, 2)) end
+	if sumiu() then return "Agarrao interrompido: crocodilo removido" end
 	virou = virou .. " | " .. tostring(M.aproximarPara(a, 14))   -- 26/11: anda ate os dentes chegarem perto (patas)
+	if sumiu() then return "Agarrao interrompido: crocodilo removido" end
 	local cena = M.estado().naAgua and "agua" or "terra"
 	return string.format("Mordida de Agarrao em %s (%.0f studs, %.0f graus, %s): %s%s", a.Name, d, angulo(a), cena, tostring(M.agarrao(a, cena)), virou)
 	end)

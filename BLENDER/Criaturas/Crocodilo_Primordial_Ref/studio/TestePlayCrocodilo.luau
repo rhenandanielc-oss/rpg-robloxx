@@ -15,7 +15,17 @@ local estado = {ids = {}, faixas = {}, atual = nil}
 -- Copias #cabeca (parciais) continuam no id temporario. Demais clipes: id TEMPORARIO = so Studio (nao toca em cliente real).
 -- 07/12 lote P1 (proporcoes/cauda): os 53 ids abaixo trocados pelos P1 (convencao bruta; publicacao_piloto_repouso_2911/lote_P1_0712/ids.txt).
 -- RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.TestePlayCrocodilo.
-local PUBLICADOS = {Crocodilo_Repouso = "rbxassetid://126830490613702",
+local PUBLICADOS = {
+	-- 09/12 lote "Crocodilo visivel para todos" (8 publicados, autorizados). RETORNO: apagar estas linhas
+	Crocodilo_EmboscadaSaida = "rbxassetid://99249814038459",
+	Crocodilo_EmboscadaVoo = "rbxassetid://92083858974007",
+	Crocodilo_EmboscadaPouso = "rbxassetid://72657538004085",
+	Crocodilo_Deitar = "rbxassetid://120214273446295",
+	Crocodilo_DescansoDeitado = "rbxassetid://83458800130779",
+	Crocodilo_Levantar = "rbxassetid://109448436591295",
+	Crocodilo_CurvaAquaticaEsquerda = "rbxassetid://115877872313710",
+	Crocodilo_CurvaAquaticaDireita = "rbxassetid://92986723025108",
+	Crocodilo_Repouso = "rbxassetid://126830490613702",
 	Crocodilo_Andar = "rbxassetid://98646112164706", Crocodilo_Corrida = "rbxassetid://115272333784340",   -- 30/11 lote locomocao em terra
 	Crocodilo_VirarEsquerda = "rbxassetid://88739288667951", Crocodilo_VirarDireita = "rbxassetid://137228868819230",   -- 30/11 lote giro parado
 	Crocodilo_Nado = "rbxassetid://94945692347692", Crocodilo_NadoParado = "rbxassetid://129814641798657",   -- 30/11 lote agua

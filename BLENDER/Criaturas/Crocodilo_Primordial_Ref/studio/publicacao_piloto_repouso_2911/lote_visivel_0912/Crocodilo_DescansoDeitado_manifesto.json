@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_DescansoDeitado",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 180,
+ "duracao_json_s": 6.0,
+ "keyframes_gerados": 181,
+ "tempo_ultimo": 6.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "c9da3bf98d12b31d4d85c449d5f32ff79609d3198758a5112a63ef911a084fdb",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "ee81687f30471605a537e38b3fe01582bd0fe7df286d9100e366bfcd4e1a5310",
+ "bytes_rbxmx": 2364632,
+ "so_cabeca": false
+}

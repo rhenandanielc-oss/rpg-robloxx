@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_EmboscadaSaida",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 19,
+ "duracao_json_s": 0.6,
+ "keyframes_gerados": 19,
+ "tempo_ultimo": 0.6,
+ "marcadores": {
+  "10": [
+   [
+    "impulso",
+    "0.330"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "cfefecf00675bec62ad12ccd48496e2ca2fa322046256a4e019abd50fade1a54",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "ce29b016e2a9f96ec4197d0aa43ac196cf0caaeb16f3e3c3f5f26d344be9fc46",
+ "bytes_rbxmx": 255391,
+ "so_cabeca": false
+}

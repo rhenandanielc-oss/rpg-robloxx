@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_EmboscadaVoo",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 15,
+ "duracao_json_s": 0.5,
+ "keyframes_gerados": 16,
+ "tempo_ultimo": 0.5,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "3399a7ca3da885a44a219a411a8c4589c2f3365cf92eeeedc07ff53b3951405b",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "25414ed85ac49f88f700ec00bdbb42326d7fce609bcc5a3544eef3f02af9de87",
+ "bytes_rbxmx": 201582,
+ "so_cabeca": false
+}

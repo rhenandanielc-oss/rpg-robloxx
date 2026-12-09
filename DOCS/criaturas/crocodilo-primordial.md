@@ -1941,3 +1941,40 @@ Pedido: `DOCS/pedidos/2026-12-08-pantano-crocodilo-montar-descer-realismo.md`. S
 - Decisões do usuário (08/12):
   - Subida: o pé apoia no cotovelo da pata dianteira, como no Lote 5. Sem estribo novo.
   - Descida: escorrega pelo flanco segurando a sela e pousa com os joelhos dobrados antes de se erguer.
+
+### Lote — Encaixe estável das presas — 08/12/2026
+**Status:** lista curta aprovada pelo usuário no chat da criatura ("Aprovo, pode seguir", 08/12). Itens: 1 Captura consistente; 2 Encaixe por ângulo; 3 Sustentação; 4 Multiplayer e robustez. Nada aprovado até a avaliação item por item. Pedido: despacho da supervisão (08/12).
+- Base: nuvem v71; scripts do Edit iguais ao repositório (tamanhos conferidos). Backup dos arquivos: `studio/versao_antes_EncaixeEstavel_0812/` (EncaixeBoca, PoderesTeste, ConfigPoderes_Teste, TesteEncaixe, TestePlayCrocodilo, PainelCrocodilo_Servidor, boca_medidas_P1.json).
+- M0 (código, hipóteses a reproduzir): vão útil máximo do P1 ≈ 1,06 (antes 1,52); seção medida com o U da cabeça mesmo com F girado para o alvo; revalidação usa ALFA_MAX num ponto só (+0,15) enquanto a entrada usa ALFA_MAX − 1,5 na faixa; raio de seção pega a primeira superfície da presa (pode somar outra parte do corpo); boneco possivelmente na pose de queda.
+
+#### Resultado (entregue 09/12/2026; AGUARDA aprovação item por item)
+- **Código (Edit + `studio/`):** `EncaixeBoca` (23.242 bytes) mede o perfil do corpo dentro da boca, parte por parte (`M.linha`, `M.perfil`, `M.violacao`, `M.revalidar`); critério antigo guardado em `M.avaliarPonto`. `PoderesTeste` (178.660 bytes): revalidação na sustentação pelo mesmo perfil e escolha da colocação que fica ao alcance. Alcance, boca, presas, dano, energia, tempos e animações sem mudança.
+- **Antes (original):** água −14° 0/3; 0° e ±7° 6/6; +14° 3/3; terra de frente 10/10; 270° 4 capturas, 4 solturas antecipadas; 90° 3 capturas, 1 soltura antecipada; porte médio 2 solturas antecipadas em 4.
+- **Depois (código final, 2 clientes):** água −14° 2/2; 0° e ±7° 3/3; **+14° 0/2** (1,53 > 1,50); terra de frente 14/14 (13 na robustez); 90° 2/2; **270° 0/2** (2,41 e 2,47 > 2,40); 180° só mordida (1,12 > 1,06); médio escapa 2,5 s, grande 1,5 s; búfalo de teste e humano só mordida. Nenhuma soltura antecipada.
+- **Decisão pendente do usuário:** +14° (água) e 270° (terra) viraram recusa por alcance; aumentar o alcance seria regra nova e não foi feito.
+- **A/B:** lateral média −0,050 (servidor), −0,050 (A), −0,055 (B). Interrupções na pegada (morte, remoção da presa, cancelar, remover crocodilo): soltam na hora. Regressão: montar/descer E e D, mordida montada, Emboscada, Cauda (sem alvo no alcance).
+- **Limites:** erro já existente ao remover o crocodilo enquanto ele anda até a presa (painel trata e segue); saliência < 0,1 pode passar; PvP real, celular físico e app publicado não testados.
+- **Vídeo:** `review/encaixe_0812/encaixe_estavel_presas.mp4`; opinião do Codex em `opiniao_codex.txt` (1/3). Backup no Edit: `ServerStorage.Crocodilo_ANTES_EncaixeEstavel`. Sem commit.
+
+#### Refação dos itens 2 e 4 — Encaixe estável das presas — 09/12/2026 (entregue; AGUARDA decisão do usuário, nada aprovado)
+Pedido: `DOCS/pedidos/2026-12-09-pantano-crocodilo-encaixe-refacao-angulos-robustez.md`; lista confirmada com "Pode seguir". Só Edit/Play; place NÃO salvo por este chat (PlaceVersion lida 86, sobe por conta do Team Create).
+- **Correção ao relatório anterior:** as recusas em +14° (água) e 270° (terra) NÃO eram legítimas; eram erro de seleção.
+- **+14° água:** a margem opcional de 0,10 (`MARGEM_F`) era tratada como obrigatória e só um ponto da cabeça era tentado (1,53 > 1,50). Havia colocação válida a 1,38–1,48. O critério ORIGINAL (1 ponto) capturava a 0,84, mas com 0,34 de tronco além do vão entre as arcadas.
+- **270° terra:** só um dos 3 pontos da cabeça era tentado (pedia 2,47) e a 2ª tentativa excluía a região inteira pelo nome. O pescoço acompanha o alvo, então a distância prevista mudava no ajuste.
+- **Mudança** (`EncaixeBoca.avaliar` + `PoderesTeste.melhorColocacao`, `escolherColocacao` em `pegarEm`): tenta todos os pontos da região (e 2 entre cada par), exige caber 0,12 para cada lado e reescolhe durante o ajuste. Limites 1,50 e 2,40 iguais. RETORNO: `studio/versao_antes_Encaixe_r2_0912/`.
+- **Medido (código final):** água +14° 6/6, −14° 4/4, 0/±7° 4/4; terra 270° 8/8, 90° 2/2, 45° 1/1, 315° 1/1; nenhuma soltura antecipada, menor folga 0,26. Limites: água 1,48 dentro, 1,73/1,83 fora (dois lados); terra 2,29–2,32 dentro, 2,45–2,54 fora. Água ±18°: fora do cone da Submersão. 180°: só mordida (medida na iteração anterior).
+- **Limite conhecido:** em 270° o corpo anda 2,30–2,39 de 2,40 e a pegada fica junto ao tronco; o critério mede o plano mediano da boca ± 0,12, não a largura inteira da arcada.
+- **Remoção na aproximação:** reproduzida 3/3 (`EncaixeBoca:69`, via `aproximarPara`). `virarPara`/`aproximarPara` encerram se aquele crocodilo sumiu ou foi trocado; `iniciar` recusa sem corpo; `aoSairModelo`/`vincular` matam giro e volta suave pendentes; `PainelCrocodilo_Servidor` (3 linhas) não segue para o bote. 10/10 limpas na aproximação/giro e 6/6 no bote/pegada; 2 rodadas descartadas (o painel ignora comandos a < 0,4 s).
+- **Cauda:** contato 6/6 com dano 20 uma vez; só onda 2/2 com dano 8; fora 2/2 sem dano. A e B viram a vida cair para 80.
+- **2 clientes:** interrupções 4/4; posição média da presa na boca A×B difere até 0,04 (20 pegadas); montar/descer E e D, mordida montado, Emboscada 2/2, frontal: sem erro.
+- Vídeo: `review/encaixe_r2_0912/encaixe_r2_angulos_robustez.mp4` (194,6 s; 0 Ângulos e limites; 94,3 Robustez e regressão com acerto). Opinião do Codex (2/3): `opiniao_codex.txt`.
+
+## 09/12 — Lote "Crocodilo visível para todos" (7 itens APROVADOS pelo usuário em 09/12: "Aprovo os 7")
+Lista e publicação dos 8 clipes aprovadas pelo usuário ("Aprovo o lote"). Place SALVO na nuvem em 09/12 por autorização do usuário ("Salvar e commitar"): v98. Volta: v71 (antes do "Encaixe estável"); v72–v97 são salvamentos automáticos do Team Create durante os testes (podem conter módulos `TESTE_`). O v98 leva também o código do "Encaixe estável", ainda sem decisão do usuário. Vídeo: `review/visivel_0912/crocodilo_visivel_para_todos.mp4`.
+- **8 clipes publicados** (Approved, idênticos aos instalados): ids em `studio/publicacao_piloto_repouso_2911/lote_visivel_0912/ids.txt`.
+- **1 Encaixe:** folga dos lados obrigatória + novo teste de vida depois da espera do quadro. Trocas 9/9 (novo crocodilo 0,000); água 0/±7/±14 8/8; terra 90/45/315 4/4; **terra 270° virou só mordida (2/2)**; 180° só mordida.
+- **2 Emboscada / 3 Submersão em terra:** trocas cruzadas; no observador o peso não cai. Achados (clipes não mexidos): EmboscadaSaida gira as dianteiras ~170° entre 0,20 e 0,23 s; DescansoDeitado baixa o corpo só 0,62 stud (discreto).
+- **4 Curvas:** usadas só após errar o bote na água com margem à frente. Corrigido: pose vazia de ~4,7 s no fim (est.restoJa velho) e reinício do clipe a cada quadro (24°).
+- **5 Montar sem chegar:** cancela após 2,4 s (4 bloqueios, 4 cancelados; controles subiram). **6 Descer na água:** termina em Espreita.
+- **7 Revisão:** corrigido também início da Submersão montado (peso 0,5) e sair da sela/morrer com o crocodilo deitado (encerra a Submersão em terra). Emboscada montado na água errou 2/2 por 0,05 (alcance fora do lote).
+- Recuperação: `studio/versao_antes_Visivel_0912/` e `ServerStorage.Crocodilo_ANTES_Visivel_0912`.
