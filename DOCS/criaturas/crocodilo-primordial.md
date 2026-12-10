@@ -2038,3 +2038,17 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - O passo grave continua (volume 0,8 para 0,6, e mais macio no chão fofo); por cima entra o som do solo: grama, terra, areia, pedra, madeira, neve, lama. Água rasa mantém o som aprovado. Solo desconhecido usa terra. Volumes e tons PROVISÓRIOS.
 - Só no cliente (`SonsCrocodilo.luau`, `SonsCrocodilo_Cliente.client.luau`). Teste com 2 jogadores: mesmos sons nos dois (0 a 30 ms); custo 0,04 ms por quadro. Não testado: montado, chão real dos biomas e celular físico.
 - Vídeo: `review/sons_1012/crocodilo_passos.mp4`. Codex: opinião 1/3 (não ouve áudio). Retorno: `studio/versao_antes_passos_1012`.
+
+**10/12/2026 — Lote "Acabamento na prática": sem queixa do usuário (só pediu sela e água, abaixo); salvo na v132 (volta v127).**
+- Ladeira: o "baixo/alto" da presa era medido pela altura do mundo; agora segue a inclinação do corpo (`M.altPata`, `EncaixeBoca.escolher`) e o corpo acompanha o chão ao virar e finalizar (`M.noChao`). Teste a 0, 10 e 18 graus, subindo, descendo e de lado: captura e finaliza; a 27 studs continua errando.
+- Água rasa: sem conserto necessário; todo dano medido foi com a boca a 0–0,15 do corpo. Não testado: presa em movimento.
+- Com cavaleiro (2 jogadores): mesmos sons nos dois; nenhum conserto.
+- Biomas: só a areia compactada (Limestone no terreno, Costas e Deserto) estava como pedra; virou areia (`S.materialTerreno`).
+- Celular (emulador): analógico, Correr, Mordida, Cauda, Submersão/Emergir e Descer por toque, sem erro. Emboscada: toque chegou, sem alvo. Fluidez: janela do teste limitada a 15 quadros/s, não serve de medida; falta o celular físico.
+- Vídeo: `review/pratica_1012/crocodilo_pratica.mp4`. Codex: consultas 0/5, opinião 1/3. Retorno: `studio/versao_antes_pratica_1012`.
+
+**10/12/2026 — Sela e jogador na água (pedido do usuário ao ver o lote "Acabamento na prática"; os outros itens sem queixa): APROVADO pelo usuário 10/12; salvo na v132 (volta v127).**
+- Sela parada: com streaming, a malha da sela chegava depois do script e os ossos nunca eram ligados (medido: corpo até 6 graus, sela 0,0). `montarPares` agora insiste até os 10 ossos chegarem (`MontariaCrocodilo_Cliente`).
+- Na água o cavaleiro deita e segura as placas do pescoço (só visual, bloco "NA AGUA"/`poseAgua`; 1,0 s deita, 0,9 s senta, PROVISÓRIO).
+- Decisão do usuário: some por completo só na Submersão. `Submersao.fundo_montado = 4,5` [PROVISÓRIO]; em água menos funda desce o que couber; a profundidade mínima do poder não mudou. Medido: topo do jogador 11,90 com a superfície em 12.
+- Vídeo: `review/sela_agua_1012/crocodilo_sela_agua.mp4`. Retorno: `studio/versao_antes_sela_agua_1012`.

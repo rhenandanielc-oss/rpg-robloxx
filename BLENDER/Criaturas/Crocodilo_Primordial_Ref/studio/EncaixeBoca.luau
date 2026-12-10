@@ -304,7 +304,8 @@ function M.escolher(croc, presa, alcanceMax, preferir, bRef, yLado, pesoAlto, ex
 	local function pref(nome) if not preferir then return false end for _, k in ipairs(preferir) do if nome:find(k) then return true end end return false end
 	for _, c in ipairs(M.candidatos(presa)) do
 		if excluir and excluir[c.nome] then continue end   -- 26/11: a regiao que ja falhou por alcance
-		local baixo = yLado and c.p.Y <= yLado                -- regiao baixa = MORDIDA DE LADO (cabeca girada: o vao fica na horizontal)
+		local yc = pv:PointToObjectSpace(c.p).Y + pv.Y         -- 10/12: altura no corpo INCLINADO (no plano = c.p.Y; ladeira)
+		local baixo = yLado and yc <= yLado                -- regiao baixa = MORDIDA DE LADO (cabeca girada: o vao fica na horizontal)
 		local dist = baixo and math.min((c.p - refL[1]).Magnitude, (c.p - refL[2]).Magnitude) or (c.p - ref).Magnitude   -- 3D ate o centro do vao na pose
 		if dist <= (alcanceMax or 40) then
 			local yaw = (c.p - b.O) * Vector3.new(1, 0, 1); yaw = yaw.Magnitude > 0.1 and yaw.Unit or b.F
@@ -314,7 +315,7 @@ function M.escolher(croc, presa, alcanceMax, preferir, bRef, yLado, pesoAlto, ex
 			if baixo then bb.F = yaw; bb.U = Vector3.new(-yaw.Z, 0, yaw.X); bb.R = bb.F:Cross(bb.U) end
 			local r = M.avaliar(presa, c.p, bb); r.p = r.pNovo or c.p; r.nome = c.nome; r.dist = dist   -- 08/12: ponto = centro do corpo entre as arcadas
 			r.score = dist - (pref(c.nome) and 6 or 0)       -- regiao preferida (ex.: pescoco na finalizacao) ganha 6 studs
-			if pesoAlto and yLado then r.score += math.max(0, c.p.Y - yLado) * pesoAlto end   -- 20/11: alvo em pe = prefere a parte baixa
+			if pesoAlto and yLado then r.score += math.max(0, yc - yLado) * pesoAlto end   -- 20/11: alvo em pe = prefere a parte baixa
 			if r.cabe then if not melhor or r.score < melhor.score then melhor = r end
 			elseif not melhorNao or dist < melhorNao.dist then melhorNao = r end
 		end

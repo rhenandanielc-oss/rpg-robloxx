@@ -99,7 +99,7 @@ S.material = {                                            -- material do chao ->
 	Wood = "madeira", WoodPlanks = "madeira", RoofShingles = "madeira", Cardboard = "madeira",
 	Snow = "neve", Glacier = "neve", Ice = "neve", Salt = "neve",
 }
-S.materialTerreno = {Pavement = "areia", CrackedLava = "grama"}   -- so no terreno: nas Costas estes materiais sao areia e grama
+S.materialTerreno = {Pavement = "areia", CrackedLava = "grama", Limestone = "areia"}   -- so no terreno: nas Costas sao areia e grama; Limestone = areia compactada (Costas e Deserto)
 S.abafado = {agudo = -40, medio = -14, grave = 0, volume = 0.6}   -- crocodilo submerso ou camera debaixo d'agua
 -- id do clipe -> nome (gerado de TestePlayCrocodilo.PUBLICADOS por review/sons_1012/gerar_sons.py)
 S.nomes = {

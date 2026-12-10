@@ -97,7 +97,15 @@ function M.apoiado(cf)                                       -- 10/12: o mesmo l
 end
 local function ySubmerso(sup)
 	-- 23/11 usuario "mergulho raso": com cavaleiro, afunda so ate olhos/costas na linha da agua (cavaleiro com tronco e cabeca fora)
-	if montado() then return yEspreita(sup) + CFG.Montaria.nado_extra - CFG.Submersao.raso_montado end
+	if montado() then
+		-- 10/12 (usuario: jogador escondido na Submersao): afunda `fundo_montado`; onde o fundo nao deixa, o quanto couber (a
+		-- profundidade minima para usar o poder continua a mesma). RETORNO: CFG.Submersao.fundo_montado = nil
+		local y0 = yEspreita(sup) + CFG.Montaria.nado_extra; local y = y0 - CFG.Submersao.raso_montado
+		local fm = CFG.Submersao.fundo_montado
+		if fm then local s, f = medirAgua(modelo:GetPivot().Position)
+			if s then y = math.min(y, math.max(y0 - fm, f + C_.pivo + CFG.Submersao.folga_fundo)) end end
+		return y
+	end
 	return sup - CFG.Submersao.folga_topo - extraMont() - C_.topo + C_.pivo
 end
 -- P4b: presa a frente (so bonecos de teste): distancia da cabeca e angulo com a direcao do crocodilo
@@ -381,10 +389,12 @@ local function pesoPar(w, fade)
 	if not est.par then return end
 	est.par[1]:AdjustWeight(math.max(0.001, 1 - w), fade or 0.15); est.par[2]:AdjustWeight(math.max(0.001, w), fade or 0.15)
 end
+-- 10/12 lote "Acabamento na pratica": "regiao baixa" (mordida de lado) medida no corpo INCLINADO (plano das patas), nao na altura do
+-- mundo: descendo a ladeira toda presa parecia baixa e subindo nenhuma. No plano e igual. RETORNO: return p.Y - (cf.Y - C_.pivo)
+function M.altPata(cf, p) return cf:PointToObjectSpace(p).Y + C_.pivo end
 local function poseDe(p, agua)
 	if agua then return "Crocodilo_SegurarPresaAgua", "Crocodilo_MordidaEsmagadora", "agua" end
-	local chao = modelo:GetPivot().Y - C_.pivo
-	if p.Y - chao <= CFG.Agarrao.altura_lado then
+	if M.altPata(modelo:GetPivot(), p) <= CFG.Agarrao.altura_lado then
 		local lado = (modelo:GetPivot():PointToObjectSpace(p).X > 0) and "E" or "D"   -- medido em Play: LadoE leva a boca a +X local (convencao giro180y)
 		return "Crocodilo_SegurarLado" .. lado, "Crocodilo_EsmagarLado" .. lado, "lado" .. lado
 	end
@@ -2058,7 +2068,7 @@ function M.finalizar(a, forcar)
 		log("FINALIZACAO: regiao %s (%s)", reg.nome, sim and "cabe" or "NAO cabe")
 		local yL = not est.naAgua and (modelo:GetPivot().Y - C_.pivo + CFG.Agarrao.altura_lado) or nil
 		local offL = E.CENTRO_LOCAL                                -- onde fica o centro do vao na pose que vai usar (normal / de lado)
-		if yL and reg.p.Y <= yL then offL = (modelo:GetPivot():PointToObjectSpace(reg.p).X > 0) and E.CENTRO_LADO_E or E.CENTRO_LADO_D end
+		if yL and M.altPata(modelo:GetPivot(), reg.p) <= CFG.Agarrao.altura_lado then offL = (modelo:GetPivot():PointToObjectSpace(reg.p).X > 0) and E.CENTRO_LADO_E or E.CENTRO_LADO_D end
 		local phi = math.atan2(offL.X, -offL.Z)
 		local andando
 		local function marcha(nome) if andando ~= nome then andando = nome; T.tocar(nome, 0.2, nil, 0.2) end end
@@ -2078,7 +2088,9 @@ function M.finalizar(a, forcar)
 			local fp = (desejado - cf.Position) * Vector3.new(1, 0, 1)
 			marcha((fp.Magnitude > 0.05 and fp:Dot(look) < 0) and "Crocodilo_ArrastarPresa" or "Crocodilo_Andar")   -- de re ou para a frente
 			local np = cf.Position + (fp.Magnitude > 0.01 and fp.Unit * math.min(F.vel * dt, fp.Magnitude) or Vector3.zero)
-			BASE = CFrame.new(np) * nr; modelo:PivotTo(BASE)
+			BASE = CFrame.new(np) * nr
+			do local s3, f3 = medirAgua(BASE.Position); if not (s3 and s3 - f3 >= C_.olhos) then BASE = M.noChao(BASE, dt) end end   -- 10/12: em ladeira as patas seguem o chao (antes so andava na horizontal)
+			modelo:PivotTo(BASE)
 		end
 		-- preso na boca nao consegue levantar: a queda dura ate o desfecho (se a finalizacao for interrompida, levanta depois)
 		a:SetAttribute("CaidoAte", agora() + F.aperto + 1.4)
@@ -2195,6 +2207,14 @@ local function alturaPivo(h, pitch)
 	local cp, sp = math.cos(pitch), math.sin(pitch)
 	local hF, hB = (h[1] + h[2]) / 2, (h[3] + h[4]) / 2
 	return math.max(hF + C_.pivo * cp + Z_FRENTE * sp, hB + C_.pivo * cp + Z_TRAS * sp)
+end
+-- 10/12 lote "Acabamento na pratica": o mesmo lugar e rumo, com altura e inclinacao do chao sob as patas (suave; igual ao de andar).
+function M.noChao(cf, dt)
+	local px, yw, pz = cf:ToOrientation()
+	local _, pt, rl, h = apoioTerreno(cf.Position, yw); if not h then return cf end
+	local k = math.min(1, dt * MC.incl_suave); px += (pt - px) * k; pz += (rl - pz) * k
+	local y = cf.Y + math.clamp(alturaPivo(h, px) - cf.Y, -MC.desce_s * dt, MC.subida_s * dt)
+	return CFrame.new(cf.X, y, cf.Z) * CFrame.fromOrientation(px, yw, pz)
 end
 M.alturaPivo = alturaPivo                                   -- 02/12: usado pelo posicionar (apoio sem cavaleiro)
 local function hrpDe(plr) local c = plr and plr.Character; return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid") end
@@ -2767,7 +2787,7 @@ function M.poderMontado(plr, nome)
 			local cf = modelo:GetPivot(); local s0, f0 = medirAgua(cf.Position); local agua = s0 ~= nil and (s0 - f0) >= C_.olhos
 			local sim = E.escolher(modelo, a, 40, nil, nil, not agua and (cf.Y - C_.pivo + CFG.Agarrao.altura_lado) or nil, not agua and CFG.Agarrao.peso_alto or nil)
 			if sim and d <= MC.mordida_alcance + 4 then
-				local loc = cf:PointToObjectSpace(sim.p); local baixo = not agua and (sim.p.Y - (cf.Y - C_.pivo)) <= CFG.Agarrao.altura_lado
+				local loc = cf:PointToObjectSpace(sim.p); local baixo = not agua and M.altPata(cf, sim.p) <= CFG.Agarrao.altura_lado
 				local ref = baixo and ((loc.X > 0) and E.CENTRO_LADO_E or E.CENTRO_LADO_D) or E.CENTRO_LOCAL
 				return loc.Z - ref.Z >= -CFG.Agarrao.alcance_aprox, true
 			end
@@ -2829,7 +2849,9 @@ function M.virarPara(alvo, tol, maxS)
 		if modelo ~= m0 or not m0:IsDescendantOf(workspace) then log("GIRO interrompido: crocodilo removido"); return "crocodilo_removido" end   -- 09/12: idem aproximarPara
 		if est.virar ~= tok or est.poder or est.montadoFase then if est.virar == tok then modelo:SetAttribute("Virando", false) end return "interrompido" end
 		local passo = math.clamp(d, -taxa * dt, taxa * dt); total += passo
-		BASE = CFrame.new(cf.Position) * CFrame.Angles(0, passo, 0) * cf.Rotation; modelo:PivotTo(BASE)
+		BASE = CFrame.new(cf.Position) * CFrame.Angles(0, passo, 0) * cf.Rotation
+		do local s3, f3 = medirAgua(cf.Position); if not (s3 and s3 - f3 >= C_.olhos) then BASE = M.noChao(BASE, dt) end end   -- 10/12: girando em ladeira
+		modelo:PivotTo(BASE)
 		if t > (maxS or 6) then break end
 	end
 	modelo:SetAttribute("Virando", false)
@@ -2856,7 +2878,7 @@ function M.aproximarPara(alvo, maxDist)
 			local sim, nao = E.escolher(modelo, alvo, 40, nil, nil, not agua and (cf.Y - C_.pivo + CFG.Agarrao.altura_lado) or nil, not agua and CFG.Agarrao.peso_alto or nil)
 			local r = sim or nao
 			if r then   -- distancia PARA A FRENTE entre a regiao e o centro da boca da pose que a pegada vai usar (altura e lado o corpo corrige)
-				local loc = cf:PointToObjectSpace(r.p); local baixo = not agua and (r.p.Y - (cf.Y - C_.pivo)) <= CFG.Agarrao.altura_lado
+				local loc = cf:PointToObjectSpace(r.p); local baixo = not agua and M.altPata(cf, r.p) <= CFG.Agarrao.altura_lado
 				local ref = baixo and ((loc.X > 0) and E.CENTRO_LADO_E or E.CENTRO_LADO_D) or E.CENTRO_LOCAL
 				if loc.Z - ref.Z >= -CFG.Agarrao.alcance_aprox then break end
 			end
