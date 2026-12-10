@@ -12,8 +12,15 @@ S.volume = 1                                              -- volume geral do cro
 S.altura, S.ganhoMax = 150, 5
 S.som = {
 	-- corpo
-	passo = {ids = {{9114080407, 0, 73}, {9114080709, 0, 80}}, vol = 0.8, tom = 1.2, varia = 0.08, min = 8, max = 80, dur = 0.5, sai = 0.4},
-	passoChao = {ids = {{9114109952, 0, 49}}, vol = 0.14, tom = 0.8, varia = 0.12, min = 8, max = 60, abafa = -8},                     -- o arranhar do chao por cima do peso (para ouvir no celular)
+	passo = {ids = {{9114080407, 0, 73}, {9114080709, 0, 80}}, vol = 0.6, tom = 1.2, varia = 0.08, min = 8, max = 80, dur = 0.5, sai = 0.4},
+	-- passo por tipo de solo (pedido do usuario 10/12, guia DOCS/PASSOS-POR-SOLO.md): o solo entra baixinho por cima do peso ("passo")
+	solo_grama = {ids = {{9120062559, 0, 17}, {9120063194, 0, 15}, {9120062817, 0, 13}}, vol = 0.8, tom = 0.75, varia = 0.08, min = 8, max = 60, dur = 0.5, sai = 0.1, abafa = 0, medio = 2, ganho = 12},
+	solo_terra = {ids = {{9118616114, 0.06, 176}, {9118597103, 0, 240}, {9114109300, 0.03, 300}}, vol = 0.5, tom = 0.7, varia = 0.08, min = 8, max = 60, dur = 0.4, sai = 0.1, abafa = -12, medio = -2},
+	solo_areia = {ids = {{9114166137, 0.22, 8}}, vol = 0.5, tom = 0.8, varia = 0.12, min = 8, max = 60, dur = 0.35, sai = 0.1, abafa = 0, medio = 5, ganho = 20},
+	solo_pedra = {ids = {{9114523345, 0, 44}, {9114523161, 0, 81}, {9114523629, 0, 60}}, vol = 0.5, tom = 0.8, varia = 0.08, min = 8, max = 60, dur = 0.3, sai = 0.1, abafa = -10, medio = -2},
+	solo_madeira = {ids = {{9120880575, 0, 64}, {9120880810, 0, 52}, {9120880067, 0, 38}}, vol = 0.4, tom = 0.8, varia = 0.08, min = 8, max = 60, dur = 0.4, sai = 0.1, abafa = -10, medio = -1},
+	solo_neve = {ids = {{9119310905, 0, 37}, {9119310649, 0, 31}, {9119310368, 0, 35}}, vol = 0.5, tom = 0.72, varia = 0.08, min = 8, max = 60, dur = 0.4, sai = 0.1, abafa = -8, medio = -1},
+	solo_lama = {ids = {{9117943083, 0, 9}, {9117943465, 0, 7}}, vol = 0.6, tom = 0.58, varia = 0.08, min = 8, max = 60, dur = 0.6, sai = 0.1, abafa = -16, medio = -3, ganho = 20},
 	passoAgua = {ids = {{9114081779, 0, 32}, {9114081514, 0, 48}, {9114081952, 0, 30}, {9114081426, 0, 31}}, vol = 0.75, tom = 0.95, varia = 0.08, min = 8, max = 80, dur = 0.7, sai = 0.5},
 	arrasta = {ids = {{9117933779, 1.1, 105}, {9117932765, 0.4, 148}}, vol = 0.7, tom = 0.8, varia = 0.06, min = 6, max = 55, dur = 0.8, entra = 0.15, sai = 0.4, abafa = -10, cada = 1},
 	pouso = {ids = {{9113469691, 0.47, 695}, {9114126591, 0.42, 644}}, vol = 0.65, tom = 0.8, varia = 0.05, min = 12, max = 120, dur = 0.9, sai = 0.4, cada = 0.8},
@@ -82,6 +89,17 @@ S.funda = 4.7                                             -- profundidade em que
 S.bracadaCada = 1                                         -- s entre bracadas na velocidade do clipe de nado
 S.pataSobe, S.pataBate, S.passoMin = 0.35, 0.18, 0.22
 S.alcancePassos = 100
+S.soloPadrao = "terra"
+S.pesoSolo = {grama = 0.8, areia = 0.8, neve = 0.7, lama = 0.7}   -- o peso grave do passo, mais macio no chao fofo (o resto = 1)
+S.material = {                                            -- material do chao -> solo (o que faltar usa soloPadrao)
+	Grass = "grama", LeafyGrass = "grama", Fabric = "grama", Ground = "terra", Mud = "lama", Sand = "areia", Sandstone = "pedra",
+	Rock = "pedra", Slate = "pedra", Basalt = "pedra", Limestone = "pedra", Granite = "pedra", Marble = "pedra", Cobblestone = "pedra",
+	Brick = "pedra", Concrete = "pedra", Pavement = "pedra", Asphalt = "pedra", CrackedLava = "pedra", CeramicTiles = "pedra", Plaster = "pedra",
+	Metal = "pedra", DiamondPlate = "pedra", CorrodedMetal = "pedra",
+	Wood = "madeira", WoodPlanks = "madeira", RoofShingles = "madeira", Cardboard = "madeira",
+	Snow = "neve", Glacier = "neve", Ice = "neve", Salt = "neve",
+}
+S.materialTerreno = {Pavement = "areia", CrackedLava = "grama"}   -- so no terreno: nas Costas estes materiais sao areia e grama
 S.abafado = {agudo = -40, medio = -14, grave = 0, volume = 0.6}   -- crocodilo submerso ou camera debaixo d'agua
 -- id do clipe -> nome (gerado de TestePlayCrocodilo.PUBLICADOS por review/sons_1012/gerar_sons.py)
 S.nomes = {

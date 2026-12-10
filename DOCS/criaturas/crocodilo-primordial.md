@@ -2033,3 +2033,8 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - Causa: o som era cortado aos 2 s e ficava mais forte com a boca já fechando.
 - Agora: áudio 9116294371 (Pro Sound Effects) sem corte, volume 0,45; `RITMO.Bramido` em PoderesTeste deixa a boca aberta mais tempo e fecha devagar (mesmo clipe publicado, gesto de 4 para cerca de 7 s). Retorno: `RITMO.Bramido = nil`.
 - Vídeo: `review/sons_1012/bramido_refeito.mp4`. Codex: opinião 2/3.
+
+**10/12/2026 — Passo por tipo de solo (pedido do usuário, `DOCS/PASSOS-POR-SOLO.md`): APROVADO pelo usuário em 10/12; place SALVO v127 (volta v124; 125 e 126 são salvamentos automáticos do meio do trabalho).**
+- O passo grave continua (volume 0,8 para 0,6, e mais macio no chão fofo); por cima entra o som do solo: grama, terra, areia, pedra, madeira, neve, lama. Água rasa mantém o som aprovado. Solo desconhecido usa terra. Volumes e tons PROVISÓRIOS.
+- Só no cliente (`SonsCrocodilo.luau`, `SonsCrocodilo_Cliente.client.luau`). Teste com 2 jogadores: mesmos sons nos dois (0 a 30 ms); custo 0,04 ms por quadro. Não testado: montado, chão real dos biomas e celular físico.
+- Vídeo: `review/sons_1012/crocodilo_passos.mp4`. Codex: opinião 1/3 (não ouve áudio). Retorno: `studio/versao_antes_passos_1012`.

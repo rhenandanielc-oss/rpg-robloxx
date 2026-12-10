@@ -44,11 +44,11 @@ local function tocar(nome, pai, forca)
 	if #d.ids > 2 and d.antes == i then i = i % #d.ids + 1 end; d.antes = i                  -- nao repete o mesmo em seguida
 	local x = d.ids[i]
 	local s = Instance.new("Sound"); s.Name = "Croc_" .. nome; s.SoundId = id(x[1]); s.TimePosition = x[2]
-	local vol = d.vol * math.clamp(S.altura / x[3], 0.2, S.ganhoMax) * (forca or 1)
+	local vol = d.vol * math.clamp(S.altura / x[3], 0.2, d.ganho or S.ganhoMax) * (forca or 1)
 	s.PlaybackSpeed = (d.tom or 1) * (1 + rng:NextNumber(-1, 1) * (d.varia or 0))
 	s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = d.min; s.RollOffMaxDistance = d.max
 	s.SoundGroup = abafado and fundo or normal
-	if d.abafa then local q = Instance.new("EqualizerSoundEffect"); q.HighGain = d.abafa; q.MidGain = 0; q.LowGain = 0; q.Parent = s end
+	if d.abafa then local q = Instance.new("EqualizerSoundEffect"); q.HighGain = d.abafa; q.MidGain = d.medio or 0; q.LowGain = 0; q.Parent = s end
 	s.Volume = d.entra and 0 or vol; s.Parent = pai
 	if d.entra then Tw:Create(s, TweenInfo.new(d.entra), {Volume = vol}):Play() end
 	if d.canal and C then C.voz = s end
@@ -149,6 +149,24 @@ local function clipes(L, agora)
 	else L.respiraT = 0 end
 end
 
+-- solo embaixo da pata (pisada): "agua" ou um dos S.material; ignora o crocodilo, os bonecos e os jogadores
+local chao, chaoT = RaycastParams.new(), 0; chao.FilterType = Enum.RaycastFilterType.Exclude; chao.IgnoreWater = true; chao.RespectCanCollide = true
+local function soloDe(L, b, agora)
+	if agora - chaoT > 1 then
+		chaoT = agora
+		local fora = {L.m, TESTE:FindFirstChild("Arena"), workspace.CurrentCamera}
+		for _, j in ipairs(game:GetService("Players"):GetPlayers()) do if j.Character then table.insert(fora, j.Character) end end
+		chao.FilterDescendantsInstances = fora
+	end
+	local p = b.TransformedWorldCFrame.Position
+	if L.prof > 0.8 then return "agua" end
+	local _, fundo = agua(p); if fundo > 0.3 then return "agua" end
+	local h = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -9, 0), chao)
+	if not h then return S.soloPadrao end
+	local n = h.Material.Name
+	return h.Instance:IsA("Terrain") and S.materialTerreno[n] or S.material[n] or S.soloPadrao
+end
+
 local function corpo(L, agora, dt)
 	local piv = L.m:GetPivot()
 	local v = L.pAnt and dt > 0 and ((piv.Position - L.pAnt) * Vector3.new(1, 0, 1)).Magnitude / dt or 0
@@ -183,7 +201,8 @@ local function corpo(L, agora, dt)
 			if anda and agora - (p.ult or 0) >= S.passoMin then
 				p.ult = agora
 				local f = 0.5 + 0.5 * math.clamp(L.v / 9, 0, 1)                    -- andar baixinho, corrida mais forte
-				if L.prof > 0.8 then tocar("passoAgua", p.b, f) else tocar("passo", p.b, f); tocar("passoChao", p.b, f) end
+				local solo = soloDe(L, p.b, agora)
+				if solo == "agua" then tocar("passoAgua", p.b, f) else tocar("passo", p.b, f * (S.pesoSolo[solo] or 1)); tocar("solo_" .. solo, p.b, f) end
 			end
 		end
 	end
