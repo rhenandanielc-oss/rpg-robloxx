@@ -3539,3 +3539,22 @@ Aprovação delegada ao Codex: itens **1, 3, 6 e 7 "aprovado pelo Codex (delegad
 - 2 clientes: andar, correr, Mordida, Uivo, gestos, montar e descer; 3915 quadros, 0 sem animação. No gesto Farejar a pata dianteira mexe até 0,17 stud.
 - Salvo v226 (LoboKit_Servidor 399577580, ConfigKitLobo 627195011, ClipesPublicadosLobo 126960220, Dados/RepousoVivo novo). Voltar: v225.
 - Não testado: celular físico, servidor publicado. Vídeo: `review_lote/lobo_vivo.mp4`.
+
+## Pedido "Sons do lobo" (decisões do usuário, 10/12/2026) — usuário autorizou ("Pode seguir")
+- Estilo: natural e grave; vento e folhas só nos poderes.
+- Voz fora do combate: pouca (respiração leve, farejo e bocejo nos gestos, ofego ao correr). Rosnado só em combate.
+- Uivo ouvido a cerca de 300 studs. Todos os lobos ancestrais (com dono e selvagem).
+- **Entregue 10/12; aguarda o ouvido do usuário.** Itens 1 a 6 aprovados pelo Codex (delegado). Place isolado v227 (volta: v226).
+  - `studio/kit/SonsLobo.luau` (biblioteca e ajustes) e `LoboSons_Cliente.luau` (só cliente: lê as animações e as patas; nada no servidor).
+  - Teste com 2 jogadores: 60 sons pareados, diferença média de 3 ms e máxima de 18 ms; 51 de 51 áudios carregados; custo de 0,045 ms por quadro.
+  - Uivo tocou a 290 studs; vento e folhas não chegaram lá. Sons, volumes e tons: PROVISÓRIOS.
+
+**Sons escolhidos pelo usuário (10/12):** uivo B (9120789309), mordida D (bufada 9120791804, sem rosnado antes na mordida comum) e passo D (`studio/sons/passo_lobo.ogg`, ElevenLabs; plano grátis sem uso comercial, trocar ou pagar antes de monetizar). Uivo e mordida testados no Play local e salvos no place isolado **v229** (volta v228 = salvamento automático da v227). Passo enviado (áudio 102699130205844, em revisão do Roblox em 10/12), testado no Play local (28 passos andando, 37 correndo) e salvo na **v230**. Volume do passo 0,6 PROVISÓRIO. Nada commitado.
+
+**Licença dos sons (verificada em 10/12):** biblioteca do Roblox (ProSoundEffects) = "Licensed Music" dos Termos de Uso, seção 5.a (vigência 19/12/2025): uso livre em experiências, sem crédito obrigatório, só dentro do Roblox, revogável, até 250 faixas por experiência, não exportar para uso fora. ElevenLabs grátis: sem uso comercial, mesmo assinando depois (ajuda oficial), e proíbe áudio isolado; o passo D (102699130205844) deve sair antes de monetizar, salvo se foi gerado em plano pago. Comparativo A/B/C dos outros sons: `studio/sons/opcoes_1012.json`, aguardando escolha do usuário.
+
+### Sons calmos e passo por solo (10/12)
+- Usuário rejeitou as opções A/B/C ("muito exagerados") e disse "Ficou bom" à versão calma; pediu que o passo dependa do solo.
+- `studio/kit/SonsLobo.luau` e `LoboSons_Cliente.luau` (locais): sons calmos + `S.solo`/`S.material` (grama, terra, areia, pedra, madeira, neve, lama, água). Testado na cópia local com 2 jogadores; **água não testada**. **APROVADO pelo usuário ("Aprovo, pode salvar") e salvo no place v231 (volta v230)**, com os scripts idênticos aos testados. Código conferido pelo Codex. Modelo para outras criaturas: `DOCS/PASSOS-POR-SOLO.md`.
+- Os passos novos são da biblioteca do Roblox: o passo "D" (ElevenLabs, licença) deixa de ser usado.
+- Atenção: dois chats iniciando teste de 2 jogadores ao mesmo tempo podem abrir o mapa um do outro; conferir `workspace.Teste_LoboAncestral` antes de agir.

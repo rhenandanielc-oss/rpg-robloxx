@@ -1,0 +1,102 @@
+-- SonsLobo (ModuleScript em ReplicatedStorage.LoboAncestral) - biblioteca dos sons do Lobo Ancestral (10/12/2026).
+-- Fonte: BLENDER/Criaturas/Lobo_Ancestral_Ref/studio/kit/SonsLobo.luau. Quem toca: LoboSons_Cliente (so cliente; nada no servidor).
+-- Decisoes do usuario (10/12): natural e grave; vento e folhas so nos poderes; pouca voz fora do combate, rosnado so em combate;
+-- uivo ouvido ate ~300 studs (max 450 porque o som some aos poucos); todos os lobos ancestrais. Audio: so Pro Sound Effects, da biblioteca gratuita do Roblox.
+-- Sons, volumes, tons e demais distancias [PROVISORIO]: precisam do ouvido do usuario.
+-- id = {asset, segundo onde o som comeca de verdade, altura medida}: o volume e igualado pela altura (todos a ~200).
+-- VERSAO CALMA (aprovada pelo usuario em 10/12): sons baixos, simples e abafados; pouca voz; o uivo e o mais alto.
+-- som = {ids, vol, tom, varia (+-tom), min/max (studs), fim (s: ultimo trecho usado), dur (s: comeca a sumir), entra/sai (fades),
+--   agudo/medio = dB a menos nos agudos/medios, canal = "voz" (uma por lobo)}
+local S = {}
+S.ligado = true
+S.altura, S.ganhoMax = 200, 25
+S.volume = 1.5                                            -- volume geral do lobo
+S.som = {
+	pouso = {ids = {{9113470178, 0.15, 343}}, vol = 0.22, tom = 0.75, varia = 0.06, min = 10, max = 110, fim = 0.75, dur = 0.36, sai = 0.4, agudo = -40, medio = -14},
+	-- voz fora do combate
+	respira = {ids = {{9113586144, 0.05, 11}}, vol = 0.12, tom = 0.75, varia = 0.06, min = 5, max = 35, fim = 0.8, dur = 0.45, entra = 0.15, sai = 0.5, agudo = -20, medio = -4},
+	ofego = {ids = {{9113970887, 0.4, 20}}, vol = 0.12, tom = 0.85, min = 8, max = 70, fim = 2.4, agudo = -20, medio = -4},
+	fareja = {ids = {{9113629517, 0.1, 39}}, vol = 0.16, tom = 1.1, varia = 0.06, min = 6, max = 45, fim = 0.65, dur = 0.22, entra = 0.08, sai = 0.25, agudo = -20, medio = -4, canal = "voz"},
+	boceja = {ids = {{9116308659, 0.1, 30}}, vol = 0.16, tom = 0.8, varia = 0.04, min = 6, max = 50, fim = 0.9, dur = 0.45, entra = 0.2, sai = 0.5, agudo = -20, medio = -2, canal = "voz"},
+	sacode = {ids = {{9113818119, 0.2, 26}}, vol = 0.2, tom = 0.85, varia = 0.06, min = 6, max = 50, fim = 0.5, dur = 0.16, entra = 0.05, sai = 0.18, agudo = -24, medio = -4},
+	suspira = {ids = {{9113585946, 0.1, 9}}, vol = 0.16, tom = 0.75, varia = 0.06, min = 6, max = 40, fim = 1, dur = 0.54, entra = 0.2, sai = 0.6, agudo = -20, medio = -4, canal = "voz"},
+	-- combate
+	rosna = {ids = {{9120788137, 0.25, 219}}, vol = 0.5, tom = 0.75, varia = 0.06, min = 12, max = 140, fim = 2.3, dur = 1.23, entra = 0.4, sai = 1.37, agudo = -30, medio = -10, canal = "voz"},
+	rosnaCurto = {ids = {{9120788137, 0.25, 219}}, vol = 0.35, tom = 0.75, varia = 0.06, min = 12, max = 130, fim = 1.1, dur = 0.5, entra = 0.2, sai = 0.57, agudo = -30, medio = -10, canal = "voz"},
+	mordida = {ids = {{9120791804, 0.1, 278}}, vol = 0.28, tom = 0.8, varia = 0.06, min = 10, max = 110, fim = 0.8, dur = 0.39, sai = 0.44, agudo = -24, medio = -4}, -- "D" escolhida pelo usuario
+	garra = {ids = {{9119690056, 0.18, 51}}, vol = 0.2, tom = 0.8, varia = 0.06, min = 10, max = 90, fim = 0.5, dur = 0.18, entra = 0.05, sai = 0.2, agudo = -24, medio = -4},
+	golpeado = {ids = {{9113520892, 0.08, 211}}, vol = 0.2, tom = 0.8, varia = 0.06, min = 10, max = 110, fim = 0.55, dur = 0.26, sai = 0.29, agudo = -40, medio = -10},
+	dor = {ids = {{9113586280, 0.1, 15}}, vol = 0.18, tom = 0.85, varia = 0.06, min = 12, max = 130, fim = 0.9, dur = 0.42, entra = 0.05, sai = 0.47, agudo = -20, medio = -4, canal = "voz"},
+	tombo = {ids = {{9113470178, 0.15, 343}}, vol = 0.5, tom = 0.75, varia = 0.05, min = 12, max = 130, fim = 0.9, dur = 0.45, sai = 0.5, agudo = -40, medio = -14},
+	morre = {ids = {{9113585946, 0.1, 9}}, vol = 0.18, tom = 0.6, min = 12, max = 140, fim = 1, dur = 0.67, entra = 0.2, sai = 0.75, agudo = -20, medio = -4, canal = "voz"},
+	-- poderes
+	uivo = {ids = {{9120789309, 1.1, 363}}, vol = 0.38, tom = 0.85, varia = 0.02, min = 60, max = 450, dur = 4, entra = 0.5, sai = 3, agudo = -18, medio = -4, canal = "voz"}, -- "B" escolhido pelo usuario
+	ventoUivo = {ids = {{9114057128, 0.2, 8}}, vol = 0.12, tom = 0.9, min = 10, max = 110, fim = 3.9, dur = 1.85, entra = 0.6, sai = 2, agudo = -18, medio = -2},
+	vento = {ids = {{9114057128, 0.6, 8}}, vol = 0.25, tom = 1, varia = 0.05, min = 10, max = 110, fim = 2.2, dur = 0.72, entra = 0.2, sai = 0.8, agudo = -18, medio = -2},
+	folhas = {ids = {{9114518077, 0.1, 43}}, vol = 0.14, tom = 0.9, varia = 0.06, min = 8, max = 80, fim = 1.35, dur = 0.62, entra = 0.2, sai = 0.69, agudo = -10, medio = -2},
+	esquiva = {ids = {{9119228132, 0.03, 15}}, vol = 0.2, tom = 1, varia = 0.06, min = 8, max = 80, fim = 0.7, dur = 0.3, entra = 0.08, sai = 0.33, agudo = -18, medio = -2},
+	baque = {ids = {{9113470178, 0.15, 343}}, vol = 0.28, tom = 0.65, varia = 0.04, min = 12, max = 140, fim = 0.9, dur = 0.52, sai = 0.57, agudo = -40, medio = -14},
+	-- montaria
+	pegaSela = {ids = {{9125408271, 0.12, 174}}, vol = 0.25, tom = 0.85, varia = 0.05, min = 6, max = 55, fim = 1.1, dur = 0.52, entra = 0.08, sai = 0.57, agudo = -24, medio = -6},
+	roupa = {ids = {{9113534108, 0.02, 24}}, vol = 0.25, tom = 0.9, varia = 0.05, min = 6, max = 55, fim = 0.4, dur = 0.19, entra = 0.04, sai = 0.21, agudo = -24, medio = -4},
+}
+-- PASSOS POR SOLO (pedido do usuario, 10/12): cada pata toca o som do chao em que pisou.
+-- solo = {ids = {asset, comeco, altura, fim}, vol, tom, agudo, medio}
+S.passo = {min = 6, max = 70, varia = 0.08}
+S.solo = {
+	grama = {ids = {{9120062559, 0, 17, 0.35}, {9120063194, 0, 15, 0.4}, {9120062817, 0, 13, 0.4}, {9120062559, 0, 17, 0.35}}, vol = 0.13, tom = 0.9, agudo = -10, medio = -2},
+	terra = {ids = {{9118616114, 0.06, 176, 0.3}, {9118597103, 0, 240, 0.3}, {9114109300, 0.03, 300, 0.35}, {9118616114, 0.06, 176, 0.3}}, vol = 0.1, tom = 0.85, agudo = -30, medio = -6},
+	areia = {ids = {{9114166137, 0.22, 8, 0.5}}, vol = 0.5, tom = 0.95, agudo = -40, medio = -6},
+	pedra = {ids = {{9114523345, 0, 44, 0.25}, {9114523161, 0, 81, 0.25}, {9114523629, 0, 60, 0.25}, {9114523345, 0, 44, 0.25}}, vol = 0.12, tom = 1, agudo = -18, medio = -4},
+	madeira = {ids = {{9120880575, 0, 64, 0.35}, {9120880810, 0, 52, 0.4}, {9120880067, 0, 38, 0.3}, {9120880575, 0, 64, 0.35}}, vol = 0.09, tom = 1.05, agudo = -20, medio = -4},
+	neve = {ids = {{9119310905, 0, 37, 0.3}, {9119310649, 0, 31, 0.3}, {9119310368, 0, 35, 0.25}, {9119310905, 0, 37, 0.3}}, vol = 0.14, tom = 0.85, agudo = -12, medio = -2},
+	agua = {ids = {{9117943083, 0, 9, 0.4}, {9117943121, 0, 11, 0.3}, {9117943465, 0, 7, 0.35}, {9117943083, 0, 9, 0.4}}, vol = 0.2, tom = 0.9, agudo = -14, medio = -4},
+	lama = {ids = {{9117943083, 0, 9, 0.4}, {9117943465, 0, 7, 0.35}, {9117943083, 0, 9, 0.4}, {9117943465, 0, 7, 0.35}}, vol = 0.23, tom = 0.65, agudo = -30, medio = -10},
+}
+S.soloPadrao = "terra"
+S.material = {                                            -- material do chao -> solo (o que faltar usa soloPadrao)
+	Grass = "grama", LeafyGrass = "grama", Fabric = "grama",
+	Ground = "terra", Mud = "lama", Water = "agua",
+	Sand = "areia", Sandstone = "pedra",
+	Rock = "pedra", Slate = "pedra", Basalt = "pedra", Limestone = "pedra", Granite = "pedra", Marble = "pedra", Cobblestone = "pedra",
+	Brick = "pedra", Concrete = "pedra", Pavement = "pedra", Asphalt = "pedra", CrackedLava = "pedra", CeramicTiles = "pedra", Plaster = "pedra",
+	Metal = "pedra", DiamondPlate = "pedra", CorrodedMetal = "pedra",
+	Wood = "madeira", WoodPlanks = "madeira", RoofShingles = "madeira", Cardboard = "madeira",
+	Snow = "neve", Glacier = "neve", Ice = "neve", Salt = "neve",   -- Salt = neve compactada da Tundra
+}
+S.materialTerreno = {Pavement = "areia", CrackedLava = "grama"}   -- so no terreno: nas Costas estes materiais sao areia e grama
+-- clipe -> {{segundo do clipe, som}, ...} (o segundo e o do clipe: acompanha a velocidade dele)
+local MORDE = {{0.46, "mordida"}}
+local ARRANHA = {{0.3, "garra"}}
+local FLANCO = {{0.05, "rosnaCurto"}, {1.1, "mordida"}}
+local LEVANTA = {{0.5, "suspira"}}
+local GOLPE = {{0, "golpeado"}, {0.15, "dor"}}
+local CAI = {{0.74, "tombo"}, {1.2, "suspira"}}
+S.clipe = {
+	Farejar = {{0.4, "fareja"}, {1.9, "fareja"}},
+	FarejarAndando = {{0.3, "fareja"}, {1.6, "fareja"}},
+	Bocejar = {{0.3, "boceja"}},
+	Sacudir = {{0.3, "sacode"}, {0.75, "sacode"}, {1.2, "sacode"}},
+	Espreguicar = {{1.2, "suspira"}},
+	Rosnar = {{0.1, "rosna"}},
+	Mordida = MORDE, Mordida_Andando = MORDE, Garra = ARRANHA, Garra_Andando = ARRANHA,
+	Hab_MordidaFlanco = FLANCO, Hab_MordidaFlancoLado = FLANCO,
+	ReacaoFrente = GOLPE, ReacaoE = GOLPE, ReacaoD = GOLPE,
+	QuedaLadoE = CAI, QuedaLadoD = CAI,
+	LevantarLadoE = LEVANTA, LevantarLadoD = LEVANTA,
+	Impacto = {{0.05, "golpeado"}, {0.4, "morre"}},
+	Hab_UivoAncestral = {{0.1, "ventoUivo"}, {0.5, "uivo"}},
+	Hab_SaltoPredatorio = {{0.3, "vento"}},
+	Hab_Investida = {{0.15, "vento"}, {0.3, "folhas"}},
+	Montar_E = {{0.3, "roupa"}, {1.3, "pegaSela"}, {2.35, "roupa"}}, Montar_D = {{0.3, "roupa"}, {1.3, "pegaSela"}, {2.35, "roupa"}},
+	Desmontar_E = {{0.2, "pegaSela"}, {0.9, "roupa"}}, Desmontar_D = {{0.2, "pegaSela"}, {0.9, "roupa"}},
+}
+S.repouso = {Repouso = true, RepousoVivo = true}          -- respiracao leve parado
+S.respiraCada = 4
+S.ofegaApos, S.ofegaResto = 2, 2.5                        -- s correndo para ofegar; s de ofego depois de parar
+-- passos: a pata "bate" quando desce ate perto da altura de apoio depois de ter subido (altura no espaco do lobo, studs)
+S.patas = {"DedosE", "DedosD", "PeE", "PeD"}
+S.pataSobe, S.pataBate, S.pataAr = 0.2, 0.06, 1.1           -- medido: no chao 0; andar 0,35; trote 0,52; corrida 0,95; mais alto = pulo
+S.passoMin = 0.1                                          -- s entre dois passos da MESMA pata
+S.alcancePassos = 90
+return S
