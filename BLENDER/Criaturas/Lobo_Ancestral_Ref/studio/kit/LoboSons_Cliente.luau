@@ -1,0 +1,225 @@
+-- LoboSons_Cliente (LocalScript em StarterPlayer.StarterPlayerScripts) - sons de TODOS os lobos ancestrais (10/12/2026).
+-- Fonte: BLENDER/Criaturas/Lobo_Ancestral_Ref/studio/kit/LoboSons_Cliente.luau. Biblioteca e ajustes: ReplicatedStorage.LoboAncestral.SonsLobo.
+-- Cada cliente le as animacoes que ja chegam a ele (nome pelo MapaAnimacoes) e as patas na tela dele, e toca o som em 3D no lobo.
+-- Nada passa pelo servidor nem muda regra. Teste: workspace:SetAttribute("LoboSonsDebug", true) grava LoboSonsLog no jogador.
+local RS = game:GetService("RunService"); local Tw = game:GetService("TweenService")
+local PASTA = game:GetService("ReplicatedStorage"):WaitForChild("LoboAncestral")
+local S = require(PASTA:WaitForChild("SonsLobo"))
+if not S.ligado then return end
+local AREA = workspace:WaitForChild("Teste_LoboAncestral")
+local EVENTO = PASTA:WaitForChild("Remotes"):WaitForChild("EventoKit")
+local eu = game:GetService("Players").LocalPlayer
+local rng = Random.new()
+local grupo = Instance.new("SoundGroup"); grupo.Name = "LoboAncestral"; grupo.Volume = S.volume; grupo.Parent = game:GetService("SoundService")
+local function id(n) return "rbxassetid://" .. n end
+
+-- ---- teste: ultimos sons em texto
+local linhas, custo, quadros = {}, 0, 0
+local function registra(L, nome, osso)
+	if not workspace:GetAttribute("LoboSonsDebug") then return end
+	table.insert(linhas, string.format("%.3f %s %s %s", workspace:GetServerTimeNow() % 10000, L.m.Name, nome, osso or ""))
+	if #linhas > 150 then table.remove(linhas, 1) end
+	eu:SetAttribute("LoboSonsLog", table.concat(linhas, "\n"))
+end
+
+-- ---- nomes dos clipes (id -> nome)
+local nomeDe = {}
+do
+	local pub = require(PASTA:WaitForChild("ClipesPublicadosLobo"))
+	for n, i in pairs(pub) do nomeDe[id(i)] = n end
+	local mapa = PASTA:WaitForChild("MapaAnimacoes", 30)
+	if mapa then
+		for _, v in ipairs(mapa:GetChildren()) do nomeDe[v.Name] = v.Value end
+		mapa.ChildAdded:Connect(function(v) nomeDe[v.Name] = v.Value end)
+	end
+end
+
+-- ---- tocar
+local lobos = {}                                                 -- [modelo] = L
+local function nivel(d, x) return d.vol * math.clamp(S.altura / x[3], 0.2, S.ganhoMax) end
+local function novo(L, nome, d, pai, i)
+	local x = d.ids[i or rng:NextInteger(1, #d.ids)]
+	local s = Instance.new("Sound"); s.Name = "Lobo_" .. nome; s.SoundId = id(x[1]); s.Volume = nivel(d, x); s.TimePosition = x[2]
+	s.PlaybackSpeed = d.tom or 1; s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = d.min; s.RollOffMaxDistance = d.max
+	s.SoundGroup = grupo; s.Parent = pai or L.cab
+	local fim = x[4] or d.fim
+	if fim then s.PlaybackRegionsEnabled = true; s.PlaybackRegion = NumberRange.new(x[2], fim); s.LoopRegion = NumberRange.new(x[2], fim) end
+	if d.agudo then local q = Instance.new("EqualizerSoundEffect"); q.HighGain = d.agudo; q.MidGain = d.medio or 0; q.LowGain = 0; q.Parent = s end
+	return s, x
+end
+local function tomDe(d) return (d.tom or 1) * (1 + rng:NextNumber(-1, 1) * (d.varia or 0)) end
+local function sumir(s, t)
+	if not s.Parent or s:GetAttribute("Sai") then return end
+	s:SetAttribute("Sai", true)
+	local w = Tw:Create(s, TweenInfo.new(t or 0.2), {Volume = 0}); w.Completed:Connect(function() s:Destroy() end); w:Play()
+end
+local function longe(L, d) return (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude > d.max end
+local function tocar(L, nome, pai)
+	local d = S.som[nome]; if not d or longe(L, d) then return end
+	if nome == "pouso" then                                          -- o pouso vem das patas e do evento do Salto: um so
+		if os.clock() - (L.pousoT or 0) < 0.5 then return end
+		L.pousoT = os.clock()
+	end
+	if d.canal and L.voz then sumir(L.voz, 0.15) end
+	local s = novo(L, nome, d, pai); s.PlaybackSpeed = tomDe(d)
+	if d.canal then L.voz = s end
+	if d.entra then local v = s.Volume; s.Volume = 0; Tw:Create(s, TweenInfo.new(d.entra), {Volume = v}):Play() end
+	s.Ended:Once(function() if not s:GetAttribute("Sai") then s:Destroy() end end)
+	s:Play(); registra(L, nome)
+	if d.dur then task.delay(d.dur, function() sumir(s, d.sai) end) end
+	game:GetService("Debris"):AddItem(s, 12)                        -- garantia: nenhum som fica preso
+	return s
+end
+
+-- ---- lobos
+local function entrar(m)
+	if not m:IsA("Model") or lobos[m] then return end
+	task.spawn(function()
+		if not m:WaitForChild("Lobo_Ancestral_LOW", 20) then return end
+		local an = m:FindFirstChildWhichIsA("Animator", true)
+		local ate = os.clock() + 20
+		while not an and os.clock() < ate do task.wait(0.5); an = m:FindFirstChildWhichIsA("Animator", true) end
+		local cab, root = m:FindFirstChild("Cabeca", true), m.PrimaryPart or m:FindFirstChild("RootPart")
+		if not (an and cab and root and m.Parent) or lobos[m] then return end
+		local L = {m = m, an = an, cab = cab, root = root, vistos = {}, patas = {}, respiraT = 0}
+		for i, n in ipairs(S.patas) do
+			local b = m:FindFirstChild(n, true)
+			if b and b:IsA("Bone") then
+				local cf, x = CFrame.new(), b                       -- apoio pela cadeia dos ossos (vale mesmo com o lobo correndo)
+				while x:IsA("Bone") do cf = x.CFrame * cf; x = x.Parent end
+				table.insert(L.patas, {b = b, i = i, h0 = m:GetPivot():PointToObjectSpace((x.CFrame * cf).Position).Y, no = false, sons = {}})
+			end
+		end
+		L.baixo = novo(L, "ofego", S.som.ofego, cab); L.baixo.Looped = true; L.baixo.Volume = 0; L.ofegoVol = nivel(S.som.ofego, S.som.ofego.ids[1])
+		lobos[m] = L
+	end)
+end
+local function sair(m)
+	local L = lobos[m]; if not L then return end
+	lobos[m] = nil
+	for _, p in ipairs(L.patas) do for _, s in pairs(p.sons) do s.som:Destroy() end end
+	L.baixo:Destroy(); if L.voz then L.voz:Destroy() end
+end
+
+-- ---- passos: o som depende do solo embaixo da pata
+for _, d in pairs(S.solo) do d.min, d.max = S.passo.min, S.passo.max end
+local raio = RaycastParams.new(); raio.IgnoreWater = false; raio.FilterType = Enum.RaycastFilterType.Exclude
+local raioT = 0
+local function soloDe(p, agora)
+	if agora - raioT > 1 then                                        -- o chao nao inclui lobos nem jogadores
+		raioT = agora
+		local fora = {workspace.CurrentCamera}
+		for m in pairs(lobos) do table.insert(fora, m) end
+		for _, j in ipairs(game:GetService("Players"):GetPlayers()) do if j.Character then table.insert(fora, j.Character) end end
+		raio.FilterDescendantsInstances = fora
+	end
+	local h = workspace:Raycast(p.b.TransformedWorldCFrame.Position + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), raio)
+	if not h then return S.soloPadrao end
+	local n = h.Material.Name
+	return h.Instance:IsA("Terrain") and S.materialTerreno[n] or S.material[n] or S.soloPadrao
+end
+local function pisar(L, p, agora)
+	local solo = soloDe(p, agora); local d = S.solo[solo]
+	local c = p.sons[solo]
+	if not c then
+		local i = (p.i - 1) % #d.ids + 1
+		c = {som = novo(L, "passo", d, p.b, i), vol = nivel(d, d.ids[i]), ini = d.ids[i][2]}; p.sons[solo] = c
+	end
+	local f = math.clamp(L.v / 25, 0, 1)                             -- andar baixinho; correndo um pouco mais forte e grave
+	c.som.Volume = c.vol * (0.55 + 0.8 * f); c.som.PlaybackSpeed = d.tom * (1 - 0.1 * f) * (1 + rng:NextNumber(-1, 1) * S.passo.varia)
+	c.som.TimePosition = c.ini; c.som:Play()
+	registra(L, "passo_" .. solo, p.b.Name)
+end
+local function passos(L, agora, dt)
+	local piv = L.m:GetPivot()
+	local v = L.pAnt and dt > 0 and (piv.Position - L.pAnt).Magnitude / dt or 0
+	L.pAnt = piv.Position; L.v = (L.v or 0) + ((v < 80 and v or 0) - (L.v or 0)) * math.min(1, dt * 8)
+	local noAr = 0
+	for _, p in ipairs(L.patas) do
+		local h = piv:PointToObjectSpace(p.b.TransformedWorldCFrame.Position).Y - p.h0
+		if h > S.pataSobe then
+			p.no = true
+			if h > S.pataAr then noAr += 1 end
+		elseif p.no and h < S.pataBate then
+			p.no = false
+			if agora - (p.ult or 0) >= S.passoMin then
+				p.ult = agora
+				if L.saltou and agora - L.saltou > 0.25 then
+					tocar(L, "pouso", p.b)
+				else
+					pisar(L, p, agora)
+				end
+			end
+			L.saltou = nil
+		end
+	end
+	if noAr == 4 then L.saltou = L.saltou or agora end
+end
+
+local function clipes(L, agora)
+	local parado, correndo, acao = 0, 0, false
+	for _, f in ipairs(L.an:GetPlayingAnimationTracks()) do
+		local nome = f.Animation and nomeDe[f.Animation.AnimationId]
+		if nome then
+			local w = f.WeightCurrent
+			if S.repouso[nome] then parado = math.max(parado, w) elseif nome == "Corrida" then correndo = w end
+			local ev = S.clipe[nome]
+			if ev then
+				acao = true
+				local c = L.vistos[f]; local t = f.TimePosition
+				if not c then
+					c = {i = 1, t = -1}; L.vistos[f] = c
+					if t > ev[#ev][1] + 0.3 then c.i = #ev + 1 end             -- ja estava no meio quando o jogador chegou
+				elseif t < c.t - 0.15 then c.i = 1 end                        -- recomecou (laco ou novo uso)
+				c.t = t; c.em = agora
+				while ev[c.i] and t >= ev[c.i][1] do tocar(L, ev[c.i][2]); c.i += 1 end
+			end
+		end
+	end
+	for f, c in pairs(L.vistos) do if c.em ~= agora then L.vistos[f] = nil end end
+	local ok = not L.m:GetAttribute("Caido") and L.m:GetAttribute("Estado") ~= "Morto"
+	-- respiracao leve
+	if parado > 0.8 and not acao and ok then
+		if L.respiraT == 0 then L.respiraT = agora + 1 elseif agora >= L.respiraT then L.respiraT = agora + S.respiraCada; tocar(L, "respira") end
+	else L.respiraT = 0 end
+	-- ofego ao correr
+	if correndo > 0.5 and ok then L.corre = L.corre or agora; if agora - L.corre > S.ofegaApos then L.ofegaAte = agora + S.ofegaResto end
+	else L.corre = nil end
+	local alvo = (ok and not (L.voz and L.voz.Parent) and agora < (L.ofegaAte or 0)) and L.ofegoVol or 0
+	if alvo ~= L.ofegaVol then
+		L.ofegaVol = alvo
+		if alvo > 0 then if not L.baixo.IsPlaying then L.baixo:Play() end; registra(L, "ofego+") else registra(L, "ofego-") end
+		Tw:Create(L.baixo, TweenInfo.new(alvo > 0 and 0.8 or 1.2), {Volume = alvo}):Play()
+	elseif alvo == 0 and L.baixo.IsPlaying and L.baixo.Volume < 0.005 then L.baixo:Stop() end
+end
+
+for _, m in ipairs(AREA:GetChildren()) do entrar(m) end
+AREA.ChildAdded:Connect(entrar); AREA.ChildRemoved:Connect(sair)
+EVENTO.OnClientEvent:Connect(function(tipo, m, a)
+	local L = lobos[m]; if not L then return end
+	if tipo == "SaltoPouso" then tocar(L, "pouso", L.root)
+	elseif tipo == "InvestidaFim" then if a == "alvo" or a == "obstaculo" then tocar(L, "baque", L.root) end
+	elseif tipo == "Esquiva" then tocar(L, "esquiva") end
+end)
+task.spawn(function()
+	local lista = {}
+	for _, t in ipairs({S.som, S.solo}) do for _, d in pairs(t) do for _, n in ipairs(d.ids) do local s = Instance.new("Sound"); s.SoundId = id(n[1]); table.insert(lista, s) end end end   -- so o id em texto falha
+	local falhas = 0
+	game:GetService("ContentProvider"):PreloadAsync(lista, function(x, estado)
+		if estado ~= Enum.AssetFetchStatus.Success then falhas += 1; warn("[LoboSons] nao carregou: " .. tostring(x)) end
+	end)
+	eu:SetAttribute("LoboSonsCarregados", #lista - falhas)
+end)
+RS.Heartbeat:Connect(function(dt)
+	local c0 = os.clock()
+	local cam = workspace.CurrentCamera.CFrame.Position
+	for m, L in pairs(lobos) do
+		if m.Parent and L.root.Parent then
+			local d = (m:GetPivot().Position - cam).Magnitude
+			if d <= S.som.uivo.max then clipes(L, c0) end
+			if d <= S.alcancePassos then passos(L, c0, dt) else L.pAnt = nil; L.saltou = nil end
+		end
+	end
+	custo += os.clock() - c0; quadros += 1
+	if quadros >= 120 then eu:SetAttribute("LoboSonsMs", custo / quadros * 1000); custo, quadros = 0, 0 end
+end)
