@@ -121,7 +121,9 @@ return {
 		livreMin = 0.8, giroBarrado = 70, rotaRaio = 2.5, rotaPerto = 3, esperaBarrado = 4, esperaAndou = 3,
 		ritmoPasso = 0.06},   -- so manda ritmo novo do clipe pela rede se mudar mais que isto
 	-- 09/12 [PROVISORIO]: gestos do lobo com o dono parado (espera s sem mover; depois um a cada min..max s). Clipes ja aprovados.
-	Gestos = {ligado = false, espera = 8, min = 12, max = 25, semCombate = 10, lista = {
+	-- 09/12 [PROVISORIO] pedido do usuario: parado, o corpo nao fica estatico (clipe RepousoVivo). So o lobo a pe com o dono.
+	RepousoVivo = {ligado = true, fade = 0.5},
+	Gestos = {ligado = true, espera = 8, min = 12, max = 25, semCombate = 10, lista = {
 		{nome = "Observar", dur = 4.5}, {nome = "Farejar", dur = 4}, {nome = "Bocejar", dur = 2.4}, {nome = "Sacudir", dur = 1.8}, {nome = "Espreguicar", dur = 4}}},
 	-- 20/11 MONTARIA (decisoes do usuario: igual ao Crocodilo, poderes montado, cavaleiro igual ao Blender, Espaco pula) [PROPOSTA]
 	-- raiz = osso Raiz (repouso) no espaco do pivo do modelo, MEDIDO no Studio (base do caminho do cavaleiro exportado do Blender).

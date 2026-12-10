@@ -45,6 +45,8 @@ for n in ["QuedaLadoE", "CaidoLadoE", "LevantarLadoE", "QuedaLadoD", "CaidoLadoD
     FONTES[n] = ("habilidades/clipes_queda", "queda lateral r4 patas abertas" if n != "Hab_MordidaFlancoLado" else "queda lateral r3")
 # 28/11: reacao do alvo ao acerto r1 (habilidades/clipes_reacao.py, aprovada no Blender); toca PARCIAL (AdaptadorLobo.PARCIAIS)
 for n in ["ReacaoFrente", "ReacaoE", "ReacaoD"]: FONTES[n] = ("habilidades/clipes_reacao", "reacao do alvo r1")
+# 09/12: parado vivo do lobo a pe com o dono (comportamento/clipe_repouso_vivo.py)
+FONTES["RepousoVivo"] = ("comportamento/clipes_rv", "repouso vivo")
 if __name__ == "__main__":
     os.makedirs(os.path.join(AQUI, "dados"), exist_ok=True)
     inv = {}; arvore = {"$className": "Folder"}

@@ -1842,11 +1842,21 @@ local function gestos(L, vDono, ag)
 	end
 end
 K.gestos = gestos
+-- 09/12: parado a pe com o dono VIVO o corpo nao fica estatico (clipe RepousoVivo); montar, cair e andar pedem a propria
+-- base e o trocam sozinhos. Dono morto ou fora: volta ao Repouso.
+local function repousoVivo(L, parado)
+	local b = L.C.baseNome
+	if b ~= "Repouso" and b ~= "RepousoVivo" then return end
+	local ch = L.dono and L.dono.Character; local h = ch and ch:FindFirstChildOfClass("Humanoid")
+	local donoVivo = h ~= nil and h.Health > 0
+	if b == "Repouso" and parado and donoVivo and CFG.RepousoVivo.ligado then L.C.base("RepousoVivo", CFG.RepousoVivo.fade)
+	elseif b == "RepousoVivo" and not donoVivo then L.C.base("Repouso", CFG.RepousoVivo.fade) end
+end
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
 		local pode = vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.virando and not L.dashando and not L.montada and not L.ordemFin
 		if not pode or L.parado then
-			pararGesto(L); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
+			pararGesto(L); repousoVivo(L, false); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
 		else
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
 			local agoraS = os.clock()
@@ -2002,6 +2012,7 @@ RS.Heartbeat:Connect(function(dt)
 					end
 				else L.licT = nil end
 				if L.assenta then assentar(L, piv, dt) end
+				repousoVivo(L, true)
 			end
 		end
 	end

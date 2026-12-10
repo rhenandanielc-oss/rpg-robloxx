@@ -48,4 +48,16 @@ return {
 	Rosnar = 137247198513208,
 	Hab_MordidaFlanco = 85081981161881,
 	Hab_MordidaFlancoLado = 134805745579776,
+	-- lote "Lobo companheiro completo" (09/12, publicacao autorizada pelo usuario): poderes, impacto e gestos com o dono parado.
+	Hab_SaltoPredatorio = 138473269981250,
+	Hab_UivoAncestral = 130523119728820,
+	Hab_Investida = 105930387321261,
+	Impacto = 117837654220655,
+	Observar = 138307352022820,
+	Farejar = 121777325138554,
+	Bocejar = 71298590906488,
+	Sacudir = 131299046855821,
+	Espreguicar = 117056302486140,
+	-- 09/12: parado vivo (so o lobo a pe com o dono)
+	RepousoVivo = 91326868699007,
 }

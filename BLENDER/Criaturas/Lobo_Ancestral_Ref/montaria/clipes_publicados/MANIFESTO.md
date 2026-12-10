@@ -142,3 +142,19 @@
 
 - Impacto/morte, vida e kit (Salto, Uivo, Investida).
 - Não publicar sem nova aprovação.
+
+## Lote "Lobo companheiro completo" (09/12/2026)
+Publicação autorizada pelo usuário, via Open Cloud (conta 4975569556), moderação Approved. Conferidos contra o AdaptadorLobo: tempos, pesos, easing, Loop, Priority e marcadores iguais; pose <= 1,3e-5.
+
+| Clipe | Asset ID | Keyframes | Duração | Loop |
+|---|---|---|---|---|
+| Hab_SaltoPredatorio | 138473269981250 | 41 | 1,33 s | não |
+| Hab_UivoAncestral | 130523119728820 | 79 | 2,60 s | não |
+| Hab_Investida | 105930387321261 | 37 | 1,20 s | não |
+| Impacto | 117837654220655 | 21 | 0,67 s | não |
+| Observar | 138307352022820 | 136 | 4,50 s | não |
+| Farejar | 121777325138554 | 121 | 4,00 s | sim |
+| Bocejar | 71298590906488 | 73 | 2,40 s | não |
+| Sacudir | 131299046855821 | 55 | 1,80 s | não |
+| Espreguicar | 117056302486140 | 121 | 4,00 s | não |
+| RepousoVivo | 91326868699007 | 241 | 8,00 s | sim |

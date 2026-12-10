@@ -1281,7 +1281,7 @@ Pedido: reprovação visual da r2 (subida contorcida, cavaleiro flutuando, sem b
 - teclas físicas pelo usuário (os testes usaram o gancho do servidor);
 - cancelamento por golpe/queda do lobo montado;
 - terreno inclinado real.
-- **Retorno do usuário (26/11):** "o lobo pode ser menos duro de se movimentar". Na entrevista ele marcou giro, curvas, arrancada/freada e passo lento, mantendo as velocidades. Esse ajuste fica para a r4, aguardando o "pode seguir".
+- **Retorno do usuário (26/11):** "o lobo pode ser menos duro de se movimentar". Na entrevista ele marcou giro, curvas, arrancada/freada e passo lento, mantendo as velocidades. Esse ajuste fica para a r4, usuário autorizou ("Pode seguir").
 
 **No place:**
 - backup `ServerStorage.Backup_Montaria_v111_2026-11-26`;
@@ -3522,3 +3522,20 @@ Aprovação delegada ao Codex: itens **1, 3, 6 e 7 "aprovado pelo Codex (delegad
 - Pata mais baixa, 16 studs/s, 2 clientes: rampa pior −0,22 (antes −0,64), escada pior −0,38 (antes −0,76; 1 de 320 quadros abaixo de −0,30). No galope sobre degrau o lobo chega a 1,15 acima do piso.
 - Custo, 5 lobos: 0,68–0,95 ms (média 0,80; 1 de 8 janelas acima de 0,92) e 25 kbps.
 - Salvo: v223 (LoboKit_Servidor 393692841, ConfigKitLobo 331330373), conferido ao reabrir. Voltar: v222. Vídeo: `review_lote/rampa_corrigida.mp4`.
+
+### Itens 4 e 5, poderes e gestos (09/12/2026) — APROVADOS pelo usuário ("Aprovo", após o vídeo); antes, ok do Codex (delegado); place v225
+- Usuário liberou a permissão de publicar. 9 clipes publicados (ids no MANIFESTO e em `ClipesPublicadosLobo`), iguais à fonte (pose <= 1,3e-5). `Gestos.ligado = true`; supera o "pendente/desligado" acima.
+- 2 clientes: todos os 9 clipes com peso 1 e duração certa nas duas telas, já no primeiro uso. Gesto some em 0,52 s (dono anda), 0,15 s (poder) e 0,1 s (montar).
+- Salvo v225 (ClipesPublicadosLobo 366997131, ConfigKitLobo 104989771; LoboKit_Servidor sem mudança). A v224 apareceu entre as duas, com os mesmos scripts da v223 (conferidos antes de aplicar). Voltar: v223.
+- Não testado: gestos com poderes montado, celular físico, servidor publicado. Vídeo: `review_lote/poderes_gestos.mp4`.
+
+## Pedido "Lobo vivo parado" (decisões do usuário, 09/12/2026) — usuário autorizou ("Pode seguir")
+- Parado, o corpo se mexe sempre ("meio se mexendo, sem ficar totalmente estático, energético"); patas no lugar, sem andar.
+- Gestos: frequência atual, nenhum novo. Vale só para o lobo a pé com o dono (montado e selvagem como hoje).
+
+### Entrega "Lobo vivo parado" — APROVADA pelo usuário ("Aprovado", 10/12/2026); antes, ok do Codex (delegado); place v226
+- Clipe novo RepousoVivo (91326868699007; fonte `comportamento/clipe_repouso_vivo.py`), 8 s em laço; força e ritmo [PROVISÓRIO]. No jogo: cabeça 1,36, peito 0,76, cauda 3,59 studs; patas 0,003.
+- Só parado, a pé, com dono vivo (`RepousoVivo.ligado`). Montado, selvagem e dono morto: Repouso de antes.
+- 2 clientes: andar, correr, Mordida, Uivo, gestos, montar e descer; 3915 quadros, 0 sem animação. No gesto Farejar a pata dianteira mexe até 0,17 stud.
+- Salvo v226 (LoboKit_Servidor 399577580, ConfigKitLobo 627195011, ClipesPublicadosLobo 126960220, Dados/RepousoVivo novo). Voltar: v225.
+- Não testado: celular físico, servidor publicado. Vídeo: `review_lote/lobo_vivo.mp4`.
