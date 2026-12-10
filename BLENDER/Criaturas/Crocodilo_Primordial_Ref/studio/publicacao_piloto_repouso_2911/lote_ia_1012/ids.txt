@@ -1,0 +1,2 @@
+Crocodilo_Comer 80976557082228
+Crocodilo_Engolir 115037872654294

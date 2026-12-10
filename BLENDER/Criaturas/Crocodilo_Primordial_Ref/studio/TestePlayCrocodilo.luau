@@ -16,6 +16,8 @@ local estado = {ids = {}, faixas = {}, atual = nil}
 -- 07/12 lote P1 (proporcoes/cauda): os 53 ids abaixo trocados pelos P1 (convencao bruta; publicacao_piloto_repouso_2911/lote_P1_0712/ids.txt).
 -- RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.TestePlayCrocodilo.
 local PUBLICADOS = {
+	-- 10/12 lote "Mordida justa e crocodilo vivo" (2). RETORNO: apagar a linha abaixo
+	Crocodilo_Comer = "rbxassetid://80976557082228", Crocodilo_Engolir = "rbxassetid://115037872654294",
 	-- 10/12 lote "Movimento vivo e reacoes" (13). RETORNO: ServerStorage.Crocodilo_ANTES_Movimento_1012
 	Crocodilo_RepousoParaAndar = "rbxassetid://91889137025932",
 	Crocodilo_AndarParaRepouso = "rbxassetid://92746541160523",

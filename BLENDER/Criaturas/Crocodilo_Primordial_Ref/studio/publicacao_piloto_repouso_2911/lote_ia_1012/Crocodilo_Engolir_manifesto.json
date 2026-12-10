@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_Engolir",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 67,
+ "duracao_json_s": 2.2,
+ "keyframes_gerados": 67,
+ "tempo_ultimo": 2.2,
+ "marcadores": {
+  "21": [
+   [
+    "tranco1",
+    "0.700"
+   ]
+  ],
+  "41": [
+   [
+    "tranco2",
+    "1.350"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "cfa1581bc30f7a678d98684c4322d08858d8a5dd3db3d7d33585b10bc78c6aa0",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "856d04d637eed8e2a196093c893f1db010759dcc0dd74f5fbc4c0d1384c7e90d",
+ "bytes_rbxmx": 849561,
+ "so_cabeca": false
+}

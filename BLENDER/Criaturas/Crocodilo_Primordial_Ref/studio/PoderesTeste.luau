@@ -83,6 +83,18 @@ local function profMinSub()
 	return profMin()
 end
 local function yEspreita(sup) return sup - C_.olhos + C_.pivo end            -- olhos/narinas na superficie
+-- 10/12 usuario ("no fim da Emboscada ele fica nadando fora da agua"): so NADA onde a agua cobre ate os olhos (mesmo criterio
+-- do pouso e da montaria); no raso o corpo esta apoiado no chao = Repouso. RETORNO: CFG.GiroEmboscada.pose_terra = false.
+local function nadaEm(pos) local s, f = medirAgua(pos); return s ~= nil and (s - f) >= C_.olhos end
+function M.clipeLivre()                                      -- 10/12: repouso sem cavaleiro = pose de nado so onde ele nada (so o visual; est.naAgua segue nas regras)
+	local nada = est.naAgua; if CFG.GiroEmboscada.pose_terra ~= false then nada = nadaEm(BASE.Position) end
+	return nada and "Crocodilo_Espreita" or "Crocodilo_Repouso"
+end
+function M.apoiado(cf)                                       -- 10/12: o mesmo lugar e rumo, com as 4 patas no chao
+	if not (M.apoioTerreno and M.alturaPivo) then return cf end
+	local _, yw = cf:ToOrientation(); local _, pt, rl, h = M.apoioTerreno(cf.Position, yw)
+	return h and CFrame.new(cf.X, M.alturaPivo(h, pt), cf.Z) * CFrame.fromOrientation(pt, yw, rl) or cf
+end
 local function ySubmerso(sup)
 	-- 23/11 usuario "mergulho raso": com cavaleiro, afunda so ate olhos/costas na linha da agua (cavaleiro com tronco e cabeca fora)
 	if montado() then return yEspreita(sup) + CFG.Montaria.nado_extra - CFG.Submersao.raso_montado end
@@ -90,6 +102,7 @@ local function ySubmerso(sup)
 end
 -- P4b: presa a frente (so bonecos de teste): distancia da cabeca e angulo com a direcao do crocodilo
 local function presaAFrente(cf)
+	if est.semBote then return nil, CFG.Submersao.deteccao end    -- 10/12 IA: fugindo para a agua nao da o bote
 	local cab = cf.Position + cf.LookVector * C_.cabeca
 	local melhor, dm = nil, CFG.Submersao.deteccao
 	for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
@@ -276,7 +289,7 @@ function M.posicionar(cf)
 		if h then BASE = CFrame.new(cf.X, M.alturaPivo(h, pt), cf.Z) * CFrame.fromOrientation(pt, yw, rl) end
 	end
 	modelo:PivotTo(BASE)
-	T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.2)
+	T.tocar(M.clipeLivre(), 0.2)
 	return string.format("%s prof %.1f", est.naAgua and "agua" or "terra", sup and (sup - fundo) or 0)
 end
 function M.medir(pos) return medirAgua(pos or modelo:GetPivot().Position) end
@@ -285,6 +298,11 @@ function M.cancelar(motivo)
 	motivo = motivo or "cancelado"
 	if not est.poder then return "nada ativo" end
 	log("FIM %s: %s", est.poder, motivo)
+	local emTerra = false                                   -- 10/12: fim da Emboscada fora da agua funda (vale tambem cancelada no ar)
+	if est.poder == "Emboscada" and CFG.GiroEmboscada.pose_terra ~= false then
+		est.naAgua = nadaEm((est.montadoFase == "montado" and modelo:GetPivot() or BASE).Position); emTerra = not est.naAgua
+		if est.montadoFase == "montado" then est.fimEmb = true else modelo:SetAttribute("EstadoChao", est.naAgua and "agua" or "terra") end
+	end
 	est.gen += 1; limparCons(); soltar(motivo)
 	est.pvp = nil; est.limite = nil; est.cavaleiro = nil  -- PvP: fim da pegada
 	if M._patasNoLugar then M._patasNoLugar() end; est.esforco = nil; est.escapeEm = nil; est.tPega = nil
@@ -299,6 +317,7 @@ function M.cancelar(motivo)
 		do local s2, f2 = medirAgua(BASE.Position)              -- 26/11: na agua funda volta a ESPREITA (o bote subia ate 5 e ficava boiando alto)
 			if s2 and (s2 - f2) >= C_.olhos and not modelo:GetAttribute("NoAr") then   -- 27/11: nivela (a Emboscada pousa arfada e ficava de focinho para cima)
 				local _, yw = BASE:ToOrientation(); BASE = naAltura(CFrame.new(BASE.Position) * CFrame.Angles(0, yw, 0), yEspreita(s2)) end end
+		if emTerra then BASE = M.apoiado(BASE) end              -- 10/12: apoia nas 4 patas (pousa arfado)
 		local dy = (modelo:GetPivot().Position - BASE.Position).Magnitude
 		moverPivo(BASE, dy > 0.05 and 0.4 or 0)               -- volta a altura normal sem salto
 	end
@@ -309,7 +328,7 @@ function M.cancelar(motivo)
 	-- 02/12: montado a locomocao montada assume no proximo passo (passoMont); o repouso SEM cavaleiro (Espreita/Repouso, Action)
 	-- tocava 1 quadro concorrente no servidor e era parado em seguida. RETORNO: tirar `and est.montadoFase ~= "montado"`.
 	if modelo:IsDescendantOf(workspace) and est.montadoFase ~= "montado" then
-		if not est.restoJa then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.2) end   -- 02/12: ja entrou = nao reinicia
+		if not est.restoJa then T.tocar(M.clipeLivre(), 0.2) end   -- 02/12: ja entrou = nao reinicia
 		T.pararLoco(0.3)                                    -- 02/12: tira o NadoParado de baixo (Cauda sem cavaleiro na agua) depois que a Espreita entra
 	end
 	est.restoJa = nil
@@ -769,7 +788,7 @@ local function restoAoFim(g, f, cond)
 		if est.gen ~= g or est.restoJa or not f.IsPlaying or f.Length <= 0 then return end
 		if cond and not cond() then return end
 		if f.TimePosition >= f.Length - 0.35 then
-			est.restoJa = est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso"; T.faixa(est.restoJa):Play(0.3)
+			est.restoJa = M.clipeLivre(); T.faixa(est.restoJa):Play(0.3)
 		end
 	end))
 end
@@ -1040,20 +1059,36 @@ function M.agarrao(alvo, cena, opcoes)
 		fechou = true
 		if not alvoValido(alvo) then resultado = "alvo_invalido"; return end
 		local P = CFG.AgarraoPvP
+		-- 10/12 lote "Mordida justa": alvo imune e colossal tambem so levam dano com os dentes no corpo (mesmo ajuste e contato
+		-- da mordida simples). RETORNO: CFG.Agarrao.contato_sempre = false
+		local function encosta()
+			if CFG.Agarrao.contato_sempre == false then return true end
+			pegando = true; est.pegandoAgora = true
+			local dd, pq = encostarBoca(g, alvo, cena == "agua", CFG.Agarrao.corrigir_agarrao + (frontal and CFG.Agarrao.bote_frontal or 0))
+			pegando = false; est.pegandoAgora = nil
+			if est.gen ~= g then return nil end
+			if dd <= CFG.Agarrao.contato_raio then return true end
+			log("ERRO: dentes a %.2f do corpo de %s (%s) - sem dano", dd, alvo.Name, tostring(pq)); resultado = "erro_alcance"
+			return false
+		end
 		local imune = alvo:GetAttribute("ImuneAgarraoAte")
 		if imune and agora() < imune then                       -- PvP: resistencia a repeticao (8 s depois de solto)
+			local enc = encosta(); if enc == nil then return end
+			if not enc then if not f.IsPlaying then aposBote() end return end
 			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
 			log("PvP: %s IMUNE ao agarrao (faltam %.1f s): so a mordida, dano %d", alvo.Name, imune - agora(), CFG.Agarrao.dano_contato)
-			resultado = "imune"; return
+			resultado = "imune"; if not f.IsPlaying then aposBote() end return
 		end
 		if ehPvP(alvo) and alvo:GetAttribute("Porte") == "colossal" then   -- PvP colossal: morde um membro, nao prende
+			local enc = encosta(); if enc == nil then return end   -- 10/12
+			if not enc then if not f.IsPlaying then aposBote() end return end
 			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
 			local dur = P.colossal_dur * forcaIdade() * fatorControle(alvo)
 			local ws0 = h.WalkSpeed; h.WalkSpeed = ws0 * (1 - P.colossal_lentidao)
 			alvo:SetAttribute("Lentidao", P.colossal_lentidao); alvo:SetAttribute("SemSaltoVoo", true)
 			task.delay(dur, function() if alvo.Parent then h.WalkSpeed = ws0; alvo:SetAttribute("Lentidao", nil); alvo:SetAttribute("SemSaltoVoo", nil) end end)
 			log("PvP: %s COLOSSAL -> mordeu um membro: %.0f%% de lentidao por %.2f s, sem saltar/decolar (nao prende)", alvo.Name, P.colossal_lentidao * 100, dur)
-			resultado = "membro_colossal"; return
+			resultado = "membro_colossal"; if not f.IsPlaying then aposBote() end return
 		end
 		-- 20/11 PEGADA REAL: regiao que cabe, boca centralizada, fecha ate a espessura; nao cabe = so mordida
 		pegando = true; est.pegandoAgora = true                -- 23/11 montado: a locomocao segura o corpo so durante a pegada
@@ -1078,6 +1113,8 @@ function M.agarrao(alvo, cena, opcoes)
 			log("ERRO: dentes a %.2f do corpo de %s (%s) - sem dano", dB, alvo.Name, porque or r.motivo or ""); resultado = "erro_alcance"
 		elseif r.modo == "mordida" and cena == "agua" and not select(1, mordidaEncosta(alvo)) then   -- 10/12: na agua o corpo fica parado; sem encostar = sem dano
 			log("ERRO: %s nao cabe na boca e os dentes ficaram a %.2f do corpo - sem dano", alvo.Name, (bocaNoCorpo(alvo))); resultado = "erro_alcance"
+		elseif r.modo == "mordida" and cena ~= "agua" and not encosta() then   -- 10/12: em terra tambem (alvo fugindo): sem encostar = sem dano (encosta() ja registra)
+			if est.gen ~= g then return end
 		elseif r.modo == "mordida" then
 			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
 			log("SO MORDIDA: %s nao cabe na boca (dano %d, sem prender)", alvo.Name, CFG.Agarrao.dano_contato); resultado = "so_mordida"
@@ -1367,7 +1404,7 @@ function M.giroEmboscada(opts)
 		end
 	end
 	if not alvoE then
-		fx("recusa", cf0.Position, string.format("Emboscada: nenhuma presa à frente (até %d studs)", G.distancia))
+		if not (M.IA and M.IA.ia.meuPoder) then fx("recusa", cf0.Position, string.format("Emboscada: nenhuma presa à frente (até %d studs)", G.distancia)) end   -- 10/12: a IA tentando sozinha nao mostra aviso
 		log("EMBOSCADA RECUSADA: sem_alvo (cone %d graus, %d studs do focinho)", G.cone, G.distancia); return "sem_alvo"
 	end
 	local function pousoEm(p)                                  -- altura do pivo ao pousar em p (agua funda = superficie)
@@ -1476,13 +1513,14 @@ function M.giroEmboscada(opts)
 		end
 		if est.gen ~= g then return end
 		-- pouso com peso: impacto em area (servidor), derruba; o cliente mostra o impacto
-		BASE = destino; est.naAgua = medirAgua(destino.Position) ~= nil
+		BASE = destino; local respinga = medirAgua(destino.Position) ~= nil
+		if CFG.GiroEmboscada.pose_terra == false then est.naAgua = respinga else est.naAgua = nadaEm(destino.Position) end   -- 10/12
 		local fp = T.tocar("Crocodilo_EmboscadaPouso", 0.05, nil, 0.05)   -- 09/12 trocas cruzadas (RETORNO: tirar o 4o argumento nas 3)
 		-- 09/12: o repouso ja esta por baixo quando o pouso acaba (no observador o fim do clipe e local e o proximo chega pela rede)
 		if est.montadoFase == "montado" then T.tocarLoco(est.naAgua and "Crocodilo_NadoParado" or "Crocodilo_Repouso", 0.15) else restoAoFim(g, fp) end
 		-- boca fecha de estalo no impacto (a mordida)
 		local cen = destino.Position + destino.LookVector * G.centro_frente
-		fx("giro_pouso", Vector3.new(cen.X, pousoAgua and destino.Y or chaoEm(cen), cen.Z), G.raio, est.naAgua)
+		fx("giro_pouso", Vector3.new(cen.X, pousoAgua and destino.Y or chaoEm(cen), cen.Z), G.raio, respinga)
 		do local t1 = os.clock(); local mordeu = false; local cm = fp:GetMarkerReachedSignal("morde"):Connect(function() mordeu = true end)
 			while est.gen == g and not mordeu and os.clock() - t1 < 0.3 do RS.Heartbeat:Wait() end; cm:Disconnect() end
 		if est.gen ~= g then return end
@@ -1504,6 +1542,9 @@ function M.giroEmboscada(opts)
 			end
 		end
 		if acertos == 0 then log("EMBOSCADA: dentes nao encostaram em ninguem (alvo %s a %.2f da boca)", alvoE.Name, bocaNoCorpo(alvoE)) end
+		if not est.naAgua and CFG.GiroEmboscada.pose_terra ~= false then   -- 10/12: mordida resolvida = o corpo desce e apoia (antes ficava suspenso ate o fim do clipe)
+			BASE = M.apoiado(BASE); moverPivo(BASE, 0.25); modelo:SetAttribute("EstadoChao", "terra")
+		end
 		task.delay(0.6, function() modelo:SetAttribute("NoAr", false) end)
 		fp.Stopped:Wait()
 		if est.gen == g then M.cancelar("fim_giro_emboscada") end
@@ -1707,7 +1748,8 @@ function M.receberGolpe(dano, ponto, passiva, opcoes)
 	local recuo = naAgua and E.recuo_agua or E.recuo_terra
 	local dir = (cf.Position - ponto) * Vector3.new(1, 0, 1); dir = dir.Magnitude > 0.1 and dir.Unit or -cf.LookVector
 	local novo = cf + dir * recuo
-	if not est.poder and not est.montadoFase then BASE = novo; moverPivo(novo, 0.22) end   -- 26/11: montado nao recua (brigava com a locomocao)
+	if opcoes.agressor and opcoes.agressor:IsA("Model") then est.agressor = opcoes.agressor; est.agressorEm = os.clock() end   -- 10/12 IA: quem bateu
+	if not est.poder and not est.montadoFase and not est.iaAnda then BASE = novo; moverPivo(novo, 0.22) end   -- 26/11: montado nao recua (brigava com a locomocao)
 	local vida = (modelo:GetAttribute("VidaTeste") or E.vida) - final; modelo:SetAttribute("VidaTeste", vida)
 	if passiva then fx("escamas_pulso", ponto) end
 	if final > 0 and M.reagirGolpe then M.reagirGolpe() end    -- 10/12: so visual
@@ -2310,6 +2352,10 @@ end
 
 local function montar(plr)
 	if mont.fase ~= "livre" then log("MONTAR recusado (%s): ja ha cavaleiro/fase %s", plr.Name, mont.fase); return end
+	if est.poder and M.IA and M.IA.ia.meuPoder and not modelo:GetAttribute("Submerso") then   -- 10/12 IA: ataque comecado por ele mesmo cede ao cavaleiro (mesma distancia)
+		local h0, s0 = hrpDe(plr), modelo:FindFirstChild("Assento_Sela")
+		if h0 and s0 and (h0.Position - s0.Position).Magnitude <= MC.raio + 2 then M.IA.ceder() end
+	end
 	if est.poder then log("MONTAR recusado (%s): crocodilo usando %s", plr.Name, est.poder); return end
 	if modelo:GetAttribute("Submerso") then log("MONTAR recusado (%s): crocodilo submerso", plr.Name); return end
 	local hrp, hum = hrpDe(plr); local seat = modelo:FindFirstChild("Assento_Sela")
@@ -2465,6 +2511,10 @@ local function passoMont(dt)
 	if mont.corpo then
 		if est.poder then mont.v = 0; return end
 		mont.corpo = false; T.parcial = true; T.parar(); mont.anim = nil; mont.tr = nil; BASE = modelo:GetPivot()
+		if est.fimEmb then est.fimEmb = nil                     -- 10/12: pousou fora da agua funda = ja esta em terra (sem o clipe de sair nadando)
+			if mont.naAgua and not est.naAgua then mont.naAgua = false; mont.transAte = nil; mont.tr = nil; mont.curva = nil; mont.wGiro = 0 end
+			do local px, _, rz = BASE:ToOrientation(); mont.pitch, mont.roll = px, rz end   -- a inclinacao parte da pose do pouso
+		end
 		log("MONTADO: poder terminou -> controle de volta ao cavaleiro")
 	end
 	if est.pegandoAgora or (est.poder == "Agarrao" and (est.fase == "soltando" or est.fase == "solto")) then if mont.tr then soltarPassagem(); animMont("Repouso", 1, 0.25) end return end   -- pegada e sacudida/arremesso: corpo fica com o poder
@@ -2606,7 +2656,7 @@ function M.vincular(novo)                                   -- crocodilo NOVO (p
 	est.virar = (est.virar or 0) + 1; est.mov = (est.mov or 0) + 1   -- 09/12: nada do crocodilo anterior mexe no novo
 	est.pegandoAgora = nil
 	est.poder = nil; est.fase = nil; est.alvo = nil; est.pegada = nil; est.ponto = nil; est.emergiuEm = nil; est.emergindo = nil
-	est.embPedida = nil; est.cmdSub = nil; est.baseLuta = nil; est.removidoTratado = nil
+	est.embPedida = nil; est.cmdSub = nil; est.baseLuta = nil; est.removidoTratado = nil; est.fimEmb = nil
 	modelo = novo; BASE = novo:GetPivot()
 	do local s, f = medirAgua(BASE.Position); est.naAgua = s ~= nil and (s - f) > 1 end
 	T.vincular(novo)
@@ -2659,6 +2709,7 @@ function M.montariaIniciar()
 		if modelo and modelo.Parent and modelo:GetAttribute("PoderAtivo") ~= est.poder then modelo:SetAttribute("PoderAtivo", est.poder) end
 	end)
 	M.ligarVida()                                             -- 10/12 lote "Movimento vivo"
+	M.ligarIA()                                               -- 10/12 lote "Mordida justa e crocodilo vivo"
 	log("MONTARIA ligada (botao Montar na sela, raio %d)", MC.raio)
 	return "ok"
 end
@@ -2774,7 +2825,7 @@ function M.virarPara(alvo, tol, maxS)
 		if t > (maxS or 6) then break end
 	end
 	modelo:SetAttribute("Virando", false)
-	if tocando then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25, nil, 0.25) end   -- 02/12
+	if tocando then T.tocar(M.clipeLivre(), 0.25, nil, 0.25) end   -- 02/12
 	log("VIROU %.0f graus em %.2f s (com as patas)", math.deg(total), t)
 	return string.format("virou %.0f graus em %.1f s", math.deg(total), t)
 end
@@ -2825,7 +2876,7 @@ function M.aproximarPara(alvo, maxDist)
 		est.naAgua = s2 ~= nil and (s2 - f2) > 1
 	end
 	if est.virar == tok then modelo:SetAttribute("Virando", false) end
-	if tocou then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25, nil, 0.25) end   -- 02/12
+	if tocou then T.tocar(M.clipeLivre(), 0.25, nil, 0.25) end   -- 02/12
 	log("APROXIMOU %.1f studs com as patas (dentes a %.2f de %s)", andou, alvo.Parent and bocaNoCorpo(alvo) or -1, alvo.Name)
 	return string.format("andou %.1f", andou)
 end
@@ -2840,7 +2891,7 @@ M.VIDA = VIDA
 local vida = {gen = 0, desde = 0, prox = 8, vez = 0, ultReacao = -99, ultAlerta = -99, cf = nil, modelo = nil}
 M.vidaEstado = function() return vida end
 local function vidaLivre()                                      -- ninguem montado, sem poder, sem andar/virar
-	return modelo and modelo:IsDescendantOf(workspace) and not est.poder and not est.montadoFase and not modelo:GetAttribute("Virando")
+	return modelo and modelo:IsDescendantOf(workspace) and not est.poder and not est.montadoFase and not modelo:GetAttribute("Virando") and not est.iaAnda
 end
 function M.pararVida(fade, motivo)
 	vida.gen += 1; vida.desde = os.clock(); vida.prox = math.random(VIDA.espera_min * 10, VIDA.espera_max * 10) / 10
@@ -2870,7 +2921,7 @@ M.vidaTeste = function(nome)                                    -- (teste/video)
 	else vidaSeq(nome, {{nome, 0.35}}) end
 end
 function M.reagirGolpe()
-	if est.poder or not modelo:IsDescendantOf(workspace) or modelo:GetAttribute("Virando") or os.clock() - vida.ultReacao < VIDA.reacao_cada then return false end
+	if est.poder or est.iaAnda or not modelo:IsDescendantOf(workspace) or modelo:GetAttribute("Virando") or os.clock() - vida.ultReacao < VIDA.reacao_cada then return false end
 	if est.montadoFase and (est.montadoFase ~= "montado" or mont.naAgua or mont.caindo or mont.v > 0.25 or mont.dir) then return false end
 	local s, f = medirAgua(modelo:GetPivot().Position); if s and s - f > 1 then return false end   -- so em terra
 	vida.ultReacao = os.clock()
@@ -2882,7 +2933,7 @@ local function passoVida()
 		local motivo
 		if vida.modelo ~= modelo or not modelo:IsDescendantOf(workspace) then motivo = "crocodilo trocado"
 		elseif vida.tocando == "ReacaoGolpe" then
-			if est.poder or modelo:GetAttribute("Virando") or (est.montadoFase and (est.montadoFase ~= "montado" or mont.dir or mont.v > 0.25)) then motivo = "moveu/atacou" end
+			if est.poder or est.iaAnda or modelo:GetAttribute("Virando") or (est.montadoFase and (est.montadoFase ~= "montado" or mont.dir or mont.v > 0.25)) then motivo = "moveu/atacou" end
 		elseif not vidaLivre() then motivo = est.poder and "poder" or (est.montadoFase and "montou" or "andou/virou")
 		elseif vida.cf and (modelo:GetPivot().Position - vida.cf.Position).Magnitude > 0.3 then motivo = "corpo movido" end
 		if motivo then M.pararVida(0.2, motivo) end
@@ -2920,6 +2971,18 @@ function M.ligarVida()
 	vida.ligada = true; vida.desde = os.clock()
 	RS.Heartbeat:Connect(function() local ok, e = pcall(passoVida); if not ok and vida.erro ~= e then vida.erro = e; warn("[PoderesTeste] vida: " .. tostring(e)) end end)
 	log("VIDA ligada (reacao a golpe e acoes de parado)")
+end
+
+-- 10/12 lote "Mordida justa e crocodilo vivo": IA do crocodilo sem cavaleiro (modulo IACrocodilo). RETORNO: apagar este bloco.
+function M.ligarIA()
+	local mod = PASTA:FindFirstChild("IACrocodilo"); if not mod or M.IA then return end
+	local ok, e = pcall(function()
+		require(mod)(M, {CFG = CFG, T = T, C_ = C_, E = E, est = est, log = log, fx = fx, medirAgua = medirAgua, yEspreita = yEspreita, ySubmerso = ySubmerso,
+			profMinSub = profMinSub, naAltura = naAltura, centro = centro, alvoValido = alvoValido, olharPara = olharPara, apoioTerreno = apoioTerreno,
+			alturaPivo = alturaPivo, iniciar = iniciar, tocarPar = tocarPar, moverPivo = function(cf, d) BASE = cf; moverPivo(cf, d) end,
+			mover = function(cf) BASE = cf; modelo:PivotTo(cf) end, modelo = function() return modelo end})
+	end)
+	if not ok then warn("[PoderesTeste] IA: " .. tostring(e)) end
 end
 
 function M.estado() return {poder = est.poder, fase = est.fase, alvo = est.alvo and est.alvo.Name or nil, naAgua = est.naAgua} end

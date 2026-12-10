@@ -65,7 +65,10 @@ local function criarPresa()
 	m.Parent = arena; hrp:SetNetworkOwner(nil)
 	h.Died:Connect(function()
 		print("[PainelCrocodilo] Presa_Viva morreu; renasce em 6 s")
-		task.delay(6, function() if presa == m then m:Destroy(); presa = criarPresa() end end)
+		task.delay(6, function()
+			local lim = os.clock() + 40                               -- 10/12 IA: nao some enquanto o crocodilo come/leva o corpo
+			while m.Parent and m:GetAttribute("SendoComida") and os.clock() < lim do task.wait(0.3) end
+			if presa == m then m:Destroy(); presa = criarPresa() end end)
 	end)
 	print("[PainelCrocodilo] Presa_Viva criada em " .. tostring(pos))
 	return m
@@ -279,6 +282,7 @@ ev.OnServerEvent:Connect(function(plr, acao)
 	if SEM_MONTARIA[acao] and fase and fase ~= "livre" then
 		avisar(plr, "Montado, use a barra de poderes embaixo da tela (teclas 1-4). Este painel e para o crocodilo sem cavaleiro."); return
 	end
+	if M.IA and (SEM_MONTARIA[acao] or acao == "cancelar") then M.IA.suspender(20, "painel") end   -- 10/12 IA: comando do painel manda na hora
 	local ok, r = pcall(ACOES[acao], plr)
 	avisar(plr, ok and tostring(r) or ("erro: " .. tostring(r)))
 end)

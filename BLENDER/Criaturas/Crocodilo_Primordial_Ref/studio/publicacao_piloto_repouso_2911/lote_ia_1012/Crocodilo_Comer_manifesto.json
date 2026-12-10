@@ -1,0 +1,38 @@
+{
+ "nome": "Crocodilo_Comer",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 91,
+ "duracao_json_s": 3.0,
+ "keyframes_gerados": 91,
+ "tempo_ultimo": 3.0,
+ "marcadores": {
+  "19": [
+   [
+    "abocanha",
+    "0.620"
+   ]
+  ],
+  "38": [
+   [
+    "engole",
+    "1.250"
+   ]
+  ],
+  "59": [
+   [
+    "engole2",
+    "1.950"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "1550b45af1abc9d737a81ea7788e45bd5624e5fd235c38d418503a03c50b15cc",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "8b0202a711ea9cd87bb44edf9f93d2df0cdf8168b3b4e98beb4f144e64544f4f",
+ "bytes_rbxmx": 1150065,
+ "so_cabeca": false
+}

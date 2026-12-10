@@ -1995,3 +1995,26 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - Teste: 2 clientes no Studio; trocas normais com peso 1,0; 0,68 só em toques de 0,3 s; sem erro no servidor. Não testado: celular físico, app publicado; peso da curva em S não remedido depois de subir a permanência para 0,9 s.
 - Pendente (achado do Codex, não corrigido nem testado): alvo imune e PvP colossal levam dano da Mordida antes da conferência de contato.
 - Volta: `ServerStorage.Crocodilo_ANTES_Movimento_1012`, `studio/versao_antes_Movimento_1012/`. Vídeo: `review/movimento_1012/crocodilo_movimento.mp4`.
+
+**10/12/2026 — Decisões do usuário sobre a IA (lote "Mordida justa e crocodilo vivo", lista APROVADA em 10/12):**
+- Selvagem: em terra avisa antes (boca aberta) e só ataca quem insistir; na água embosca sem avisar.
+- Perseguição curta, perto da água; desiste e volta para a água.
+- Pouca vida: larga a luta e foge para a água (valor provisório).
+- Com dono e sem cavaleiro: só se defende (revida quem o atacar).
+- Segue valendo 17/11: depois de vencer, inimigo perto = leva o corpo; senão come.
+
+**10/12/2026 — Lote "Mordida justa e crocodilo vivo": APROVADO pelo usuário em 10/12, os 6 itens. Place SALVO v115 (volta v104; o Team Create gravou versões automáticas entre elas). Caso raro do item 5 (corpo some em água rasa) fica como está.**
+- Código: `studio/IACrocodilo.luau` (novo módulo em ServerStorage.Crocodilo_Piloto), PoderesTeste, TestePlayCrocodilo, PreCarga, Painel. Retorno: `workspace.Teste_Crocodilo.IA="desligada"` (só a IA) ou `ServerStorage.Crocodilo_ANTES_IA_1012` / `studio/versao_antes_IA_1012`.
+- Publicados: Comer 80976557082228, Engolir 115037872654294 (autorizados).
+- Item 1: defeito confirmado (imune/colossal perdia vida até atrás do crocodilo). 42 casos (terra/água, imune/colossal/comum, perto/longe/lado/atrás): só encostado leva dano. Depois achado um 3º caminho em terra (alvo fugindo, "mordida" sem conferir contato); corrigido.
+- Itens 2–6: um cenário por caso, 2 jogadores, sem erro no console. Provisórios em `K` no topo de IACrocodilo. Modo por atributo `Teste_Crocodilo.IA` = selvagem | dono | desligada.
+- Limites: cenários repetidos 2–4 vezes; só bonecos de teste; não testado em celular físico; `DonoUserId` do jogo real ainda não liga o modo "dono" (é manual no teste).
+- O Studio caiu 1 vez por travamento da placa de vídeo; nada se perdeu.
+- Vídeo: `review/ia_1012/crocodilo_vivo.mp4`. Codex: consultas 1/5; opinião do vídeo 1/3 (item 5: conferir a carga do corpo).
+
+**10/12/2026 — Correção pedida pelo usuário: "após o fim da emboscada fica nadando fora da água" — APROVADO pelo usuário em 10/12, salvo na v115.**
+- Causa: no pouso, qualquer lâmina de água contava como "nadando" (pose Espreita/NadoParado e corpo a 5,8 do chão; apoiado = 3,1).
+- Correção (só PoderesTeste, 206826/78044496): nada só onde a água cobre até os olhos (mesmo critério do pouso); apoia nas 4 patas logo após a checagem da mordida; vale montado, cancelado no ar e nos golpes seguintes da IA. Dano, alcance e tempos iguais. Retorno: `CFG.GiroEmboscada.pose_terra = false`.
+- Teste: 2 jogadores, com e sem cavaleiro, raso/margem/água funda, cancelada no ar, IA. Vídeo: `review/ia_1012/emboscada_corrigida.mp4`.
+- Visto e não mexido: salto a 0,53 do alvo errou (limite 0,5), caso que já existia; Emboscada recusada quando pedida durante o Bramido (a boca erguida muda a conta).
+- Item 5 (revisão automática): em água rasa após 22 s o corpo some sem mergulho. Fica como está (usuário aprovou os 6 itens sem o conserto).
