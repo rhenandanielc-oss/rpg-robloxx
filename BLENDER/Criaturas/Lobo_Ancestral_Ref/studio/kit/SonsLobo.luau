@@ -65,6 +65,20 @@ S.material = {                                            -- material do chao ->
 	Snow = "neve", Glacier = "neve", Ice = "neve", Salt = "neve",   -- Salt = neve compactada da Tundra
 }
 S.materialTerreno = {Pavement = "areia", CrackedLava = "grama"}   -- so no terreno: nas Costas estes materiais sao areia e grama
+-- RASTRO (10/12): efeito leve onde a pata pisa, so no cliente. [PROVISORIO]
+-- tam = {comeco, fim} (studs), vida (s), vel = {min, max} para cima, peso (queda), transp (0 = opaco), n = {andando, correndo}; sem cor = cor do proprio chao
+S.rastro = {ligado = true, alcance = 80, textura = "rbxasset://textures/particles/smoke_main.dds", toque = 0.7}
+-- clareia = quanto a poeira fica mais clara que o chao (para aparecer; negativo = mais escura)
+S.rastro.solo = {
+	terra = {tam = {0.8, 2.6}, vida = 0.9, vel = {1, 3}, abre = 70, peso = 2, transp = 0.2, n = {4, 12}, clareia = 0.35},
+	areia = {tam = {0.8, 2.3}, vida = 0.8, vel = {0.8, 2.6}, abre = 70, peso = 3, transp = 0.2, n = {4, 11}, clareia = 0.5},
+	neve = {tam = {0.8, 2.6}, vida = 0.9, vel = {3, 6.5}, abre = 55, peso = 6, transp = 0.1, n = {5, 14}, cor = Color3.fromRGB(205, 218, 238)},
+	grama = {tam = {0.45, 0.35}, vida = 0.8, vel = {10, 16}, abre = 40, peso = 26, transp = 0, n = {3, 8}, clareia = 0.2},
+	pedra = {tam = {0.7, 2.6}, vida = 0.8, vel = {1.5, 3.5}, abre = 65, peso = 0, transp = 0.4, n = {1, 7}, clareia = 0.4},
+	madeira = {tam = {0.6, 2}, vida = 0.7, vel = {1, 2.5}, abre = 65, peso = 0, transp = 0.5, n = {1, 5}, clareia = 0.45},
+	agua = {tam = {0.6, 1.1}, vida = 0.8, vel = {9, 16}, abre = 40, peso = 34, transp = 0, n = {8, 18}, cor = Color3.fromRGB(235, 245, 252)},
+	lama = {tam = {0.5, 0.35}, vida = 0.6, vel = {8, 13}, abre = 45, peso = 30, transp = 0, n = {3, 9}, clareia = -0.45},
+}
 -- clipe -> {{segundo do clipe, som}, ...} (o segundo e o do clipe: acompanha a velocidade dele)
 local MORDE = {{0.46, "mordida"}}
 local ARRANHA = {{0.3, "garra"}}

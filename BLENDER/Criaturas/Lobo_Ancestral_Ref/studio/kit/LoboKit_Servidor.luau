@@ -2098,11 +2098,11 @@ if RS:IsStudio() then
 		elseif cmd == "recargas" then local L = umLobo(c); L.recargas = {}; L.energia = CFG.Energia.max; L.saltoCadeiaAte = nil; return true   -- 17/11: zera tambem a janela do encadeado
 		elseif cmd == "flag" then K[a] = b; return true                                    -- ex.: ("flag", "percepcaoSemDono", false) = comportamento antigo
 		elseif cmd == "clonarIA" then                                                       -- guardiao de TESTE sem dono, com IA de defesa
-			local L0 = umLobo(); local m2 = L0.modelo:Clone(); m2.Name = b or "Lobo_Guardiao"; m2.Parent = AREA; m2:PivotTo(a)
+			local L0 = umLobo(); if not L0 then return nil end; local m2 = L0.modelo:Clone(); m2.Name = b or "Lobo_Guardiao"; m2.Parent = AREA; m2:PivotTo(a)
 			local L2 = registrar(m2, nil); L2.ia = {posto = a.Position, estado = "Calmo", dists = {}}; logc("IA", L2, "guardiao de teste criado (sem dono)"); return m2
 		elseif cmd == "clonarIA2" then                                                      -- 19/11: lobo sem dono com a IA ESTRATEGICA
 			if not IA2 then return nil end
-			local L0 = umLobo(); local m2 = L0.modelo:Clone(); m2.Name = b or "Lobo_IA"; m2.Parent = AREA; m2:PivotTo(a)
+			local L0 = umLobo(); if not L0 then return nil end; local m2 = L0.modelo:Clone(); m2.Name = b or "Lobo_IA"; m2.Parent = AREA; m2:PivotTo(a)
 			for _, k in ipairs({"EmAtaque", "PlanoIA", "UltimoCombate", "Caido", "CaidoAte", "LentidaoControle", "LentidaoAte", "Mancando",
 				"RetiradaDeCombate", "Incapacitado", "Estado", "FinalizacaoDe", "PorteOmbro", "Idade", "Forca", "DecisaoQueda", "Estrangulado", "MordidoPor"}) do m2:SetAttribute(k, nil) end
 			local L2 = registrar(m2, nil); IA2.ligar(L2, a.Position); return m2
@@ -2127,7 +2127,7 @@ if RS:IsStudio() then
 		elseif cmd == "ultimoControle" then local R = K.ultimoControle; return R and {efeito = R.efeito, dur = R.dur, rel = R.rel, motivo = R.motivo} or nil
 		elseif cmd == "estadoLobo" then local L = umLobo(a); return L and {estado = L.estado, vida = L.vida, vel = L.velMult, caido = L.modelo:GetAttribute("Caido"), lent = L.modelo:GetAttribute("LentidaoControle")} or nil
 		elseif cmd == "clonarSemDono" then                                                  -- lobo sem dono e SEM IA (so percepcao)
-			local L0 = umLobo(); local m2 = L0.modelo:Clone(); m2.Name = b or "Lobo_SemDono"; m2.Parent = AREA; m2:PivotTo(a); registrar(m2, nil); return m2
+			local L0 = umLobo(); if not L0 then return nil end; local m2 = L0.modelo:Clone(); m2.Name = b or "Lobo_SemDono"; m2.Parent = AREA; m2:PivotTo(a); registrar(m2, nil); return m2
 		elseif cmd == "percebidos" then local L = umLobo(a); local r = {} if not L then return r end
 			for al, v in pairs(L.percebidos) do r[al.Name] = string.format("%.1f%s", v.dist, v.escondido and " esc" or "") end; return r
 		elseif cmd == "ia" then local L = umLobo(a); return L and L.ia and {estado = L.ia.estado, alvo = L.ia.alvo and L.ia.alvo.Name, energia = L.energia, estadoLobo = L.estado, pos = L.modelo:GetPivot().Position} or {}
@@ -2136,7 +2136,7 @@ if RS:IsStudio() then
 		elseif cmd == "chao" then local L = umLobo(); return K.chaoY(L, a)
 		elseif cmd == "parado" then local L = umLobo(); L.parado = a; return true
 		elseif cmd == "pivo" then local L = umLobo(b); L.modelo:PivotTo(a); return true
-		elseif cmd == "clonar" then local L0 = umLobo(); local m2 = L0.modelo:Clone(); m2.Name = "Lobo_Clone"; m2.Parent = AREA; m2:PivotTo(a or CFrame.new(-680, 0, -680)); local L2 = registrar(m2, jogador); L2.parado = true; return m2
+		elseif cmd == "clonar" then local L0 = umLobo(); if not L0 then return nil end; local m2 = L0.modelo:Clone(); m2.Name = "Lobo_Clone"; m2.Parent = AREA; m2:PivotTo(a or CFrame.new(-680, 0, -680)); local L2 = registrar(m2, jogador); L2.parado = true; return m2
 		end
 	end
 end
