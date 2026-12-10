@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_ReacaoGolpe",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 25,
+ "duracao_json_s": 0.8,
+ "keyframes_gerados": 25,
+ "tempo_ultimo": 0.8,
+ "marcadores": {
+  "0": [
+   [
+    "impacto",
+    "0.000"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "da3e10318347438944cb1b9baf2840537ec14f2a58a1e4f6149f26c19755ba21",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "bfd70f4f6a0a5ee495d58afe26e90abed7e26a8d00184e8688ea23a277239be5",
+ "bytes_rbxmx": 322326,
+ "so_cabeca": false
+}

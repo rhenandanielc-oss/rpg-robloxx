@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Observar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 121,
+ "duracao_json_s": 4.0,
+ "keyframes_gerados": 121,
+ "tempo_ultimo": 4.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "35f347551e939141f8a1b0e85b4e9a9e334f7578cf255b75d0a2f13ac4c1053a",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "fc296cbb02ec3882aab58009e5ff385ac093cf615e29ad9dd87bb1ef3b9159fc",
+ "bytes_rbxmx": 1569241,
+ "so_cabeca": false
+}

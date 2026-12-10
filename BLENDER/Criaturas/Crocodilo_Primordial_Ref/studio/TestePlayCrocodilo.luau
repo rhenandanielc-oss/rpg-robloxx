@@ -16,6 +16,20 @@ local estado = {ids = {}, faixas = {}, atual = nil}
 -- 07/12 lote P1 (proporcoes/cauda): os 53 ids abaixo trocados pelos P1 (convencao bruta; publicacao_piloto_repouso_2911/lote_P1_0712/ids.txt).
 -- RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.TestePlayCrocodilo.
 local PUBLICADOS = {
+	-- 10/12 lote "Movimento vivo e reacoes" (13). RETORNO: ServerStorage.Crocodilo_ANTES_Movimento_1012
+	Crocodilo_RepousoParaAndar = "rbxassetid://91889137025932",
+	Crocodilo_AndarParaRepouso = "rbxassetid://92746541160523",
+	Crocodilo_AndarParaCorrida = "rbxassetid://113918301553836",
+	Crocodilo_CorridaParaAndar = "rbxassetid://75568606971344",
+	Crocodilo_Arrancada = "rbxassetid://95520915372625",
+	Crocodilo_Frenagem = "rbxassetid://101955262875924",
+	Crocodilo_CurvaLentaEsquerda = "rbxassetid://106596244217333",
+	Crocodilo_CurvaLentaDireita = "rbxassetid://110075426635118",
+	Crocodilo_ReacaoGolpe = "rbxassetid://83409656863464",
+	Crocodilo_Observar = "rbxassetid://89530916245252",
+	Crocodilo_Alerta = "rbxassetid://110146116423130",
+	Crocodilo_Bramido = "rbxassetid://82322955482487",
+	Crocodilo_DeitadoBocaAberta = "rbxassetid://102696534916450",
 	-- 09/12 lote "Acabamento e finalizacao": 9 da finalizacao + 4 refeitos (EmboscadaSaida, Deitar, DescansoDeitado, Levantar). RETORNO: ServerStorage.Crocodilo_ANTES_Acabamento_0912
 	Crocodilo_AmeacaInflada = "rbxassetid://127787471593542",
 	Crocodilo_ArrastarPresa = "rbxassetid://74450280297196",
@@ -152,7 +166,7 @@ function M.preCarregar()
 end
 estado.loco = {}
 function M.vincular(novo)                                     -- 27/11 robustez: crocodilo novo (as faixas antigas morrem com o Animator antigo)
-	modelo = novo; estado.faixas = {}; estado.loco = {}; estado.atual = nil
+	modelo = novo; estado.faixas = {}; estado.loco = {}; estado.vida = {}; estado.atual = nil
 	task.defer(M.preCarregar)                                  -- 02/12: pre-carga tambem no crocodilo novo
 end
 task.defer(M.preCarregar)                                      -- 02/12: pre-carga ao iniciar o servidor
@@ -170,6 +184,24 @@ function M.tocarLoco(nome, fade, vel)
 	for _, o in pairs(estado.loco) do if o ~= f and o.IsPlaying then o:Stop(fade or 0.25) end end
 	if not f.IsPlaying then f:Play(fade or 0.25, 1, vel or 1) elseif vel then f:AdjustSpeed(vel) end
 	return f
+end
+-- 10/12 CAMADA DE VIDA (so visual): clipe inteiro por cima de tudo (Action3), sem mexer nas faixas dos poderes/locomocao;
+-- ao parar, aparece de novo o que estava por baixo. Usada por PoderesTeste (reacao a golpe e vida parado).
+estado.vida = {}
+function M.tocarVida(nome, fade)
+	local f = estado.vida[nome]
+	if not f then
+		local kfs = PASTA.Animacoes:FindFirstChild(nome); assert(kfs, "clipe nao montado: " .. nome)
+		estado.ids[nome] = estado.ids[nome] or idDe(nome, kfs)
+		local a = Instance.new("Animation"); a.AnimationId = estado.ids[nome]
+		f = animator():LoadAnimation(a); f.Priority = Enum.AnimationPriority.Action3; estado.vida[nome] = f
+	end
+	f:Play(fade or 0.25, 1, 1)
+	for _, o in pairs(estado.vida) do if o ~= f and o.IsPlaying then o:Stop(fade or 0.25) end end
+	return f
+end
+function M.pararVida(fade)
+	for _, o in pairs(estado.vida) do if o.IsPlaying then o:Stop(fade or 0.2) end end
 end
 function M.pararLoco(fade)
 	for _, o in pairs(estado.loco) do if o.IsPlaying then o:Stop(fade or 0.2) end end

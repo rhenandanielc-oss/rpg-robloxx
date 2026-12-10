@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_CorridaParaAndar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 34,
+ "duracao_json_s": 1.1,
+ "keyframes_gerados": 34,
+ "tempo_ultimo": 1.1,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "16fc3e298ca1d8698b28f9ca9ff7cd4446c126eceaf9dd920537a9c7cff802a3",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "cca02394ec1710c26dffe75bb47720187c2a5ae9e51876108f27abe31b7aa104",
+ "bytes_rbxmx": 457670,
+ "so_cabeca": false
+}

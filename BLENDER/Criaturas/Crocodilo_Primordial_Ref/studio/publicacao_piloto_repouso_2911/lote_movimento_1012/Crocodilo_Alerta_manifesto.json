@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_Alerta",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 76,
+ "duracao_json_s": 2.5,
+ "keyframes_gerados": 76,
+ "tempo_ultimo": 2.5,
+ "marcadores": {
+  "5": [
+   [
+    "vira_para_estimulo",
+    "0.180"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "af33a2f8a93dd47d155c4404ac3a7c919a4b09e448e87a94fbf7f5d154b2f577",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "bedda7020951741a151f0acae9057895d1a1c166c7874c135be5202eb1ad41e4",
+ "bytes_rbxmx": 992572,
+ "so_cabeca": false
+}

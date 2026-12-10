@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_DeitadoBocaAberta",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 180,
+ "duracao_json_s": 6.0,
+ "keyframes_gerados": 181,
+ "tempo_ultimo": 6.0,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "0c0f15a5f646fe163a571be0dc1119c35270dbc0b39596abd70f81c81fedd42a",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "434263937e510c1022dfdde35ed8ca31f6ea04e4a4df5a5c581e7c881b3ef97f",
+ "bytes_rbxmx": 2363639,
+ "so_cabeca": false
+}

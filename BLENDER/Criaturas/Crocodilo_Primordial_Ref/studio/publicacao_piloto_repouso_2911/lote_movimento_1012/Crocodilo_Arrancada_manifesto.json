@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Arrancada",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 43,
+ "duracao_json_s": 1.4,
+ "keyframes_gerados": 43,
+ "tempo_ultimo": 1.4,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "7a32598dd591d8fc641b701af0d64a069552e0fdbdbfbb10b36216e5316746a8",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "a6be9b4b3c9bd41c60420b1a56beacbd41981db57220a8c94f6a030c0a891314",
+ "bytes_rbxmx": 567314,
+ "so_cabeca": false
+}

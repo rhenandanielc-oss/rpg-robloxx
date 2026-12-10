@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Frenagem",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 49,
+ "duracao_json_s": 1.6,
+ "keyframes_gerados": 49,
+ "tempo_ultimo": 1.6,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "b8c90a8a8cdf12795335864b951811af8da15017d2b62c15133dbce5b848bb26",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "004e78766bff3c2309ae566d45ca9d58a46d4c370d6e826da7a9c091b66220c1",
+ "bytes_rbxmx": 619517,
+ "so_cabeca": false
+}

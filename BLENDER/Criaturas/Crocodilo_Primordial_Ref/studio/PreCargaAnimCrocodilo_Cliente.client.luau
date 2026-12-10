@@ -4,6 +4,7 @@
 -- 07/12 lote P1: os 53 ids trocados pelos P1 (RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.PreCargaAnimCrocodilo_Cliente).
 local CP = game:GetService("ContentProvider")
 local IDS = {
+	RepousoParaAndar = 91889137025932, AndarParaRepouso = 92746541160523, AndarParaCorrida = 113918301553836, CorridaParaAndar = 75568606971344, Arrancada = 95520915372625, Frenagem = 101955262875924, CurvaLentaEsquerda = 106596244217333, CurvaLentaDireita = 110075426635118, ReacaoGolpe = 83409656863464, Observar = 89530916245252, Alerta = 110146116423130, Bramido = 82322955482487, DeitadoBocaAberta = 102696534916450,   -- 10/12 lote Movimento vivo
 	AmeacaInflada = 127787471593542, ArrastarPresa = 74450280297196, Morte = 139565485764271, MordidaEsmagadora_Boca0 = 73013923349964, MordidaEsmagadora_Boca1 = 124786019964847, EsmagarLadoE_Boca0 = 87696381289893, EsmagarLadoE_Boca1 = 114495331814756, EsmagarLadoD_Boca0 = 82891459094953, EsmagarLadoD_Boca1 = 73426028096827,   -- 09/12 lote Acabamento: finalizacao
 	EmboscadaSaida = 99159798365878, EmboscadaVoo = 92083858974007, EmboscadaPouso = 72657538004085, Deitar = 106115040669782, DescansoDeitado = 129695140356113, Levantar = 129589827531009, CurvaAquaticaEsquerda = 115877872313710, CurvaAquaticaDireita = 92986723025108,   -- 09/12 lote visivel para todos
 	Repouso = 126830490613702, Andar = 98646112164706, Corrida = 115272333784340,   -- 30/11 + Andar e Corrida

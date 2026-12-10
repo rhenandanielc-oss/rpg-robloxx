@@ -326,6 +326,7 @@ local function iniciar(poder, manterPivo)
 	if est.mov then est.mov += 1 end                         -- para uma volta suave pendente
 	if not manterPivo and (modelo:GetPivot().Position - BASE.Position).Magnitude > 0.001 then modelo:PivotTo(BASE) end
 	est.poder = poder; est.fase = nil; est.gen += 1
+	if M.pararVida then M.pararVida(0.15, "poder") end          -- 10/12: reacao/vida cede na hora
 	if not manterPivo then est.t0 = os.clock(); M.log = {} end     -- encadeado: o log continua
 	log("INICIO %s", poder)
 	-- crocodilo removido: solta tudo
@@ -867,6 +868,12 @@ local function bocaNoCorpo(alvo)
 	return math.max(0, melhor), mp
 end
 M.bocaNoCorpo = bocaNoCorpo
+-- 10/12 lote "Movimento vivo": a mordida de quem NAO cabe na boca (so dano, sem prender) tambem exige os dentes no corpo. Na
+-- agua o corpo fica parado (decisao 03/12) e ninguem conferia: dava dano com a boca a ate 3 studs. RETORNO: apagar as chamadas.
+local function mordidaEncosta(alvo)
+	local dd = bocaNoCorpo(alvo); return dd <= CFG.Agarrao.contato_raio, dd
+end
+M.mordidaEncosta = mordidaEncosta
 -- leva a boca ate encostar no corpo com passos curtos do corpo (sem estalo), no maximo `maxCorr` no plano (e `subir`
 -- na vertical, so na agua); para se um obstaculo de terreno estiver entre a boca e o alvo. Devolve a distancia final.
 local function encostarBoca(g, alvo, agua, maxCorr)
@@ -1069,6 +1076,8 @@ function M.agarrao(alvo, cena, opcoes)
 			log("MORDIDA SIMPLES (dentes encostaram, %.2f): %s - pegada nao encaixou (%s); dano %d, sem prender", dB, alvo.Name, r.motivo or "", CFG.Agarrao.dano_contato); resultado = "so_mordida"
 		elseif r.modo == "erro" then
 			log("ERRO: dentes a %.2f do corpo de %s (%s) - sem dano", dB, alvo.Name, porque or r.motivo or ""); resultado = "erro_alcance"
+		elseif r.modo == "mordida" and cena == "agua" and not select(1, mordidaEncosta(alvo)) then   -- 10/12: na agua o corpo fica parado; sem encostar = sem dano
+			log("ERRO: %s nao cabe na boca e os dentes ficaram a %.2f do corpo - sem dano", alvo.Name, (bocaNoCorpo(alvo))); resultado = "erro_alcance"
 		elseif r.modo == "mordida" then
 			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
 			log("SO MORDIDA: %s nao cabe na boca (dano %d, sem prender)", alvo.Name, CFG.Agarrao.dano_contato); resultado = "so_mordida"
@@ -1701,6 +1710,7 @@ function M.receberGolpe(dano, ponto, passiva, opcoes)
 	if not est.poder and not est.montadoFase then BASE = novo; moverPivo(novo, 0.22) end   -- 26/11: montado nao recua (brigava com a locomocao)
 	local vida = (modelo:GetAttribute("VidaTeste") or E.vida) - final; modelo:SetAttribute("VidaTeste", vida)
 	if passiva then fx("escamas_pulso", ponto) end
+	if final > 0 and M.reagirGolpe then M.reagirGolpe() end    -- 10/12: so visual
 	table.insert(M.log, string.format("GOLPE %s em %s: %.0f -> %.0f de dano (%s), recuo %.1f, vida %.0f", passiva and "COM Escamas" or "SEM Escamas", naAgua and "agua" or "terra", dano, final, passiva and "-15%" or "cheio", recuo, vida))
 	print("[PoderesTeste] " .. M.log[#M.log])
 	return final, recuo
@@ -2030,6 +2040,7 @@ function M.finalizar(a, forcar)
 		if r.modo == "erro" then cancelar(r.motivo or "erro"); return end
 		if not valida() then return end
 		if r.modo == "mordida" then                                -- nao cabe: so a mordida de contato, sem esmagar
+			if est.naAgua then local enc, dd = mordidaEncosta(a); if not enc then cancelar(string.format("dentes a %.2f do corpo", dd)); return end end   -- 10/12
 			h:TakeDamage(CFG.Agarrao.dano_contato)
 			log("FINALIZACAO: %s nao cabe na boca -> SO MORDIDA (dano %d, sem prender nem esmagar)", r.nome, CFG.Agarrao.dano_contato)
 			limpa(); local fs = T.tocar("Crocodilo_SoltarPresa", 0.15, nil, 0.15); restoAoFim(g, fs); fs.Stopped:Wait()
@@ -2093,7 +2104,7 @@ end
 local function faseMont(f)
 	mont.fase = f; est.montadoFase = (f ~= "livre") and f or nil
 	T.parcial = (f == "montado") and not mont.corpo
-	if f ~= "montado" then T.pararLoco(0.2); mont.corpo = false end
+	if f ~= "montado" then T.pararLoco(0.2); mont.corpo = false; mont.tr = nil; mont.alvoN = nil; mont.wGiro = 0 end
 	modelo:SetAttribute("FaseMontaria", f); modelo:SetAttribute("Montado", f == "montado" or f == "subindo" or f == "descendo")
 end
 local function chaoMont(pos)
@@ -2389,6 +2400,60 @@ local function animMont(nome, vel, fade)                    -- 23/11: camada de 
 	elseif mont.track and vel then mont.track:AdjustSpeed(vel) end
 end
 local function difAngM(a, b) local d = (b - a) % (2 * math.pi); if d > math.pi then d -= 2 * math.pi end; return d end
+-- 10/12 lote "Movimento vivo": PASSAGENS curtas entre parado/andar/correr (clipes aprovados do Lote 2, nunca ligados). So
+-- visual: nao mudam velocidade, aceleracao nem o comando; qualquer troca de comando corta a passagem na hora. O ritmo do clipe
+-- segue a velocidade real do corpo (perfil v0 -> v1 entre t0 e t1 do gerador) para as patas nao escorregarem.
+-- RETORNO: MC.passagens = false (ou apagar este bloco e as linhas "10/12").
+local PASSAGENS = {
+	RepousoParaAndar = {v0 = 0, v1 = 1.85, t0 = 0.1, t1 = 1.0, ini = 0.12, para = "Andar", fase = 1.02},
+	Arrancada = {v0 = 0, v1 = 8.75, t0 = 0.15, t1 = 1.15, ini = 0.12, para = "Corrida", fase = 0.12},
+	AndarParaCorrida = {v0 = 1.85, v1 = 8.75, t0 = 0, t1 = 0.8, para = "Corrida", fase = 0.05},
+	CorridaParaAndar = {v0 = 8.75, v1 = 1.85, t0 = 0, t1 = 0.8, para = "Andar", fase = 0.32},
+	AndarParaRepouso = {v0 = 1.85, v1 = 0, t0 = 0, t1 = 1.0, para = "Repouso"},
+	Frenagem = {v0 = 8.75, v1 = 0, t0 = 0, t1 = 0.9, para = "Repouso"},
+}
+local function velPassagem(p, t)
+	local x = math.clamp((t - p.t0) / (p.t1 - p.t0), 0, 1); return p.v0 + (p.v1 - p.v0) * x * x * (3 - 2 * x)
+end
+local function comecarPassagem(nome)
+	local p = PASSAGENS[nome]; if MC.passagens == false then return end
+	local ini = p.ini or 0
+	if p.v1 == 0 then                                            -- parar: comeca no ponto do clipe que ainda anda o que o corpo vai andar
+		local falta, t, soma = mont.v * mont.v / (2 * MC.frear), p.t1, 0
+		while t > 0 and soma < falta do t -= 0.02; soma += velPassagem(p, t) * 0.02 end
+		ini = math.max(0, t)
+	end
+	mont.anim = nome; mont.track = T.tocarLoco("Crocodilo_" .. nome, 0.2, 1); mont.track.TimePosition = ini
+	mont.tr = {nome = nome, p = p, em = os.clock(), r = 1, tu = 0}
+end
+local function soltarPassagem() if mont.tr then mont.tr = nil; mont.anim = nil end end
+-- troca de comando em terra: 0 = parado, 1 = andar, 2 = correr
+local function escolherPassagem(de, para)
+	soltarPassagem()
+	local v = mont.v
+	if para == 0 then
+		if v >= 5 then comecarPassagem("Frenagem") elseif v >= 1.5 then comecarPassagem("AndarParaRepouso") end
+	elseif v < 1 then comecarPassagem(para == 2 and "Arrancada" or "RepousoParaAndar")
+	elseif para == 2 and v < 4.5 then comecarPassagem("AndarParaCorrida")
+	elseif para == 1 and v > 5 then comecarPassagem("CorridaParaAndar") end
+end
+-- devolve true enquanto a passagem manda na camada de locomocao
+local function passoPassagem()
+	local tr = mont.tr; if not tr then return false end
+	local f, p = mont.track, tr.p
+	if (f.Length > 0 and (not f.IsPlaying or f.TimePosition >= f.Length - 0.25)) or os.clock() - tr.em > 3 then
+		mont.tr = nil; mont.anim = nil; tr.fim = true
+		if p.fase then                                          -- entra no laco na fase em que o clipe termina
+			local casa = (p.para == "Andar" and mont.v > 0.25 and mont.v <= MC.vel_andar * 1.3) or (p.para == "Corrida" and mont.v > MC.vel_andar * 1.3)
+			if casa then animMont(p.para, mont.v / (p.para == "Andar" and MC.vel_andar_clipe or MC.vel_corrida_clipe), 0.25); mont.track.TimePosition = p.fase end
+		end
+		return mont.anim ~= nil
+	end
+	local vc = velPassagem(p, f.TimePosition)
+	local r = (p.v1 == 0 and mont.v < 0.2) and 1 or (vc > 0.15 and math.clamp(mont.v / vc, 0.5, 2) or 1.4)
+	if math.abs(r - tr.r) > 0.15 and os.clock() - tr.tu > 0.1 then tr.r = r; tr.tu = os.clock(); f:AdjustSpeed(r) end
+	return true
+end
 local function passoMont(dt)
 	if mont.fase ~= "montado" then return end
 	local plr = mont.plr; local hrp, hum = hrpDe(plr)
@@ -2399,10 +2464,10 @@ local function passoMont(dt)
 	-- so segurando o corpo durante a pegada (o encaixe da boca mede o vao com o corpo parado)
 	if mont.corpo then
 		if est.poder then mont.v = 0; return end
-		mont.corpo = false; T.parcial = true; T.parar(); mont.anim = nil; BASE = modelo:GetPivot()
+		mont.corpo = false; T.parcial = true; T.parar(); mont.anim = nil; mont.tr = nil; BASE = modelo:GetPivot()
 		log("MONTADO: poder terminou -> controle de volta ao cavaleiro")
 	end
-	if est.pegandoAgora or (est.poder == "Agarrao" and (est.fase == "soltando" or est.fase == "solto")) then return end   -- pegada e sacudida/arremesso: corpo fica com o poder
+	if est.pegandoAgora or (est.poder == "Agarrao" and (est.fase == "soltando" or est.fase == "solto")) then if mont.tr then soltarPassagem(); animMont("Repouso", 1, 0.25) end return end   -- pegada e sacudida/arremesso: corpo fica com o poder
 	local dir = mont.dir
 	if os.clock() - (mont.tIn or 0) > MC.timeout then dir = nil end            -- pacote velho = solta o comando
 	local cf = modelo:GetPivot(); local pos = cf.Position
@@ -2414,6 +2479,7 @@ local function passoMont(dt)
 	if naAgua ~= mont.naAgua then
 		mont.naAgua = naAgua; est.naAgua = naAgua
 		log("MONTADO: %s", naAgua and "ENTROU NA AGUA -> nada na superficie" or "SAIU DA AGUA -> anda em terra")
+		mont.tr = nil; mont.wGiro = 0; mont.curva = nil
 		mont.anim = nil; mont.track = T.tocarLoco(naAgua and "Crocodilo_EntradaAgua" or "Crocodilo_SaidaAgua", 0.2); mont.transAte = os.clock() + (naAgua and 1.2 or 1.4)
 		-- 01/12 SAIDA COM APOIO: SaidaAgua 0-0,6 s repete as patas recolhidas do nado (pe 2,0-2,2 acima da sola no rig) e so
 		-- desce as patas em 0,6-1,2 s; aqui o corpo ja esta apoiado no chao ao virar "terra" -> ~0,7 s de 4 patas no ar
@@ -2478,10 +2544,25 @@ local function passoMont(dt)
 	modelo:SetAttribute("EstadoChao", naAgua and "agua" or (mont.caindo and "queda" or "terra"))
 	BASE = CFrame.new(novo.X, y, novo.Z) * CFrame.fromOrientation(mont.pitch, yaw, mont.roll); modelo:PivotTo(BASE)
 	-- animacao (patas casadas com a velocidade do clipe)
-	if mont.transAte and os.clock() < mont.transAte then return end
+	local alvoN = dir and (mont.correr and 2 or 1) or 0         -- 10/12: comando atual (passagens)
+	local alvoAnt = mont.alvoN; mont.alvoN = alvoN
+	mont.wGiro = (mont.wGiro or 0) + (math.deg(giro) / math.max(dt, 1 / 240) - (mont.wGiro or 0)) * math.min(1, dt * 8)   -- graus/s suavizados
+	if mont.transAte and os.clock() < mont.transAte then mont.tr = nil; return end
+	if naAgua or mont.caindo then mont.tr = nil end
 	if naAgua then
-		if mont.v < 0.6 then animMont("NadoParado", 1) else animMont("Nado", math.clamp(mont.v / MC.vel_nado, 0.6, 1.6)) end
+		-- 10/12 CURVA LENTA nadando: entra acima de 10 graus/s, sai abaixo de 4 e dura ao menos 0,9 s (nao alterna). Nado rapido
+		-- (Shift) segue no Nado. [PROVISORIO] RETORNO: MC.curva_nado = false
+		local w = mont.wGiro; local lado = w > 0 and "Esquerda" or "Direita"
+		if mont.v < 0.6 or mont.correr or not dir or MC.curva_nado == false then mont.curva = nil
+		elseif mont.curva then
+			if os.clock() - mont.curvaEm > 0.9 and (math.abs(w) < 4 or lado ~= mont.curva) then mont.curva = nil end
+		elseif math.abs(w) > 10 then mont.curva = lado; mont.curvaEm = os.clock() end
+		if mont.v < 0.6 then animMont("NadoParado", 1)
+		elseif mont.curva then animMont("CurvaLenta" .. mont.curva, math.clamp(mont.v / MC.vel_nado * 1.4, 0.8, 1.5), 0.4)
+		else animMont("Nado", math.clamp(mont.v / MC.vel_nado, 0.6, 1.6)) end
 	else
+		if alvoAnt and alvoN ~= alvoAnt and not mont.caindo then escolherPassagem(alvoAnt, alvoN) end
+		if passoPassagem() then return end
 		if mont.v < 0.25 then
 			if math.abs(giro) > 0.0005 then animMont(giro > 0 and "VirarEsquerda" or "VirarDireita", 1) else animMont("Repouso", 1, 0.35) end
 		elseif mont.v <= MC.vel_andar * 1.3 then animMont("Andar", mont.v / MC.vel_andar_clipe)
@@ -2577,6 +2658,7 @@ function M.montariaIniciar()
 		-- 27/11 interface: publica o poder em andamento (so informativo; a validacao continua aqui no servidor)
 		if modelo and modelo.Parent and modelo:GetAttribute("PoderAtivo") ~= est.poder then modelo:SetAttribute("PoderAtivo", est.poder) end
 	end)
+	M.ligarVida()                                             -- 10/12 lote "Movimento vivo"
 	log("MONTARIA ligada (botao Montar na sela, raio %d)", MC.raio)
 	return "ok"
 end
@@ -2746,6 +2828,98 @@ function M.aproximarPara(alvo, maxDist)
 	if tocou then T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.25, nil, 0.25) end   -- 02/12
 	log("APROXIMOU %.1f studs com as patas (dentes a %.2f de %s)", andou, alvo.Parent and bocaNoCorpo(alvo) or -1, alvo.Name)
 	return string.format("andou %.1f", andou)
+end
+
+-- ================================================================ 10/12 lote "Movimento vivo": REACAO A GOLPE e VIDA PARADO
+-- So visual (camada T.tocarVida). Reacao: em terra, parado, sem poder (com ou sem cavaleiro); no maximo 1 a cada 1,2 s.
+-- Vida SEM cavaleiro: terra = Observar / descansar de boca aberta / Alerta quando um jogador chega perto; agua = Bramido.
+-- Para na hora ao montar, andar, virar ou atacar. Nao muda posicao, dano nem estado. [PROVISORIO: tempos em VIDA]
+-- RETORNO: nao chamar M.ligarVida (e apagar as linhas "10/12" de receberGolpe/iniciar).
+local VIDA = {espera_min = 6, espera_max = 12, deitado = 6, boca = 12, perto = 22, alerta_cada = 20, reacao_cada = 1.2, agua_min = 10, agua_max = 18}
+M.VIDA = VIDA
+local vida = {gen = 0, desde = 0, prox = 8, vez = 0, ultReacao = -99, ultAlerta = -99, cf = nil, modelo = nil}
+M.vidaEstado = function() return vida end
+local function vidaLivre()                                      -- ninguem montado, sem poder, sem andar/virar
+	return modelo and modelo:IsDescendantOf(workspace) and not est.poder and not est.montadoFase and not modelo:GetAttribute("Virando")
+end
+function M.pararVida(fade, motivo)
+	vida.gen += 1; vida.desde = os.clock(); vida.prox = math.random(VIDA.espera_min * 10, VIDA.espera_max * 10) / 10
+	if vida.tocando then
+		log("VIDA: %s parou (%s)", vida.tocando, motivo or "fim"); vida.tocando = nil; modelo:SetAttribute("Vida", nil)
+		T.pararVida(fade or 0.2)
+	end
+end
+local function vidaSeq(nome, passos)                            -- passos = {{clipe, fade, duracao ou nil = ate quase o fim}}
+	M.pararVida(0.2, "troca"); local g = vida.gen; vida.tocando = nome; vida.cf = modelo:GetPivot(); vida.modelo = modelo; modelo:SetAttribute("Vida", nome)
+	log("VIDA: %s", nome)
+	task.spawn(function()
+		for _, p in ipairs(passos) do
+			local f = T.tocarVida("Crocodilo_" .. p[1], p[2]); local t0 = os.clock()
+			while true do
+				RS.Heartbeat:Wait(); if vida.gen ~= g then return end
+				local t = os.clock() - t0
+				if p[3] then if t >= p[3] then break end
+				elseif (f.Length > 0 and (not f.IsPlaying or f.TimePosition >= f.Length - 0.35)) or t > 8 then break end
+			end
+		end
+		M.pararVida(0.35, "fim")
+	end)
+end
+M.vidaTeste = function(nome)                                    -- (teste/video) forca uma acao
+	if nome == "Descanso" then vidaSeq("Descanso", {{"Deitar", 0.3}, {"DescansoDeitado", 0.3, VIDA.deitado}, {"DeitadoBocaAberta", 0.6, VIDA.boca}, {"DescansoDeitado", 0.6, 2}, {"Levantar", 0.3}})
+	else vidaSeq(nome, {{nome, 0.35}}) end
+end
+function M.reagirGolpe()
+	if est.poder or not modelo:IsDescendantOf(workspace) or modelo:GetAttribute("Virando") or os.clock() - vida.ultReacao < VIDA.reacao_cada then return false end
+	if est.montadoFase and (est.montadoFase ~= "montado" or mont.naAgua or mont.caindo or mont.v > 0.25 or mont.dir) then return false end
+	local s, f = medirAgua(modelo:GetPivot().Position); if s and s - f > 1 then return false end   -- so em terra
+	vida.ultReacao = os.clock()
+	vidaSeq("ReacaoGolpe", {{"ReacaoGolpe", 0.08}}); vida.cf = nil   -- (o recuo do golpe move o corpo: nao cancela)
+	return true
+end
+local function passoVida()
+	if vida.tocando then
+		local motivo
+		if vida.modelo ~= modelo or not modelo:IsDescendantOf(workspace) then motivo = "crocodilo trocado"
+		elseif vida.tocando == "ReacaoGolpe" then
+			if est.poder or modelo:GetAttribute("Virando") or (est.montadoFase and (est.montadoFase ~= "montado" or mont.dir or mont.v > 0.25)) then motivo = "moveu/atacou" end
+		elseif not vidaLivre() then motivo = est.poder and "poder" or (est.montadoFase and "montou" or "andou/virou")
+		elseif vida.cf and (modelo:GetPivot().Position - vida.cf.Position).Magnitude > 0.3 then motivo = "corpo movido" end
+		if motivo then M.pararVida(0.2, motivo) end
+		return
+	end
+	if not vidaLivre() then
+		vida.desde = os.clock()
+		if est.montadoFase then vida.perto = true; vida.ultAlerta = os.clock() end   -- quem acabou de descer nao e "alguem chegando"
+		return
+	end
+	local agora_ = os.clock()
+	if agora_ - (vida.visto or 0) < 0.5 then return end        -- confere 2x por segundo
+	vida.visto = agora_
+	local pos = modelo:GetPivot().Position; local s, f = medirAgua(pos)
+	if s and s - f > 1 then
+		if s - f >= C_.olhos and agora_ - vida.desde >= vida.prox + VIDA.agua_min - VIDA.espera_min then vidaSeq("Bramido", {{"Bramido", 0.5}}) end
+		return
+	end
+	local perto = false
+	for _, pl in ipairs(game.Players:GetPlayers()) do
+		local h = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+		if h and (h.Position - pos).Magnitude < VIDA.perto then perto = true end
+	end
+	if perto and not vida.perto and agora_ - vida.ultAlerta > VIDA.alerta_cada then
+		vida.perto = true; vida.ultAlerta = agora_; vidaSeq("Alerta", {{"Alerta", 0.25}}); return
+	end
+	vida.perto = perto
+	if agora_ - vida.desde >= vida.prox then
+		vida.vez += 1
+		M.vidaTeste(vida.vez % 2 == 1 and "Observar" or "Descanso")
+	end
+end
+function M.ligarVida()
+	if vida.ligada then return end
+	vida.ligada = true; vida.desde = os.clock()
+	RS.Heartbeat:Connect(function() local ok, e = pcall(passoVida); if not ok and vida.erro ~= e then vida.erro = e; warn("[PoderesTeste] vida: " .. tostring(e)) end end)
+	log("VIDA ligada (reacao a golpe e acoes de parado)")
 end
 
 function M.estado() return {poder = est.poder, fase = est.fase, alvo = est.alvo and est.alvo.Name or nil, naAgua = est.naAgua} end

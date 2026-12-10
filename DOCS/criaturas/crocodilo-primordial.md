@@ -1988,3 +1988,10 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - **4 EmboscadaSaida:** maior giro por quadro das pernas 175° → 16°.
 - **5 Deitar:** corpo desce 0,48, pernas abertas, queixo no chão (Blender: barriga −0,10, queixo −0,03). CORREÇÃO ao registro anterior: o clipe antigo já punha a barriga 0,25–0,30 abaixo do chão; parecia em pé pelas pernas retas e queixo alto. Na duna o relevo disfarça.
 - Vídeo: `review/acabamento_0912/crocodilo_acabamento.mp4` (146,9 s). Codex vídeo 1/3: 3 e 5 "parece bom"; 1, 2 e 4 "não dá para ver nos quadros". Recuperação: `studio/versao_antes_Acabamento_0912/` e `ServerStorage.Crocodilo_ANTES_Acabamento_0912`.
+
+**10/12/2026 — Lote "Movimento vivo e reações" APROVADO pelo usuário (5 itens, 10/12). Place salvo v104 (volta v101).** 
+- 13 clipes publicados: RepousoParaAndar, AndarParaRepouso, AndarParaCorrida, CorridaParaAndar, Arrancada, Frenagem, CurvaLentaE/D, ReacaoGolpe, Observar, Alerta, Bramido, DeitadoBocaAberta.
+- 1 mordida sem encostar: confirmada (na água o corpo fica parado e ninguém conferia os dentes); agora exige contato_raio (0,3). 2 passagens montadas (ritmo do clipe segue a velocidade real). 3 curva lenta nadando (entra >10°/s, sai <4°/s, mín. 0,9 s). 4 reação a golpe (camada Action3, só visual). 5 vida sem cavaleiro (tempos em `VIDA`, provisórios).
+- Teste: 2 clientes no Studio; trocas normais com peso 1,0; 0,68 só em toques de 0,3 s; sem erro no servidor. Não testado: celular físico, app publicado; peso da curva em S não remedido depois de subir a permanência para 0,9 s.
+- Pendente (achado do Codex, não corrigido nem testado): alvo imune e PvP colossal levam dano da Mordida antes da conferência de contato.
+- Volta: `ServerStorage.Crocodilo_ANTES_Movimento_1012`, `studio/versao_antes_Movimento_1012/`. Vídeo: `review/movimento_1012/crocodilo_movimento.mp4`.

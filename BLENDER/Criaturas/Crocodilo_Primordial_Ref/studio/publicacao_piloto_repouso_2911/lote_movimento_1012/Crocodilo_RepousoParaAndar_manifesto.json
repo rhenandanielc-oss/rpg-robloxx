@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_RepousoParaAndar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 43,
+ "duracao_json_s": 1.4,
+ "keyframes_gerados": 43,
+ "tempo_ultimo": 1.4,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "220c7ac00ed0eb89b441a342afae1c4b8031cef42c7979cf74f7bc108c260f59",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "69fac4a5d4609144d07c71db766e41c65ec06370ba9e4c59965018ccb1388510",
+ "bytes_rbxmx": 567230,
+ "so_cabeca": false
+}
