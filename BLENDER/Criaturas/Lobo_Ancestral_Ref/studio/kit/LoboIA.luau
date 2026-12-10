@@ -21,6 +21,9 @@ local Players = game:GetService("Players")
 
 local M = {}
 local A, CFG, P, G               -- api do kit, config, IA_Lobo, IA_Guardiao (gatilhos/coleira ja documentados)
+local V                          -- 10/12: VidaSelvagem
+local function vivoIA(L) return A.vivo(L) and L.estado == "Livre" end
+local VIDACLIPE = {Beber = true, UivoEmPe = true, Observar = true, OlharTras = true}
 local O_CURVA = CFrame.new(0, 0, -2.196)   -- gira em volta do meio do corpo (mesmo centro das curvas do Blender)
 
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
@@ -83,6 +86,8 @@ local function atualizarAmeacas(L, I, agora, piv)
 			if not e then e = {nivel = 0, inicio = agora}; I.ameacas[a] = e end
 			if pessoal then e.pessoal = true end
 			if nivel > e.nivel then logIA(L, string.format("AMEACA %s nivel %d (%s)", a.Name, nivel, motivo)) end
+			-- 10/12: com o aviso, quem ainda nao insistiu e sai de perto volta a ser so observado (deixado em paz)
+			if V.aviso and not e.pessoal and not e.autorizado and dist > G.raioAmeaca + V.avisoFolga then nivel = 1; e.nivel = math.min(e.nivel, 1) end
 			e.nivel = math.max(e.nivel, nivel); e.motivo = (nivel >= e.nivel) and motivo or e.motivo
 			e.t = agora; e.ultimaPos = c; e.dist = dist
 		end
@@ -241,7 +246,10 @@ local function passoMov(L, I, dt)
 	local marcha = mov.marcha
 	-- calmo/alerta: parado com o ponto atras = vira com o clipe (patas giram junto), nao gira deslizando.
 	-- combate (mov.combate): vira EM MOVIMENTO (trote em arco fechado, passo reduzido), como o lobo real que gira sobre as patas
-	if not mov.combate and not I.andando and math.abs(ang) > math.rad(P.virarParado) then
+	-- 10/12 (vida calma): ponto dentro do circulo de giro do Andar (raio ~5,8) = nunca chegaria; vira no lugar ou fecha a curva
+	local dentro = mov.vida and dist < 12 * math.abs(math.sin(math.clamp(ang, -1.57, 1.57)))
+	if not mov.combate and (not I.andando or dentro) and math.abs(ang) > math.rad(P.virarParado) then
+		if I.andando then I.andando = false; A.pararCurvas(L, 0.3); L.C.base("Repouso", 0.35); L.pc = 0 end
 		A.virarNoLugar(L, ang > 0 and 1 or -1)
 		return
 	end
@@ -264,7 +272,7 @@ local function passoMov(L, I, dt)
 		L.pc = (L.pc or 0) + math.clamp(alvoPc - (L.pc or 0), -3 * dt, 3 * dt)
 		A.misturarCurva(L, L.pc)
 		cf = piv + fr * (vel * dt)
-		cf = cf * O_CURVA * CFrame.Angles(0, L.pc * math.rad(30) * L.velMult * dt, 0) * O_CURVA:Inverse()
+		cf = cf * O_CURVA * CFrame.Angles(0, L.pc * math.rad(dentro and 54 or 30) * L.velMult * dt, 0) * O_CURVA:Inverse()
 	else
 		A.pararCurvas(L, 0.2)
 		local passo = math.clamp(ang, -giroMax * dt, giroMax * dt)
@@ -876,12 +884,256 @@ local function decidirCombate(L, I, a, agora, piv)
 	end
 end
 
+local function jogadorPerto(pos)
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local r = pl.Character and pl.Character.PrimaryPart
+		if r and (r.Position - pos).Magnitude <= P.raioJogadorPerto then return true end
+	end
+	return false
+end
+
+-- ------------------------------------------------------------------ 10/12 VIDA CALMA do lobo sem dono ("Lobo selvagem vivo")
+-- Atividade (I.rot) = lista de passos; cada passo devolve quantos segundos esperar, "andar" (espera chegar) ou false (desiste).
+-- L.deitado = corpo no chao (nao anda, nao luta ate levantar); L.dormindo = dormindo (so acorda com alguem perto ou golpe).
+local function entre(f) return f[1] + math.random() * (f[2] - f[1]) end
+local DEITADO = {Deitado = true, Descanso = true}
+local function caminhoLivre(L, de, ate)
+	local d = flat(ate - de); if d.Magnitude < 0.5 then return true end
+	local u, p = d.Unit, de
+	for r = 0, d.Magnitude, 4 do
+		local x = de + u * r; local y = A.chaoY(L, x); if not y then return false end
+		p = Vector3.new(x.X, y, x.Z)
+		if A.agua.funda(L, p) or bloqueado(L, p, u, 6) then return false end
+	end
+	return not A.agua.funda(L, p + u * 7)
+end
+local function pontoPatrulha(L, I)
+	local pos = L.modelo:GetPivot().Position
+	for _ = 1, 8 do
+		local a = math.random() * 2 * math.pi
+		local p = I.posto + Vector3.new(math.cos(a), 0, math.sin(a)) * entre(V.patrulhaRaio)
+		if flat(p - pos).Magnitude > 7 and caminhoLivre(L, pos, p) then return p end
+	end
+end
+-- beira da agua rasa perto do posto: devolve onde o lobo para e a direcao da agua
+local function margem(L, I)
+	local ini = math.random(16); local mq, mu, mt                          -- melhor: de frente para a agua (os dois lados na mesma altura)
+	for i = 1, 16 do
+		local a = (ini + i) * math.pi / 8; local u = Vector3.new(math.cos(a), 0, math.sin(a))
+		for r = 1, V.aguaRaio, 1 do
+			local p = I.posto + u * r; local s = A.agua.superficie(p)
+			if s then
+				-- para no primeiro ponto (de tras para a frente) em que, com o corpo inclinado na rampa (patas em 0,5 e 5,3), o
+				-- focinho chega na altura da agua; as patas da frente podem pisar no raso, nunca na funda
+				for d = V.focinho - 0.8, 1.5, -0.5 do
+					local q = p - u * d; local y, yF = A.chaoY(L, q + u * 0.5), A.chaoY(L, q + u * 5.3)
+					local yB = y and yF and y + (yF - y) / 4.8 * (V.focinho - 0.5)
+					if yB and yB - s < V.beberDesnivel and yB - s > -1 then
+						if A.agua.funda(L, q) or A.agua.funda(L, q + u * 4) then break end
+						local lado = Vector3.new(-u.Z, 0, u.X); local yE, yD = A.chaoY(L, q + u * 3 + lado), A.chaoY(L, q + u * 3 - lado)
+						local torto = yE and yD and math.abs(yE - yD) or 9
+						if not mt or torto < mt - 0.05 then mq, mu, mt = q, u, torto end
+						break
+					end
+				end
+				break
+			end
+		end
+	end
+	return mq, mu
+end
+local function tocarVida(L, nome, vel, fade) vel = vel or 1; L.C.acao(nome, fade or 0.4, vel); return A.duracao(nome) / vel - 0.25 end
+local function andarAte(L, I, p, marcha, parar) irPara(L, I, p, marcha, parar or 1.5, "Repouso"); I.mov.vida = true; return "andar" end
+local function passoDeitar(L, I) return function()
+	if I.mov then pararMov(L, I, "Repouso") end
+	L.deitado = true; local d = tocarVida(L, "Deitar")
+	task.delay(0.6, function() if L.deitado and not I.lev and vivoIA(L) then L.C.base("Deitado", 0.3) end end)
+	return d
+end end
+local function passoOlhar(L, I) return function()
+	local n = ({"Observar", "OlharTras", "Farejar", "Observar"})[math.random(4)]
+	if n == I.ultimoOlhar then n = "Observar" end; I.ultimoOlhar = n
+	if n == "Farejar" then L.C.base("Farejar", 0.4); return 4 end
+	return tocarVida(L, n)
+end end
+local ROTINA = {}
+function ROTINA.patrulha(L, I)
+	local s = {}
+	for _ = 1, math.random(V.patrulhaPontos[1], V.patrulhaPontos[2]) do
+		table.insert(s, function()
+			local p = pontoPatrulha(L, I); if not p then return false end
+			return andarAte(L, I, p, math.random() < 0.3 and "FarejarAndando" or "Andar")
+		end)
+		table.insert(s, passoOlhar(L, I))
+		table.insert(s, function() if L.C.baseNome == "Farejar" then L.C.base("Repouso", 0.5) end; return 0.6 end)
+	end
+	return s
+end
+function ROTINA.olhar(L, I) return {passoOlhar(L, I)} end
+function ROTINA.uivo(L, I) return {function() return tocarVida(L, "UivoEmPe") end} end
+function ROTINA.beber(L, I)
+	local q, u = margem(L, I); if not q then return nil end
+	return {function() local p = q - u * 11
+			local rel = flat(q - L.modelo:GetPivot().Position); local frente = rel:Dot(u)
+			if frente > 4 and (rel - u * frente).Magnitude < 2 then return 0 end                -- ja esta de frente para o ponto: nao da a volta
+			if caminhoLivre(L, L.modelo:GetPivot().Position, p) then return andarAte(L, I, p, "Andar", 2.5) end
+			return 0 end,
+		function() I.rot.precisaChegar = true; return andarAte(L, I, q, "Andar", 3) end,
+		-- ultimos studs: a curva do Andar e larga demais para acertar a beira. Vira no lugar se preciso e vai reto, de frente para a agua
+		function() if math.abs(angAssinado(flat(L.modelo:GetPivot().LookVector).Unit, u)) > math.rad(50) then
+				A.virarNoLugar(L, angAssinado(flat(L.modelo:GetPivot().LookVector).Unit, u) > 0 and 1 or -1) end
+			return 0.3 end,
+		function() andarAte(L, I, q, "Andar", 0.4); I.mov.reta = true; I.mov.face = u; return "andar" end,
+		function()
+			local piv = L.modelo:GetPivot()
+			if not A.agua.superficie(piv.Position + flat(piv.LookVector).Unit * V.focinho) then logIA(L, "vida: nao alcancou a agua"); return false end
+			return tocarVida(L, "Beber")
+		end}
+end
+function ROTINA.lamber(L, I)
+	return {passoDeitar(L, I), function() return tocarVida(L, "LamberPata", 1, 0.7) end, function() I.lev = 0; return 0 end}
+end
+function ROTINA.dormir(L, I)
+	return {passoDeitar(L, I),
+		function() tocarVida(L, "Adormecer"); return 0.8 end,
+		function() L.dormindo = true; L.modelo:SetAttribute("Dormindo", true); L.C.base("Descanso", 0.3); return entre(V.dormirSeg) end,
+		function() I.lev = 0; return 0 end}
+end
+-- levantar do chao (e acordar antes, se dormia). pressa = susto/golpe. true = ainda levantando.
+local function levantar(L, I, agora, pressa)
+	if not L.deitado then return false end
+	local e = I.lev
+	if type(e) ~= "table" then
+		e = {}; I.lev = e
+		if L.dormindo then
+			local v = pressa and 3 or 1.2
+			L.C.acao("Despertar", 0.3, v); e.t2 = agora + A.duracao("Despertar") / v - 0.3
+			task.delay(0.5, function() if L.deitado and vivoIA(L) then L.C.base("Deitado", 0.3) end end)
+		else e.t2 = agora end
+		e.v = pressa and 2 or 1
+	end
+	if e.t2 and agora >= e.t2 then
+		e.t2 = nil; e.fim = agora + A.duracao("LevantarDeitado") / e.v - 0.1
+		L.dormindo = nil; L.modelo:SetAttribute("Dormindo", nil)
+		L.C.acao("LevantarDeitado", 0.4, e.v)
+		task.delay(0.6, function() if L.deitado and vivoIA(L) then L.C.base("Repouso", 0.2) end end)
+	end
+	if e.fim and agora >= e.fim and (L.baixou or 0) < 0.02 then L.deitado = nil; I.lev = nil; if DEITADO[L.C.baseNome] then L.C.base("Repouso", 0.2) end; return false end
+	return true
+end
+local function largarVida(L, I, motivo)                 -- fim ou interrupcao: volta ao repouso (o levantar vem depois)
+	local R = I.rot; I.rot = nil; if not R then return end
+	logIA(L, string.format("vida: %s %s", R.nome, motivo))
+	if not L.deitado then
+		if I.mov then pararMov(L, I, "Repouso") elseif L.C.baseNome == "Farejar" then L.C.base("Repouso", 0.3) end
+		local f = L.C.acaoNome and L.C.faixas[L.C.acaoNome]
+		if motivo ~= "fim" and f and f.IsPlaying and VIDACLIPE[L.C.acaoNome] then f:Stop(0.25) end
+	end
+	L.modelo:SetAttribute("Vida_Atividade", nil)
+end
+local function cairNoChao(L, I)                          -- derrubado/morto no meio: o kit assume o corpo
+	I.rot = nil; I.lev = nil; I.mov = nil; L.deitado = nil; L.dormindo = nil
+	L.modelo:SetAttribute("Dormindo", nil); L.modelo:SetAttribute("Vida_Atividade", nil)
+	if DEITADO[L.C.baseNome] then L.C.base("Repouso", 0.3) end
+end
+local function comecarVida(L, I, nome, agora)
+	local s = ROTINA[nome](L, I)
+	I.rotFeita = I.rotFeita or {}; I.rotFeita[nome] = agora
+	if not s then logIA(L, "vida: sem lugar para " .. nome); return false end
+	I.rot = {nome = nome, passos = s, i = 0, ate = 0}; I.ultimaRot = nome
+	L.modelo:SetAttribute("Vida_Atividade", nome); logIA(L, "vida: " .. nome); return true
+end
+local function escolherVida(L, I, agora)
+	if I.forcaRot then local n = I.forcaRot; I.forcaRot = nil; return comecarVida(L, I, n, agora) end
+	local pesos, soma = {}, 0
+	for n, w in pairs(A.noite() and V.noite or V.dia) do
+		local ult = I.rotFeita and I.rotFeita[n]
+		if not (ult and agora - ult < (V.espera[n] or 0)) and not (n == I.ultimaRot and n ~= "patrulha") then pesos[n] = w; soma += w end
+	end
+	local r = math.random() * soma
+	for n, w in pairs(pesos) do r -= w; if r <= 0 then return comecarVida(L, I, n, agora) end end
+end
+local function passoVida(L, I, agora)
+	local R = I.rot
+	if L.dormindo and A.noite() then R.ate = 0 end        -- anoiteceu: acorda
+	if R.esperaMov then
+		local chegou = I.mov and I.mov.chegou
+		local travou = not I.mov or agora > R.movAte or (I.travadoDesde and os.clock() - I.travadoDesde > 2)
+		if not chegou and not travou then return end
+		if I.mov then pararMov(L, I, "Repouso") end
+		I.travadoDesde = nil
+		R.esperaMov = nil; R.ate = agora + 0.4
+		if not chegou and R.precisaChegar then return largarVida(L, I, "desistiu (caminho)") end
+	end
+	if agora < R.ate or L.virando then return end
+	R.i += 1
+	local f = R.passos[R.i]
+	local d = f and f()
+	if d == "andar" then R.esperaMov = true; R.movAte = agora + V.andarMax
+	elseif d == false or not f then largarVida(L, I, "fim")
+	else R.ate = agora + d end
+end
+-- chamada a cada decisao: true = a vida calma (ou o levantar) cuidou deste instante
+local function vidaCalma(L, I, agora)
+	if not (I.rot or L.deitado) then I.levouGolpe = nil; return false end
+	local motivo = I.levouGolpe and "golpe" or L.nadando and "agua" or I.investigar and "barulho" or nil
+	if not motivo then
+		for x, e in pairs(I.ameacas) do
+			if not L.dormindo or e.pessoal or (e.dist or 99) <= V.acordaRaio then motivo = x.Name; break end
+		end
+	end
+	if motivo then
+		if I.rot then largarVida(L, I, "interrompida (" .. motivo .. ")") end
+		if levantar(L, I, agora, true) then return true end
+		I.levouGolpe = nil; return false
+	end
+	if I.rot then passoVida(L, I, agora); if I.rot then return true end end
+	I.proxRot = agora + entre(V.pausa)
+	return levantar(L, I, agora, false)
+end
+-- AVISO antes de atacar: encara e rosna; true = ainda avisando (nao ataca)
+local function avisar(L, I, a, agora, piv)
+	local e = I.ameacas[a]
+	if not V.aviso or not e or e.pessoal or e.autorizado then return false end
+	local c, dist = A.pontoProximo(a, piv.Position)
+	if I.plano ~= "Avisar" or not e.avisoT or agora - (e.avisoUlt or 0) > 1.5 then e.avisoT = agora; e.avisoDist = dist end
+	e.avisoUlt = agora
+	if I.plano ~= "Avisar" then mudarPlano(L, I, "Avisar", string.format("%s a %.1f", a.Name, dist), agora); I.rosnaEm = 0 end
+	local t = agora - e.avisoT
+	local avancou = t >= 1.5 and (dist <= e.avisoDist - V.avisoAvanca or (e.avisoDist > V.avisoPerto and dist <= V.avisoPerto))
+	local fora = flat(c - piv.Position); local foge = fora.Magnitude > 0.1 and A.velAlvo(a):Dot(fora.Unit) >= 2
+	if avancou or (t >= V.avisoSeg and (not foge or t >= V.avisoMax)) then
+		e.autorizado = true
+		logIA(L, string.format("aviso ignorado por %s (%s, %.1f s): ataca", a.Name, avancou and "avancou" or "ficou perto", t))
+		local f = L.C.faixas.RosnadoAmeaca; if f and f.IsPlaying then f:Stop(0.2) end
+		return false
+	end
+	if I.mov then pararMov(L, I, "Repouso") end
+	if L.estado == "Livre" and not L.virando then
+		local ang = angAssinado(flat(piv.LookVector), fora)
+		if math.abs(ang) > math.rad(50) then
+			local f = L.C.faixas.RosnadoAmeaca; if f and f.IsPlaying then f:Stop(0.15); I.rosnaEm = 0 end
+			A.virarNoLugar(L, ang > 0 and 1 or -1)
+			e.avisoGiros = (e.avisoGiros or 0) + 1; if e.avisoGiros <= 2 then e.avisoT = agora + 0.8 end      -- o prazo conta depois de encarar
+		elseif agora >= (I.rosnaEm or 0) then I.rosnaEm = agora + A.duracao("RosnadoAmeaca"); L.C.acao("RosnadoAmeaca", 0.25) end
+	end
+	return true
+end
+function M.sofreu(L) local I = L.ia; if I and I.v2 and (L.deitado or I.rot) then I.levouGolpe = true; I.proxima = 0 end end
+function M.forcarVida(L, nome) local I = L.ia; if not I or not ROTINA[nome] then return false end; largarVida(L, I, "trocada"); I.forcaRot = nome; I.proxRot = 0; return true end
+
 local function decidir(L, I, agora)
-	if L.estado == "Caido" or L.estado == "Levantando" or L.estado == "Finalizando" or L.estado == "Retirado" then return end   -- 19/11
+	if L.estado == "Caido" or L.estado == "Levantando" or L.estado == "Finalizando" or L.estado == "Retirado" then if I.rot or L.deitado then cairNoChao(L, I) end return end   -- 19/11
 	local piv = L.modelo:GetPivot()
-	if not I.offPiv then local y = A.chaoY(L, piv.Position); I.offPiv = y and (piv.Position.Y - y) or 0 end
+	if not I.offPiv then                                     -- 10/12: nasce com as patas no chao (antes guardava o desnivel do posto e ficava enterrado)
+		I.offPiv = L.offPiv or 0
+		local y = A.chaoY(L, piv.Position); local d = y and y + I.offPiv - piv.Position.Y or 0
+		if math.abs(d) > 0.05 and math.abs(d) < 8 then piv += Vector3.new(0, d, 0); L.modelo:PivotTo(piv) end
+	end
 	atualizarAmeacas(L, I, agora, piv.Position)
+	if vidaCalma(L, I, agora) then return end                -- 10/12
 	local a = escolherAlvo(L, I)
+	if a and avisar(L, I, a, agora, piv) then return end     -- 10/12: avisa antes de atacar
 	if a then
 		I.combateAte = agora + P.recuperacaoApos
 		decidirCombate(L, I, a, agora, piv)
@@ -928,7 +1180,12 @@ local function decidir(L, I, agora)
 	else
 		if I.plano ~= "Calmo" then mudarPlano(L, I, "Calmo", "inicio", agora); I.calmoDesde = agora end
 		-- calmo: repouso no posto; olha em volta de vez em quando (clipes existentes). Sem patrulha/caca/sono: sem regra.
-		if L.estado == "Livre" and not L.virando and not I.mov and agora - (I.ultimoIdle or I.calmoDesde or agora) > P.idleIntervalo then
+		if V.ligado then
+			if L.estado == "Livre" and not L.virando and not L.nadando and not (L.sacodeAte and agora < L.sacodeAte) and not (I.combateAte and agora < I.combateAte)
+				and jogadorPerto(piv.Position) and agora >= (I.proxRot or (I.calmoDesde or agora) + V.pausa[1]) then
+				if not escolherVida(L, I, agora) then I.proxRot = agora + 2 end
+			end
+		elseif L.estado == "Livre" and not L.virando and not I.mov and agora - (I.ultimoIdle or I.calmoDesde or agora) > P.idleIntervalo then
 			I.ultimoIdle = agora
 			local lista = {"Observar", "Farejar", "OlharTras"}
 			local n = lista[(I.contIdle or 0) % #lista + 1]; I.contIdle = (I.contIdle or 0) + 1
@@ -998,13 +1255,6 @@ function M.ordemFinalizar(L, a)
 end
 
 -- ------------------------------------------------------------------ ciclo
-local function jogadorPerto(pos)
-	for _, pl in ipairs(Players:GetPlayers()) do
-		local r = pl.Character and pl.Character.PrimaryPart
-		if r and (r.Position - pos).Magnitude <= P.raioJogadorPerto then return true end
-	end
-	return false
-end
 function M.ligar(L, posto)
 	L.ia = {v2 = true, posto = posto, plano = nil, ameacas = {}, historico = {}, bloqueios = {}, contagem = {}, contPlanos = {},
 		golpesTrocados = 0, proxima = 0, andando = false}
@@ -1028,14 +1278,40 @@ function M.info(L)
 			spot = I.queda.flanco and I.queda.flanco.spot, n = I.queda.flanco and I.queda.flanco.n, tentou = I.queda.tentou} or nil,
 		movPonto = I.mov and I.mov.ponto}
 end
+-- 10/12 (pedido do usuario: na beira da agua a pata da frente flutuava): o lobo sem dono, calmo, inclina o corpo no declive
+-- pelas 4 patas (mesma assentar do lobo do dono). Brigando volta a ficar reto, aos poucos, como antes.
+local CALMOS = {Calmo = true, Alerta = true, Avisar = true, Desistir = true}
+local function patasNoChao(L, I, dt)
+	if L.estado ~= "Livre" or L.montada or L.dono then I.assentou = nil; return end
+	if L.virando or L.nadando or L.deitado then return end
+	if not I.ordem and CALMOS[I.plano or "Calmo"] and not (I.combateAte and os.clock() < I.combateAte) then
+		if I.mov or L.assenta or not I.assentou then
+			if not I.assentou then L.chao = nil; I.assentou = true end
+			L.segV = nil; A.assentar(L, L.modelo:GetPivot(), dt)
+		end
+	elseif I.assentou then
+		L.pitch = (L.pitch or 0) * math.max(0, 1 - 10 * dt)
+		if math.abs(L.pitch) < 0.01 then L.pitch = 0; I.assentou = nil end
+		local piv = L.modelo:GetPivot()
+		L.modelo:PivotTo(CFrame.lookAt(Vector3.zero, flat(piv.LookVector)) * CFrame.Angles(L.pitch, 0, 0) + piv.Position)
+	end
+end
 function M.iniciar(api)
-	A = api; CFG = api.CFG; P = CFG.IA_Lobo; G = CFG.IA_Guardiao
+	A = api; CFG = api.CFG; P = CFG.IA_Lobo; G = CFG.IA_Guardiao; V = CFG.VidaSelvagem
 	RS.Heartbeat:Connect(function(dt)
 		for _, L in pairs(A.lobos) do
 			local I = L.ia
 			if I and I.v2 and A.vivo(L) then
+				-- 10/12: deitado, o corpo assenta um pouco (a pose fica ~0,35 acima do chao no Studio); levantando, volta
+				local alvoB = L.deitado and not (type(I.lev) == "table" and I.lev.fim) and V.deitaBaixa or 0
+				local b = L.baixou or 0
+				if b ~= alvoB then
+					local n = b + math.clamp(alvoB - b, -0.5 * dt, 0.25 * dt); L.baixou = n
+					L.modelo:PivotTo(L.modelo:GetPivot() - Vector3.new(0, n - b, 0))
+				end
 				local ok, err = pcall(passoMov, L, I, dt)
 				if not ok then A.logc("IA_ERRO", L, "locomocao: " .. tostring(err)); I.mov = nil end
+				pcall(patasNoChao, L, I, dt)
 			end
 		end
 	end)
@@ -1049,7 +1325,7 @@ function M.iniciar(api)
 					local ok, err = pcall(I.ordem and ordemPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
 					if not ok then A.logc("IA_ERRO", L, "decisao: " .. tostring(err)) end
 					-- frequencia: combate/alerta 0,2 s; calmo 0,5 s; calmo sem jogador perto 1,5 s (varias copias, celular)
-					local emAcao = I.plano and I.plano ~= "Calmo"
+					local emAcao = (I.plano and I.plano ~= "Calmo") or I.rot or L.deitado
 					I.proxima = agora + (emAcao and P.tickCombate or (jogadorPerto(L.modelo:GetPivot().Position) and P.tickCalmo or P.tickLonge))
 				end
 			end

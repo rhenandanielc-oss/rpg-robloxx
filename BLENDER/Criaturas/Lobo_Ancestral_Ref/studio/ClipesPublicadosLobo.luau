@@ -64,4 +64,18 @@ return {
 	Nadar = 92539407767096,
 	Boiar = 97671033922415,
 	SacudirAgua = 116723200642974,
+	-- lobo selvagem vivo (10/12)
+	Beber = 136172529327759,
+	LamberPata = 124211007105544,
+	Deitar = 80967562165117,
+	Deitado = 102561325467065,
+	LevantarDeitado = 125925405305621,
+	Adormecer = 95343310450958,
+	Descanso = 71662811195544,
+	Despertar = 107097230447518,
+	UivoEmPe = 89476893609021,
+	Alerta = 104663778063134,
+	RosnadoAmeaca = 89336902012914,
+	FarejarAndando = 123531984941479,
+	OlharTras = 82279744355151,
 }
