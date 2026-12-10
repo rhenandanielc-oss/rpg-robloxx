@@ -5,6 +5,7 @@
 -- Montaria do lobo nao existe neste place: teste montado fica PENDENTE.
 local Players = game:GetService("Players")
 local RS = game:GetService("RunService")
+local PFS = game:GetService("PathfindingService")   -- 09/12: rota do lobo do dono ate ele
 local Lighting = game:GetService("Lighting")
 local Rep = game:GetService("ReplicatedStorage")
 local PASTA = Rep:WaitForChild("LoboAncestral")
@@ -364,7 +365,7 @@ local function registrar(modelo, dono)
 	K.lobos[modelo] = L
 	recalcular(L)
 	if noiteGlobalRef and noiteGlobalRef() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}); modelo:SetAttribute("Noite", true) end
-	L.C.base("Repouso", 0)
+	L.C.base("Repouso", 0); L.assenta = true                                  -- 09/12: poe as patas no chao ja parado
 	modelo.AncestryChanged:Connect(function(_, pai) if pai == nil then K.remover(L, "removido") end end)
 	log("registrado " .. modelo:GetFullName() .. " dono=" .. tostring(dono))
 	return L
@@ -1644,12 +1645,12 @@ local function misturarCurva(L, pc)
 			f:Play(0.15, w, L.velMult)
 			if base.Length > 0 and f.Length > 0 then f.TimePosition = (base.TimePosition / base.Length % 1) * f.Length end
 		else
-			if math.abs(f.WeightTarget - w) > 0.01 then f:AdjustWeight(w, 0.1) end
+			if math.abs(f.WeightTarget - w) > 0.04 then f:AdjustWeight(w, 0.1) end
 			if math.abs(f.Speed - L.velMult) > 0.005 then f:AdjustSpeed(L.velMult) end
 		end
 	end
 	local wb = math.max(1 - math.abs(pc), 0.001)
-	if math.abs(base.WeightTarget - wb) > 0.01 then base:AdjustWeight(wb, 0.1) end
+	if math.abs(base.WeightTarget - wb) > 0.04 then base:AdjustWeight(wb, 0.1) end
 end
 local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (montaria r4 usa 2,2; a pe 1)
 	L.virando = true
@@ -1659,7 +1660,7 @@ local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (
 	local function concluir()
 		if feito then return end; feito = true
 		if L.modelo.Parent then L.modelo:PivotTo(L.modelo:GetPivot() * O_CURVA * CFrame.Angles(0, math.rad(90) * sinal, 0) * O_CURVA:Inverse()) end
-		f:Stop(0); L.virando = false
+		f:Stop(0); L.virando = false; L.assenta = true
 	end
 	f:GetMarkerReachedSignal("GiroCompleto"):Once(concluir)
 	f.Stopped:Once(concluir)
@@ -1693,10 +1694,167 @@ local function folgaDe(L, piv, pos)                                        -- di
 	return math.sqrt(dx * dx + dz * dz)
 end
 K.frenteDe = frenteDe; K.folgaDe = folgaDe
+-- 09/12 [PROVISORIO] lote "Lobo companheiro completo" (so o lobo do dono, a pe): chao, obstaculos, freada e gestos do seguir.
+local function plano(v) return Vector3.new(v.X, 0, v.Z) end
+local function filtroSeg(L)                                                -- params guardados 1 s por lobo (lista de jogadores/lobos muda pouco)
+	local ag = os.clock()
+	if not L.fpSeg or ag > L.fpSegT then L.fpSeg = filtroChao(L); L.fpSegT = ag + 1 end
+	return L.fpSeg
+end
+local function chaoSeg(L, p)                                               -- chao perto da altura do lobo (nao pega telhado alto)
+	local h = workspace:Raycast(Vector3.new(p.X, p.Y + 5, p.Z), Vector3.new(0, -24, 0), filtroSeg(L))
+	return h and h.Position.Y or nil
+end
+-- poe o lobo no chao: altura e inclinacao pelas patas de tras e da frente (cf = so yaw). Sem chao = mantem a altura.
+local function assentar(L, cf, dt)
+	local mv = CFG.Movimento; local p = cf.Position; local fr = plano(cf.LookVector).Unit
+	if not mv.assentaChao then L.assenta = nil; L.modelo:PivotTo(CFrame.lookAt(Vector3.zero, fr) + p); return end      -- desligado: altura e inclinacao como antes
+	local vao = PATA_FRENTE - PATA_TRAS; local ag = os.clock()
+	-- sonda o chao 30 vezes por segundo; entre sondas segue a mesma rampa (custo com varios lobos)
+	local ch = L.chao
+	if not ch or ag >= ch.t or not ch.yT then
+		local yT, yF = chaoSeg(L, p + fr * PATA_TRAS), chaoSeg(L, p + fr * PATA_FRENTE)
+		local yM = yT and yF and math.abs(yF - yT) > 0.05 and chaoSeg(L, p + fr * (PATA_TRAS + PATA_FRENTE) / 2)
+		-- correndo, a pata estendida alcanca alem do ponto de apoio: se o chao ali passa da linha das patas, levanta aquela ponta
+		-- (fim da descida: a traseira ainda esta na rampa quando o corpo ja esta no plano; pe da subida: a dianteira)
+		if yT and yF then
+			local v = L.segV or 0
+			local al = v > 0.5 and mv.alcanceMin + v * mv.alcanceS or 0
+			local rT, rF = math.min(al, mv.alcanceTras), math.min(al, mv.alcanceFrente)
+			local g0 = (yF - yT) / vao; local sT, sF = 0, 0
+			-- x = posicao ao longo do corpo (0 = apoio de tras, vao = apoio da frente): fora e dentro de cada apoio
+			local pts = al > 0 and {-rT, -rT / 2, 0.7, 1.4, vao - 1.4, vao - 0.7, vao + rF / 2, vao + rF} or {}
+			for _, x in ipairs(pts) do
+				local y = chaoSeg(L, p + fr * (PATA_TRAS + x)); local e = y and y - (yT + g0 * x) or 0
+				if e > 0.05 and e <= mv.degrau then
+					if x > vao / 2 then sF = math.max(sF, e / (x / vao)) else sT = math.max(sT, e / (1 - x / vao)) end
+				end
+			end
+			if math.abs(yF - yT) <= mv.patasDesnivel then yT += sT; yF += sF end
+		end
+		ch = {t = ag + 0.033, p = p, yT = yT, yF = yF, yM = yM}; L.chao = ch
+	end
+	local y, alvoP = p.Y, 0
+	if ch.yT and ch.yF and math.abs(ch.yF - ch.yT) <= mv.patasDesnivel then
+		local g = (ch.yF - ch.yT) / vao; alvoP = math.atan(g)
+		local sobe = ch.yM and math.clamp(ch.yM - (ch.yT + ch.yF) / 2, 0, 1.2) or 0         -- lombada/degrau sob a barriga
+		y = ch.yT + g * (fr:Dot(p - ch.p) - PATA_TRAS) + sobe + (L.offPiv or 0)
+	elseif ch.yT then y = ch.yT + (L.offPiv or 0) end
+	L.pitch = (L.pitch or 0) + (alvoP - (L.pitch or 0)) * math.min(1, dt * mv.inclinaRapido)
+	local dy = y - p.Y
+	local passo = math.clamp(dy, -mv.desce_s * dt, mv.sobe_s * dt)
+	L.assenta = math.abs(dy - passo) > 0.03 or math.abs(alvoP - L.pitch) > 0.02
+	L.modelo:PivotTo(CFrame.lookAt(Vector3.zero, fr) * CFrame.Angles(L.pitch, 0, 0) + Vector3.new(p.X, p.Y + passo, p.Z))
+end
+-- espaco livre a frente do focinho (10 vezes por segundo): parede/pedra/tronco barra; rampa e degrau que da para subir nao.
+local function livreFrente(L, piv, fr, v)
+	local mv = CFG.Movimento
+	local cf = CFrame.lookAt(Vector3.zero, fr) * CFrame.Angles(L.pitch or 0, 0, 0) + piv.Position
+	local o = (cf * CFrame.new(0, 3.2, -2.2)); local meio = frenteDe(L) - 2.2
+	local alc = meio + 3 + v * 0.45
+	local hit = workspace:Blockcast(o, Vector3.new(2.6, 2.6, 0.5), o.LookVector * alc, filtroSeg(L))
+	local livre = math.huge
+	if hit then
+		local q = Vector3.new(hit.Position.X, piv.Position.Y, hit.Position.Z)
+		local d = fr:Dot(q - piv.Position); local ponto = piv.Position + fr * d
+		local function alto(k) local h = workspace:Raycast(ponto + plano(q - ponto) + fr * k + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), filtroSeg(L)); return h and h.Position.Y end
+		local a, b = alto(-1), alto(0.5)
+		if not (a and b and b - a <= mv.degrau) then livre = hit.Distance - meio end
+	end
+	local yB = chaoSeg(L, piv.Position + fr * (frenteDe(L) + 1))                      -- borda: nao pula sozinho
+	if not yB or piv.Position.Y - yB > mv.bordaMax then livre = math.min(livre, 0) end
+	return livre
+end
+-- caminho ate o dono: reto se ha espaco; senao rota do PathfindingService (no maximo 1 conta por segundo por lobo)
+local function vistaLivre(L, de, ate)
+	local d = ate - de; if d.Magnitude < 2 then return true end
+	local lado = plano(d).Unit:Cross(Vector3.yAxis) * 1.4; d = d - d.Unit * 1.5
+	for _, k in ipairs({-1, 1}) do
+		local h = workspace:Raycast(de + lado * k, d, filtroSeg(L))
+		if h and h.Normal.Y < 0.6 then return false end
+	end
+	return true
+end
+local function rumo(L, piv, fr, dono, ag)
+	local mv = CFG.Movimento; local meio = piv.Position + fr * 2.2
+	if ag >= (L.vistaT or 0) then
+		L.vistaT = ag + 0.25
+		if ag >= (L.rotaForca or 0) and vistaLivre(L, meio + Vector3.new(0, 3, 0), dono) then L.rota = nil
+		elseif not L.rotaConta and ag >= (L.rotaT or 0) then
+			L.rotaConta = true; L.rotaT = ag + 1
+			task.spawn(function()
+				local ok, pts = pcall(function()
+					local cam = PFS:CreatePath({AgentRadius = mv.rotaRaio, AgentHeight = 6, AgentCanJump = false, WaypointSpacing = 4})
+					cam:ComputeAsync(meio + Vector3.new(0, 1, 0), dono)
+					return cam.Status == Enum.PathStatus.Success and cam:GetWaypoints() or nil
+				end)
+				L.rotaConta = false
+				if ok and pts and #pts > 1 then L.rota = {pts = pts, i = 2} end
+			end)
+		end
+	end
+	local r = L.rota; if not r then return nil end
+	while r.i < #r.pts and plano(r.pts[r.i].Position - meio).Magnitude < mv.rotaPerto do r.i += 1 end
+	local resta = plano(r.pts[r.i].Position - meio).Magnitude
+	for k = r.i, #r.pts - 1 do resta += plano(r.pts[k + 1].Position - r.pts[k].Position).Magnitude end
+	return plano(r.pts[r.i].Position - meio), math.max(resta - (frenteDe(L) - 2.2), 0)
+end
+-- troca de clipe/ritmo so quando muda de verdade: cada AdjustSpeed vai pela rede para todos os jogadores
+local function baseSuave(L, clipe, fade, ritmo)
+	if L.C.baseNome == clipe and math.abs((L.ritmoApl or -1) - ritmo) < CFG.Movimento.ritmoPasso then return end
+	L.ritmoApl = ritmo; L.C.base(clipe, fade, ritmo)
+end
+local function clipeDe(m, v, L)                                            -- clipe pela velocidade real (acelerando/freando)
+	local mv = CFG.Movimento; local c = m
+	if c == "Andar" and v > mv.andar * 1.3 * L.velMult then c = "Trote" end
+	if c ~= "Corrida" and v > mv.trote * 1.4 * L.velMult then c = "Corrida" end
+	if c == "Corrida" and v < mv.trote * 1.4 * L.velMult then c = "Trote" end
+	return c
+end
+-- gestos com o dono parado (so clipes ja aprovados); qualquer movimento, golpe, montaria ou combate interrompe na hora
+local function pararGesto(L)
+	if L.gesto then
+		if L.C.acaoNome == L.gesto.nome and L.gesto.f.IsPlaying then L.gesto.f:Stop(0.2) end
+		L.gesto = nil
+	end
+	L.calmoDesde = nil
+end
+local function gestos(L, vDono, ag)
+	if not CFG.Gestos.ligado then return end
+	if L.seguindo or vDono > 1 then if L.calmoDesde then pararGesto(L) end return end
+	if ag < (L.gestoT or 0) then return end
+	L.gestoT = ag + 0.1                                                        -- parado: confere 10 vezes por segundo
+	local G = CFG.Gestos; local m = L.modelo
+	local combate = workspace:GetServerTimeNow() - (m:GetAttribute("UltimoCombate") or -99) < G.semCombate or (L.atacadoPor and ag < L.atacadoPor.ate) or m:GetAttribute("EmAtaque") or m:GetAttribute("Caido")
+		or (L.C.acaoNome and (not L.gesto or L.C.acaoNome ~= L.gesto.nome) and L.C.faixas[L.C.acaoNome].IsPlaying)
+	if combate then pararGesto(L); return end
+	if not L.calmoDesde then L.calmoDesde = ag; L.gestoEm = ag + G.espera end
+	if L.gesto then
+		if not L.gesto.f.IsPlaying or ag >= L.gesto.ate then
+			if L.gesto.f.IsPlaying then L.gesto.f:Stop(0.4) end
+			L.gesto = nil; L.gestoEm = ag + math.random() * (G.max - G.min) + G.min
+		end
+	elseif ag >= L.gestoEm then
+		local op = {} for _, g in ipairs(G.lista) do if g.nome ~= L.gestoUlt then table.insert(op, g) end end
+		local g = op[math.random(#op)]; L.gestoUlt = g.nome
+		L.gesto = {nome = g.nome, f = L.C.acao(g.nome, 0.4), ate = ag + g.dur}
+		logc("GESTO", L, g.nome)
+	end
+end
+K.gestos = gestos
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
-		if vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.parado and not L.virando and not L.dashando and not L.montada and not L.ordemFin then
+		local pode = vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.virando and not L.dashando and not L.montada and not L.ordemFin
+		if not pode or L.parado then
+			pararGesto(L); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
+		else
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
+			local agoraS = os.clock()
+			piv = CFrame.lookAt(Vector3.zero, plano(piv.LookVector).Unit) + piv.Position       -- so o yaw: a inclinacao volta no assentar
+			if not L.offPiv then
+				local y0 = chaoSeg(L, piv.Position); local o = y0 and piv.Position.Y - y0 or 0
+				L.offPiv = math.abs(o) < 0.6 and o or 0
+			end
 			local d = Vector3.new(alvo.X - piv.Position.X, 0, alvo.Z - piv.Position.Z)
 			local dist = d.Magnitude
 			local mv = CFG.Movimento
@@ -1706,11 +1864,19 @@ RS.Heartbeat:Connect(function(dt)
 			local vdH = L.dono.Character.PrimaryPart.AssemblyLinearVelocity; vdH = Vector3.new(vdH.X, 0, vdH.Z)
 			local extra = mv.margemEncontro * math.max(0, -vdH:Dot(dist > 0.01 and d.Unit or Vector3.zero))
 			local folgaPara = mv.folgaParar + extra
-			if folga > mv.folgaSeguir + extra or (L.seguindo and folga > folgaPara) then
-				local dir = d.Unit
+			gestos(L, vdH.Magnitude, agoraS)
+			local frS = plano(piv.LookVector).Unit
+			local dirRota, resta = nil, nil
+			if L.seguindo or folga > mv.folgaSeguir then dirRota, resta = rumo(L, piv, frS, alvo, agoraS) else L.rota = nil end
+			if resta then folga = math.max(folga, resta) end                                -- com parede no meio conta o caminho, nao a reta
+			local fim = folga <= folgaPara
+			if L.esperaPos and (alvo - L.esperaPos).Magnitude > mv.esperaAndou then L.esperaPos = nil end
+			if (folga > mv.folgaSeguir + extra and not L.esperaPos) or (L.seguindo and not fim) then
+				L.licenca = nil; L.licT = nil
+				local dir = (dirRota and dirRota.Magnitude > 0.1) and dirRota.Unit or d.Unit
 				local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
 				local ang = math.atan2(fr:Cross(dir).Y, fr:Dot(dir))       -- + = dono a esquerda
-				if not L.seguindo and math.abs(ang) > VIRAR_ANG then
+				if not L.seguindo and math.abs(ang) > VIRAR_ANG and vdH.Magnitude < mv.virarDonoAte then
 					virarNoLugar(L, ang > 0 and 1 or -1)
 				else
 					-- 08/12 [PROVISORIO] lote "lobo acompanha o dono em curvas": antes so havia Andar (3,02) ate 25 de raio e a
@@ -1718,7 +1884,6 @@ RS.Heartbeat:Connect(function(dt)
 					-- 14-23 atras e levava 4-6 s para chegar. Agora a marcha sai da folga e do angulo (Movimento.*), Trote/Corrida
 					-- andam so para a frente com giro limitado e a passada segue a velocidade real. Andar = curva aprovada (igual).
 					-- recomeca do passo se estava parado ou se o seguir ficou suspenso (golpe, salto, giro, ordem) por mais de 0,3 s
-					local agoraS = os.clock()
 					if not L.seguindo or agoraS - (L.segT or 0) > 0.3 then L.segV = mv.andar * L.velMult; L.segMarcha = "Andar" end
 					L.segT = agoraS
 					L.seguindo = true
@@ -1743,34 +1908,100 @@ RS.Heartbeat:Connect(function(dt)
 					-- dono andando devagar (analogico meio inclinado, lentidao): o trote acompanha a velocidade dele em vez de
 					-- alternar andar/trotar a cada segundo; dono parado = trote normal ate a chegada
 					if m == "Trote" and vDono > mv.andar * 1.3 then vAlvo = math.clamp(vDono + mv.ganhoAlcance * (folga - mv.folgaTrote), mv.troteMin * mv.trote, mv.trote) * fator end
+					-- dono vindo de encontro correndo: o lobo abre para o lado enquanto freia, em vez de ir de focinho nele
+					-- (so se o caminho do dono passa perto do lobo: quem passa longe ao lado nao faz o lobo virar para o outro lado)
+					local passaA = vdH.Magnitude > 1 and math.abs(plano(d):Cross(vdH.Unit).Y) or 99
+					if vDono < -mv.encontroVel and passaA < mv.encontroPassa and aa < math.rad(mv.encontroAng) and folga < mv.encontroDesde and not dirRota then
+						L.abre = L.abre or (ang > 0 and -1 or 1)
+					elseif not L.abre or vDono > -2 or aa > math.rad(60) or passaA > mv.encontroPassa + 1.5 then L.abre = nil end
+					if agoraS >= (L.livreT or 0) then L.livreT = agoraS + 0.1; L.livre = livreFrente(L, piv, fr, L.segV or 0) end
 					vAlvo = math.max(math.min(vAlvo, vCheg), mv.andar) * L.velMult
+					if dirRota then vAlvo = math.min(vAlvo, mv.trote * L.velMult) end
 					-- freada firme so quando a velocidade passa do teto de chegada (dono parou de repente ou vem de encontro)
 					local frear = (L.segV and L.segV > vCheg * L.velMult) and mv.frearForte or mv.frear
 					L.segV = (L.segV or vAlvo) + math.clamp(vAlvo - (L.segV or vAlvo), -frear * dt, mv.acel * dt)
+					-- obstaculo a frente: freia para parar antes dele; encostado, so gira no lugar procurando a saida
+					local barrado = L.livre < mv.livreMin
+					if L.livre < math.huge then L.segV = math.min(L.segV, math.max(math.sqrt(2 * mv.frearMax * math.max(L.livre - mv.livreMin, 0)), mv.andar * L.velMult)) end
 					local v = L.segV
-					-- clipe pela velocidade real (acelerando/freando entre marchas a passada acompanha)
-					local clipe = m
-					if clipe == "Andar" and v > mv.andar * 1.3 * L.velMult then clipe = "Trote" end
-					if clipe ~= "Corrida" and v > mv.trote * 1.4 * L.velMult then clipe = "Corrida" end
-					if clipe == "Corrida" and v < mv.trote * 1.4 * L.velMult then clipe = "Trote" end
+					local clipe = clipeDe(m, v, L)                                        -- clipe pela velocidade real
 					if clipe == "Andar" then v = mv.andar * L.velMult; L.segV = v end
-					L.C.base(clipe, 0.25, v / VEL[clipe])                                 -- passada no ritmo da velocidade: sem patinar
+					if not barrado then L.barradoT = nil end
+					if barrado then
+						-- encostado: pede rota mesmo vendo o dono; sem saida por esperaBarrado s, espera ali ate o dono andar
+						L.barradoT = L.barradoT or agoraS; L.rotaForca = agoraS + 2; L.segV = 0
+						pararCurvas(L)
+						if agoraS - L.barradoT > mv.esperaBarrado then
+							L.barradoT = nil; L.seguindo = false; L.segMarcha = nil; L.esperaPos = alvo; L.ritmoApl = nil
+							L.C.base("Repouso", 0.35); logc("SEGUIR", L, "sem caminho: espera o dono"); continue
+						end
+						local gira = aa > math.rad(8)
+						baseSuave(L, gira and "Andar" or "Repouso", 0.25, gira and 0.8 or 1)
+						local giro = gira and math.clamp(ang, -math.rad(mv.giroBarrado) * dt, math.rad(mv.giroBarrado) * dt) or 0
+						assentar(L, piv * O_CURVA * CFrame.Angles(0, giro, 0) * O_CURVA:Inverse(), dt)
+						continue
+					end
+					baseSuave(L, clipe, 0.25, v / VEL[clipe])                             -- passada no ritmo da velocidade: sem patinar
 					if clipe == "Andar" then
 						local alvoPc = math.clamp(GANHO_CURVA * ang / GIRO_CURVA, -1, 1)
 						L.pc = (L.pc or 0) + math.clamp(alvoPc - (L.pc or 0), -SUAVE_CURVA * dt, SUAVE_CURVA * dt)
 						misturarCurva(L, L.pc)
 						local cf = piv + fr * (v * dt)                                   -- anda so para a frente (sem deslizar de lado)
 						cf = cf * O_CURVA * CFrame.Angles(0, L.pc * GIRO_CURVA * L.velMult * dt, 0) * O_CURVA:Inverse()
-						L.modelo:PivotTo(cf)
+						assentar(L, cf, dt)
 					else
 						pararCurvas(L)
 						local giroMax = math.rad(clipe == "Corrida" and mv.giroCorrida or mv.giroTrote) * L.velMult
-						local cf = piv * O_CURVA * CFrame.Angles(0, math.clamp(ang, -giroMax * dt, giroMax * dt), 0) * O_CURVA:Inverse()
-						L.modelo:PivotTo(cf + Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit * (v * dt))   -- so para a frente
+						local passoG = L.abre and L.abre * math.rad(mv.giroTrote) * dt or math.clamp(ang, -giroMax * dt, giroMax * dt)
+						local cf = piv * O_CURVA * CFrame.Angles(0, passoG, 0) * O_CURVA:Inverse()
+						assentar(L, cf + plano(cf.LookVector).Unit * (v * dt), dt)                  -- so para a frente
 					end
 				end
 			elseif L.seguindo then
-				L.seguindo = false; L.segMarcha = nil; pararCurvas(L, 0.3); L.C.base("Repouso", 0.3)
+				-- 09/12: chegou na folga de parada ainda correndo (dono veio de frente ou parou de repente): antes a velocidade ia a
+				-- zero num quadro. Agora freia com a passada (frearForte..frearMax) e abre para o lado do dono; nunca entra nele.
+				local v = math.max((L.segV or 0) - math.clamp(((L.segV or 0) ^ 2 / 2 + (L.segV or 0) * extra / mv.margemEncontro) / math.max(folga - mv.freadaFolga, 0.4), mv.frearForte, mv.frearMax) * dt, 0)
+				if (L.segV or 0) > mv.andar * 1.3 * L.velMult and v > 1.5 and folga > mv.freadaMin then
+					if not L.freV then L.freV = v; logc("SEGUIR", L, string.format("freada de %.1f com folga %.2f", v, folga)) end
+					L.segV = v; L.segT = agoraS
+					local lp = piv:PointToObjectSpace(alvo)
+					if not L.abre and lp.Z < 0 and (vdH.Magnitude > 1 and math.abs(plano(d):Cross(vdH.Unit).Y) or math.abs(lp.X)) < mv.encontroPassa then L.abre = lp.X < 0 and -1 or 1 end
+					pararCurvas(L)
+					local clipe = clipeDe("Andar", v, L); if clipe == "Andar" then clipe = "Trote" end
+					baseSuave(L, clipe, 0.2, math.max(v / (clipe == "Corrida" and mv.corrida or mv.trote), 0.45))
+					local giro = (L.abre or 0) * math.rad(mv.giroTrote) * dt * math.min(1, v / mv.trote)
+					local cf = piv * O_CURVA * CFrame.Angles(0, giro, 0) * O_CURVA:Inverse()
+					local frN = plano(cf.LookVector).Unit
+					if agoraS >= (L.livreT or 0) then L.livreT = agoraS + 0.1; L.livre = livreFrente(L, piv, frN, v) end
+					assentar(L, cf + frN * ((L.livre or math.huge) > mv.livreMin and v * dt or 0), dt)
+				else
+					L.seguindo = false; L.segMarcha = nil; L.abre = nil; L.freV = nil; L.segV = nil; L.ritmoApl = nil; L.assenta = true; L.chao = nil
+					pararCurvas(L, 0.3); L.C.base("Repouso", 0.35)
+				end
+			elseif L.licenca then
+				-- dono parado DENTRO do corpo: o lobo da alguns passos para a frente, virando para o lado oposto, ate abrir espaco
+				local lp = piv:PointToObjectSpace(alvo)
+				if agoraS >= (L.livreT or 0) then L.livreT = agoraS + 0.1; L.livre = livreFrente(L, piv, frS, 4) end
+				local v = math.max(L.segV or 0, 0) + 8 * dt
+				if folga >= mv.licencaAte then v = (L.segV or 0) - 12 * dt end
+				v = math.min(v, mv.licencaVel)
+				if v < 1 and folga >= mv.licencaAte or agoraS > L.licenca.ate or (L.livre or 9) < mv.livreMin then
+					L.licenca = nil; L.licT = nil; L.segV = nil; L.ritmoApl = nil; L.assenta = true; L.chao = nil; L.C.base("Repouso", 0.35)
+				else
+					L.segV = v; baseSuave(L, "Trote", 0.25, math.max(v / mv.trote, 0.45))
+					local giro = lp.Z < -1 and L.licenca.lado * math.rad(mv.giroTrote) * dt * math.min(1, v / 3) or 0
+					local cf = piv * O_CURVA * CFrame.Angles(0, giro, 0) * O_CURVA:Inverse()
+					assentar(L, cf + plano(cf.LookVector).Unit * (v * dt), dt)
+				end
+			else
+				if folga < mv.licencaEm and vdH.Magnitude < 0.5 then
+					L.licT = L.licT or agoraS
+					if agoraS - L.licT > mv.licencaEspera then
+						local lp = piv:PointToObjectSpace(alvo); pararGesto(L); L.segV = 0
+						L.licenca = {lado = lp.X < 0 and -1 or 1, ate = agoraS + 4}; logc("SEGUIR", L, "da licenca ao dono")
+					end
+				else L.licT = nil end
+				if L.assenta then assentar(L, piv, dt) end
 			end
 		end
 	end

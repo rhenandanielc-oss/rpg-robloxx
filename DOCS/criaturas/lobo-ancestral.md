@@ -3485,3 +3485,40 @@ Base: commit 2b7dffa (folga até a pegada do lobo). Teste na cópia local `studi
 - Erro pré-existente `LoboKit_Servidor:1848` (Teste_LoboSelvagem) não mexido.
 
 **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_curvas_acompanha_dono.mp4` (179 s; capítulos Atraso atual 0 / Curvas e retomada 39,1 / Parada junto ao dono 87,3 / Regressões 127,4), script `video_curvas_lobo.py`, critérios `criterios_curvas_lobo.txt`, mais a opinião do Codex (1/3). Cópia e remoto NÃO salvos, sem commit.
+
+
+## Lote "integrar o seguimento ao place" (09/12/2026) — salvamento autorizado pelo usuário; place remoto v221
+
+Pedido: `DOCS/pedidos/2026-12-09-lobo-ancestral-integrar-seguimento-place.md`. Remoto 73543092389791 aberto só para leitura: v218, NÃO editado nem salvo. Sem commit/upload.
+
+- **v218:** LoboKit_Servidor 640866739 e ConfigKitLobo 968480294 (= b733932). Todo o resto é igual à cópia local, exceto `TESTE_Mira` (só local). Recuperação: versão v218 no Roblox, git b733932 e a pasta `ServerStorage.Backup_Integra_v218_2026-12-09`, criada pelo patch. A restauração não foi ensaiada.
+- **Patch:** `studio/recuperacao/integrar_seguimento_v218.luau` (fora do git; 6 blocos ancorados, tudo-ou-nada, hashes conferidos) → 923684739 / 194001676 (= f16833e). Conferido na cópia: só os 2 scripts mudam + a pasta de backup. A cópia `Testes-loboancestral_INTEGRA_2026-12-09.rbxl` em disco continua sendo v218 + TESTE_Mira (edições só em memória).
+- **v218 → integrado (2 clientes, teclas reais):** flanco 11,5→10,8 e 4,2→1,2 s; meia-volta 17,9→14,1 e 5,5→1,7 s; zigue-zague 17,9→12,9 e 5,5→0,7 s; círculo 23,2→11,0 e 7,1→0,6 s; corre e para 18,2→14,4 e 6,2→0,9 s. Folga final 2,46-2,50 (v218: 0,0 em quatro percursos e 1,9 na meia-volta).
+- **Espaço real dono-corpo animado (medido no cliente do dono):** mínimo 0,98-1,01 nos 5 percursos (v218: −1,1 a −1,3).
+- **Dono de frente:** na meia-volta o mínimo foi 1,06 (antes 0,97), com 2,07 de espaço real. O lobo para com folga 4-6 e é o dono que encurta. Se o dono segue até a cabeça: folga 1,16 e espaço real −0,3 (o lobo não recua). Freada seca: de 12-20 studs/s a 0 em ~0,2 s.
+- **Regressões OK:** dono parado a 4 e a 7 (4 lados), dono lento, passos curtos, montar/descer, lobo do Player2 (2,50), toques em paisagem e retrato (emulador), Mordida 10,0 e Garra 8,8 a pé por contato (posições por script).
+- **Custo, 5 lobos extras seguindo (8 × 2 s):** v218 0,75 ms / 23 kbps; integrado 0,92 ms / 31 kbps.
+- **Não testado:** obstáculos, rampas, celular físico, servidor publicado, 3+ jogadores; espaço real medido só no cliente do dono.
+- **Vídeo:** `montaria/clipes_publicados/review_finalizacao/Lobo_integracao_seguimento.mp4` (197 s; 0 / 24,1 / 38,1 / 125,6), script `video_integracao_lobo.py`, critérios `criterios_integracao_lobo.txt`. Codex: 1 parece bom; 2 e 4 não dá para ver nos quadros; 3 ajustar (sobreposição de frente −0,3 e freada seca). Consultas ao Codex: nenhuma.
+- **Salvamento (09/12, autorizado pelo usuário):** o remoto estava na v219, conferida com o mesmo conteúdo da v218. Uma v220 sem mudança nenhuma foi gravada por engano (o patch tinha falhado: o Studio bloqueia HTTP para 127.0.0.1). A **v221** tem os 2 scripts (923684739 / 194001676) e a pasta de backup; confirmada ao reabrir. Voltar: v219 no histórico.
+
+## Lote "Lobo companheiro completo" (09/12/2026) — modo automático (regra 18); place remoto v222
+
+Aprovação delegada ao Codex: itens **1, 3, 6 e 7 "aprovado pelo Codex (delegado)"**. Itens **2, 4 e 5 pendentes com o usuário**. Números provisórios.
+
+- **1 Chegada e freada:** freia com a passada (28–45 studs/s², cerca de 0,5 s; antes ~0,2 s), abre para o lado se o dono vem de encontro e dá licença se o dono para dentro do corpo. Espaço real com os dois parados, nos 2 clientes: 2,80 (12 studs/s), 1,20 (16), 2,04 (20); dono dentro, 4,27. Enquanto o dono anda por dentro do corpo o espaço chega a −2,2 (colisão fora do lote).
+- **2 Rampas e degraus (pendente, DESLIGADO: `Movimento.assentaChao = false`):** altura e inclinação pelo chão. Três rodadas: a pata traseira direita afunda até 0,64 no fim da descida. Com isso desligado o lobo do place segue 2 studs enterrado, como na v221.
+- **3 Obstáculos:** rota do PathfindingService, freada antes da parede, espera sem caminho. Corpo e 60 ossos: 0 quadros dentro de parede (cercado montado antes: 752/188 quadros).
+- **4 Poderes publicados (pendente):** publicação negada (`asset:read` não concedido em Assistant > MCP Permissions). 9 `.rbxm` prontos em `montaria/clipes_publicados/rbxm/`.
+- **5 Gestos (pendente, DESLIGADO: `Gestos.ligado = false`):** param em ≤ 0,08 s no combate/ordem e 0,35 s quando o dono anda; com id temporário os clientes não veem (Length 0).
+- **6 Cinco lobos:** 0,47–0,64 ms e 25 kbps (v221 no mesmo dia: 0,45–1,02 ms e 30–31 kbps). Rede menor; CPU equivalente.
+- **7 Salvo:** v222 (LoboKit_Servidor 303243323, ConfigKitLobo 243690853), conferido ao reabrir. Voltar: v221.
+- **Build salvo testado (itens 2 e 5 desligados, 2 clientes):** parede, beco, seguir/parar, montar, descer, Mordida andando e Garra executam. **Não retestado:** dano por contato, toques, celular físico, servidor publicado.
+- Vídeo: `montaria/clipes_publicados/review_lote/lobo_companheiro_completo.mp4` (94,7 s; 0 / 24,7 / 31,8 / 43,3 / 67,4).
+
+### Corretivo do item 2, rampas e degraus (09/12/2026) — APROVADO pelo usuário ("Aprovado", após o vídeo); antes, ok do Codex (delegado); place v223
+- Pedido do usuário: "Sim, corrija". `Movimento.assentaChao = true`; supera o "desligado" acima, e o lobo deixa de ficar 2 studs enterrado.
+- Causa: correndo, a pata alcança além (e aquém) do ponto de apoio. O servidor sonda essa faixa e levanta a ponta do corpo; 30 sondagens/s; inclinação e altura mais rápidas (provisório).
+- Pata mais baixa, 16 studs/s, 2 clientes: rampa pior −0,22 (antes −0,64), escada pior −0,38 (antes −0,76; 1 de 320 quadros abaixo de −0,30). No galope sobre degrau o lobo chega a 1,15 acima do piso.
+- Custo, 5 lobos: 0,68–0,95 ms (média 0,80; 1 de 8 janelas acima de 0,92) e 25 kbps.
+- Salvo: v223 (LoboKit_Servidor 393692841, ConfigKitLobo 331330373), conferido ao reabrir. Voltar: v222. Vídeo: `review_lote/rampa_corrigida.mp4`.

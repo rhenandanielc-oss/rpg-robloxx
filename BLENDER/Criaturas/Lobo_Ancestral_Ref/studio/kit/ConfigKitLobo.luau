@@ -100,10 +100,29 @@ return {
 		-- margemEncontro x velocidade de aproximacao (s x studs/s); dono parado/se afastando = folgaParar sem mudanca.
 		giroTrote = 110, giroCorrida = 75, troteDesde = 7, troteAte = 4, troteAng = 45, troteAngFolga = 3.5,
 		corridaDesde = 12, corridaAte = 6, corridaAngEntra = 45, corridaAngMax = 60, corridaMin = 0.74, ganhoAlcance = 1.5, folgaCorrida = 8, folgaTrote = 4.5, troteMin = 0.55,
-		acel = 16, frear = 14, frearForte = 28, margemEncontro = 0.3,
+		acel = 16, frear = 14, frearForte = 28, margemEncontro = 0.4,
 		-- 08/12 [PROVISORIO]: o lobo do dono segue/para pela folga = distancia horizontal do dono ate a pegada do lobo (caixa visivel: focinho -7,02, cauda +6,37, lados +-1,85; corretivo 08/12: antes era radial menos a frente, real so com o dono a frente;
 		-- antes: centro a 9/6 = cabeca do lobo sobre o jogador). distSeguir/distParar ficam so como registro; a mesma diferenca de 3 entre seguir e parar foi mantida.
-		folgaSeguir = 5.5, folgaParar = 2.5},
+		folgaSeguir = 5.5, folgaParar = 2.5,
+		-- 09/12 [PROVISORIO] lote "Lobo companheiro completo". Freada: chegando na folga de parada ainda correndo, freia entre
+		-- frearForte e frearMax (studs/s2) mirando freadaFolga e nunca abaixo de freadaMin; com o dono vindo de encontro acima de
+		-- encontroVel (studs/s), a ate encontroAng graus e folga < encontroDesde, o lobo abre para o lado.
+		frearMax = 45, freadaFolga = 1.5, freadaMin = 0.8, encontroVel = 8, encontroAng = 40, encontroDesde = 14, encontroPassa = 2.8, virarDonoAte = 8,
+		-- dono parado dentro do corpo (folga < licencaEm) por licencaEspera s: o lobo anda ate folga licencaAte, a licencaVel studs/s
+		licencaEm = 0.1, licencaEspera = 0.5, licencaAte = 1.2, licencaVel = 4.5,
+		-- Chao: sobe ate degrau (studs) por vez; nao desce borda maior que bordaMax; patasDesnivel = diferenca maxima entre patas
+		-- de tras e da frente para inclinar; sobe_s/desce_s = velocidade maxima da correcao de altura.
+		assentaChao = true,                                               -- patas no chao (rampas e degraus)
+		-- correndo, a pata alcanca alem do ponto de apoio: tras/frente em studs (cresce com a velocidade, s); parado = 0
+		alcanceTras = 2.8, alcanceFrente = 2.8, alcanceMin = 0.8, alcanceS = 0.13, inclinaRapido = 28,
+		degrau = 2.5, bordaMax = 5, patasDesnivel = 3.4, sobe_s = 24, desce_s = 20,
+		-- Obstaculo: para a livreMin do focinho; encostado gira giroBarrado graus/s; rota (PathfindingService) com rotaRaio de
+		-- folga do corpo, avanca de ponto a rotaPerto studs.
+		livreMin = 0.8, giroBarrado = 70, rotaRaio = 2.5, rotaPerto = 3, esperaBarrado = 4, esperaAndou = 3,
+		ritmoPasso = 0.06},   -- so manda ritmo novo do clipe pela rede se mudar mais que isto
+	-- 09/12 [PROVISORIO]: gestos do lobo com o dono parado (espera s sem mover; depois um a cada min..max s). Clipes ja aprovados.
+	Gestos = {ligado = false, espera = 8, min = 12, max = 25, semCombate = 10, lista = {
+		{nome = "Observar", dur = 4.5}, {nome = "Farejar", dur = 4}, {nome = "Bocejar", dur = 2.4}, {nome = "Sacudir", dur = 1.8}, {nome = "Espreguicar", dur = 4}}},
 	-- 20/11 MONTARIA (decisoes do usuario: igual ao Crocodilo, poderes montado, cavaleiro igual ao Blender, Espaco pula) [PROPOSTA]
 	-- raiz = osso Raiz (repouso) no espaco do pivo do modelo, MEDIDO no Studio (base do caminho do cavaleiro exportado do Blender).
 	Montaria = {
