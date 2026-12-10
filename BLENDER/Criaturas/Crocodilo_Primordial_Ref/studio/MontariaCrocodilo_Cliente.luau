@@ -18,22 +18,29 @@ local sela = selaM and selaM:FindFirstChildWhichIsA("MeshPart")
 local par = {}
 -- os ossos podem chegar ao cliente DEPOIS do script comecar: monta os pares (e acha a Coluna2) ate encontrar
 local coluna2
+-- 10/12 (usuario: "a sela fica parada"): com streaming a malha e os ossos da sela podem chegar DEPOIS do Model; antes a
+-- malha so era procurada ao iniciar e a sela ficava parada para sempre. Agora procura ate TODOS os ossos chegarem.
+-- RETORNO: studio/versao_antes_sela_agua_1012.
+local selaPronta = false
 local function montarPares()
-	if #par > 0 and coluna2 then return true end
 	local oc = {}
 	for _, d in ipairs(croc:GetDescendants()) do if d:IsA("Bone") then oc[d.Name] = d end end
 	coluna2 = oc.Coluna2
-	if sela and #par == 0 then
-		local function coletar(inst) for _, c in ipairs(inst:GetChildren()) do if c:IsA("Bone") then
-			local u = oc[c.Name]; if u then table.insert(par, {b = c, u = u, rel = u.WorldCFrame:Inverse() * c.WorldCFrame}) end
-			coletar(c) end end end
-		coletar(sela)                                               -- ordem: pai antes do filho
+	if not (sela and sela:IsDescendantOf(workspace)) then
+		selaM = lab:FindFirstChild("Crocodilo_Sela"); sela = selaM and selaM:FindFirstChildWhichIsA("MeshPart")
 	end
-	return #par > 0 and coluna2 ~= nil
+	local novo, total = {}, 0
+	local function coletar(inst) for _, c in ipairs(inst:GetChildren()) do if c:IsA("Bone") then
+		total += 1
+		local u = oc[c.Name]; if u then table.insert(novo, {b = c, u = u, rel = u.WorldCFrame:Inverse() * c.WorldCFrame}) end
+		coletar(c) end end end
+	if sela then coletar(sela) end                                  -- ordem: pai antes do filho
+	par = novo; selaPronta = coluna2 ~= nil and total >= 10 and #novo == total
+	return selaPronta
 end
 local tentar = 0
 RS:BindToRenderStep("SelaCrocodilo", Enum.RenderPriority.Last.Value + 1, function(dt)
-	if #par == 0 or not coluna2 then tentar += dt; if tentar < 0.5 then return end; tentar = 0; montarPares() end
+	if not selaPronta or not par[1] or not par[1].b:IsDescendantOf(workspace) then tentar += dt; if tentar >= 0.5 then tentar = 0; montarPares() end end
 	for _, p in ipairs(par) do
 		local desejado = p.u.TransformedWorldCFrame * p.rel
 		local pai = p.b.Parent:IsA("Bone") and p.b.Parent.TransformedWorldCFrame or p.b.Parent.CFrame
@@ -111,6 +118,35 @@ local ultAcao, ultimosT, fimDesc, entradaT = nil, {}, nil, {}
 -- depois segue o Blender. O resto do corpo continua com MIST_ENT. RETORNO: apagar este bloco e as linhas "bracoSubida".
 local TP_BRACO = 0.6
 local BRACOS = {LeftUpperArm = true, LeftLowerArm = true, LeftHand = true, RightUpperArm = true, RightLowerArm = true, RightHand = true}
+-- 10/12 NA AGUA (pedido do usuario): ao entrar na agua o cavaleiro abaixa o corpo, deita sobre o dorso e segura as placas
+-- do pescoco, na frente e em cima; em terra volta a sentar. So visual (todos os clientes), por cima da pose "Sentado".
+-- Estado: EstadoChao = "agua" (servidor) ou Submerso. RETORNO: apagar este bloco e as linhas marcadas "poseAgua".
+local function membro(x, y, z)                                      -- parte cujo eixo -Y aponta para (x,y,z)
+	local cima = -Vector3.new(x, y, z).Unit; local lado = Vector3.xAxis; lado = (lado - cima * lado:Dot(cima)).Unit
+	return CFrame.fromMatrix(Vector3.zero, lado, cima, lado:Cross(cima))
+end
+local function rx(g) return CFrame.Angles(math.rad(g), 0, 0) end
+local AGUA = {lt = Vector3.new(0, 3.05, -6.3), r = {LowerTorso = rx(-82), UpperTorso = rx(-89), Head = rx(-48)}}
+-- inicio e fim (0 a 1) de cada grupo: primeiro os bracos buscam o pescoco, depois o tronco desce e as pernas esticam
+local FASE = {LowerTorso = {0.15, 0.9}, UpperTorso = {0.1, 0.85}, Head = {0.2, 1}, Braco = {0, 0.75}, Perna = {0.25, 1}}
+local function poseLado(s, n)                                       -- s = -1 esquerda, 1 direita
+	local r = AGUA.r
+	r[n .. "UpperArm"] = membro(s * -0.1, -0.25, -0.96); r[n .. "LowerArm"] = membro(s * -0.75, -0.35, -0.55); r[n .. "Hand"] = membro(s * -0.5, -0.7, -0.5)
+	r[n .. "UpperLeg"] = membro(s * 0.45, -0.25, 0.85); r[n .. "LowerLeg"] = membro(s * 0.2, -0.35, 0.9); r[n .. "Foot"] = r[n .. "LowerLeg"] * rx(-50)
+end
+poseLado(-1, "Left"); poseLado(1, "Right")
+local wAgua, wAguaEm = 0, os.clock()                                -- 0 = sentado, 1 = deitado na agua
+local TEMPO_AGUA = {deita = 1.0, senta = 0.9}                       -- s [PROVISORIO]
+local function pesoAgua(nm)
+	local f = FASE[nm] or (nm:find("Arm") or nm:find("Hand")) and FASE.Braco or FASE.Perna
+	return suaveC(f[1], f[2], wAgua)
+end
+local function passoAgua(acao)
+	local dt = math.min(os.clock() - wAguaEm, 0.2); wAguaEm = os.clock()
+	local deita = acao == "Sentado" and (croc:GetAttribute("EstadoChao") == "agua" or croc:GetAttribute("Submerso") == true)
+	wAgua = math.clamp(wAgua + (deita and dt / TEMPO_AGUA.deita or -dt / TEMPO_AGUA.senta), 0, 1)
+	if acao == "Montar" or acao == "MontarDireita" then wAgua = 0 end   -- na descida o corpo se ergue (sem tranco)
+end
 -- PreSimulation: DEPOIS das animacoes do avatar (Animate/Animator) e antes da fisica; no RenderStepped o Animator sobrescrevia
 RS.PreSimulation:Connect(function()
 	if not CAV then return end
@@ -136,7 +172,9 @@ RS.PreSimulation:Connect(function()
 	if acao == "Sentado" and colunaDesvio then desvio = colunaDesvio end
 	local mundo = {}                                                -- rotacao desejada de cada parte no mundo
 	local Gr = giroChao(acao, t, piv) or CFrame.identity                   -- 08/12 giroChao
-	for _, nm in ipairs(ORDEM) do local q = rotParte(a, nm, t); if q then mundo[nm] = Gr * (desvio - desvio.Position) * R * q end end   -- 08/12 giroChao
+	passoAgua(acao)                             -- poseAgua
+	for _, nm in ipairs(ORDEM) do local q = rotParte(a, nm, t); if q and wAgua > 0 and AGUA.r[nm] then q = q:Lerp(AGUA.r[nm], pesoAgua(nm)) end   -- poseAgua
+		if q then mundo[nm] = Gr * (desvio - desvio.Position) * R * q end end   -- 08/12 giroChao
 	mundo.HumanoidRootPart = hrp.CFrame - hrp.CFrame.Position
 	local uEnt = ((acao == "Montar" or acao == "MontarDireita") and t < MIST_ENT) and suaveC(0, MIST_ENT, t) or nil   -- 08/12 misturaPonta
 	local guardar = (acao == "Desmontar" or acao == "DesmontarDireita")
@@ -155,6 +193,10 @@ RS.PreSimulation:Connect(function()
 					-- sentado, o Humanoid zera o Root a cada quadro: o cavaleiro inteiro segue a coluna pela SOLDA do assento
 					-- (so neste cliente, visual; o servidor continua dono da regra)
 					local lt = desvio * (piv * CFrame.new(croc:GetAttribute("CavDesvio") or Vector3.zero) * ltLocal(a, 0))   -- 07/12 P1: sela andou
+					if wAgua > 0 then                                       -- poseAgua: o quadril desce e recua um pouco, deitado
+						local s0 = ltLocal(a, 0); local u = pesoAgua("LowerTorso")
+						lt = desvio * (piv * CFrame.new(croc:GetAttribute("CavDesvio") or Vector3.zero) * CFrame.new(s0.Position:Lerp(AGUA.lt, u)) * s0.Rotation:Lerp(AGUA.r.LowerTorso, u))
+					end
 					local seat = croc:FindFirstChild("Assento_Sela"); local w = seat and seat:FindFirstChild("SeatWeld")
 					if w and w.Part1 == hrp then w.C0 = seat.CFrame:Inverse() * (lt * C1 * C0:Inverse()); w.C1 = CFrame.identity end
 					m.Transform = CFrame.identity

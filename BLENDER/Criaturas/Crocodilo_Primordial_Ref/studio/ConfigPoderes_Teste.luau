@@ -105,6 +105,7 @@ return {
 	Submersao = {                           -- P4 16/11 (agua real; numeros de TESTE)
 		folga_topo = 4.0, folga_fundo = 1.0, -- topo do corpo abaixo da superficie / sola acima do fundo (P4b: usuario achou raso 1,5)
 		raso_montado = 0.8,                  -- 23/11 usuario 'mergulho raso': com cavaleiro afunda so 0,8 abaixo do nado montado (olhos/costas na linha da agua) [PROVISORIO]
+		fundo_montado = 4.5,                 -- 10/12 usuario: na Submersao o cavaleiro (deitado) some debaixo d'agua: desce 4,5 abaixo do nado montado [PROVISORIO]
 		extra_montado = 3.5,                 -- P4b: com cavaleiro afunda mais (usuario 16/11); mergulho montado = decisao do criador
 		deteccao = 12, cone = 40, subida_bote = 0.3, deriva = 3.0, parar_antes = 0.5, investida_max = 14, bote_abaixo = 2.0,   -- P4b: presa a frente da cabeca -> sobe rapido e bote; errou = nada adiante
 		pega_frente = 15.6,   -- 07/12 P1: 15,25 + 0,35 (centro da boca P1 avancou 0,35) [PROVISORIO]                 -- 07/12 medido em Play: pivo -> ponto de pegada da boca (par SegurarPresaAgua, d 4,8), no plano [PROVISORIO]
