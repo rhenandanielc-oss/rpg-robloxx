@@ -363,6 +363,7 @@ local function registrar(modelo, dono)
 		return res == "acertou" and valor or 0, res
 	end
 	K.lobos[modelo] = L
+	K.agua.prepararC(L)                                                       -- 10/12: lobo na agua
 	recalcular(L)
 	if noiteGlobalRef and noiteGlobalRef() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}); modelo:SetAttribute("Noite", true) end
 	L.C.base("Repouso", 0); L.assenta = true                                  -- 09/12: poe as patas no chao ja parado
@@ -1062,7 +1063,7 @@ local function basico(L, nome, alvoMira)
 	-- r7 (18/11, pedido do usuario: atacar ANDANDO para haver PvP de verdade): em movimento o basico NAO para o lobo.
 	-- Usa o clipe PARCIAL (cabeca/pescoco; Garra + pata dianteira D) por cima da marcha e o estado continua "Livre"
 	-- (o seguir/IA seguem andando); L.basicoAte impede outra habilidade ate o fim do golpe. Parado = clipe inteiro, como antes.
-	local andando = ((L.seguindo and not L.parado and not L.virando) or (L.ia and L.ia.andando)) and true or false   -- r7b: so em movimento real
+	local andando = (L.nadando or (L.seguindo and not L.parado and not L.virando) or (L.ia and L.ia.andando)) and true or false   -- r7b: so em movimento real
 	gastar(L, nome, c); anunciar(L, nome)
 	local clip = andando and (c.clipe .. "_Andando") or c.clipe
 	local cl = LA.clipe(clip); local tC
@@ -1125,11 +1126,106 @@ local function filtroChao(L)
 	for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(lista, pl.Character) end end
 	for _, x in pairs(K.lobos) do table.insert(lista, x.modelo) end
 	if not K.lobos[L.modelo] then table.insert(lista, L.modelo) end
-	p.FilterDescendantsInstances = lista; return p
+	p.FilterDescendantsInstances = lista; p.IgnoreWater = true; return p      -- 10/12: o chao e o FUNDO (antes a superficie da agua)
+end
+-- 10/12 lote "Lobo na agua": o chao do lobo e o fundo; onde a agua passa do calado, o corpo flutua (superficie - calado). A
+-- passagem raso -> fundo e continua (as duas alturas coincidem no calado), por isso entrar e sair nao da tranco.
+do
+	local ag = {}; K.agua = ag
+	local N = CFG.Nado
+	local rpA = RaycastParams.new(); rpA.FilterType = Enum.RaycastFilterType.Include; rpA.FilterDescendantsInstances = {workspace.Terrain}; rpA.IgnoreWater = false
+	local rpF = RaycastParams.new(); rpF.FilterType = Enum.RaycastFilterType.Include; rpF.FilterDescendantsInstances = {workspace.Terrain}; rpF.IgnoreWater = true
+	function ag.superficie(pos)                                                -- altura da agua no ponto (nil = sem agua)
+		local h = N.ligado and workspace:Raycast(Vector3.new(pos.X, pos.Y + 14, pos.Z), Vector3.new(0, -134, 0), rpA)
+		return h and h.Material == Enum.Material.Water and h.Position.Y or nil
+	end
+	function ag.ajusta(pos, y)                                                 -- chao real -> altura em que o lobo fica
+		local s = ag.superficie(pos)
+		if s then s -= N.calado; if not y or y < s then return s end end
+		return y
+	end
+	function ag.funda(L, pos)                                                  -- true = ali o lobo teria de nadar
+		local s = ag.superficie(pos); if not s then return false end
+		local h = workspace:Raycast(Vector3.new(pos.X, pos.Y + 14, pos.Z), Vector3.new(0, -134, 0), rpF)
+		return not (h and s - h.Position.Y <= N.calado + 0.05)
+	end
+	function ag.beira(L, pos, novo, fr)                                        -- montado: true = este passo entra na funda (de dentro, so anda para a margem)
+		if ag.funda(L, pos) then
+			if not ag.funda(L, novo + fr * 8) then return false end
+			for i = 0, 7 do local a = i * math.pi / 4; if not ag.funda(L, pos + Vector3.new(math.cos(a), 0, math.sin(a)) * 8) then return true end end
+			return false                                                       -- longe de toda margem (acidente): deixa nadar ate sair
+		end
+		return ag.funda(L, novo) or ag.funda(L, novo + fr * 4)
+	end
+	local PARADO = {Repouso = true, RepousoVivo = true, Farejar = true, Sentado = true, Deitado = true, Descanso = true, DormirEnrolado = true, Observar = true}
+	local NAOTOCA = {Rosnar = true, Alerta = true, Sacudir = true, SacudirAgua = true, Observar = true, Farejar = true, Bocejar = true, Espreguicar = true, Uivo = true}
+	function ag.prepararC(L)                                                   -- nadando, a locomocao pedida vira Nadar/Boiar
+		local C = L.C; local base0, acao0 = C.base, C.acao
+		function C.base(nome, fade, vel)
+			L.basePedida = {nome, vel}
+			if L.nadando then
+				local n = PARADO[nome] and "Boiar" or "Nadar"
+				if C.baseNome == n then return C.faixa(n) end
+				return base0(n, fade or 0.3, 1)
+			end
+			return base0(nome, fade, vel)
+		end
+		function C.acao(nome, fade, vel)
+			if L.nadando and NAOTOCA[nome] then return C.faixa(nome) end            -- gesto de pe nao toca dentro da agua
+			return acao0(nome, fade, vel)
+		end
+	end
+	local function trocar(L, nada)
+		L.nadando = nada or nil; L.modelo:SetAttribute("Nadando", nada or nil)
+		if nada then
+			L.nadouEm = os.clock(); L.modelo:SetAttribute("Molhado", true)
+			for _, n in ipairs({"AndarCurvaE", "AndarCurvaD"}) do local f = L.C.faixas[n]; if f and f.IsPlaying then f:Stop(0.25) end end
+			L.pc = 0
+			if L.C.acaoNome and NAOTOCA[L.C.acaoNome] and L.C.faixas[L.C.acaoNome].IsPlaying then L.C.faixas[L.C.acaoNome]:Stop(0.25) end
+		else L.nadouPor = os.clock() - (L.nadouEm or os.clock()) end
+		L.ritmoApl = nil
+		local b = L.basePedida; if b then L.C.base(b[1], 0.6, b[2]) end
+		logc("AGUA", L, nada and "nadando" or "pisou no fundo")
+	end
+	function ag.passo(L, t)                                                    -- 10x por segundo: nada / pisa / sacode
+		local m = L.modelo; local piv = m:GetPivot()
+		local meio = piv.Position + Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z) * 2.2
+		local s = ag.superficie(meio)
+		if not s and not L.nadando and not L.molhado then return end
+		local fundo = s and s - N.calado
+		local h = s and workspace:Raycast(Vector3.new(meio.X, piv.Position.Y + 14, meio.Z), Vector3.new(0, -134, 0), rpF)
+		local prof = s and (h and s - h.Position.Y or 99) or 0
+		-- no ar (salto por cima da agua) nao nada; folga de 0,4 para nao alternar na beira
+		local nada = s ~= nil and piv.Position.Y <= fundo + (L.offPiv or 0) + N.margemSai and prof > N.calado + (L.nadando and -0.4 or 0.1)
+			and (not L.montada or ag.funda(L, piv.Position))                   -- montado na beira: so o focinho passa da linha, segue em pe
+		if nada ~= (L.nadando == true) then trocar(L, nada); if nada then L.molhado = true end end
+		if L.montada then L.molhado = nil; m:SetAttribute("Molhado", nil) end
+		if L.molhado then
+			if not L.molhPos or (piv.Position - L.molhPos).Magnitude > 0.15 then L.molhPos = piv.Position; L.paradoEm = t end
+		else L.molhPos = nil; L.paradoEm = nil end
+		if L.molhado and not nada and prof < 0.4 and L.estado == "Livre" and not L.virando and not L.dashando
+			and not ag.superficie(piv.Position + piv.LookVector * 5.3)
+			-- as patas de tras tambem fora da agua; parado na beira por 2,5 s, sacode assim mesmo
+			and (not ag.superficie(piv.Position - piv.LookVector * 1) or t - (L.paradoEm or t) > 2.5) then
+			L.molhado = nil
+			local calmo = not (L.atacadoPor and t < L.atacadoPor.ate) and not (L.basicoAte and t < L.basicoAte) and not (L.ia and L.ia.plano and L.ia.plano ~= "Calmo")
+				and workspace:GetServerTimeNow() - (m:GetAttribute("UltimoCombate") or -99) > 4
+			if calmo and (L.nadouPor or 0) >= N.sacodeApos then
+				L.sacodeAte = t + N.sacodeDur; L.segV = nil; L.segMarcha = nil; L.seguindo = false; L.ritmoApl = nil
+				K.pararCurvas(L, 0.25); L.C.base("Repouso", 0.3); L.C.acao("SacudirAgua", 0.2); logc("AGUA", L, "saiu da agua e sacudiu o pelo")
+				task.delay(N.sacodeDur, function() if m.Parent then m:SetAttribute("Molhado", nil) end end)
+			else m:SetAttribute("Molhado", nil) end
+		end
+	end
+	local prox = 0
+	RS.Heartbeat:Connect(function()
+		local t = os.clock(); if t < prox then return end; prox = t + 0.1
+		for _, L in pairs(K.lobos) do if vivo(L) then ag.passo(L, t) end end
+	end)
 end
 local function chaoY(L, pos)
 	local h = workspace:Raycast(Vector3.new(pos.X, pos.Y + 30, pos.Z), Vector3.new(0, -120, 0), filtroChao(L))
-	return h and h.Position.Y or nil
+	return K.agua.ajusta(pos, h and h.Position.Y or nil)
 end
 K.chaoY = chaoY
 -- pouso FIRME (medido no Studio 17/11: patas de tras ~0,5 e da frente ~5,3 studs a frente do pivo): chao sob as patas de
@@ -1192,12 +1288,14 @@ local function salto(L, dados)
 		if math.abs(yd + offPiv - p0.Position.Y) > SP.desnivelMax then return false, string.format("desnivel %.1f", yd + offPiv - p0.Position.Y) end
 		local yF, ang = chaoFirme(L, dh, dir, offPiv, p0.Position.Y)
 		if not yF then return false, "sem apoio firme diante do alvo" end
+		if L.montada and (K.agua.funda(L, dh) or K.agua.funda(L, dh + dir * 5)) then return false, "agua funda" end
 		destino = Vector3.new(dh.X, yF + offPiv, dh.Z); inclin = ang
 	else
 		local dd = dist
 		while dd >= SP.alcanceMin do
 			local pp = p0.Position + dir * dd
 			local yd, ang = chaoFirme(L, pp, dir, offPiv, p0.Position.Y)
+			if yd and L.montada and (K.agua.funda(L, pp) or K.agua.funda(L, pp + dir * 5)) then yd = nil end       -- 10/12: montado nao salta para a agua funda
 			if yd then destino = Vector3.new(pp.X, yd + offPiv, pp.Z); inclin = ang; break end
 			dd -= 2
 		end
@@ -1287,6 +1385,7 @@ end
 local EV = CFG.EsquivaVisual
 function K.esquivaDesloc(L, origem, tipo)
 	if not vivo(L) then return false, "inativo" end
+	if L.nadando then return false, "nadando" end
 	if L.estado == "Caido" or L.estado == "Levantando" or L.estado == "Finalizando" then return false, "caido/levantando" end
 	local agora = os.clock()
 	local piv = L.modelo:GetPivot(); local pos = piv.Position
@@ -1466,6 +1565,9 @@ local function investida(L, dir)
 						end
 					end
 				end
+				if not parado and L.montada and K.agua.funda(L, pos + passo + dir * 7) then   -- 10/12: montado para na beira da agua funda
+					parado = true; fimTipo, fimPos = "corpo", bc; logc("HABILIDADE", L, "investida parou na beira da agua funda")
+				end
 				if parado then
 				elseif hit and alvo then                                        -- criatura: tratada acima, nao e parede
 				elseif hit and hit.Distance < passo.Magnitude + 6.0 then   -- focinho fica ~6 studs a frente do pivo
@@ -1512,6 +1614,11 @@ function K.ordemFinalizar(L, alvo)
 	if ds > (F.ordemAlcance or 10) then return false, string.format("longe (%.1f > %.0f studs)", ds, F.ordemAlcance or 10) end
 	if not (K.IA2 and K.IA2.ordemFinalizar) then return false, "IA indisponivel" end
 	return K.IA2.ordemFinalizar(L, alvo)
+end
+for n, f in pairs(ACOES) do                                                  -- 10/12 (decisao do usuario): nadando, so a Mordida
+	if n ~= "Mordida" and n ~= "MordidaMira" then
+		ACOES[n] = function(L, d) if L.nadando then return false, "nadando" end return f(L, d) end
+	end
 end
 function K.pedido(jogador, modelo, acao, dados)
 	local L = K.lobos[modelo]
@@ -1635,7 +1742,9 @@ local function pararCurvas(L, fade)
 	for _, n in ipairs({"AndarCurvaE", "AndarCurvaD"}) do local f = L.C.faixas[n]; if f and f.IsPlaying then f:Stop(fade or 0.2) end end
 	L.pc = 0
 end
+K.pararCurvas = pararCurvas
 local function misturarCurva(L, pc)
+	if L.nadando then return end
 	local base = L.C.faixas["Andar"]
 	if not base then return end
 	local pesos = {AndarCurvaE = math.max(pc, 0), AndarCurvaD = math.max(-pc, 0)}
@@ -1653,6 +1762,18 @@ local function misturarCurva(L, pc)
 	if math.abs(base.WeightTarget - wb) > 0.04 then base:AdjustWeight(wb, 0.1) end
 end
 local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (montaria r4 usa 2,2; a pe 1)
+	if L.nadando then                                       -- 10/12: na agua gira nadando (1 s), sem o clipe de patas no chao
+		L.virando = true; L.C.base("Andar", 0.3)
+		task.spawn(function()
+			local feito = 0
+			while feito < 1 and L.modelo.Parent and vivo(L) do
+				local p = math.min(1 - feito, RS.Heartbeat:Wait()); feito += p
+				L.modelo:PivotTo(L.modelo:GetPivot() * O_CURVA * CFrame.Angles(0, math.rad(90) * sinal * p, 0) * O_CURVA:Inverse())
+			end
+			L.virando = false; L.C.base("Repouso", 0.4)
+		end)
+		return
+	end
 	L.virando = true
 	local nome = sinal > 0 and "VirarE" or "VirarD"
 	local f = L.C.acao(nome, 0.15, vel or 1)
@@ -1703,7 +1824,7 @@ local function filtroSeg(L)                                                -- pa
 end
 local function chaoSeg(L, p)                                               -- chao perto da altura do lobo (nao pega telhado alto)
 	local h = workspace:Raycast(Vector3.new(p.X, p.Y + 5, p.Z), Vector3.new(0, -24, 0), filtroSeg(L))
-	return h and h.Position.Y or nil
+	return K.agua.ajusta(p, h and h.Position.Y or nil)
 end
 -- poe o lobo no chao: altura e inclinacao pelas patas de tras e da frente (cf = so yaw). Sem chao = mantem a altura.
 local function assentar(L, cf, dt)
@@ -1759,9 +1880,12 @@ local function livreFrente(L, piv, fr, v)
 		local d = fr:Dot(q - piv.Position); local ponto = piv.Position + fr * d
 		local function alto(k) local h = workspace:Raycast(ponto + plano(q - ponto) + fr * k + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), filtroSeg(L)); return h and h.Position.Y end
 		local a, b = alto(-1), alto(0.5)
-		if not (a and b and b - a <= mv.degrau) then livre = hit.Distance - meio end
+		local sup = L.nadando and K.agua.superficie(piv.Position)                         -- 10/12: da agua sobe na margem baixa
+		if not (a and b and (b - a <= mv.degrau or (sup and b <= sup + CFG.Nado.degrauMargem))) then livre = hit.Distance - meio end
 	end
-	local yB = chaoSeg(L, piv.Position + fr * (frenteDe(L) + 1))                      -- borda: nao pula sozinho
+	local pB = piv.Position + fr * (frenteDe(L) + 1)
+	local yB = chaoSeg(L, pB)
+	local sB = yB and K.agua.superficie(pB); if sB and sB > yB then yB = sB end        -- 10/12: margem alta: conta ate a agua                      -- borda: nao pula sozinho
 	if not yB or piv.Position.Y - yB > mv.bordaMax then livre = math.min(livre, 0) end
 	return livre
 end
@@ -1821,6 +1945,7 @@ local function pararGesto(L)
 end
 local function gestos(L, vDono, ag)
 	if not CFG.Gestos.ligado then return end
+	if L.nadando or (L.sacodeAte and ag < L.sacodeAte) then return pararGesto(L) end
 	if L.seguindo or vDono > 1 then if L.calmoDesde then pararGesto(L) end return end
 	if ag < (L.gestoT or 0) then return end
 	L.gestoT = ag + 0.1                                                        -- parado: confere 10 vezes por segundo
@@ -1855,7 +1980,7 @@ end
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
 		local pode = vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.virando and not L.dashando and not L.montada and not L.ordemFin
-		if not pode or L.parado then
+		if not pode or L.parado or (L.sacodeAte and os.clock() < L.sacodeAte) then
 			pararGesto(L); repousoVivo(L, false); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
 		else
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
@@ -1886,7 +2011,7 @@ RS.Heartbeat:Connect(function(dt)
 				local dir = (dirRota and dirRota.Magnitude > 0.1) and dirRota.Unit or d.Unit
 				local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
 				local ang = math.atan2(fr:Cross(dir).Y, fr:Dot(dir))       -- + = dono a esquerda
-				if not L.seguindo and math.abs(ang) > VIRAR_ANG and vdH.Magnitude < mv.virarDonoAte then
+				if not L.seguindo and math.abs(ang) > VIRAR_ANG and vdH.Magnitude < mv.virarDonoAte and not L.nadando then
 					virarNoLugar(L, ang > 0 and 1 or -1)
 				else
 					-- 08/12 [PROVISORIO] lote "lobo acompanha o dono em curvas": antes so havia Andar (3,02) ate 25 de raio e a
@@ -1926,9 +2051,10 @@ RS.Heartbeat:Connect(function(dt)
 					elseif not L.abre or vDono > -2 or aa > math.rad(60) or passaA > mv.encontroPassa + 1.5 then L.abre = nil end
 					if agoraS >= (L.livreT or 0) then L.livreT = agoraS + 0.1; L.livre = livreFrente(L, piv, fr, L.segV or 0) end
 					vAlvo = math.max(math.min(vAlvo, vCheg), mv.andar) * L.velMult
+					if L.nadando then vAlvo = math.min(vAlvo, CFG.Nado.vel * L.velMult) end      -- 10/12: nada devagar
 					if dirRota then vAlvo = math.min(vAlvo, mv.trote * L.velMult) end
 					-- freada firme so quando a velocidade passa do teto de chegada (dono parou de repente ou vem de encontro)
-					local frear = (L.segV and L.segV > vCheg * L.velMult) and mv.frearForte or mv.frear
+					local frear = (L.nadando or (L.segV and L.segV > vCheg * L.velMult)) and mv.frearForte or mv.frear
 					L.segV = (L.segV or vAlvo) + math.clamp(vAlvo - (L.segV or vAlvo), -frear * dt, mv.acel * dt)
 					-- obstaculo a frente: freia para parar antes dele; encostado, so gira no lugar procurando a saida
 					local barrado = L.livre < mv.livreMin

@@ -155,7 +155,7 @@ folgaCapsulas = function(cfA, cfB)
 	return m - 2 * P.capsula.raio
 end
 local function bloqueado(L, pos, dir, alcance)
-	local o = pos + Vector3.new(0, 3.2, 0)
+	local o = pos + Vector3.new(0, L.nadando and CFG.Nado.calado + 1 or 3.2, 0)      -- 10/12: nadando olha por cima da agua
 	local hit = workspace:Raycast(o, dir * alcance, A.filtroMov(L, (L.ia and L.ia.alvo) and {L.ia.alvo} or nil))   -- o alvo nao e obstaculo
 	if hit then return true, hit.Instance.Name end
 	-- o proprio alvo tambem e obstaculo, mas so a curta distancia (sonda menor que distMin): o lobo encosta o focinho
@@ -170,7 +170,7 @@ local function bloqueado(L, pos, dir, alcance)
 	local p2 = pos + dir * math.min(alcance, 6)
 	local y0 = A.chaoY(L, pos); local y1 = A.chaoY(L, p2)
 	if not y1 then return true, "sem chao" end
-	if y0 and ((y1 - y0) > P.degrauMax or (y0 - y1) > CFG.SaltoPredatorio.desnivelMax) then return true, string.format("desnivel %.1f", y1 - y0) end
+	if y0 and ((y1 - y0) > (L.nadando and CFG.Nado.calado + CFG.Nado.degrauMargem or P.degrauMax) or (y0 - y1) > CFG.SaltoPredatorio.desnivelMax) then return true, string.format("desnivel %.1f", y1 - y0) end
 	return false
 end
 local function direcaoLivre(L, I, pos, dir)
@@ -195,7 +195,7 @@ end
 M.pararMov = pararMov
 local function passoMov(L, I, dt)
 	local mov = I.mov
-	if not mov or L.estado ~= "Livre" or L.virando or L.dashando then
+	if not mov or L.estado ~= "Livre" or L.virando or L.dashando or (L.sacodeAte and os.clock() < L.sacodeAte) then
 		if I.andando and L.estado ~= "Livre" then I.andando = false end
 		return
 	end
@@ -253,6 +253,7 @@ local function passoMov(L, I, dt)
 	if marcha == "Corrida" and dist < P.corridaFreia then marcha = "Trote"; vel = P.velocidades.Trote * L.velMult end
 	if marcha == "Trote" and dist < 3 and mov.parar < 3 then marcha = "Andar"; vel = P.velocidades.Andar * L.velMult end
 	-- curva fechada = passo menor (como o Locomotor) e a passada do clipe desacelera junto (sem patinar)
+	if L.nadando then vel = math.min(vel, CFG.Nado.vel * L.velMult) end              -- 10/12: nada devagar
 	local fator = (marcha ~= "Andar") and math.clamp(1 - math.abs(ang) / math.rad(120), 0.45, 1) or 1
 	L.C.base(marcha, 0.25, L.velMult * fator)
 	I.andando = true; I.marcha = marcha
@@ -278,7 +279,7 @@ local function passoMov(L, I, dt)
 		-- deixava subir qualquer altura aos poucos - visto no ensaio 7, lobo em cima de parede de 20)
 		-- subir: ate degrauMax; descer (pular de uma borda, ex.: depois de pousar do Salto num bloco): ate o desnivel do Salto
 		local dy = yAlvo - piv.Position.Y
-		if dy > P.degrauMax or -dy > CFG.SaltoPredatorio.desnivelMax then
+		if dy > (L.nadando and CFG.Nado.calado + CFG.Nado.degrauMargem or P.degrauMax) or -dy > CFG.SaltoPredatorio.desnivelMax then
 			if not I.logDegrau then I.logDegrau = true; logIA(L, string.format("passo recusado: degrau %.1f", yAlvo - piv.Position.Y)) end
 			if I.andando then I.andando = false; A.pararCurvas(L, 0.2); L.C.base("Repouso", 0.3) end
 			return

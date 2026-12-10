@@ -53,6 +53,13 @@ S.solo = {
 	agua = {ids = {{9117943083, 0, 9, 0.4}, {9117943121, 0, 11, 0.3}, {9117943465, 0, 7, 0.35}, {9117943083, 0, 9, 0.4}}, vol = 0.2, tom = 0.9, agudo = -14, medio = -4},
 	lama = {ids = {{9117943083, 0, 9, 0.4}, {9117943465, 0, 7, 0.35}, {9117943083, 0, 9, 0.4}, {9117943465, 0, 7, 0.35}}, vol = 0.23, tom = 0.65, agudo = -30, medio = -10},
 }
+-- NADO (10/12) [PROVISORIO]: aneis leves na superficie a cada remada
+S.nado = {cada = 0.9, cadaParado = 2.2, gotasSacudir = 30}
+-- AGUA (10/12, r2): o usuario achou o som de respingo "forcado, estourando bolhas". Agora e UMA agua continua (corpo cortando a
+-- agua, 9112865271) que so sobe e desce de volume: leve a cada remada ou passo no raso. [PROVISORIO]
+-- fundo/onda = volume constante / o quanto cada movimento soma; sobe/cai = segundos; volta = laco {de, ate} s do audio
+S.agua = {ids = {{9112865271, 10.2, 200, 21.4}}, vol = 0.42, tom = 0.95, min = 6, max = 60, agudo = -8, medio = -1,
+	fundoNado = 0.22, ondaNado = 0.2, fundoBoia = 0.09, ondaBoia = 0.07, ondaPasso = 0.38, sobe = 0.16, cai = 0.45}
 S.soloPadrao = "terra"
 S.material = {                                            -- material do chao -> solo (o que faltar usa soloPadrao)
 	Grass = "grama", LeafyGrass = "grama", Fabric = "grama",
@@ -91,6 +98,7 @@ S.clipe = {
 	FarejarAndando = {{0.3, "fareja"}, {1.6, "fareja"}},
 	Bocejar = {{0.3, "boceja"}},
 	Sacudir = {{0.3, "sacode"}, {0.75, "sacode"}, {1.2, "sacode"}},
+	SacudirAgua = {{0.3, "sacode"}, {0.75, "sacode"}, {1.2, "sacode"}, {1.55, "sacode"}},
 	Espreguicar = {{1.2, "suspira"}},
 	Rosnar = {{0.1, "rosna"}},
 	Mordida = MORDE, Mordida_Andando = MORDE, Garra = ARRANHA, Garra_Andando = ARRANHA,

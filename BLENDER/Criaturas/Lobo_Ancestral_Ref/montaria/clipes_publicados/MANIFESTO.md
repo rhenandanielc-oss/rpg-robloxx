@@ -158,3 +158,6 @@ Publicação autorizada pelo usuário, via Open Cloud (conta 4975569556), modera
 | Sacudir | 131299046855821 | 55 | 1,80 s | não |
 | Espreguicar | 117056302486140 | 121 | 4,00 s | não |
 | RepousoVivo | 91326868699007 | 241 | 8,00 s | sim |
+| Nadar | 92539407767096 | 28 | 0,90 s | sim |
+| Boiar | 97671033922415 | 49 | 1,60 s | sim |
+| SacudirAgua | 116723200642974 | 61 | 2,00 s | não |

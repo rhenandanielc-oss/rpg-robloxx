@@ -112,7 +112,8 @@ function M.arvore(modelo)
 end
 
 local PRIORIDADE = {Repouso = "Idle", Sentado = "Idle", Deitado = "Idle", Descanso = "Idle", DormirEnrolado = "Idle",
-	Farejar = "Idle", Andar = "Movement", Trote = "Movement", Corrida = "Movement", Espreita = "Movement", FarejarAndando = "Movement"}
+	Farejar = "Idle", Andar = "Movement", Trote = "Movement", Corrida = "Movement", Espreita = "Movement", FarejarAndando = "Movement",
+	Nadar = "Movement", Boiar = "Movement"}   -- 10/12: nado = base da locomocao (Mordida parcial toca por cima)
 
 -- monta o KeyframeSequence (fora do DataModel) com marcadores; loop ganha o quadro de fechamento (= quadro 0)
 function M.montar(modelo, nome)

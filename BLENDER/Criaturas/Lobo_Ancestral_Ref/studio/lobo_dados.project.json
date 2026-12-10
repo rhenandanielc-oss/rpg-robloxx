@@ -196,6 +196,18 @@
    "ReacaoD": {
     "$path": "dados/ReacaoD.txt"
    },
+   "RepousoVivo": {
+    "$path": "dados/RepousoVivo.txt"
+   },
+   "Nadar": {
+    "$path": "dados/Nadar.txt"
+   },
+   "Boiar": {
+    "$path": "dados/Boiar.txt"
+   },
+   "SacudirAgua": {
+    "$path": "dados/SacudirAgua.txt"
+   },
    "Perfil_Hab_Investida": {
     "$path": "dados/Perfil_Hab_Investida.txt"
    }
