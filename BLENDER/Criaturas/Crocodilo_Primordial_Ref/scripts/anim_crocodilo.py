@@ -419,6 +419,8 @@ def boca_acompanha(fn):
     return f
 REP0 = clipe_repouso(0.0)[0]                                       # transicoes do Lote 3 saem/chegam no quadro 0 do Repouso
 DESCE = 0.62                                                       # barriga (z 0,71) ~0,09 do chao; 0,66 empurrava o cotovelo D 0,05 para dentro do chao
+QUEIXO_P1 = (("Pescoco", 8.0), ("Pescoco2", 10.0), ("Cabeca", -10.5))
+if "proporcoes" in arm: DESCE = 0.48                               # 09/12: no P1 0,62 enfiava a barriga 0,25-0,30 no chao
 def deitado(t, T=6.0):
     """deitado de barriga: queixo no chao, cauda relaxada em curva leve; respira (corpo so sobe a partir do apoio)"""
     r = {}; u = 2 * math.pi * t / T; resp = 0.5 - 0.5 * math.cos(u)
@@ -428,17 +430,25 @@ def deitado(t, T=6.0):
         soma(r, nm, Z_, 2.5 + 0.8 * i / 7 + (1.5 * (i / 7) * math.sin(u - 0.5 * i / 7) - 1.5 * (i / 7) * math.sin(-0.5 * i / 7)))
         if i >= 3: soma(r, nm, X_, -0.6)                            # ponta encosta no chao
     soma(r, "Coluna1", X_, -0.5 * resp)
+    if "proporcoes" in arm:                                        # 09/12 lote Acabamento: no P1 o queixo ficava 0,5-0,9 acima do chao
+        for nm_, g_ in QUEIXO_P1: (soma_cab if nm_ == "Cabeca" else soma)(*((r, X_, g_) if nm_ == "Cabeca" else (r, nm_, X_, g_)))
     r["Mandibula"] = [(X_, FECHADA)]
     return r, V((0, 0, -DESCE + 0.02 * resp))
 DEIT0 = deitado(0.0)
 ABRE_DEIT = 0.35                                                   # dianteiras abertas deitado (passo curto no Deitar/Levantar)
 def pes_deitado(k_):
     """k_ (0..1) por pata: desloca as dianteiras para fora (cotovelo nao afunda com o corpo baixo)"""
-    return {k: (V((ABRE_DEIT * sx * k_.get(k, 0.0), 0, 0)), 0.0) for k, (par, sx, f_) in PATAS.items() if par == "dian"}
+    return {k: pe_deitado(k, k_.get(k, 0.0)) for k, (par, sx, f_) in PATAS.items() if par == "dian" or "proporcoes" in arm}
+def pe_deitado(k, u, lev=0.0):
+    """09/12 (P1): as 4 patas se abrem para os lados e viram para fora (corpo largado); antes ficavam em pe sob o corpo"""
+    par, sx, f_ = PATAS[k]
+    if "proporcoes" not in arm: return (V((ABRE_DEIT * sx * u, 0, lev)), 0.0)
+    dx, dy, gz = (0.65, 0.45, 26.0) if par == "dian" else ((0.75, 0.85, 30.0) if sx > 0 else (0.35, 0.85, 30.0))
+    return (V((dx * sx * u, dy * u, lev)), 0.0, math.radians(gz) * sx * u)
 def passo_lado(t, t0, dur=0.45, alt=0.25):
     """passo curto: 0 -> 1 com elevacao (o pe nao arrasta)"""
     u = max(0.0, min(1.0, (t - t0) / dur)); return suave(u), alt * math.sin(math.pi * u)
-def clipe_descanso_deitado(t): r, raiz = deitado(t); return r, raiz, pes_deitado({"MaoE": 1.0, "MaoD": 1.0})
+def clipe_descanso_deitado(t): r, raiz = deitado(t); return r, raiz, pes_deitado(dict.fromkeys(PATAS, 1.0))
 GAPE = math.degrees(ANG_BOCA) + ABRE_MAX                          # cranio sobe = abertura total aprovada: a mandibula fica parada no chao
 def clipe_deitado_boca_aberta(t):
     """Lote R1 (referencia real, 'gaping'): deitado ao sol/calor de boca aberta. A mandibula fica apoiada no chao e quem sobe e
@@ -448,7 +458,7 @@ def clipe_deitado_boca_aberta(t):
     soma(r, "Cabeca", X_, -GAPE)                                   # so o cranio (a mandibula nao recebe este giro)
     soma(r, "Pescoco2", X_, -0.6)                                  # o pivo da cabeca fica atras da dobradica: sem isto o queixo entrava 0,05 no chao
     r["Mandibula"] = [(X_, math.radians(ABRE_MAX) + math.radians(0.8) * math.sin(2 * math.pi * t / 6.0))]
-    return r, raiz, pes_deitado({"MaoE": 1.0, "MaoD": 1.0})
+    return r, raiz, pes_deitado(dict.fromkeys(PATAS, 1.0))
 def clipe_deitar(t):
     """frente desce primeiro (pelve inclina), depois o quadril; cabeca acompanha e o queixo pousa por ultimo"""
     rz = 0.20 * suave(t / 0.9) + (DESCE - 0.20) * suave((t - 0.7) / 1.0)
@@ -456,8 +466,8 @@ def clipe_deitar(t):
     r = mix(REP0, DEIT0[0], suave((t - 0.5) / 1.5))
     soma(r, "Pelve", X_, p); soma(r, "Cauda1", X_, -p)                # a cauda nao levanta com a pelve
     pes = {}
-    for k, t0 in (("MaoD", 0.0), ("MaoE", 0.2)):
-        u, lev = passo_lado(t, t0); sx = PATAS[k][1]; pes[k] = (V((ABRE_DEIT * sx * u, 0, lev)), 0.0)
+    for k, t0 in (("MaoD", 0.0), ("MaoE", 0.2)) + ((("PeE", 1.05), ("PeD", 1.25)) if "proporcoes" in arm else ()):
+        u, lev = passo_lado(t, t0); pes[k] = pe_deitado(k, u, lev)
     return r, V((0, 0, -rz)), pes
 def clipe_levantar(t):
     """empurra a frente primeiro (cabeca antecipa), depois o quadril; termina no quadro 0 do Repouso"""
@@ -467,8 +477,8 @@ def clipe_levantar(t):
     soma_cab(r, X_, -5.0 * math.sin(math.pi * min(1.0, t / 1.2)))   # cabeca sobe antes do corpo
     soma(r, "Pelve", X_, p); soma(r, "Cauda1", X_, -p)
     pes = {}
-    for k, t0 in (("MaoE", 1.0), ("MaoD", 1.2)):                    # com o corpo ja alto, as dianteiras voltam sob o ombro
-        u, lev = passo_lado(t, t0, 0.4); sx = PATAS[k][1]; pes[k] = (V((ABRE_DEIT * sx * (1 - u), 0, lev)), 0.0)
+    for k, t0 in (("MaoE", 0.2), ("MaoD", 0.4)) + ((("PeE", 0.55), ("PeD", 0.75)) if "proporcoes" in arm else ()):   # com o corpo ja alto, as dianteiras voltam sob o ombro
+        u, lev = passo_lado(t, t0, 0.4); pes[k] = pe_deitado(k, 1 - u, lev)
     return r, V((0, 0, -DESCE + sobe)), pes
 def clipe_reacao_golpe(t):
     """golpe de frente: tranco para tras e para cima, cabeca recua e desvia, boca abre um pouco, cauda chicoteia; volta ao Repouso"""
@@ -1166,9 +1176,63 @@ if OSSOS_OLHO:
         if _n not in QUAIS and (not A[1:] or _n in A[1].split(",")): QUAIS.append(_n)
 PERNAS_TRAVADAS = ("RolarDaMorte",)
 OSSOS_PERNA = [n + s for n in ("Braco", "Antebraco", "Mao", "Coxa", "Canela", "Pe") for s in ("E", "D")]
+# 09/12 lote Acabamento: deitado com as patas ESPARRAMADAS (cotovelo e joelho baixos, pe plano virado para fora). O IK com polo
+# mantem cotovelo/joelho altos; aqui a direcao de cada osso e dada (fora, frente-/tras+, cima) e misturada por pata no tempo.
+DIR_DEIT = {"Mao": (("Braco", (1.6, 0.75, -1.42)), ("Antebraco", (0.75, -0.85, -0.25)), ("Mao", 35.0)),
+            "Pe": (("Coxa", (1.3, -0.55, -0.95)), ("Canela", (0.55, 0.95, -0.60)), ("Pe", 35.0))}
+ESPARRAMA = {"DescansoDeitado": None, "DeitadoBocaAberta": None,       # None = sempre; senao t0 por pata (dur) e sentido
+             "Deitar": ({"MaoD": 0.75, "MaoE": 0.90, "PeE": 1.05, "PeD": 1.20}, 0.75, 1),
+             "Levantar": ({"MaoE": 0.05, "MaoD": 0.20, "PeE": 0.30, "PeD": 0.45}, 0.65, -1)}
+def esparramar(nome, quadros):
+    cfg = ESPARRAMA[nome]; saida = []
+    def w_de(pe, qi):
+        if cfg is None: return 1.0
+        u = suave((qi / FPS - cfg[0][pe]) / cfg[1]); return u if cfg[2] > 0 else 1.0 - u
+    for pb in PB:
+        for c in pb.constraints: c.mute = True
+    for qi, pose in enumerate(quadros):
+        for pb in PB:
+            pb.rotation_quaternion = pose[pb.name].to_quaternion(); pb.location = pose[pb.name].translation
+        bpy.context.view_layer.update(); nova = {k: m.copy() for k, m in pose.items()}
+        mao_w = {k: PB[k].matrix.to_3x3() for k in PATAS}
+        for k in PATAS:
+            base, lado = k[:-1], k[-1]; sx = PATAS[k][1]; w = w_de(k, qi)
+            if w <= 0: continue
+            for osso, d in DIR_DEIT[base]:
+                pb = PB[osso + lado]; M = pb.matrix.copy()
+                if isinstance(d, tuple):
+                    atual = (pb.tail - pb.head).normalized(); alvo = V((d[0] * sx, d[1], d[2])).normalized()
+                    R = atual.rotation_difference(alvo).to_matrix() @ M.to_3x3()
+                else:                                                 # pe plano: orientacao apoiada do quadro, virada para fora
+                    R = Matrix.Rotation(math.radians(d) * sx, 3, "Z") @ ROT_PE[k]
+                pb.matrix = Matrix.Translation(M.translation) @ R.to_4x4(); bpy.context.view_layer.update()
+                nova[pb.name] = arm.convert_space(pose_bone=pb, matrix=pb.matrix, from_space="POSE", to_space="LOCAL").copy()
+            for osso, d in DIR_DEIT[base]:
+                n = osso + lado; pb = PB[n]
+                if isinstance(d, tuple):
+                    q = pose[n].to_quaternion().slerp(nova[n].to_quaternion(), w); pb.rotation_quaternion = q
+                    nova[n] = Matrix.Translation(pose[n].translation) @ q.to_matrix().to_4x4()
+                else:                                                 # pe: mistura no MUNDO (continua plano durante a troca)
+                    bpy.context.view_layer.update(); om = PB[DIR_DEIT[base][0][0] + lado]; hw = pb.head.copy(); dz = 0.77 - hw.z
+                    dz *= 1.0 if dz > 0 else w                        # pe na altura de apoio (nao fura o chao nem flutua)
+                    h_ = V((hw.x - om.head.x, hw.y - om.head.y, 0)); ax_ = h_.cross(V((0, 0, 1))).normalized()
+                    M_ = om.matrix.copy(); om.matrix = Matrix.Translation(M_.translation) @ (Matrix.Rotation(math.atan2(dz, h_.length), 3, ax_) @ M_.to_3x3()).to_4x4()
+                    bpy.context.view_layer.update()
+                    nova[om.name] = arm.convert_space(pose_bone=om, matrix=om.matrix, from_space="POSE", to_space="LOCAL").copy()
+                    bpy.context.view_layer.update(); Rw = (Matrix.Rotation(math.radians(d) * sx, 3, "Z") @ ROT_PE[k]).to_quaternion()
+                    pb.matrix = Matrix.Translation(pb.matrix.translation) @ mao_w[k].to_quaternion().slerp(Rw, w).to_matrix().to_4x4()
+                    bpy.context.view_layer.update()
+                    nova[n] = arm.convert_space(pose_bone=pb, matrix=pb.matrix, from_space="POSE", to_space="LOCAL").copy()
+        saida.append(nova)
+    for pb in PB:
+        for c in pb.constraints: c.mute = False
+    return saida
+ROT_PE = {}
 # ------------------------------------------------------------------ amostragem -> FK -> acao + JSON + QA
 pes_ponta = {k: BD[k] for k in PATAS}
 manifesto = {}
+zerar(); bpy.context.view_layer.update()
+for _k in PATAS: ROT_PE[_k] = PB[_k].matrix.to_3x3()
 for nome in QUAIS:
     fn, dur, loop, vel = CLIPES[nome]
     nq = int(round(dur * FPS)) + (0 if loop else 1)
@@ -1218,6 +1282,14 @@ for nome in QUAIS:
                     desliza = max(desliza, (pw - prev_ap[k]).length * FPS)
                 prev_ap[k] = pw if k in info["apoio"] else None
         quadros.append(pose)
+    if "proporcoes" in arm and nome in ESPARRAMA: quadros = esparramar(nome, quadros)   # 09/12 lote Acabamento
+    if nome == "EmboscadaSaida":                                  # 09/12 lote Acabamento: com IK, o alvo da mao passava rente ao
+        Pn0, Pn1 = quadros[0], quadros[-1]                         # ombro e o braco virava ~175 graus em 1 quadro. As pernas vao da
+        for qi, pose in enumerate(quadros):                        # pose inicial a final (iguais as de antes) por interpolacao direta
+            w = suave((qi / FPS - 0.12) / 0.42)
+            for b in OSSOS_PERNA:
+                q = Pn0[b].to_quaternion().slerp(Pn1[b].to_quaternion(), w)
+                pose[b] = Matrix.Translation(Pn0[b].translation.lerp(Pn1[b].translation, w)) @ q.to_matrix().to_4x4()
     # grava acao FK (sem restricoes) para revisao no Blender
     act = bpy.data.actions.get("Croc_" + nome) or bpy.data.actions.new("Croc_" + nome)
     act["loop"] = loop; act["velocidade"] = vel

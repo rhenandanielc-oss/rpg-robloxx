@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_Deitar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 61,
+ "duracao_json_s": 2.0,
+ "keyframes_gerados": 61,
+ "tempo_ultimo": 2.0,
+ "marcadores": {
+  "51": [
+   [
+    "barriga_no_chao",
+    "1.700"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "06f8415bebcc0bcde921ca71760dbb8f4e6b226a95c56a2afcc34c68f9dc7e59",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "681e633f8c24d178478f1a800b5a675e5e221475591f500e184d06a713624397",
+ "bytes_rbxmx": 789674,
+ "so_cabeca": false
+}

@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_MordidaEsmagadora_Boca1",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 55,
+ "duracao_json_s": 1.8,
+ "keyframes_gerados": 55,
+ "tempo_ultimo": 1.8,
+ "marcadores": {
+  "15": [
+   [
+    "crava1",
+    "0.490"
+   ]
+  ],
+  "37": [
+   [
+    "crava2",
+    "1.240"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "97662220c1cba0afc361d26100be6789392f946d61b2d57befa8711bc404f0aa",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "cf9ade0d499066c2b4ddfb166f4f735ec56df90a8a3d19b553d25b07fb36ebe8",
+ "bytes_rbxmx": 717710,
+ "so_cabeca": false
+}

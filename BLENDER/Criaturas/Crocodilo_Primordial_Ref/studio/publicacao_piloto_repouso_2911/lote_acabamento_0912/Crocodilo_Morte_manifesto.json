@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_Morte",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 73,
+ "duracao_json_s": 2.4,
+ "keyframes_gerados": 73,
+ "tempo_ultimo": 2.4,
+ "marcadores": {
+  "8": [
+   [
+    "patas_cedem",
+    "0.250"
+   ]
+  ],
+  "23": [
+   [
+    "impacto_chao",
+    "0.750"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "20eaa7b907208e819d254350ae067a91f59c392a4d44f85288d42a75ffa5c4e1",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "3ed80e11c2c17a02876777014dd2fd0d18a63f6711df62ef7674528424f43fcb",
+ "bytes_rbxmx": 944868,
+ "so_cabeca": false
+}

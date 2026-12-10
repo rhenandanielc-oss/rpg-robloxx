@@ -1978,3 +1978,13 @@ Lista e publicação dos 8 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - **5 Montar sem chegar:** cancela após 2,4 s (4 bloqueios, 4 cancelados; controles subiram). **6 Descer na água:** termina em Espreita.
 - **7 Revisão:** corrigido também início da Submersão montado (peso 0,5) e sair da sela/morrer com o crocodilo deitado (encerra a Submersão em terra). Emboscada montado na água errou 2/2 por 0,05 (alcance fora do lote).
 - Recuperação: `studio/versao_antes_Visivel_0912/` e `ServerStorage.Crocodilo_ANTES_Visivel_0912`.
+
+## 09/12 — Lote "Acabamento e finalização" (5 itens APROVADOS pelo usuário em 09/12: "Aprovo os 5")
+Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Place SALVO na nuvem em 09/12 por autorização do usuário ("Salvar e commitar"): v101. Volta: v98.
+- **13 clipes publicados** (Approved): `studio/publicacao_piloto_repouso_2911/lote_acabamento_0912/ids.txt` (9 da finalização + EmboscadaSaida, Deitar, DescansoDeitado, Levantar refeitos).
+- **1 Finalização:** trocas cruzadas e clipes publicados. 2 clientes: terra, lado E, lado D, água e presa com esqueleto (Morte) tocam inteiras; peso mínimo 0,86 por 0,15 s. Achado (não mexido): no raso, alvo grande demais levou "só mordida" (dano 10) com a boca a 3,15 do alvo no registro.
+- **2 Recriado:** só verificação; 6 recriações, olhos mexem e patas a 0,80 do chão nas 2 telas, inclusive em ladeira.
+- **3 Emboscada montada na água:** o salto parava a 0,6 do corpo e a mordida vale até 0,5. O planejamento agora avança até 0,4 a mais. 7/7 acertos (2,4 a 11,7 do focinho; dentes 0,34–0,36; dano 40); 4/4 recusas fora (12 studs, cone, lado).
+- **4 EmboscadaSaida:** maior giro por quadro das pernas 175° → 16°.
+- **5 Deitar:** corpo desce 0,48, pernas abertas, queixo no chão (Blender: barriga −0,10, queixo −0,03). CORREÇÃO ao registro anterior: o clipe antigo já punha a barriga 0,25–0,30 abaixo do chão; parecia em pé pelas pernas retas e queixo alto. Na duna o relevo disfarça.
+- Vídeo: `review/acabamento_0912/crocodilo_acabamento.mp4` (146,9 s). Codex vídeo 1/3: 3 e 5 "parece bom"; 1, 2 e 4 "não dá para ver nos quadros". Recuperação: `studio/versao_antes_Acabamento_0912/` e `ServerStorage.Crocodilo_ANTES_Acabamento_0912`.

@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_AmeacaInflada",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 79,
+ "duracao_json_s": 2.6,
+ "keyframes_gerados": 79,
+ "tempo_ultimo": 2.6,
+ "marcadores": {
+  "9": [
+   [
+    "sibilo",
+    "0.300"
+   ]
+  ],
+  "52": [
+   [
+    "bote_curto",
+    "1.720"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "461f23c823d4dd4b67cb9fd14d76d47e115614280d58f8d1b1bb7479e8a0e4af",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "7458a090a3089016a50b1d83a3033749bcbde048271c863ce1b7ed65ed3de0a5",
+ "bytes_rbxmx": 1033390,
+ "so_cabeca": false
+}

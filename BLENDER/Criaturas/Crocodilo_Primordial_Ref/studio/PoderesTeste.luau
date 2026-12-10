@@ -614,7 +614,7 @@ local function tocarNaPresa(a, nome, loop, congelarFim)      -- pose da PRESA co
 	local kfs = PASTA.Animacoes:FindFirstChild(nome); if not kfs then return nil end
 	local an = ac:FindFirstChildOfClass("Animator") or Instance.new("Animator", ac)
 	for _, tr in ipairs(an:GetPlayingAnimationTracks()) do tr:Stop(0.25) end
-	est.idsPresa = est.idsPresa or {}; est.idsPresa[nome] = est.idsPresa[nome] or ACP_:RegisterAnimationClip(kfs)
+	est.idsPresa = est.idsPresa or {}; est.idsPresa[nome] = est.idsPresa[nome] or T.PUBLICADOS[nome] or ACP_:RegisterAnimationClip(kfs)   -- 09/12: publicado = todos os jogadores veem
 	local anim = Instance.new("Animation"); anim.AnimationId = est.idsPresa[nome]
 	local tr = an:LoadAnimation(anim); tr.Looped = loop and true or false; tr:Play(0.25)
 	if congelarFim then task.delay(math.max(0, kfs:GetKeyframes()[#kfs:GetKeyframes()].Time - 0.05), function() if tr.IsPlaying then tr:AdjustSpeed(0) end end) end
@@ -1389,6 +1389,13 @@ function M.giroEmboscada(opts)
 		return CFrame.new(xz.X, yP, xz.Z) * CFrame.Angles(0, yaw0, 0) * CFrame.Angles(th, 0, 0), agua
 	end
 	local melhor
+	-- 09/12 lote Acabamento: o salto parava a `encostar` (0,6) do corpo e a mordida so vale ate `contato_boca` (0,5): previa
+	-- 0,51, pousava a 0,55 e errava. Se os dentes previstos ficam fora do contato, o MESMO salto vai ate 0,4 mais a frente
+	-- (nunca entra no corpo: 0,4 < 0,6; nunca passa de `distancia`). Alcance, cone e contato sem mudanca. RETORNO: tirar o for `extra`.
+	local L0 = L
+	for extra = 0, 4 do
+	if extra > 0 and (motivoCurto or (melhor and melhor.d <= G.contato_boca - 0.1)) then break end
+	local L = math.min(G.distancia, L0 + extra * 0.1)
 	for grau = 0, G.arfar_margem do
 		local th = math.rad(grau); local Lx = L
 		if not motivoCurto then                               -- focinho arfado avanca menos: compensa (ate o alcance)
@@ -1405,6 +1412,7 @@ function M.giroEmboscada(opts)
 		local tip = pose * pontaL
 		local d = contatoCorpo(alvoE, tip)
 		if pesOk and (not melhor or d < melhor.d - 0.05) then melhor = {d = d, th = th, L = Lx, pose = pose, agua = agua} end
+	end
 	end
 	if melhor then                                              -- 27/11 revisao: obstaculo no caminho da CABECA (antes so o do pivo era olhado;
 		local rpC = RaycastParams.new(); rpC.FilterType = Enum.RaycastFilterType.Include   -- a pedra entre o focinho e a presa era atravessada)
@@ -1978,7 +1986,7 @@ function M.finalizar(a, forcar)
 		return true
 	end
 	log("FINALIZACAO: sibilo %.1f s -> Mordida esmagadora em %s (%s)", F.anuncio, a.Name, nomePto)
-	local fa = T.tocar("Crocodilo_AmeacaInflada", 0.15)
+	local fa = T.tocar("Crocodilo_AmeacaInflada", 0.15, nil, 0.15)   -- 09/12 trocas cruzadas na finalizacao (sem pose vazia)
 	task.spawn(function()
 		local t = 0
 		while t < F.anuncio do t += RS.Heartbeat:Wait(); if not valida() then return end end
@@ -1993,7 +2001,7 @@ function M.finalizar(a, forcar)
 		if yL and reg.p.Y <= yL then offL = (modelo:GetPivot():PointToObjectSpace(reg.p).X > 0) and E.CENTRO_LADO_E or E.CENTRO_LADO_D end
 		local phi = math.atan2(offL.X, -offL.Z)
 		local andando
-		local function marcha(nome) if andando ~= nome then andando = nome; T.tocar(nome, 0.2) end end
+		local function marcha(nome) if andando ~= nome then andando = nome; T.tocar(nome, 0.2, nil, 0.2) end end
 		local tAp = 0
 		while true do
 			local dt = RS.Heartbeat:Wait(); tAp += dt; if not valida() then return end
@@ -2024,7 +2032,7 @@ function M.finalizar(a, forcar)
 		if r.modo == "mordida" then                                -- nao cabe: so a mordida de contato, sem esmagar
 			h:TakeDamage(CFG.Agarrao.dano_contato)
 			log("FINALIZACAO: %s nao cabe na boca -> SO MORDIDA (dano %d, sem prender nem esmagar)", r.nome, CFG.Agarrao.dano_contato)
-			limpa(); local fs = T.tocar("Crocodilo_SoltarPresa", 0.15); fs.Stopped:Wait()
+			limpa(); local fs = T.tocar("Crocodilo_SoltarPresa", 0.15, nil, 0.15); restoAoFim(g, fs); fs.Stopped:Wait()
 			if est.gen == g then M.cancelar("finalizacao_so_mordida") end
 			return
 		end
@@ -2059,7 +2067,7 @@ function M.finalizar(a, forcar)
 			log("FINALIZACAO: %s (selvagem) morreu (prototipo: sem loot/respawn)", a.Name)
 		end
 		limpa()
-		local fs = T.tocar("Crocodilo_SoltarPresa", 0.15)
+		local fs = T.tocar("Crocodilo_SoltarPresa", 0.15, nil, 0.15); restoAoFim(g, fs)
 		fs.Stopped:Wait()
 		if est.gen == g then M.cancelar("fim_finalizacao") end
 	end)

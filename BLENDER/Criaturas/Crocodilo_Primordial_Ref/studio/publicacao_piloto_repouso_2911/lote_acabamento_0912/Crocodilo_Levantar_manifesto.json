@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_Levantar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 55,
+ "duracao_json_s": 1.8,
+ "keyframes_gerados": 55,
+ "tempo_ultimo": 1.8,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "0a6c80dfe71a5dd478633e2c24294e2612e1b7fa88b09c6e2348d339991b923e",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "4d0c73cf0d85714a9e893f98d6b3e39502c43f6e62206b84992656110205062d",
+ "bytes_rbxmx": 711198,
+ "so_cabeca": false
+}

@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_ArrastarPresa",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 54,
+ "duracao_json_s": 1.8,
+ "keyframes_gerados": 55,
+ "tempo_ultimo": 1.8,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "131046b7edd056d9eda3f96a6ef04282f33df9e1633ae67cf0c9c18778b0f2db",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "ad609b8964cbd0515d3a1959cac5d160df9bdcced33006c7da191029d8365cad",
+ "bytes_rbxmx": 737392,
+ "so_cabeca": false
+}

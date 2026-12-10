@@ -16,13 +16,23 @@ local estado = {ids = {}, faixas = {}, atual = nil}
 -- 07/12 lote P1 (proporcoes/cauda): os 53 ids abaixo trocados pelos P1 (convencao bruta; publicacao_piloto_repouso_2911/lote_P1_0712/ids.txt).
 -- RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.TestePlayCrocodilo.
 local PUBLICADOS = {
+	-- 09/12 lote "Acabamento e finalizacao": 9 da finalizacao + 4 refeitos (EmboscadaSaida, Deitar, DescansoDeitado, Levantar). RETORNO: ServerStorage.Crocodilo_ANTES_Acabamento_0912
+	Crocodilo_AmeacaInflada = "rbxassetid://127787471593542",
+	Crocodilo_ArrastarPresa = "rbxassetid://74450280297196",
+	Crocodilo_Morte = "rbxassetid://139565485764271",
+	Crocodilo_MordidaEsmagadora_Boca0 = "rbxassetid://73013923349964",
+	Crocodilo_MordidaEsmagadora_Boca1 = "rbxassetid://124786019964847",
+	Crocodilo_EsmagarLadoE_Boca0 = "rbxassetid://87696381289893",
+	Crocodilo_EsmagarLadoE_Boca1 = "rbxassetid://114495331814756",
+	Crocodilo_EsmagarLadoD_Boca0 = "rbxassetid://82891459094953",
+	Crocodilo_EsmagarLadoD_Boca1 = "rbxassetid://73426028096827",
 	-- 09/12 lote "Crocodilo visivel para todos" (8 publicados, autorizados). RETORNO: apagar estas linhas
-	Crocodilo_EmboscadaSaida = "rbxassetid://99249814038459",
+	Crocodilo_EmboscadaSaida = "rbxassetid://99159798365878",
 	Crocodilo_EmboscadaVoo = "rbxassetid://92083858974007",
 	Crocodilo_EmboscadaPouso = "rbxassetid://72657538004085",
-	Crocodilo_Deitar = "rbxassetid://120214273446295",
-	Crocodilo_DescansoDeitado = "rbxassetid://83458800130779",
-	Crocodilo_Levantar = "rbxassetid://109448436591295",
+	Crocodilo_Deitar = "rbxassetid://106115040669782",
+	Crocodilo_DescansoDeitado = "rbxassetid://129695140356113",
+	Crocodilo_Levantar = "rbxassetid://129589827531009",
 	Crocodilo_CurvaAquaticaEsquerda = "rbxassetid://115877872313710",
 	Crocodilo_CurvaAquaticaDireita = "rbxassetid://92986723025108",
 	Crocodilo_Repouso = "rbxassetid://126830490613702",

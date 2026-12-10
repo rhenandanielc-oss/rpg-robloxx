@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_EsmagarLadoD_Boca0",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 55,
+ "duracao_json_s": 1.8,
+ "keyframes_gerados": 55,
+ "tempo_ultimo": 1.8,
+ "marcadores": {
+  "15": [
+   [
+    "crava1",
+    "0.490"
+   ]
+  ],
+  "37": [
+   [
+    "crava2",
+    "1.240"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "090f8379104c5f85dc6d250abe4ff78aea16bc759c2de58789fb8d92546827bb",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "80f9dbdfe96872b0e179bfba64e30a5a0963855becbf6eeb14495cf86cee3f50",
+ "bytes_rbxmx": 723315,
+ "so_cabeca": false
+}

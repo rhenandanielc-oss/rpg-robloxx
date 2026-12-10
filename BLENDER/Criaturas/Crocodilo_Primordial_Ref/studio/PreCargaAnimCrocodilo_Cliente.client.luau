@@ -4,7 +4,8 @@
 -- 07/12 lote P1: os 53 ids trocados pelos P1 (RETORNO: ServerStorage.Crocodilo_ANTES_P1_0712.PreCargaAnimCrocodilo_Cliente).
 local CP = game:GetService("ContentProvider")
 local IDS = {
-	EmboscadaSaida = 99249814038459, EmboscadaVoo = 92083858974007, EmboscadaPouso = 72657538004085, Deitar = 120214273446295, DescansoDeitado = 83458800130779, Levantar = 109448436591295, CurvaAquaticaEsquerda = 115877872313710, CurvaAquaticaDireita = 92986723025108,   -- 09/12 lote visivel para todos
+	AmeacaInflada = 127787471593542, ArrastarPresa = 74450280297196, Morte = 139565485764271, MordidaEsmagadora_Boca0 = 73013923349964, MordidaEsmagadora_Boca1 = 124786019964847, EsmagarLadoE_Boca0 = 87696381289893, EsmagarLadoE_Boca1 = 114495331814756, EsmagarLadoD_Boca0 = 82891459094953, EsmagarLadoD_Boca1 = 73426028096827,   -- 09/12 lote Acabamento: finalizacao
+	EmboscadaSaida = 99159798365878, EmboscadaVoo = 92083858974007, EmboscadaPouso = 72657538004085, Deitar = 106115040669782, DescansoDeitado = 129695140356113, Levantar = 129589827531009, CurvaAquaticaEsquerda = 115877872313710, CurvaAquaticaDireita = 92986723025108,   -- 09/12 lote visivel para todos
 	Repouso = 126830490613702, Andar = 98646112164706, Corrida = 115272333784340,   -- 30/11 + Andar e Corrida
 	VirarEsquerda = 88739288667951, VirarDireita = 137228868819230,   -- 30/11 + giro parado
 	Nado = 94945692347692, NadoParado = 129814641798657, EntradaAgua = 89955095625568, SaidaAgua = 119745400492715,   -- 30/11 + agua
