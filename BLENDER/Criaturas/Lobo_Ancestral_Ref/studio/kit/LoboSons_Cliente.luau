@@ -98,6 +98,8 @@ local function sair(m)
 	local L = lobos[m]; if not L then return end
 	lobos[m] = nil
 	for _, p in ipairs(L.patas) do for _, s in pairs(p.sons) do s.som:Destroy() end; if p.at then p.at:Destroy() end end
+	if L.gotas then L.gotas:Destroy() end
+	if L.agua then L.agua:Destroy() end
 	L.baixo:Destroy(); if L.voz then L.voz:Destroy() end
 end
 
@@ -105,6 +107,12 @@ end
 for _, d in pairs(S.solo) do d.min, d.max = S.passo.min, S.passo.max end
 local raio = RaycastParams.new(); raio.IgnoreWater = false; raio.FilterType = Enum.RaycastFilterType.Exclude
 local raioT = 0
+-- agua em cima do fundo (10/12): o raio comeca acima do lobo, porque de dentro da agua ele nao ve a superficie
+local raioA = RaycastParams.new(); raioA.IgnoreWater = false; raioA.FilterType = Enum.RaycastFilterType.Include; raioA.FilterDescendantsInstances = {workspace.Terrain}
+local function aguaEm(pos)
+	local h = workspace:Raycast(pos + Vector3.new(0, 14, 0), Vector3.new(0, -14.2, 0), raioA)
+	return h and h.Material == Enum.Material.Water and h or nil
+end
 local function soloDe(p, agora)
 	if agora - raioT > 1 then                                        -- o chao nao inclui lobos nem jogadores
 		raioT = agora
@@ -113,6 +121,7 @@ local function soloDe(p, agora)
 		for _, j in ipairs(game:GetService("Players"):GetPlayers()) do if j.Character then table.insert(fora, j.Character) end end
 		raio.FilterDescendantsInstances = fora
 	end
+	local ha = aguaEm(p.b.TransformedWorldCFrame.Position); if ha then return "agua", ha end
 	local h = workspace:Raycast(p.b.TransformedWorldCFrame.Position + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), raio)
 	if not h then return nil end                                     -- sem chao embaixo: nem som nem rastro
 	local n = h.Material.Name
@@ -146,22 +155,74 @@ local function rastro(L, p, solo, h, f)
 end
 local function pisar(L, p, agora)
 	local solo, h = soloDe(p, agora); if not solo then return end
+	local f = math.clamp(L.v / 25, 0, 1)                             -- andar baixinho; correndo um pouco mais forte e grave
+	if solo == "agua" then                                           -- na agua nao ha "ploc": so a onda da agua continua
+		L.onda = math.max(L.onda or 0, S.agua.ondaPasso * (0.6 + 0.8 * f))
+		rastro(L, p, solo, h, f); registra(L, "passo_agua", p.b.Name)
+		return
+	end
 	local d = S.solo[solo]
 	local c = p.sons[solo]
 	if not c then
 		local i = (p.i - 1) % #d.ids + 1
 		c = {som = novo(L, "passo", d, p.b, i), vol = nivel(d, d.ids[i]), ini = d.ids[i][2]}; p.sons[solo] = c
 	end
-	local f = math.clamp(L.v / 25, 0, 1)                             -- andar baixinho; correndo um pouco mais forte e grave
 	c.som.Volume = c.vol * (0.55 + 0.8 * f); c.som.PlaybackSpeed = d.tom * (1 - 0.1 * f) * (1 + rng:NextNumber(-1, 1) * S.passo.varia)
 	c.som.TimePosition = c.ini; c.som:Play()
 	rastro(L, p, solo, h, f)
 	registra(L, "passo_" .. solo, p.b.Name)
 end
+-- nadando (atributo Nadando, do servidor): sem passo; remada calma na superficie, uma pata dianteira de cada vez
+local function nadar(L, agora)
+	local N = S.nado
+	if L.m:GetAttribute("Estado") == "Morto" or agora < (L.remaEm or 0) then return end
+	local anda = (L.v or 0) > 1
+	L.remaEm = agora + (anda and N.cada or N.cadaParado) * rng:NextNumber(0.9, 1.1)
+	L.lado = L.lado == 1 and 2 or 1
+	local p = L.patas[L.lado]; if not p then return end
+	local ha = aguaEm(p.b.TransformedWorldCFrame.Position); if not ha then return end
+	L.onda = math.max(L.onda or 0, anda and S.agua.ondaNado or S.agua.ondaBoia)
+	rastro(L, p, "agua", ha, anda and 0.2 or 0)
+	registra(L, anda and "nado" or "nado_parado", p.b.Name)
+end
+-- agua continua: o volume segue devagar o movimento (fundo do nado + onda de cada remada ou passo no raso)
+local function aguaSom(L, dt)
+	local A = S.agua
+	L.onda = (L.onda or 0) * math.exp(-dt / A.cai); if L.onda < 0.004 then L.onda = 0 end
+	local morto = L.m:GetAttribute("Estado") == "Morto"; if morto then L.onda = 0 end
+	local alvo = (not morto and L.m:GetAttribute("Nadando") and ((L.v or 0) > 1 and A.fundoNado or A.fundoBoia) or 0) + L.onda
+	if alvo == 0 and not L.agua then return end
+	if not L.agua then
+		L.agua = novo(L, "agua", A); L.agua.Looped = true; L.agua.Volume = 0; L.aguaV = 0
+		L.agua.TimePosition = rng:NextNumber(A.ids[1][2], A.ids[1][4] - 2)
+	end
+	local s = L.agua
+	if alvo > 0 and not s.IsPlaying then s:Play() end
+	L.aguaV += (alvo - L.aguaV) * (1 - math.exp(-dt / (alvo > L.aguaV and A.sobe or A.cai)))
+	s.Volume = L.aguaV * nivel(A, A.ids[1])
+	if alvo == 0 and L.aguaV < 0.003 then s:Destroy(); L.agua = nil end
+end
+-- gotas ao sacudir o pelo molhado (atributo Molhado)
+local function gotas(L)
+	if (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude > R.alcance then return end
+	if not L.gotas then
+		local a = Instance.new("Attachment"); a.Name = "Lobo_Gotas"; a.Position = Vector3.new(0, 0, 0); a.Parent = workspace.Terrain; L.gotas = a
+		local e = Instance.new("ParticleEmitter"); e.Name = "gotas"; e.Enabled = false; e.Texture = R.textura; e.LightInfluence = 1
+		e.Color = ColorSequence.new(R.solo.agua.cor); e.Size = NumberSequence.new(0.32, 0.12); e.Lifetime = NumberRange.new(0.35, 0.6); e.Speed = NumberRange.new(14, 22)
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel; e.Squash = NumberSequence.new(1.6); e.ZOffset = -0.6
+		e.SpreadAngle = Vector2.new(85, 85); e.Acceleration = Vector3.new(0, -45, 0); e.Transparency = NumberSequence.new(0.15, 0.7); e.Parent = a
+	end
+	L.gotas.WorldPosition = (L.m:GetPivot() * CFrame.new(0, 4.6, -2.2)).Position
+	L.gotas.gotas:Emit(math.floor(S.nado.gotasSacudir * (celular and R.toque or 1)))
+end
 local function passos(L, agora, dt)
 	local piv = L.m:GetPivot()
 	local v = L.pAnt and dt > 0 and (piv.Position - L.pAnt).Magnitude / dt or 0
 	L.pAnt = piv.Position; L.v = (L.v or 0) + ((v < 80 and v or 0) - (L.v or 0)) * math.min(1, dt * 8)
+	if L.m:GetAttribute("Nadando") then
+		L.saltou = nil; for _, p in ipairs(L.patas) do p.no = false end
+		return nadar(L, agora)
+	end
 	local noAr = 0
 	for _, p in ipairs(L.patas) do
 		local h = piv:PointToObjectSpace(p.b.TransformedWorldCFrame.Position).Y - p.h0
@@ -191,6 +252,9 @@ local function clipes(L, agora)
 		if nome then
 			local w = f.WeightCurrent
 			if S.repouso[nome] then parado = math.max(parado, w) elseif nome == "Corrida" then correndo = w end
+			if nome == "SacudirAgua" and L.m:GetAttribute("Molhado") and f.TimePosition > 0.25 and f.TimePosition < 1.7 and agora > (L.gotaT or 0) then
+				L.gotaT = agora + 0.12; gotas(L)
+			end
 			local ev = S.clipe[nome]
 			if ev then
 				acao = true
@@ -231,7 +295,7 @@ EVENTO.OnClientEvent:Connect(function(tipo, m, a)
 end)
 task.spawn(function()
 	local lista = {}
-	for _, t in ipairs({S.som, S.solo}) do for _, d in pairs(t) do for _, n in ipairs(d.ids) do local s = Instance.new("Sound"); s.SoundId = id(n[1]); table.insert(lista, s) end end end   -- so o id em texto falha
+	for _, t in ipairs({S.som, S.solo, {S.agua}}) do for _, d in pairs(t) do for _, n in ipairs(d.ids) do local s = Instance.new("Sound"); s.SoundId = id(n[1]); table.insert(lista, s) end end end   -- so o id em texto falha
 	local falhas = 0
 	game:GetService("ContentProvider"):PreloadAsync(lista, function(x, estado)
 		if estado ~= Enum.AssetFetchStatus.Success then falhas += 1; warn("[LoboSons] nao carregou: " .. tostring(x)) end
@@ -245,7 +309,7 @@ RS.Heartbeat:Connect(function(dt)
 		if m.Parent and L.root.Parent then
 			local d = (m:GetPivot().Position - cam).Magnitude
 			if d <= S.som.uivo.max then clipes(L, c0) end
-			if d <= S.alcancePassos then passos(L, c0, dt) else L.pAnt = nil; L.saltou = nil end
+			if d <= S.alcancePassos then passos(L, c0, dt); aguaSom(L, dt) else L.pAnt = nil; L.saltou = nil; if L.agua then L.agua:Destroy(); L.agua = nil; L.onda = 0 end end
 		end
 	end
 	custo += os.clock() - c0; quadros += 1

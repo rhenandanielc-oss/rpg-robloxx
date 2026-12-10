@@ -60,4 +60,8 @@ return {
 	Espreguicar = 117056302486140,
 	-- 09/12: parado vivo (so o lobo a pe com o dono)
 	RepousoVivo = 91326868699007,
+	-- nado (10/12, lote "Lobo na agua")
+	Nadar = 92539407767096,
+	Boiar = 97671033922415,
+	SacudirAgua = 116723200642974,
 }

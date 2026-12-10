@@ -68,6 +68,7 @@ function M.iniciar(H)
 	-- lado seguro para subir/descer: chao firme no ponto de apoio (desnivel <= MC.desnivel_lado) e nada entre o flanco e ele
 	local function ladoLivre(L, lado)
 		local piv = L.modelo:GetPivot()
+		if L.nadando then return false, "nadando" end                                            -- 10/12: na agua funda nao monta
 		local p = (piv * CFrame.new(lado == "E" and -5.4 or 5.4, 0, -1)).Position
 		local y0, y1 = K.chaoY(L, piv.Position), K.chaoY(L, p)
 		if not y1 then return false, "sem chao" end
@@ -312,7 +313,8 @@ function M.iniciar(H)
 		-- parede/obstaculo: no ar passa por cima do que estiver abaixo do corpo (arco + degrau); mais alto, bate e cai no lugar
 		local chF = K.chaoY(L, novo + rot.LookVector * frenteDe(L))
 		local folga = MC.degrau_max + arco + MC.pulo_folga_clipe * 4 * u * (1 - u)      -- + patas recolhidas pelo clipe no ar
-		if mt.v > 0.05 and (not ch or ch - p.yBase > folga or (chF and chF - p.yBase > folga)) then
+		local beira = mt.v > 0.05 and K.agua.beira(L, pos, novo, rot.LookVector)   -- 10/12: montado nao entra na funda
+		if mt.v > 0.05 and (beira or not ch or ch - p.yBase > folga or (chF and chF - p.yBase > folga)) then
 			novo = pos; mt.v = 0; p.vVoo = 0; ch = K.chaoY(L, pos)
 			-- r6 (27/11): antes o arco seguia com o avanco travado e o lobo "subia a parede" encostado (~0,6 s no ar parado).
 			-- Agora: no ar perde a subida e cai com gravidade; o clipe acelera ate o contato para chegar junto com o chao.
@@ -357,7 +359,8 @@ function M.iniciar(H)
 		local erro = dir and difAng(yaw, math.atan2(-dir.X, -dir.Z)) or 0
 		local pulando = false                                                         -- r5: o pulo tem fase propria (passoPulo)
 		-- meia-volta parado: VirarE/D no lugar (90 graus por vez) e depois segue
-		if dir and not pulando and mt.v < 0.4 and math.abs(erro) > math.rad(MC.virar_ang) and H.virarNoLugar then
+		if dir and not pulando and mt.v < 0.4 and math.abs(erro) > math.rad(MC.virar_ang) and H.virarNoLugar
+			and (K.agua.funda(L, pos) or not K.agua.funda(L, (cf * O_CURVA * CFrame.Angles(0, erro > 0 and math.pi / 2 or -math.pi / 2, 0) * O_CURVA:Inverse()).Position)) then   -- 10/12: o giro nao joga o pivo na agua funda
 			mt.w = 0; mt.anim = nil; mt.partidaAte = nil; H.pararCurvas(L, 0.15)
 			L.modelo:PivotTo(cf); mt.roll = 0
 			H.virarNoLugar(L, erro > 0 and 1 or -1, MC.virar_vel)
@@ -415,9 +418,12 @@ function M.iniciar(H)
 		local ch = K.chaoY(L, novo); local ch0 = K.chaoY(L, pos)
 		local alt = mt.alturaPiv or 0
 		local y = pos.Y
+		if mt.v <= 0.05 and (novo - pos).Magnitude > 0.005 and K.agua.funda(L, novo) and not K.agua.funda(L, pos) then novo = pos; ch = ch0 end   -- girar parado na beira
 		if mt.v > 0.05 then
 			local chF = K.chaoY(L, novo + novoCf.LookVector * frenteDe(L))                    -- r5: parede a frente do focinho
-			if not ch or (ch0 and ch - ch0 > MC.degrau_max) or (chF and ch0 and chF - ch0 > MC.degrau_max) then novo = pos; mt.v = 0; ch = ch0 end   -- parede/sem chao: para
+			-- 10/12 (decisao do usuario): montado para na beira da agua funda (so barra o passo que ENTRA; de dentro, sai)
+			local beira = K.agua.beira(L, pos, novo, novoCf.LookVector)
+			if beira or not ch or (ch0 and ch - ch0 > MC.degrau_max) or (chF and ch0 and chF - ch0 > MC.degrau_max) then novo = pos; mt.v = 0; ch = ch0 end   -- parede/sem chao: para
 		end
 		if ch and mt.alturaPiv and not pulando then
 			local yAlvo = ch + alt; y = pos.Y + math.clamp(yAlvo - pos.Y, -MC.subida_s * dt, MC.subida_s * dt)
@@ -499,6 +505,7 @@ function M.iniciar(H)
 					local dc = K.contato(b.alvo, pontosDe(L, b.acao))
 					local passoB = (dc > 0.9) and math.min(dc - 0.8, MC.assist_vel * dt) or 0   -- para a 0,8 (o clipe ainda avanca a cabeca)
 					local novo = pos + rot.LookVector * passoB
+					if K.agua.funda(L, novo) and not K.agua.funda(L, pos) then novo = pos end                 -- 10/12: nem o bote montado
 					L.modelo:PivotTo(CFrame.new(novo.X, pos.Y, novo.Z) * rot)
 				end
 			end
@@ -556,6 +563,9 @@ function M.iniciar(H)
 				if L.mont.fase == "livre" then pr.Enabled = true end
 				logc("MONTARIA", L, "lobo levantou: Montar liberado")
 			end
+		end)
+		L.modelo:GetAttributeChangedSignal("Nadando"):Connect(function()    -- 10/12: nadando nao se monta; o botao some
+			pr.Enabled = not L.modelo:GetAttribute("Nadando") and L.mont.fase == "livre" and not L.mont.bloqueioQueda
 		end)
 		fase(L, "livre")
 	end

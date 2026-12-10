@@ -123,6 +123,9 @@ return {
 	-- 09/12 [PROVISORIO]: gestos do lobo com o dono parado (espera s sem mover; depois um a cada min..max s). Clipes ja aprovados.
 	-- 09/12 [PROVISORIO] pedido do usuario: parado, o corpo nao fica estatico (clipe RepousoVivo). So o lobo a pe com o dono.
 	RepousoVivo = {ligado = true, fade = 0.5},
+	-- 10/12 [PROVISORIO] lote "Lobo na agua" (decisoes do usuario): raso = pisa no fundo; funda = nada com a cabeca fora; montado nao
+	-- entra na funda; nadando so a Mordida. calado = quanto do corpo fica dentro da agua (studs; agua mais funda que isso = nada).
+	Nado = {ligado = true, calado = 5.2, vel = 7, margemSai = 1.8, sacodeApos = 1, sacodeDur = 2, degrauMargem = 2.5},
 	Gestos = {ligado = true, espera = 8, min = 12, max = 25, semCombate = 10, lista = {
 		{nome = "Observar", dur = 4.5}, {nome = "Farejar", dur = 4}, {nome = "Bocejar", dur = 2.4}, {nome = "Sacudir", dur = 1.8}, {nome = "Espreguicar", dur = 4}}},
 	-- 20/11 MONTARIA (decisoes do usuario: igual ao Crocodilo, poderes montado, cavaleiro igual ao Blender, Espaco pula) [PROPOSTA]

@@ -1367,5 +1367,62 @@
   "velocidade": 0.0,
   "bytes": 3270,
   "md5_json": "02ce71c53351d8ba254bd60a2e344b9d"
+ },
+ "RepousoVivo": {
+  "fonte": "comportamento/clipes_rv/LoboAncestral_RepousoVivo.json",
+  "lote": "repouso vivo",
+  "quadros": 240,
+  "fps": 30,
+  "duracao": 8.0,
+  "loop": true,
+  "marcadores": [],
+  "velocidade": 0.0,
+  "bytes": 43306,
+  "md5_json": "1da2dea66a747f560d90ead93f9aeaf5"
+ },
+ "Nadar": {
+  "fonte": "comportamento/clipes_nado/LoboAncestral_Nadar.json",
+  "lote": "nado",
+  "quadros": 27,
+  "fps": 30,
+  "duracao": 0.9,
+  "loop": true,
+  "marcadores": [],
+  "velocidade": 0.0,
+  "bytes": 8170,
+  "md5_json": "8351d9d3f27b631b19399d0f18adbee7"
+ },
+ "Boiar": {
+  "fonte": "comportamento/clipes_nado/LoboAncestral_Boiar.json",
+  "lote": "nado",
+  "quadros": 48,
+  "fps": 30,
+  "duracao": 1.6,
+  "loop": true,
+  "marcadores": [],
+  "velocidade": 0.0,
+  "bytes": 10810,
+  "md5_json": "c2c6d01f0da7e58aaaf4f026efb265c5"
+ },
+ "SacudirAgua": {
+  "fonte": "comportamento/clipes_sacudir/LoboAncestral_SacudirAgua.json",
+  "lote": "sacudir a agua",
+  "quadros": 61,
+  "fps": 30,
+  "duracao": 2.0,
+  "loop": false,
+  "marcadores": [
+   {
+    "nome": "Inicio",
+    "t": 0.3
+   },
+   {
+    "nome": "Fim",
+    "t": 1.7
+   }
+  ],
+  "velocidade": 0.0,
+  "bytes": 16925,
+  "md5_json": "4673a3d2ee13434363006bdc860a444d"
  }
 }

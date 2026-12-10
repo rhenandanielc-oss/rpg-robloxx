@@ -47,6 +47,9 @@ for n in ["QuedaLadoE", "CaidoLadoE", "LevantarLadoE", "QuedaLadoD", "CaidoLadoD
 for n in ["ReacaoFrente", "ReacaoE", "ReacaoD"]: FONTES[n] = ("habilidades/clipes_reacao", "reacao do alvo r1")
 # 09/12: parado vivo do lobo a pe com o dono (comportamento/clipe_repouso_vivo.py)
 FONTES["RepousoVivo"] = ("comportamento/clipes_rv", "repouso vivo")
+# 10/12: lobo na agua (comportamento/clipes_nado.py)
+for n in ["Nadar", "Boiar"]: FONTES[n] = ("comportamento/clipes_nado", "nado")
+FONTES["SacudirAgua"] = ("comportamento/clipes_sacudir", "sacudir a agua")
 if __name__ == "__main__":
     os.makedirs(os.path.join(AQUI, "dados"), exist_ok=True)
     inv = {}; arvore = {"$className": "Folder"}

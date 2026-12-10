@@ -3566,3 +3566,18 @@ Aprovação delegada ao Codex: itens **1, 3, 6 e 7 "aprovado pelo Codex (delegad
 - **Defeito antigo achado, não mexido:** o lobo anda na superfície da água. Decisão do usuário: pisar no fundo no raso; nadar ou não entrar no fundo.
 - Não testado: celular físico, servidor publicado. Sem commit. Evidência: `studio/sons/teste_chao_1012.txt`.
 - **Opinião do Codex sobre o vídeo:** andando, não dá para ver nos quadros; água, PROBLEMA (apoiado na superfície; ver se parece respingo ou poeira); correndo, ajustar (poeira comprida na terra); montado, parece bom.
+
+## Pedido "Lobo na água" (decisões do usuário, 10/12/2026) — lista do lote APROVADA ("Aprovo, pode publicar")
+- Água rasa: pisa no fundo. Água funda: **nada**, com a cabeça fora. Montado: **não entra na funda** (para na beira). Nadando: **só a mordida**.
+- Publicação autorizada: só os dois clipes novos (nadar e boiar). Números provisórios.
+- **Situação (10/12, fim do lote, aguarda o usuário):** itens 1, 2, 3 e 5 aprovados pelo Codex (delegado); item 4 (entrar/sair e sacudir) PENDENTE com o usuário, pois o Codex só vê quadros; item 6: teste com 2 jogadores feito, **place NÃO salvo** (remoto v233 = mesmos scripts da v232). Nada commitado.
+- Publicados: Nadar 92539407767096 e Boiar 97671033922415 (comparados com o original: diferença 0,00001; 0,9 s e 1,6 s nos 2 clientes).
+- `K.agua` em `LoboKit_Servidor.luau` + `ConfigKitLobo.Nado`. Nada a 7 studs/s (provisório); sola a 5,2 studs da superfície. Botão "Montar" some enquanto nada. Montado: barra o passo que leva o centro ou a frente à funda.
+- Medido: no máximo 0,20 stud e 1,4 grau entre 2 quadros no percurso todo. Som do nado uns 9 dB abaixo do passo no raso.
+- Não testado: lobo derrubado ou morto na água; celular físico; servidor publicado; lobos sem dono nadando.
+- O envio de clipes só tem permissão no place isolado aberto no Studio; arquivo local responde "asset:read has not been granted".
+- **Som da água r2 (10/12):** o usuário reprovou o respingo ("forçado, estourando bolhas"; quer natural). Trocado por uma água contínua (9112865271) que só varia de volume (`S.agua`, `aguaSom`), nadando e no raso. Testado em 1 jogador; aguarda o ouvido do usuário. Nada salvo no place nem commitado.
+- **Som da água r2 APROVADO pelo usuário ("Sim, ficou bom", 10/12).**
+- **Sacudida ao sair da água (10/12): clipe novo `SacudirAgua` (2 s; `comportamento/clipe_sacudir_agua.py`), só depois das quatro patas fora da água, gotas finas. O `Sacudir` antigo não mudou. AGUARDA o usuário: aprovar o item 4 e autorizar publicar o clipe; place ainda na v233.**
+- **Lote "Lobo na água" SALVO (10/12): place isolado v237 (volta v234; 235/236 = salvamentos automáticos).** Sacudida APROVADA pelo usuário ("Aprovo, publica"); clipe `SacudirAgua` publicado = 116723200642974. Os 8 scripts conferidos por hash no place (LoboKit_Servidor 1569985463, LoboMontaria 606591251, LoboSons_Cliente 1616985269); Dados = 69.
+- **Corrigido antes de salvar:** montado, girar parado na beira jogava o pivô para a água funda e o lobo nadava com o cavaleiro. Agora `K.agua.beira` (beira de margem trava; longe de toda margem, por acidente, deixa sair nadando). Teste: 14 direções na beira e 4 pulos = 0 quadros nadando; do meio do lago volta à terra. O outro jogador vê nadar, boiar, sacudir e som (teste com 2 clientes, antes desta correção).
