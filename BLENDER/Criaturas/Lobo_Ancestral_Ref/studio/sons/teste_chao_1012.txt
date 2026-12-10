@@ -1,0 +1,7 @@
+SAIDA DO TESTE (copia local, 2 jogadores, 10/12/2026 15:49-15:51)
+Cliente Player1 LoboSonsCarregados: 52 de 52
+Cliente Player2, volta completa do lobo seguindo o dono (14 e depois 22 studs/s): passo_madeira=22 passo_areia=23 passo_lama=19 passo_neve=23 passo_terra=18 passo_agua=8 passo_pedra=18 passo_grama=11; LoboSonsMs 0.028
+Montado (Cliente Player1, atributo Montado=true): andou 14 s; log: 8655.370 passo_pedra DedosE / 8655.370 passo_areia PeD / 8657.720 passo_madeira DedosD / 8657.721 passo_pedra PeE ...; LoboSonsMs 0.044
+4 lobos com IA sem dono (Cliente Player2): Lobo_X1 passo_terra=40, X2=28, X3=19, X4=26; LoboSonsMs 0.168
+Erros do jogo no cliente: nenhum (fora os do proprio CoreGui do Studio). Servidor: nenhum erro; "[Teste_LoboSelvagem] lobo selvagem criado em 650, 0, 430" sem o "falhou: nil" que aparecia antes.
+REABERTO 10/12: 73543092389791 v232 SonsLobo 1845740171 LoboSons_Cliente 1089700332 LoboKit_Servidor 1790095899

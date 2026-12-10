@@ -3558,3 +3558,11 @@ Aprovação delegada ao Codex: itens **1, 3, 6 e 7 "aprovado pelo Codex (delegad
 - `studio/kit/SonsLobo.luau` e `LoboSons_Cliente.luau` (locais): sons calmos + `S.solo`/`S.material` (grama, terra, areia, pedra, madeira, neve, lama, água). Testado na cópia local com 2 jogadores; **água não testada**. **APROVADO pelo usuário ("Aprovo, pode salvar") e salvo no place v231 (volta v230)**, com os scripts idênticos aos testados. Código conferido pelo Codex. Modelo para outras criaturas: `DOCS/PASSOS-POR-SOLO.md`.
 - Os passos novos são da biblioteca do Roblox: o passo "D" (ElevenLabs, licença) deixa de ser usado.
 - Atenção: dois chats iniciando teste de 2 jogadores ao mesmo tempo podem abrir o mapa um do outro; conferir `workspace.Teste_LoboAncestral` antes de agir.
+
+## Lote "Lobo e o chão" (10/12/2026) — APROVADO pelo usuário ("Aprovo o lote", após o vídeo); antes, ok do Codex (delegado); place v232 (volta v231)
+- Rastro leve por pisada e por solo (`S.rastro` [PROVISÓRIO], só no cliente); tela de toque usa 70% das partículas.
+- Passo testado na água, montado e em 4 lobos sem dono; 2 jogadores; 52/52 áudios; sem erro do lobo. Script dos sons e do rastro: 0,03–0,07 ms por quadro com 1 lobo, até 0,21 ms com vários.
+- Corrigido o erro do gancho de teste ao iniciar o Play (`clonar*` sem lobo registrado).
+- **Defeito antigo achado, não mexido:** o lobo anda na superfície da água. Decisão do usuário: pisar no fundo no raso; nadar ou não entrar no fundo.
+- Não testado: celular físico, servidor publicado. Sem commit. Evidência: `studio/sons/teste_chao_1012.txt`.
+- **Opinião do Codex sobre o vídeo:** andando, não dá para ver nos quadros; água, PROBLEMA (apoiado na superfície; ver se parece respingo ou poeira); correndo, ajustar (poeira comprida na terra); montado, parece bom.

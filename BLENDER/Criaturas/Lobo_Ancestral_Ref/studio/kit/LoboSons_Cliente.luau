@@ -97,7 +97,7 @@ end
 local function sair(m)
 	local L = lobos[m]; if not L then return end
 	lobos[m] = nil
-	for _, p in ipairs(L.patas) do for _, s in pairs(p.sons) do s.som:Destroy() end end
+	for _, p in ipairs(L.patas) do for _, s in pairs(p.sons) do s.som:Destroy() end; if p.at then p.at:Destroy() end end
 	L.baixo:Destroy(); if L.voz then L.voz:Destroy() end
 end
 
@@ -114,12 +114,39 @@ local function soloDe(p, agora)
 		raio.FilterDescendantsInstances = fora
 	end
 	local h = workspace:Raycast(p.b.TransformedWorldCFrame.Position + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), raio)
-	if not h then return S.soloPadrao end
+	if not h then return nil end                                     -- sem chao embaixo: nem som nem rastro
 	local n = h.Material.Name
-	return h.Instance:IsA("Terrain") and S.materialTerreno[n] or S.material[n] or S.soloPadrao
+	return h.Instance:IsA("Terrain") and S.materialTerreno[n] or S.material[n] or S.soloPadrao, h
+end
+-- rastro: um pouco de poeira, neve, respingo ou grama no ponto da pisada
+local R = S.rastro
+local celular = game:GetService("UserInputService").TouchEnabled
+local function rastro(L, p, solo, h, f)
+	local d = R.ligado and R.solo[solo]; if not d then return end
+	local n = math.floor((d.n[1] + (d.n[2] - d.n[1]) * f) * (celular and R.toque or 1) + 0.5)
+	if n < 1 or (h.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > R.alcance then return end
+	if not p.at then p.at = Instance.new("Attachment"); p.at.Name = "Lobo_Rastro"; p.at.Parent = workspace.Terrain; p.pos = {} end
+	local e = p.pos[solo]
+	if not e then
+		e = Instance.new("ParticleEmitter"); e.Name = solo; e.Enabled = false; e.Texture = R.textura; e.LightInfluence = 1
+		e.Size = NumberSequence.new(d.tam[1], d.tam[2]); e.Lifetime = NumberRange.new(d.vida * 0.7, d.vida); e.Speed = NumberRange.new(d.vel[1], d.vel[2])
+		e.SpreadAngle = Vector2.new(d.abre, d.abre); e.Acceleration = Vector3.new(0, -d.peso, 0); e.Rotation = NumberRange.new(0, 360)
+		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, d.transp), NumberSequenceKeypoint.new(0.5, d.transp + (1 - d.transp) * 0.3), NumberSequenceKeypoint.new(1, 1)})
+		e.Parent = p.at; p.pos[solo] = e
+	end
+	local cor = d.cor
+	if not cor then
+		local ok, c = pcall(function() return h.Instance:IsA("Terrain") and h.Instance:GetMaterialColor(h.Material) or h.Instance.Color end)
+		cor = ok and c or Color3.fromRGB(120, 105, 85)
+		local q = d.clareia or 0; cor = cor:Lerp(q > 0 and Color3.new(1, 1, 1) or Color3.new(), math.abs(q))
+	end
+	if p.cor ~= cor or p.corDe ~= e then p.cor, p.corDe = cor, e; e.Color = ColorSequence.new(cor) end
+	p.at.WorldPosition = h.Position + Vector3.new(0, 0.35, 0)
+	e:Emit(n)
 end
 local function pisar(L, p, agora)
-	local solo = soloDe(p, agora); local d = S.solo[solo]
+	local solo, h = soloDe(p, agora); if not solo then return end
+	local d = S.solo[solo]
 	local c = p.sons[solo]
 	if not c then
 		local i = (p.i - 1) % #d.ids + 1
@@ -128,6 +155,7 @@ local function pisar(L, p, agora)
 	local f = math.clamp(L.v / 25, 0, 1)                             -- andar baixinho; correndo um pouco mais forte e grave
 	c.som.Volume = c.vol * (0.55 + 0.8 * f); c.som.PlaybackSpeed = d.tom * (1 - 0.1 * f) * (1 + rng:NextNumber(-1, 1) * S.passo.varia)
 	c.som.TimePosition = c.ini; c.som:Play()
+	rastro(L, p, solo, h, f)
 	registra(L, "passo_" .. solo, p.b.Name)
 end
 local function passos(L, agora, dt)

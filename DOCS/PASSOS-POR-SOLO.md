@@ -26,6 +26,6 @@ Pedido do usuário (10/12/2026): "passe essa função a todos os outros chats, d
 ## Cuidados
 - Adapte ao porte: criatura pesada = tom mais grave e um pouco mais alto, sem exagero. Voadora: só no chão. Nadadora: só fora da água.
 - `EqualizerSoundEffect` não tem `MidRange` (dá erro e derruba o script).
-- A água ainda não foi testada (10/12).
+- A água já foi testada (10/12). Para o efeito visual da pisada, veja `S.rastro` e `rastro`.
 - Dois chats abrindo teste de 2 jogadores ao mesmo tempo podem receber o mapa um do outro: confira a sua pasta no `workspace` antes de agir.
 - Esta nota não libera salvar place, publicar nem mexer em arquivo compartilhado: valem as regras 16–18 do `CLAUDE.md`.
