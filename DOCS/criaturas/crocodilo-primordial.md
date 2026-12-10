@@ -2018,3 +2018,18 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - Teste: 2 jogadores, com e sem cavaleiro, raso/margem/água funda, cancelada no ar, IA. Vídeo: `review/ia_1012/emboscada_corrigida.mp4`.
 - Visto e não mexido: salto a 0,53 do alvo errou (limite 0,5), caso que já existia; Emboscada recusada quando pedida durante o Bramido (a boca erguida muda a conta).
 - Item 5 (revisão automática): em água rasa após 22 s o corpo some sem mergulho. Fica como está (usuário aprovou os 6 itens sem o conserto).
+
+**10/12/2026 — Decisões do usuário para o lote "Sons e acertos" (lista APROVADA em 10/12):** estilo "natural, grave, porém mais tranquilo, sem ser forçado e exagerado"; pouca voz fora do combate (respiração leve, bramido só no gesto, silêncio na espreita); bramido ouvido a cerca de 150 studs.
+
+**10/12/2026 — Lote "Sons e acertos": APROVADO pelo usuário em 10/12, os 5 itens (bramido na versão refeita). Place SALVO v124 (volta v115).**
+- Acertos: corpo só some depois de mergulhar ou de engolir; Emboscada interrompe o bramido; salto que termina até 0,8 da boca encosta (antes 0,5). Medido: 0,57 e 0,72 acertam (dano 24); 0,87, 1,02 e 2,7 erram. Dano e alcance do salto iguais.
+- Sons: `studio/SonsCrocodilo.luau` (biblioteca, gerada por `review/sons_1012/gerar_sons.py`) e `studio/SonsCrocodilo_Cliente.client.luau`; só no cliente, áudios da biblioteca do Roblox (Pro Sound Effects). Volumes e tons PROVISÓRIOS.
+- Teste com 2 jogadores: mesmos sons nos dois, diferença de 0 a 35 ms; bramido a 145 studs bem fraco, a 200 nada; abafado debaixo d'água; custo 0,04 ms por quadro.
+- Não testado: montado e celular físico (só emulador). Visto e não mexido: em ladeira o agarrão e a finalização às vezes não alcançam a presa; no plano funcionam.
+- Retorno: `ServerStorage.Crocodilo_ANTES_Sons_1012` / `studio/versao_antes_sons_1012`; para os sons, apagar o LocalScript e a pasta CrocodiloSons.
+- Vídeo: `review/sons_1012/crocodilo_sons.mp4`. Codex: consultas 1/5, opinião do vídeo 1/3.
+
+**10/12/2026 — Bramido reprovado pelo usuário ("cortado", fora de sincronia com a boca, quer natural e real) e REFEITO: APROVADO pelo usuário em 10/12, salvo na v124.**
+- Causa: o som era cortado aos 2 s e ficava mais forte com a boca já fechando.
+- Agora: áudio 9116294371 (Pro Sound Effects) sem corte, volume 0,45; `RITMO.Bramido` em PoderesTeste deixa a boca aberta mais tempo e fecha devagar (mesmo clipe publicado, gesto de 4 para cerca de 7 s). Retorno: `RITMO.Bramido = nil`.
+- Vídeo: `review/sons_1012/bramido_refeito.mp4`. Codex: opinião 2/3.

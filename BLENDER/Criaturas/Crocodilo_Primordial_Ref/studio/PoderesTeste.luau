@@ -1377,6 +1377,12 @@ function M.giroEmboscada(opts)
 		local e = est.emergiuEm; M.cancelar("emboscada_na_emersao"); est.emergiuEm = e    -- 26/11: sai da emersao direto para o bote
 	end
 	if est.poder and not doModo then return "ocupado" end
+	-- 10/12 lote Sons e acertos: o Bramido (so visual) ergue a cabeca e a conta saia da boca erguida. O gesto para e a cabeca
+	-- volta antes da medida (0,25 s). RETORNO: apagar este bloco.
+	if not doModo and M.vidaEstado and M.vidaEstado().tocando then
+		M.pararVida(0.15, "emboscada"); task.wait(0.25)
+		if est.poder then return "ocupado" end
+	end
 	local G = CFG.GiroEmboscada
 	local cf0 = modelo:GetPivot(); local sup, fundo = medirAgua(cf0.Position)
 	local janela = doModo or (est.emergiuEm and (os.clock() - est.emergiuEm) <= G.janela)
@@ -1525,7 +1531,9 @@ function M.giroEmboscada(opts)
 			while est.gen == g and not mordeu and os.clock() - t1 < 0.3 do RS.Heartbeat:Wait() end; cm:Disconnect() end
 		if est.gen ~= g then return end
 		do local dd = bocaNoCorpo(alvoE)                        -- 27/11: pousou a <1,5 do corpo (raso x presa boiando): o corpo se ajusta e encosta
-			if dd > G.contato_boca and dd < 1.5 then local d2 = encostarBoca(g, alvoE, true, 1.2); log("EMBOSCADA: encostou a boca (%.2f -> %.2f)", dd, d2) end end
+			-- 10/12 lote Sons e acertos: o ajuste nunca agia (o 3o argumento dizia "agua", onde o corpo fica parado desde 03/12). Com as
+			-- patas no chao ele vale so para o erro MINIMO (ate 0,3 alem do contato; anda no maximo 0,4). RETORNO: `true` e 1.2 no lugar.
+			if dd > G.contato_boca and dd <= G.contato_boca + 0.3 then local d2 = encostarBoca(g, alvoE, est.naAgua, 0.4); log("EMBOSCADA: encostou a boca (%.2f -> %.2f)", dd, d2) end end
 		if est.gen ~= g then return end
 		local acertos, derrubados = 0, {}
 		for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
@@ -2888,6 +2896,9 @@ end
 -- RETORNO: nao chamar M.ligarVida (e apagar as linhas "10/12" de receberGolpe/iniciar).
 local VIDA = {espera_min = 6, espera_max = 12, deitado = 6, boca = 12, perto = 22, alerta_cada = 20, reacao_cada = 1.2, agua_min = 10, agua_max = 18}
 M.VIDA = VIDA
+-- 10/12 pedido do usuario (bramido natural e junto da boca): o clipe publicado abre a boca so 1 s; o trecho da boca aberta toca mais
+-- devagar, e a boca fecha enquanto o som morre. {segundo do clipe, velocidade}. RETORNO: RITMO.Bramido = nil.
+local RITMO = {Bramido = {{2.1, 0.75}, {2.4, 0.4}, {3.1, 0.2}, {3.4, 0.35}}}
 local vida = {gen = 0, desde = 0, prox = 8, vez = 0, ultReacao = -99, ultAlerta = -99, cf = nil, modelo = nil}
 M.vidaEstado = function() return vida end
 local function vidaLivre()                                      -- ninguem montado, sem poder, sem andar/virar
@@ -2906,9 +2917,11 @@ local function vidaSeq(nome, passos)                            -- passos = {{cl
 	task.spawn(function()
 		for _, p in ipairs(passos) do
 			local f = T.tocarVida("Crocodilo_" .. p[1], p[2]); local t0 = os.clock()
+			local ritmo, ri = RITMO[p[1]], 1
 			while true do
 				RS.Heartbeat:Wait(); if vida.gen ~= g then return end
 				local t = os.clock() - t0
+				while ritmo and ritmo[ri] and f.TimePosition >= ritmo[ri][1] do f:AdjustSpeed(ritmo[ri][2]); ri += 1 end
 				if p[3] then if t >= p[3] then break end
 				elseif (f.Length > 0 and (not f.IsPlaying or f.TimePosition >= f.Length - 0.35)) or t > 8 then break end
 			end

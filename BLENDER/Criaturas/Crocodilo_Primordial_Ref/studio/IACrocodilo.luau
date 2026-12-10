@@ -265,15 +265,22 @@ return function(M, I)
 			end
 			return true
 		end
-		local ok = true
+		local ok, raso = true, false
 		if rival then
 			T.parcial = true; liv.loco = true; novoMover(); anim("Repouso"); I.tocarPar("Crocodilo_SegurarPresa", 0.6, 0.35); prender()
 			ok = espera(0.5)
 			local longe = (K.agua - I.centro(rival)) * XZ; longe = longe.Magnitude > 1 and longe.Unit or Vector3.xAxis
-			local destino = K.agua + longe * 10; local t1 = os.clock(); local ini = I.modelo():GetPivot().Position
-			while ok and segue() and os.clock() - t1 < 22 do
-				local v = (destino - I.modelo():GetPivot().Position) * XZ; if v.Magnitude < 5 then break end
-				mover(RS.Heartbeat:Wait(), v.Unit, 3.4, K.vel_nado)
+			local ini = I.modelo():GetPivot().Position
+			local function fundo() local s, f = I.medirAgua(I.modelo():GetPivot().Position); return s ~= nil and s - f >= I.profMinSub() end
+			-- 10/12 lote Sons e acertos: parou no raso = segue ate o meio do lago; se nem la der para mergulhar, engole (o corpo nao some mais
+			-- a vista na agua rasa).
+			for _, destino in ipairs({K.agua + longe * 10, K.agua}) do
+				local t1 = os.clock()
+				while ok and segue() and os.clock() - t1 < 22 do
+					local v = (destino - I.modelo():GetPivot().Position) * XZ; if v.Magnitude < 5 then break end
+					mover(RS.Heartbeat:Wait(), v.Unit, 3.4, K.vel_nado)
+				end
+				if not ok or not segue() or fundo() then break end
 			end
 			while ok and segue() and liv.v > 0.1 do mover(RS.Heartbeat:Wait(), nil, 0, 0) end
 			ok = ok and segue()
@@ -288,7 +295,7 @@ return function(M, I)
 						sumirCorpo(a); preso = false; I.modelo():SetAttribute("Submerso", false)
 						I.moverPivo(I.naAltura(cf, I.yEspreita(s)), 1.2); ok = espera(1.3)
 					end
-				else sumirCorpo(a); preso = false end
+				else raso = true end
 			end
 			liv.loco = nil; T.parcial = false; T.pararLoco(0.35)
 		else
@@ -297,6 +304,8 @@ return function(M, I)
 				ok = ate(f, 0.62); if not ok then break end
 				prender(); ok = ate(f); if not ok then break end
 			end
+		end
+		if not rival or raso then
 			if ok then
 				local f = T.tocar("Crocodilo_Engolir", 0.3, nil, 0.3); ok = ate(f, 1.2)
 				if ok then sumirCorpo(a); preso = false; ok = ate(f) end
