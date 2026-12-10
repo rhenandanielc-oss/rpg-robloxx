@@ -247,7 +247,8 @@ local function protegido(L, m)
 	local plr = Players:GetPlayerFromCharacter(m)
 	if plr then
 		if dono and plr.UserId == dono then return "dono" end
-		if workspace:GetAttribute("PvPAtivo") ~= true then return "PvP desligado" end
+		-- 10/12 (decisao do usuario, "Lobo selvagem vivo"): o lobo SEM dono e PvE e pode atacar o jogador; com dono, so com PvP
+		if dono and workspace:GetAttribute("PvPAtivo") ~= true then return "PvP desligado" end
 	end
 	if dono and m:GetAttribute("AliadoDe") == dono then return "aliado" end
 	-- 19/11: criatura de OUTRO jogador so e alvo do lobo de um dono com PvP ligado (lobo selvagem segue podendo atacar: PvE)
@@ -392,6 +393,7 @@ end
 -- dano recebido (para testar esquiva): rola a chance calculada no servidor
 function K.receberDano(L, dano, origem)
 	if not vivo(L) then return "morto" end
+	if K.IA2 and K.IA2.sofreu then K.IA2.sofreu(L) end                          -- 10/12: lobo selvagem deitado levanta
 	if origem then L.atacadoPor = {alvo = origem, ate = os.clock() + 6} end     -- a IA trata como ameaca (se perceber o atacante)
 	if L.estado ~= "Caido" and L.estado ~= "Levantando" and math.random() < L.esquiva then   -- 19/11: caido nao esquiva
 		log("esquivou"); logc("ESQUIVA", L, "passiva (sorteio) contra " .. (origem and origem.Name or "?"))
@@ -1386,6 +1388,7 @@ local EV = CFG.EsquivaVisual
 function K.esquivaDesloc(L, origem, tipo)
 	if not vivo(L) then return false, "inativo" end
 	if L.nadando then return false, "nadando" end
+	if L.deitado then return false, "deitado" end                              -- 10/12
 	if L.estado == "Caido" or L.estado == "Levantando" or L.estado == "Finalizando" then return false, "caido/levantando" end
 	local agora = os.clock()
 	local piv = L.modelo:GetPivot(); local pos = piv.Position
@@ -2169,6 +2172,8 @@ do
 				distTronco = function(alvo, p) return K.distTronco(alvo, p) end, troncoAlvo = function(alvo) return K.troncoAlvo(alvo) end,
 				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
+				duracao = function(n) local c = LA.clipe(n); return c.quadros / c.fps end,
+				assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
 				-- 01/12: ordem do dono (aviso ao dono e resultado da ultima finalizacao)
 				avisar = function(L, acao, ok, por) if L.dono then EVENTO:FireClient(L.dono, "Resposta", L.modelo, acao, ok, por) end end,
 				ultimaFinalizacao = function() return K.ultimaFinalizacao end})
@@ -2234,6 +2239,7 @@ if RS:IsStudio() then
 			local L2 = registrar(m2, nil); IA2.ligar(L2, a.Position); return m2
 		elseif cmd == "esquiva" then local L = umLobo(a); return K.esquivaDesloc(L, b, c or "teste")       -- 19/11: dispara a esquiva visivel (teste)
 		elseif cmd == "vel" then local e = K.velAlvos[a]; return e and e.v or "sem registro"
+		elseif cmd == "vida" then local L = umLobo(a); return L and IA2 and IA2.forcarVida(L, b)            -- 10/12: pede uma atividade do lobo calmo
 		elseif cmd == "iaInfo" then local L = umLobo(a); return (L and IA2) and IA2.info(L) or {}
 		elseif cmd == "setVida" then local L = umLobo(b); L.vida = a; L.modelo:SetAttribute("Vida", a); return true
 		elseif cmd == "setEnergia" then local L = umLobo(b); L.energia = a; return true

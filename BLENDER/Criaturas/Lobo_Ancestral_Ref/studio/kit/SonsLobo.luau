@@ -101,6 +101,7 @@ S.clipe = {
 	SacudirAgua = {{0.3, "sacode"}, {0.75, "sacode"}, {1.2, "sacode"}, {1.55, "sacode"}},
 	Espreguicar = {{1.2, "suspira"}},
 	Rosnar = {{0.1, "rosna"}},
+	RosnadoAmeaca = {{0.4, "rosna"}}, UivoEmPe = {{1.5, "uivo"}}, Deitar = {{2, "suspira"}},
 	Mordida = MORDE, Mordida_Andando = MORDE, Garra = ARRANHA, Garra_Andando = ARRANHA,
 	Hab_MordidaFlanco = FLANCO, Hab_MordidaFlancoLado = FLANCO,
 	ReacaoFrente = GOLPE, ReacaoE = GOLPE, ReacaoD = GOLPE,
@@ -113,7 +114,7 @@ S.clipe = {
 	Montar_E = {{0.3, "roupa"}, {1.3, "pegaSela"}, {2.35, "roupa"}}, Montar_D = {{0.3, "roupa"}, {1.3, "pegaSela"}, {2.35, "roupa"}},
 	Desmontar_E = {{0.2, "pegaSela"}, {0.9, "roupa"}}, Desmontar_D = {{0.2, "pegaSela"}, {0.9, "roupa"}},
 }
-S.repouso = {Repouso = true, RepousoVivo = true}          -- respiracao leve parado
+S.repouso = {Repouso = true, RepousoVivo = true, Deitado = true, Descanso = true}          -- respiracao leve parado
 S.respiraCada = 4
 S.ofegaApos, S.ofegaResto = 2, 2.5                        -- s correndo para ofegar; s de ofego depois de parar
 -- passos: a pata "bate" quando desce ate perto da altura de apoio depois de ter subido (altura no espaco do lobo, studs)

@@ -191,6 +191,17 @@ return {
 	},
 	-- 19/11: IA ESTRATEGICA do lobo sem dono (modulo LoboIA, prototipo no place isolado; nao integrada). Gatilhos de ameaca e
 	-- coleira continuam os do IA_Guardiao acima. Todos [PROPOSTA]/[A TESTAR].
+	-- 10/12 [PROVISORIO] lote "Lobo selvagem vivo" (decisoes do usuario): so o lobo SEM dono. Dorme de dia; de noite patrulha mais e
+	-- uiva; avisa ~3 s antes de atacar (golpe = reage na hora; quem recua e deixado em paz). ligado/aviso = false: como antes.
+	VidaSelvagem = {
+		ligado = true, aviso = true,
+		pausa = {3, 8}, patrulhaRaio = {9, 20}, patrulhaPontos = {2, 3}, andarMax = 30,   -- s entre atividades; studs em volta do posto
+		dormirSeg = {40, 80}, acordaRaio = 24, aguaRaio = 24, focinho = 6.2, beberDesnivel = 0.6, deitaBaixa = 0.35,              -- focinho: pivo ate a boca bebendo
+		dia = {patrulha = 4, dormir = 4, beber = 2, lamber = 2, olhar = 3},               -- peso de cada atividade
+		noite = {patrulha = 6, uivo = 3, beber = 2, lamber = 1, olhar = 2},
+		espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40},                       -- s ate poder repetir
+		avisoSeg = 3, avisoMax = 6, avisoAvanca = 10, avisoPerto = 9, avisoFolga = 2,
+	},
 	IA_Lobo = {
 		tickCombate = 0.2, tickCalmo = 0.5, tickLonge = 1.5, raioJogadorPerto = 200,   -- decisao mais rara sem jogador por perto
 		velocidades = {Espreita = 0.86, FarejarAndando = 1.61, Andar = 3.02, Trote = 7.67, Corrida = 21.43},   -- = clipes (sem patinar)

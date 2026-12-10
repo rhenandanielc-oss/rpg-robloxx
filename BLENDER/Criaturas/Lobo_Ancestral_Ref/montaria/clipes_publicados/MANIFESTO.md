@@ -161,3 +161,16 @@ Publicação autorizada pelo usuário, via Open Cloud (conta 4975569556), modera
 | Nadar | 92539407767096 | 28 | 0,90 s | sim |
 | Boiar | 97671033922415 | 49 | 1,60 s | sim |
 | SacudirAgua | 116723200642974 | 61 | 2,00 s | não |
+| Beber | 136172529327759 | 211 | 7,00 s | não |
+| LamberPata | 124211007105544 | 151 | 5,00 s | não |
+| Deitar | 80967562165117 | 94 | 3,10 s | não |
+| Deitado | 102561325467065 | 121 | 4,00 s | sim |
+| LevantarDeitado | 125925405305621 | 70 | 2,30 s | não |
+| Adormecer | 95343310450958 | 73 | 2,40 s | não |
+| Descanso | 71662811195544 | 166 | 5,50 s | sim |
+| Despertar | 107097230447518 | 91 | 3,00 s | não |
+| UivoEmPe | 89476893609021 | 193 | 6,40 s | não |
+| Alerta | 104663778063134 | 121 | 4,00 s | não |
+| RosnadoAmeaca | 89336902012914 | 103 | 3,40 s | não |
+| FarejarAndando | 123531984941479 | 49 | 1,60 s | sim |
+| OlharTras | 82279744355151 | 109 | 3,60 s | não |
