@@ -276,12 +276,13 @@ local function filtro(L, extra)
 end
 local function peito(L) return L.modelo:GetPivot().Position + Vector3.new(0, 4.5, 0) end
 -- linha de visao: raio do peito do lobo ao centro do alvo; so o proprio alvo pode ser atingido
-local function linhaDeVisao(L, alvo)
+local function lobosModelos() local t = {}; for m in pairs(K.lobos) do table.insert(t, m) end; return t end   -- 11/12: companheiro de caca nao tapa a visao
+local function linhaDeVisao(L, alvo, ignora)
 	-- 24/11: mira o MEIO da caixa do alvo (antes: o pivo/RootPart, que no Lobo fica rente ao pe; com o chao 2 studs acima do
 	-- pivo perto do spawn o raio batia no terreno e a Mordida montada dava "sem alvo" mesmo encostando)
 	local bb = alvo:IsA("Model") and alvo:GetBoundingBox()
 	local a, b = peito(L), (bb and bb.Position or centro(alvo))
-	local hit = workspace:Raycast(a, b - a, filtro(L))
+	local hit = workspace:Raycast(a, b - a, filtro(L, ignora))
 	return hit == nil or hit.Instance:IsDescendantOf(alvo)
 end
 -- 03/12 (decisao do usuario, lote "acertos no PvP montado"): golpe de CONTATO (Mordida, Garra, Investida) que toca um
@@ -1126,7 +1127,8 @@ local function basico(L, nome, alvoMira)
 		for _, a in ipairs(candidatos(L, c.alcance + 25)) do            -- r8
 			if alvoPermitido(L, a) then
 				local dc = contato(a, pontos)
-				if dc <= lim and dc < md and linhaDeVisao(L, a) then melhor, md = a, dc end
+				local naCaca = not L.dono and K.IA2 and K.IA2.ehPresa(a)         -- 11/12: lobo selvagem cacando: a presa correndo e alcancada com folga
+				if dc <= lim + (naCaca and CFG.Alcateia.tolPresa or 0) and dc < md and linhaDeVisao(L, a, naCaca and lobosModelos()) then melhor, md = a, dc end
 			end
 		end
 		if melhor then melhor, md = montariaPrioritaria(L, melhor, md, pontos, lim) end   -- 03/12 lote PvP montado
@@ -2227,7 +2229,7 @@ do
 				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
 				duracao = function(n) local c = LA.clipe(n); return c.quadros / c.fps end,
-				ehLobo = ehLobo, assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
+				ehLobo = ehLobo, candidatos = candidatos, assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
 				-- 01/12: ordem do dono (aviso ao dono e resultado da ultima finalizacao)
 				avisar = function(L, acao, ok, por) if L.dono then EVENTO:FireClient(L.dono, "Resposta", L.modelo, acao, ok, por) end end,
 				ultimaFinalizacao = function() return K.ultimaFinalizacao end})
@@ -2292,6 +2294,15 @@ if RS:IsStudio() then
 			for _, k in ipairs({"EmAtaque", "PlanoIA", "UltimoCombate", "Caido", "CaidoAte", "LentidaoControle", "LentidaoAte", "Mancando",
 				"RetiradaDeCombate", "Incapacitado", "Estado", "FinalizacaoDe", "PorteOmbro", "Idade", "Forca", "DecisaoQueda", "Estrangulado", "MordidoPor"}) do m2:SetAttribute(k, nil) end
 			local L2 = registrar(m2, nil); IA2.ligar(L2, a.Position); return m2
+		elseif cmd == "alcateia" then                                                       -- 11/12: 3 lobos sem dono em alcateia (a = onde, b = nome)
+			if not IA2 then return nil end
+			local ms, Ls = {}, {}
+			for k, o in ipairs({CFrame.new(0, 0, 0), CFrame.new(-8, 0, 6), CFrame.new(8, 0, 6)}) do
+				local m2 = bf:Invoke("clonarIA2", a * o, (b or "Lobo_Alcateia") .. k); table.insert(ms, m2); table.insert(Ls, K.lobos[m2])
+			end
+			IA2.alcateia(Ls, a); return ms
+		elseif cmd == "fome" then return IA2 and IA2.fome(umLobo(a))
+		elseif cmd == "bando" then return IA2 and IA2.bando(umLobo(a))
 		elseif cmd == "esquiva" then local L = umLobo(a); return K.esquivaDesloc(L, b, c or "teste")       -- 19/11: dispara a esquiva visivel (teste)
 		elseif cmd == "vel" then local e = K.velAlvos[a]; return e and e.v or "sem registro"
 		elseif cmd == "vida" then local L = umLobo(a); return L and IA2 and IA2.forcarVida(L, b)            -- 10/12: pede uma atividade do lobo calmo

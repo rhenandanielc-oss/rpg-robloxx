@@ -174,3 +174,4 @@ Publicação autorizada pelo usuário, via Open Cloud (conta 4975569556), modera
 | RosnadoAmeaca | 89336902012914 | 103 | 3,40 s | não |
 | FarejarAndando | 123531984941479 | 49 | 1,60 s | sim |
 | OlharTras | 82279744355151 | 109 | 3,60 s | não |
+| Comer | 128898441020830 | 241 | 8,00 s | não |

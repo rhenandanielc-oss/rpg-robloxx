@@ -202,6 +202,14 @@ return {
 		espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40},                       -- s ate poder repetir
 		avisoSeg = 3, avisoMax = 6, avisoAvanca = 10, avisoPerto = 9, avisoFolga = 2,
 	},
+	-- 11/12 [PROVISORIO] lote "Alcateia e caca" (decisoes do usuario): 3 lobos sem dono; na briga cercam e so maxMordendo mordem por vez;
+	-- com fome cacam (cervo, lebre, Javali Silvestre), comem alguns segundos e saem. ligado = false: cada lobo por si, sem caca.
+	Alcateia = {
+		ligado = true, casa = 8, atras = 7, lado = 11, folga = 9, separacao = 11, folgaCalma = 1.0, trote = 14,             -- formacao atras do lider (studs)
+		maxMordendo = 2, vagaSeg = {7, 11}, vagaPausa = 2.5, cercoDist = 16, rosnaSeg = 6,
+		fomeSeg = {120, 240}, falhouSeg = 60, cacaRaio = 70, bote = 24, fugaVel = 6, farejaSeg = 2.5, rastrearSeg = 25,
+		perseguirSeg = 25, perdeDist = 45, longe = 250, comerDist = 6.9, giroCaca = 140, tolPresa = 2.5,
+	},
 	-- 10/12 [PROVISORIO] lote "Lobo defende o dono" (decisoes do usuario): H / botao DESCANSAR deita o lobo do dono e recupera energia mais
 	-- rapido; em combate ele larga a briga e volta ao dono. regen = vezes a recuperacao normal; dist = dono longe: levanta e segue.
 	Descanso = {regen = 2, dist = 30, pausaDefesa = 3, combateSeg = 6},

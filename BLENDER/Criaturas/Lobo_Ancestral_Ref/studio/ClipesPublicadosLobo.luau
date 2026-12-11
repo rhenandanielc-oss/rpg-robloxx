@@ -78,4 +78,6 @@ return {
 	RosnadoAmeaca = 89336902012914,
 	FarejarAndando = 123531984941479,
 	OlharTras = 82279744355151,
+	-- alcateia (11/12)
+	Comer = 128898441020830,
 }
