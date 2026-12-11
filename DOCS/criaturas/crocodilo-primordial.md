@@ -2081,7 +2081,7 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 **11/12/2026 — Lote "Acertos pendentes" (lista aprovada "Pode seguir"): ENTREGUE, aguarda aprovação item por item; place não salvo de propósito, sem commit.**
 - Itens 1 e 2: já estavam consertados e aprovados em 10/12 (mordida só com contato; ladeira 0/10/18 graus). A lista foi montada com anotações velhas; nada refeito.
 - Item 3: defesa do dono testada com 2 jogadores. Água/inimigo em terra: funciona (sai com a emboscada, morde, Descansar para). Água/inimigo dentro d água: **falha achada** (presa debaixo do queixo, mordia o ar sem fim); corrigido em `IACrocodilo.luau` (`recuarAgua`: recua nadando 1,6 studs/s até 4 s, só em água funda) — hash 40627/296744454, Edit = repo. Montado: o jogador comanda (igual ao Lobo); a pé de novo, defende.
-- Item 4: `CR_Crocodilo_Anim_P1.blend` remontado dos JSON de `clipes_P1/` (`review/bramido_1112/remontar_anim.py`), 81/81 conferidas (dif. máx 1,1e-7); as 3 de pálpebra ficam fora (rig sem esses ossos, como antes).
+- Item 4: `CR_Crocodilo_Anim_P1.blend` remontado dos JSON de `clipes_P1/` (`scripts/remontar_anim_p1.py (+ conferir_anim_p1.py)`), 81/81 conferidas (dif. máx 1,1e-7); as 3 de pálpebra ficam fora (rig sem esses ossos, como antes).
 - Vídeo `review/bramido_1112/crocodilo_acertos_pendentes.mp4`. Codex: consultas 0/5, opinião 1/3. Volta: `studio/versao_antes_acertos_1112/IACrocodilo.luau`.
 - **APROVADO pelo usuário em 11/12 ("Aprovados")**, todos os itens. Falta autorização para salvar o place e commit/push.
 - Salvo na nuvem **v145** (Edit = repo; volta v144). Commit + push autorizados ("commit push salve").
