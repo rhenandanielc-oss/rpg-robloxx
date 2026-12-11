@@ -202,6 +202,9 @@ return {
 		espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40},                       -- s ate poder repetir
 		avisoSeg = 3, avisoMax = 6, avisoAvanca = 10, avisoPerto = 9, avisoFolga = 2,
 	},
+	-- 10/12 [PROVISORIO] lote "Lobo defende o dono" (decisoes do usuario): H / botao DESCANSAR deita o lobo do dono e recupera energia mais
+	-- rapido; em combate ele larga a briga e volta ao dono. regen = vezes a recuperacao normal; dist = dono longe: levanta e segue.
+	Descanso = {regen = 2, dist = 30, pausaDefesa = 3, combateSeg = 6},
 	IA_Lobo = {
 		tickCombate = 0.2, tickCalmo = 0.5, tickLonge = 1.5, raioJogadorPerto = 200,   -- decisao mais rara sem jogador por perto
 		velocidades = {Espreita = 0.86, FarejarAndando = 1.61, Andar = 3.02, Trote = 7.67, Corrida = 21.43},   -- = clipes (sem patinar)

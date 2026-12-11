@@ -68,7 +68,7 @@ task.spawn(function()
 			if ehToque() then   -- 02/12: celular = painel compacto (so Vida e Energia; teclas do PC nao servem no toque)
 				txt.Text = string.format("Vida %s  •  Energia %s", tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")))
 			else
-				txt.Text = string.format("Lobo Ancestral  Vida %s  Energia %s  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
+				txt.Text = string.format("Lobo Ancestral  Vida %s  Energia %s  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos | H Descansar\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
 					tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")), m:GetAttribute("Noite") and "NOITE" or "dia",
 					(m:GetAttribute("Bonus") or "") ~= "" and m:GetAttribute("Bonus") or "-",
 					m:GetAttribute("VelMult") or 1, (m:GetAttribute("Esquiva") or 0) * 100, m:GetAttribute("DanoMult") or 1, ultima)
@@ -619,10 +619,21 @@ EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
 		if ultimaOrigem[a] == "toque" and pbQuadro.Visible then finToast("Recusado: " .. tostring(c), Color3.fromRGB(255, 140, 120)) end
 	end
 end)
+-- 10/12 (decisao do usuario): botao DESCANSAR no toque, a pe, no lugar do "Descer" (que so existe montado)
+local dsBtn = Instance.new("TextButton"); dsBtn.Name = "Btn_Descansar"; dsBtn.Size = UDim2.new(0, 112, 0, 44); dsBtn.Position = UDim2.new(1, -124, 0, 8)
+dsBtn.BackgroundColor3 = PB_DESL; dsBtn.BackgroundTransparency = 0.15; dsBtn.TextColor3 = Color3.new(1, 1, 1); dsBtn.Font = Enum.Font.GothamBold
+dsBtn.TextSize = 14; dsBtn.Text = "DESCANSAR"; dsBtn.Visible = false; Instance.new("UICorner", dsBtn).CornerRadius = UDim.new(1, 0); dsBtn.Parent = gui
+dsBtn.Activated:Connect(function() local m = meuLobo(); if m then pedirPoder(m, "Descansar", "toque") end end)
+EVENTO.OnClientEvent:Connect(function(tipo, _, a, ok, por) if tipo == "Resposta" and a == "Descansar" and not ok then finToast("Recusado: " .. tostring(por), Color3.fromRGB(255, 140, 120)) end end)
+local function atualizarDescanso(m, vis)
+	local fase = m and m:GetAttribute("FaseMontaria")
+	dsBtn.Visible = vis and (fase == nil or fase == "livre" or fase == "")
+	if m then dsBtn.Text = m:GetAttribute("Descansando") and "LEVANTAR" or "DESCANSAR" end
+end
 local pbChave = nil
 local function atualizarPoderes()
 	local m = meuLobo(); local vis = m ~= nil and ehToque()
-	pbQuadro.Visible = vis; ligarLobo(m)
+	pbQuadro.Visible = vis; ligarLobo(m); atualizarDescanso(m, vis)
 	if not vis then return end
 	local vp = workspace.CurrentCamera.ViewportSize; local ch = vp.X .. "," .. vp.Y
 	if ch ~= pbChave then pbChave = ch; posPoderes(vp) end
@@ -657,7 +668,8 @@ UIS.InputBegan:Connect(function(inp, gp)
 	elseif k == Enum.KeyCode.X then pedirPoder(m, "UivoAncestral", "X")
 	elseif k == Enum.KeyCode.C then pedirPoder(m, "Investida", "C")
 	elseif k == Enum.KeyCode.V then pedirPoder(m, "Mordida", "V")
-	elseif k == Enum.KeyCode.B then pedirPoder(m, "Garra", "B") end
+	elseif k == Enum.KeyCode.B then pedirPoder(m, "Garra", "B")
+	elseif k == Enum.KeyCode.H then pedirPoder(m, "Descansar", "H") end
 end)
 
 -- ------------------------------------------------------------------ efeitos r3 (17/11/2026) [PROPOSTA] [A TESTAR]
