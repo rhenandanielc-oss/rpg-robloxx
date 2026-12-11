@@ -960,6 +960,22 @@ task.spawn(function()
 		if ctl then pcall(function() ctl:Enable() end) end
 	end)
 end)
+-- 11/12 lote "Morte do crocodilo": vida zerada com o jogador montado = desce na hora, em pe ao lado. O personagem e deste cliente
+-- (o servidor sozinho nao o move): o servidor manda o ponto e este cliente se poe nele. RETORNO: apagar este bloco.
+task.spawn(function()
+	while not Cmd do task.wait(0.5) end
+	Cmd.OnClientEvent:Connect(function(tipo, alvo)
+		if tipo ~= "descer_ja" or typeof(alvo) ~= "CFrame" then return end
+		local ch = lp.Character; local hum = ch and ch:FindFirstChildOfClass("Humanoid"); local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not (hum and hrp) then return end
+		hum.Sit = false
+		for _ = 1, 3 do                                           -- 3 quadros: a solda do assento pode sumir neste cliente 1 quadro depois
+			if hrp.Anchored or not hrp.Parent then break end
+			hrp.AssemblyLinearVelocity = Vector3.zero; ch:PivotTo(alvo); RS.Heartbeat:Wait()
+		end
+		hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end)
+end)
 do                                                               -- recusas que o servidor manda como efeito (ex.: "raso a frente")
 	local fxEv = game:GetService("ReplicatedStorage"):FindFirstChild("Crocodilo_FX")
 	if fxEv then fxEv.OnClientEvent:Connect(function(tipo, _, txt)

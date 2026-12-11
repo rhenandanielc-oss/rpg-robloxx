@@ -6,7 +6,7 @@ Chat Fauna Pântano (Javali-do-Brejo) — 15/11 15:21 — PAUSADO às 15:30 (rpg
 Chat Fauna Floresta (Cervo/Javali/Coruja) — 19/11 — rpg_roblox LIBERADO (vivencia r2: arvore seca de vigia + caminho estreito; Play parado; place NAO salvo pela integracao)
 Chat Lobo Ártico — 19/11 — Teste-animacoes LIBERADO (pelagem r2b Filhote/Jovem + Idade_Servidor r3; Play parado)
 Chat Lobo Ártico — 27/11 — rpg_roblox LIBERADO (anim_v52 + Controle r14 instalados; backups ServerStorage.LoboArtico_Backups.Antes_v52_27_11 e Antes_r14_27_11; Play parado; place NAO salvo por mim)
-Chat Crocodilo Primordial — 17/11 — Crocodilo-testes.rbxl LIBERADO (O1 olhos salva: modelo 34 ossos, 59 clipes, OlhosCrocodilo_Cliente; Play parado)
+Chat Crocodilo Primordial — 09/12 — place do Crocodilo (132737040932713) LIBERADO (lote "Morte do crocodilo" APROVADO e salvo v150 em 11/12; lotes aprovados e place salvo v144 em 11/12; lote "Acabamento na pratica" + sela e jogador na agua APROVADO e salvo v132, volta v127; lote "Sons e acertos" + bramido APROVADO e salvo v124; lote "Mordida justa e crocodilo vivo" APROVADO e salvo; nuvem v115, volta v104)
 Chat Performance/Ferramentas — 20/11 — rpg_roblox LIBERADO (LOD_Distancia r1 + Ambiente_Biomas perfil celular aplicados em Edit; backup ServerStorage.Backup_Desempenho_20261120; Play parado; place NAO salvo por mim)
 <!-- Antes de usar o Studio, troque "livre" por: <nome do chat> — <data e hora> — <o que está fazendo>.
      Ao terminar, volte para "livre". Se estiver ocupado por outro chat, não use: avise o usuário. -->

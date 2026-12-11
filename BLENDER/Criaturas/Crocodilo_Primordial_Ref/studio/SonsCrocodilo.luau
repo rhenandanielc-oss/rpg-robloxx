@@ -35,6 +35,7 @@ S.som = {
 	vento = {ids = {{9113077334, 0.35, 115}}, vol = 0.26, tom = 0.9, varia = 0.05, min = 10, max = 80, dur = 0.45, entra = 0.3, sai = 0.9, abafa = -18, medio = -2, cada = 0.5},
 	impulso = {ids = {{9113077334, 0.4, 115}}, vol = 0.13, tom = 0.85, varia = 0.05, min = 10, max = 60, dur = 0.25, entra = 0.2, sai = 0.5, abafa = -24, medio = -4, cada = 0.4},   -- o ar da investida: o comeco do golpe
 	baque = {ids = {{9113470178, 0.15, 343}}, vol = 0.77, tom = 0.7, varia = 0.05, min = 12, max = 100, dur = 0.2, entra = 0.03, sai = 1.3, abafa = -40, medio = -14, cada = 0.35},
+	tombo = {ids = {{9113470178, 0.15, 343}}, vol = 0.8, tom = 0.6, min = 12, max = 100, dur = 0.3, entra = 0.04, sai = 1.7, abafa = -40, medio = -14},   -- 11/12 lote Morte: o corpo deitando de lado (mais grave e longo que o baque)
 	-- montaria
 	sela = {ids = {{9125408271, 0.12, 174}}, vol = 0.18, tom = 0.9, varia = 0.05, min = 6, max = 40, dur = 0.5, entra = 0.22, sai = 0.9, abafa = -24, medio = -6},
 }
@@ -61,6 +62,8 @@ S.clipe = {
 	Mergulho = {{0.25, "agua:onda_mergulha"}}, Emersao = {{0.6, "agua:onda_sai"}},
 	ReacaoGolpe = {{0, "golpeado"}, {0.06, "dor"}},
 	Morte = {{0.1, "morre"}, {0.72, "seco:pouso"}, {0.72, "agua:onda_mergulha"}},
+	MorteTerra = {{0.2, "morre", true}, {0.75, "seco:pouso", true}, {1.35, "seco:tombo", true}},   -- 11/12 lote Morte: gemido fraco, patas cedem, barriga bate no chao (r2: 1,35 s)
+	MorteAgua = {{0.2, "morre", true}, {0.5, "agua:onda_mergulha", true}, {1.9, "agua:onda_mergulha", true}},   -- para de nadar; vira e afunda
 	Comer = {{0.42, "estalo"}}, Engolir = {{0.54, "estalo"}},
 	AmeacaInflada = {{0.3, "sibilo"}}, Ameaca = {{0.3, "sibilo"}},
 	Bramido = {{1.5, "bramido"}},
@@ -105,6 +108,8 @@ S.nomes = {
 	["127787471593542"] = "AmeacaInflada",
 	["74450280297196"] = "ArrastarPresa",
 	["139565485764271"] = "Morte",
+	["107729587858404"] = "MorteTerra",
+	["103891971412629"] = "MorteAgua",
 	["73013923349964"] = "MordidaEsmagadora_Boca0",
 	["124786019964847"] = "MordidaEsmagadora_Boca1",
 	["87696381289893"] = "EsmagarLadoE_Boca0",

@@ -5,6 +5,7 @@
 local CP = game:GetService("ContentProvider")
 local IDS = {
 	Comer = 80976557082228, Engolir = 115037872654294,   -- 10/12 lote "Mordida justa e crocodilo vivo"
+	MorteTerra = 107729587858404, MorteAgua = 103891971412629,   -- 11/12 lote "Morte do crocodilo"
 	RepousoParaAndar = 91889137025932, AndarParaRepouso = 92746541160523, AndarParaCorrida = 113918301553836, CorridaParaAndar = 75568606971344, Arrancada = 95520915372625, Frenagem = 101955262875924, CurvaLentaEsquerda = 106596244217333, CurvaLentaDireita = 110075426635118, ReacaoGolpe = 83409656863464, Observar = 89530916245252, Alerta = 110146116423130, Bramido = 136289552741167, DeitadoBocaAberta = 102696534916450,   -- 10/12 lote Movimento vivo
 	AmeacaInflada = 127787471593542, ArrastarPresa = 74450280297196, Morte = 139565485764271, MordidaEsmagadora_Boca0 = 73013923349964, MordidaEsmagadora_Boca1 = 124786019964847, EsmagarLadoE_Boca0 = 87696381289893, EsmagarLadoE_Boca1 = 114495331814756, EsmagarLadoD_Boca0 = 82891459094953, EsmagarLadoD_Boca1 = 73426028096827,   -- 09/12 lote Acabamento: finalizacao
 	EmboscadaSaida = 99159798365878, EmboscadaVoo = 92083858974007, EmboscadaPouso = 72657538004085, Deitar = 106115040669782, DescansoDeitado = 129695140356113, Levantar = 129589827531009, CurvaAquaticaEsquerda = 115877872313710, CurvaAquaticaDireita = 92986723025108,   -- 09/12 lote visivel para todos

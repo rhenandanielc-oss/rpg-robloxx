@@ -2085,3 +2085,21 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - Vídeo `review/bramido_1112/crocodilo_acertos_pendentes.mp4`. Codex: consultas 0/5, opinião 1/3. Volta: `studio/versao_antes_acertos_1112/IACrocodilo.luau`.
 - **APROVADO pelo usuário em 11/12 ("Aprovados")**, todos os itens. Falta autorização para salvar o place e commit/push.
 - Salvo na nuvem **v145** (Edit = repo; volta v144). Commit + push autorizados ("commit push salve").
+
+**11/12/2026 — Decisões do usuário para o lote "Morte do crocodilo":** (base oficial RPG_01: criatura com vida zerada fica incapacitada e volta ao refúgio após o combate)
+- Do jogador: cai incapacitado, ninguém ataca mais, fica caído até o combate acabar e some (volta ao refúgio); no teste reaparece curado por botão.
+- Montado: o cavaleiro desce na hora, de pé ao lado (igual ao Lobo).
+- Selvagem: corpo fica [PROVISÓRIO] 20 s e some devagar; sem saque (não decidido).
+- Queda: em terra perde força nas patas e tomba de lado; na água para de nadar, vira um pouco e afunda devagar.
+
+**11/12/2026 — Lote "Morte do crocodilo" (lista aprovada "Pode seguir"): ENTREGUE, aguarda aprovação item por item; place não salvo, sem commit.**
+- Item 1: clipes novos `Crocodilo_MorteTerra` (140569189827612) e `Crocodilo_MorteAgua` (90119982653284), publicados com autorização; gerados por `scripts/anim_crocodilo.py` (volta: `versao_bramido_1012/anim_crocodilo_antes_morte.py`). Maior salto entre quadros 7,1°/quadro (terra) e 5,3 (água).
+- Item 2: `PoderesTeste.luau` (`M.cair`, `M.reviver`, `M.combate`): vida zero = Incapacitado, golpes dão 0, IA suspensa; some 8 s [PROVISÓRIO] depois do último golpe (fade 3 s) e vai ao refúgio. Na água afunda 0,3/s. Botões de teste no painel: zerar a vida / trazer de volta curado.
+- Item 3: desce na hora, em pé ao lado (8 studs). O personagem é do cliente: o servidor manda `descer_ja` e `MontariaCrocodilo_Cliente` se põe no ponto (só o servidor não bastava: o cliente o devolvia ao lombo). Testado lados esquerdo e direito em terra e na água (fica nadando ao lado).
+- Item 4: selvagem para de agir e de ser atacado; corpo 20 s [PROVISÓRIO] e some; na água afunda. Sem saque.
+- Item 5: `SonsCrocodilo.luau`: gemido + pouso + tombo (asset 9113470178) em terra; gemido + sons de água na água.
+- Vídeo `review/morte_1112/crocodilo_morte.mp4` (130 s, 5 capítulos). Codex: consultas 0/5, opinião 1/3. Volta dos scripts: `studio/versao_antes_morte_1112/` e ServerStorage.Crocodilo_ANTES_Morte_1112.
+- **11/12 — decisão do usuário:** itens 2 a 5 APROVADOS. Item 1 REPROVADO: "caia deitado da forma que esta", não de lado; vale para as duas quedas ("As duas sem virar"). Refação r2: em terra desaba de barriga (patas abrem para os lados/trás, queixo no chão, corpo desce 0,15); na água não rola mais. JSON em `review/morte_1112/clipes_r2/` (repo `clipes_P1/` ainda com a versão antiga até publicar), prévia `review/morte_1112/quedas_preview_r2.mp4`. Saltos máx 2,7°/quadro (terra) e 3,4 (água); chão: 3 vértices até -0,13. Volta: `review/morte_1112/anim_crocodilo_tomba_de_lado.py`. Falta: autorização para publicar os 2 clipes novos.
+- **11/12 — refação r2 publicada ("Pode publicar"):** MorteTerra **107729587858404**, MorteAgua **103891971412629** (moderação Approved). Ids trocados em PreCarga, SonsCrocodilo (tombo agora em 1,35 s, quando a barriga bate) e TestePlay — repo = Studio por hash; KFS novas em Crocodilo_Piloto.Animacoes (v1 em Crocodilo_ANTES_Morte_1112). Teste com 2 jogadores: terra e água tocam o clipe novo até 2,9/3,0 e param; sem erros. Vídeo `review/morte_1112/crocodilo_morte_item1_r2.mp4`. Codex opinião 2/3. Item 1 aguarda o usuário; place não salvo, sem commit.
+- **11/12 — item 1 refeito APROVADO pelo usuário ("Aprovado").** Lote "Morte do crocodilo" todo aprovado e travado. Falta autorização para salvar o place (132737040932713) e commit/push.
+- **11/12 — Salvo e registrado ("Salvar e enviar"):** place do Crocodilo salvo na nuvem **v150** (8 scripts conferidos por hash, iguais ao repositório; sem sobras de teste). Commit + push deste lote.

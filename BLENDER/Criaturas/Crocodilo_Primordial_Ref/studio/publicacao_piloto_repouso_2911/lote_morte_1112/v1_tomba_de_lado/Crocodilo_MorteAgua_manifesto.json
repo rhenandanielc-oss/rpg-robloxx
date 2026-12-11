@@ -1,0 +1,26 @@
+{
+ "nome": "Crocodilo_MorteAgua",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 91,
+ "duracao_json_s": 3.0,
+ "keyframes_gerados": 91,
+ "tempo_ultimo": 3.0,
+ "marcadores": {
+  "6": [
+   [
+    "para_de_nadar",
+    "0.200"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "b28bde268fc5890e883d0a297a1807c8a5de1b7dfc9a481bc0214ed10db78b91",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "ee9c835d03e0534a8ce6ce594a9f39039021ae7a3d1b3726babdb83985336016",
+ "bytes_rbxmx": 1204678,
+ "so_cabeca": false
+}

@@ -280,6 +280,14 @@ ACOES.dono_atacado = function(plr)
 end
 ACOES.cancelar = function() return "Cancelar: " .. tostring(M.cancelar("painel")) end
 ACOES.bonecos = function() bonecosDePe(); return "Bonecos de pe e curados" end
+-- 11/12 lote "Morte do crocodilo" (teste): zera a vida por um golpe de verdade (mesmo caminho dos ataques) e traz de volta curado
+ACOES.zerar_vida = function(plr)
+	local cf = modelo:GetPivot(); local v = modelo:GetAttribute("VidaTeste") or CFG.Escamas.vida
+	if v <= 0 then return "Ja esta sem vida" end
+	M.receberGolpe(v + 1, cf.Position + cf.LookVector * 8, false, {de = plr.Name})
+	return "Vida zerada: " .. tostring(modelo:GetAttribute("Queda") or "?")
+end
+ACOES.reviver = function() return "Trazer de volta: " .. tostring(M.reviver("painel")) end
 ACOES.ir = function(plr)
 	local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return "sem personagem" end
 	local cf = modelo:GetPivot(); hrp.CFrame = CFrame.lookAt(cf.Position - cf.RightVector * 9 + Vector3.new(0, 3, 0), cf.Position)

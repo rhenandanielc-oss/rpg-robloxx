@@ -371,3 +371,4 @@ Arquivo: [DOCS/estado/dragao-2026-10-30.md](DOCS/estado/dragao-2026-10-30.md)
 Preencher: objeto/arquivo alterado, resumo, testes executados, resultados, problemas, vínculo com ID da tarefa, commit hash (quando houver), estado de backup, próximo passo esperando autorização. Não afirmar que uma integração funcionou sem a ter testado.
 
 Mensagem de commit sugerida: `docs: registrar resultado da inspeção M0 em PROJECT-STATE`
+- 11/12 Crocodilo Primordial — lote "Morte do crocodilo": 5 itens APROVADOS pelo usuário (item 1 refeito de barriga, clipes r2 publicados com autorização); place salvo v150; commit + push autorizados. Ver `DOCS/criaturas/crocodilo-primordial.md`.

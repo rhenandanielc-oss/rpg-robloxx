@@ -58,7 +58,7 @@ return function(M, I)
 	local function vidaFrac() return (I.modelo():GetAttribute("VidaTeste") or CFG.Escamas.vida) / CFG.Escamas.vida end
 	local function pode()
 		local m = I.modelo()
-		if not m or not m:IsDescendantOf(workspace) or modo() == "desligada" then return false end
+		if not m or not m:IsDescendantOf(workspace) or modo() == "desligada" or m:GetAttribute("Incapacitado") then return false end   -- 11/12 lote Morte
 		if est.montadoFase then ia.ate = os.clock() + K.retoma; return false end
 		if est.poder and not ia.meuPoder then ia.ate = os.clock() + K.retoma; return false end
 		return os.clock() >= ia.ate
@@ -70,6 +70,7 @@ return function(M, I)
 		ia.meuPoder = false
 	end
 	function M.IA.retomar() ia.ate = 0; ia.pausaAte = 0 end
+	M.IA.modo = modo                                            -- 11/12 lote Morte: selvagem ou do jogador
 	-- chamada por montar(): o poder comecado pela IA cede ao cavaleiro
 	function M.IA.ceder() if ia.meuPoder and est.poder then M.cancelar("cavaleiro_montou"); ia.meuPoder = false end end
 
@@ -584,6 +585,7 @@ return function(M, I)
 		if typeof(ag) ~= "Instance" or not ag:IsA("Model") or typeof(jogador) ~= "Instance" or not jogador:IsA("Player") then return "invalido" end
 		local m = I.modelo()
 		if not m or not m:IsDescendantOf(workspace) or modo() ~= "dono" or jogador.UserId ~= donoId() then return "nao e o dono" end
+		if m:GetAttribute("Incapacitado") then if M.combate then M.combate("dono atacado") end; return "incapacitado: nao defende" end   -- 11/12 lote Morte
 		if est.montadoFase then return "montado: o jogador comanda" end
 		if os.clock() < def.pausaAte then return "descansando a pedido do dono" end
 		if vidaFrac() <= 0 then return "sem vida" end

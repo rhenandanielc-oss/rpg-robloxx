@@ -35,6 +35,7 @@ local function osso(n) return modelo:FindFirstChild(n, true) end
 local function limparCons() for _, c in ipairs(est.cons) do c:Disconnect() end; est.cons = {} end
 local function alvoValido(a)
 	if not a or not a.Parent or not a:IsDescendantOf(workspace) then return false end
+	if a:GetAttribute("Incapacitado") then return false end   -- 11/12 lote Morte: caido sem vida, ninguem ataca
 	if CFG.SoBonecos and not a:GetAttribute("BonecoTeste") then return false end
 	if est.iaFiltro and not est.iaFiltro(a) then return false end  -- 10/12 regra 19: golpe da IA so em quem ela pode atacar
 	local h = a:FindFirstChildOfClass("Humanoid"); return h ~= nil and h.Health > 0
@@ -346,6 +347,7 @@ end
 
 local function iniciar(poder, manterPivo)
 	if est.poder then return false end
+	if est.caido then log("%s recusado: crocodilo sem vida", poder); return false end   -- 11/12 lote Morte
 	if not modelo:IsDescendantOf(workspace) then log("%s recusado: crocodilo removido", poder); return false end   -- 09/12: nenhum poder comeca sem corpo no mundo
 	if est.montadoFase and est.montadoFase ~= "montado" then log("%s recusado: cavaleiro subindo/descendo (%s)", poder, est.montadoFase); return false end   -- 23/11: montado usa os poderes
 	if poder == "Agarrao" and est.bocaAbertaAte and os.clock() < est.bocaAbertaAte then   -- PvP: soltou por aliado = 0,6 s sem nova pegada
@@ -1741,6 +1743,7 @@ end
 -- Golpe de aliado durante a pegada PvP soma dano; >= 8% da vida (ou pesado) solta na hora e deixa a boca aberta 0,6 s.
 function M.receberGolpe(dano, ponto, passiva, opcoes)
 	opcoes = opcoes or {}
+	if est.caido then est.caido.ult = os.clock(); log("GOLPE ignorado: crocodilo caido sem vida (o combate continua)"); return 0, 0 end   -- 11/12 lote Morte
 	if est.poder == "Finalizacao" and dano > 0 then est.feridoFinal = true end   -- 20/11: ferido durante a finalizacao = solta
 	local E = CFG.Escamas
 	local final = passiva and dano * (1 - E.reducao) or dano
@@ -1771,9 +1774,10 @@ function M.receberGolpe(dano, ponto, passiva, opcoes)
 	if not est.poder and not est.montadoFase and not est.iaAnda then BASE = novo; moverPivo(novo, 0.22) end   -- 26/11: montado nao recua (brigava com a locomocao)
 	local vida = (modelo:GetAttribute("VidaTeste") or E.vida) - final; modelo:SetAttribute("VidaTeste", vida)
 	if passiva then fx("escamas_pulso", ponto) end
-	if final > 0 and M.reagirGolpe then M.reagirGolpe() end    -- 10/12: so visual
+	if vida > 0 and final > 0 and M.reagirGolpe then M.reagirGolpe() end    -- 10/12: so visual (11/12 lote Morte: nao com vida zerada)
 	table.insert(M.log, string.format("GOLPE %s em %s: %.0f -> %.0f de dano (%s), recuo %.1f, vida %.0f", passiva and "COM Escamas" or "SEM Escamas", naAgua and "agua" or "terra", dano, final, passiva and "-15%" or "cheio", recuo, vida))
 	print("[PoderesTeste] " .. M.log[#M.log])
+	if vida <= 0 and M.cair then M.cair(opcoes.de or "golpe") end   -- 11/12 lote Morte: vida zerada = cai incapacitado
 	return final, recuo
 end
 
@@ -2381,6 +2385,7 @@ end
 
 local function montar(plr)
 	if mont.fase ~= "livre" then log("MONTAR recusado (%s): ja ha cavaleiro/fase %s", plr.Name, mont.fase); return end
+	if est.caido then log("MONTAR recusado (%s): crocodilo sem vida", plr.Name); return end   -- 11/12 lote Morte
 	if est.poder and M.IA and M.IA.ia.meuPoder and not modelo:GetAttribute("Submerso") then   -- 10/12 IA: ataque comecado por ele mesmo cede ao cavaleiro (mesma distancia)
 		local h0, s0 = hrpDe(plr), modelo:FindFirstChild("Assento_Sela")
 		if h0 and s0 and (h0.Position - s0.Position).Magnitude <= MC.raio + 2 then M.IA.ceder() end
@@ -2929,7 +2934,7 @@ local RITMO = {}                                                -- 11/12: o bram
 local vida = {gen = 0, desde = 0, prox = 8, vez = 0, ultReacao = -99, ultAlerta = -99, cf = nil, modelo = nil}
 M.vidaEstado = function() return vida end
 local function vidaLivre()                                      -- ninguem montado, sem poder, sem andar/virar
-	return modelo and modelo:IsDescendantOf(workspace) and not est.poder and not est.montadoFase and not modelo:GetAttribute("Virando") and not est.iaAnda
+	return modelo and modelo:IsDescendantOf(workspace) and not est.caido and not est.poder and not est.montadoFase and not modelo:GetAttribute("Virando") and not est.iaAnda
 end
 function M.pararVida(fade, motivo)
 	vida.gen += 1; vida.desde = os.clock(); vida.prox = math.random(VIDA.espera_min * 10, VIDA.espera_max * 10) / 10
@@ -2967,7 +2972,7 @@ function M.deitar()
 end
 function M.levantar() vidaSeq("Levantando", {{"Levantar", 0.3}}) end
 function M.reagirGolpe()
-	if est.poder or est.iaAnda or not modelo:IsDescendantOf(workspace) or modelo:GetAttribute("Virando") or os.clock() - vida.ultReacao < VIDA.reacao_cada then return false end
+	if est.caido or est.poder or est.iaAnda or not modelo:IsDescendantOf(workspace) or modelo:GetAttribute("Virando") or os.clock() - vida.ultReacao < VIDA.reacao_cada then return false end
 	if est.montadoFase and (est.montadoFase ~= "montado" or mont.naAgua or mont.caindo or mont.v > 0.25 or mont.dir) then return false end
 	local s, f = medirAgua(modelo:GetPivot().Position); if s and s - f > 1 then return false end   -- so em terra
 	vida.ultReacao = os.clock()
@@ -3017,6 +3022,108 @@ function M.ligarVida()
 	vida.ligada = true; vida.desde = os.clock()
 	RS.Heartbeat:Connect(function() local ok, e = pcall(passoVida); if not ok and vida.erro ~= e then vida.erro = e; warn("[PoderesTeste] vida: " .. tostring(e)) end end)
 	log("VIDA ligada (reacao a golpe e acoes de parado)")
+end
+
+-- ================================================================ 11/12 lote "Morte do crocodilo" (decisoes do usuario 11/12)
+-- RPG_01 [OFICIAL]: vida zerada = incapacitado, volta ao refugio apos o combate. DO JOGADOR: cai, fica caido (ninguem ataca) ate
+-- `fim_combate` s sem golpes nele nem no dono e some (volta ao refugio). MONTADO: o cavaleiro desce na hora, em pe ao lado. SELVAGEM:
+-- o corpo fica `corpo_selvagem` s e some devagar. Na agua o corpo afunda. Sem loot (nao decidido). Teste: painel "Trazer de volta
+-- curado". [PROVISORIO: tempos]. RETORNO: apagar este bloco e as linhas "11/12 lote Morte" (aqui e no IACrocodilo).
+local MORTE = {fim_combate = 8, corpo_selvagem = 20, some_s = 3, afunda_s = 0.3, refugio = CFrame.new(-700, -150, -640)}
+M.MORTE = MORTE
+local function aguaFunda(pos) local s, f = medirAgua(pos); return s ~= nil and (s - f) >= C_.olhos, s, f end
+local function partesVisiveis()
+	local t = {}
+	local sela = workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela")
+	for _, raiz in ipairs({modelo, sela}) do
+		if raiz then for _, d in ipairs(raiz:GetDescendants()) do if d:IsA("BasePart") and d.Transparency < 1 then t[d] = d.Transparency end end end
+	end
+	return t
+end
+function M.combate(motivo)                                    -- golpe no crocodilo caido ou no dono: o combate continua
+	if est.caido then est.caido.ult = os.clock() end
+end
+local function soltarCavaleiro()                              -- desce na hora, em pe ao lado (na agua: na superficie, nadando)
+	local plr, lado = mont.plr, mont.lado or "E"
+	local hrp = hrpDe(plr)
+	desmontar("sem_vida", true)
+	if not (hrp and hrp.Parent) then return end
+	local cf = modelo:GetPivot(); local lx = modelo:GetExtentsSize().X / 2 + 2.5
+	local p = cf.Position + cf.RightVector * (lado == "E" and -lx or lx)
+	local _, s = aguaFunda(p); local g = chaoFirme(p); local y
+	if s and (not g or s - g > 4) then y = s + 1 else y = (g or cf.Y) + 3 end
+	-- o personagem e do cliente: so o servidor nao o move (teste 11/12: o cliente o devolvia ao lombo, mesmo ancorado). O servidor poe e
+	-- avisa o cliente do cavaleiro, que se poe no mesmo ponto (MontariaCrocodilo_Cliente, "descer_ja")
+	local alvo = CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(cf.X, y, cf.Z))
+	hrp.Anchored = false; hrp.AssemblyLinearVelocity = Vector3.zero; hrp.CFrame = alvo
+	if plr then remotoMont("Comando", "RemoteEvent"):FireClient(plr, "descer_ja", alvo) end
+	log("SEM VIDA: %s desceu na hora pelo lado %s (%s)", plr and plr.Name or "?", lado, (s and (not g or s - g > 4)) and "na agua" or "no chao")
+end
+function M.cair(motivo)
+	if est.caido or not modelo:IsDescendantOf(workspace) then return "ja caido" end
+	local q = M.IA and M.IA.modo and M.IA.modo()
+	local selv = q == "selvagem" or (q == nil and (modelo:GetAttribute("DonoUserId") or 0) == 0)
+	local m0 = modelo
+	local c = {em = os.clock(), ult = os.clock(), selvagem = selv, cf0 = modelo:GetPivot()}
+	est.caido = c
+	modelo:SetAttribute("Incapacitado", true); modelo:SetAttribute("VidaTeste", 0); modelo:SetAttribute("Defendendo", nil)
+	log("SEM VIDA (%s): crocodilo %s cai incapacitado", tostring(motivo), selv and "SELVAGEM" or "do jogador")
+	if M.IA then M.IA.suspender(36000, "sem_vida"); if M.IA.def then M.IA.def.inimigos = {}; M.IA.def.voltar = nil end end
+	if est.poder then M.cancelar("sem_vida") end
+	M.pararVida(0.2, "sem vida")
+	if mont.fase == "montado" or mont.fase == "subindo" then soltarCavaleiro() end
+	for _, d in ipairs(modelo:GetDescendants()) do if d:IsA("ProximityPrompt") then d.Enabled = false end end
+	local agua = aguaFunda(modelo:GetPivot().Position); c.agua = agua; est.naAgua = agua
+	modelo:SetAttribute("Queda", agua and "agua" or "terra")
+	T.pararLoco(0.2)
+	local f = T.tocar(agua and "Crocodilo_MorteAgua" or "Crocodilo_MorteTerra", 0.25, nil, 0.25); c.faixa = f
+	task.spawn(function()                                     -- fica no ultimo quadro (o clipe nao volta a pose de pe)
+		local t0 = os.clock()
+		while est.caido == c and f.IsPlaying and (f.Length <= 0 or f.TimePosition < f.Length - 0.07) and os.clock() - t0 < 6 do RS.Heartbeat:Wait() end
+		if est.caido == c and f.IsPlaying then f:AdjustSpeed(0) end
+	end)
+	task.spawn(function()
+		local fadeEm, sumiu
+		while est.caido == c do
+			local dt = math.min(RS.Heartbeat:Wait(), 0.1); local agora_ = os.clock()
+			if modelo ~= m0 then est.caido = nil; break end    -- crocodilo trocado pelo painel
+			if c.agua and not sumiu and agora_ - c.em > 0.6 then   -- afunda devagar ate o fundo
+				local cf = modelo:GetPivot(); local _, fu = medirAgua(cf.Position); local yMin = fu + C_.pivo * 0.5
+				if cf.Y > yMin then est.mov = (est.mov or 0) + 1; BASE = cf - Vector3.new(0, math.min(MORTE.afunda_s * dt, cf.Y - yMin), 0); modelo:PivotTo(BASE) end
+			end
+			if not fadeEm then
+				if (c.selvagem and agora_ - c.em >= MORTE.corpo_selvagem) or (not c.selvagem and agora_ - c.ult >= MORTE.fim_combate) then
+					fadeEm = agora_; c.partes = partesVisiveis()
+					log("SEM VIDA: %s -> some devagar (%.1f s caido)", c.selvagem and "corpo do selvagem" or "fim do combate", agora_ - c.em)
+				end
+			elseif not sumiu then
+				local k = math.min(1, (agora_ - fadeEm) / MORTE.some_s)
+				for p, t in pairs(c.partes) do if p.Parent then p.Transparency = t + (1 - t) * k end end
+				if k >= 1 then
+					sumiu = true; est.mov = (est.mov or 0) + 1; BASE = MORTE.refugio; modelo:PivotTo(MORTE.refugio)
+					modelo:SetAttribute(c.selvagem and "Morto" or "NoRefugio", true)
+					log("SEM VIDA: %s", c.selvagem and "selvagem sumiu (corpo removido)" or "voltou ao refugio")
+				end
+			end
+		end
+	end)
+	return "caiu"
+end
+function M.reviver(motivo)                                    -- (teste) traz de volta curado no lugar onde caiu
+	local c = est.caido; if not c then return "nao esta caido" end
+	est.caido = nil
+	if c.partes then for p, t in pairs(c.partes) do if p.Parent then p.Transparency = t end end end
+	local _, yw = c.cf0:ToOrientation(); local cf = CFrame.new(c.cf0.Position) * CFrame.Angles(0, yw, 0)
+	local deep, s = aguaFunda(cf.Position)
+	cf = deep and naAltura(cf, yEspreita(s)) or M.apoiado(cf)
+	est.mov = (est.mov or 0) + 1; BASE = cf; modelo:PivotTo(cf); est.naAgua = deep
+	for _, a in ipairs({"Incapacitado", "NoRefugio", "Morto", "Queda"}) do modelo:SetAttribute(a, nil) end
+	modelo:SetAttribute("VidaTeste", CFG.Escamas.vida)
+	for _, d in ipairs(modelo:GetDescendants()) do if d:IsA("ProximityPrompt") then d.Enabled = true end end
+	T.tocar(M.clipeLivre(), 0.3, nil, 0.3)
+	if M.IA then M.IA.retomar() end
+	log("CURADO (%s): crocodilo de volta com vida cheia", motivo or "teste")
+	return "curado"
 end
 
 -- 10/12 lote "Mordida justa e crocodilo vivo": IA do crocodilo sem cavaleiro (modulo IACrocodilo). RETORNO: apagar este bloco.

@@ -732,6 +732,48 @@ for nome_, fn_, dur_, loop_, ext_ in (
                                                 "obs": "VFX de gotas no dorso durante a vibracao (desempenho a medir)"})):
     CLIPES[nome_] = (boca_acompanha(fn_), dur_, loop_, 0.0); EXTRA[nome_] = ext_
 PES_CORPO.update({"BatidaDeCabeca": 1.0, "Bramido": 1.0})
+# ================================================================== 11/12 lote "Morte do crocodilo" (decisao do usuario: em terra
+# perde forca nas patas e desaba de barriga (refeito 11/12; antes tombava de lado); na agua para de nadar, vira um pouco e afunda devagar - o afundar e do jogo)
+# 11/12 refacao (usuario: "caia deitado da forma que esta", sem virar de lado): desaba DE BARRIGA na pose normal
+DESABA = 0.15                                                      # quanto o corpo desce ate a barriga apoiar (medido: no Repouso a barriga ja fica quase rente)
+def clipe_morte_terra(t):
+    """tranco (cabeca sobe, boca entreabre) -> patas cedem e abrem para os lados -> a barriga desce ate o chao com um pequeno
+    quique; cabeca e pescoco baixam ate o queixo apoiar, cauda amolece rente ao chao com uma curva leve. Sem rolar. Ultimo quadro parado."""
+    tr = math.sin(math.pi * min(1.0, t / 0.35)) if t < 0.35 else 0.0
+    c = suave((t - 0.30) / 1.10)                                    # patas cedem e o corpo desce
+    q = math.exp(-7 * max(0.0, t - 1.40)) * math.sin(2 * math.pi * max(0.0, t - 1.40) / 0.40) if t > 1.40 else 0.0   # quique
+    h = suave((t - 0.9) / 1.2); s = suave((t - 1.0) / 1.4)
+    r = mix(REP0, {}, 0.0)
+    soma_cab(r, X_, -9.0 * tr + 7.0 * h)                            # cabeca deita ate o queixo encostar no chao
+    soma(r, "Pescoco", X_, 7.0 * h); soma(r, "Pescoco2", X_, 5.0 * h); soma(r, "Pescoco", Z_, 4.0 * h)
+    r["Mandibula"] = [(X_, FECHADA + math.radians(6.0) * max(tr, h))]
+    for i, nm in enumerate(CAUDA): soma(r, nm, Z_, 3.0 * s * (0.4 + 0.6 * i / 7))   # cauda solta numa curva leve
+    pes = {}
+    for k, (par, sx, f_) in PATAS.items():                          # patas abertas para os lados (como a fuga de barriga)
+        if par == "dian":                                           # dianteiras escorregam para fora, cotovelo abre
+            pes[k] = (V((0.75 * sx * c, 0.15 * c, 0.22 * c)), 0.0)
+        else:                                                       # traseiras soltam para fora e para tras (girar o pe enterrava os dedos)
+            pes[k] = (V((0.55 * sx * c, 0.70 * c, 0.10 * c)), 0.0)
+    return r, V((0, 0, 0.05 * tr - DESABA * c + 0.03 * q)), pes
+def clipe_morte_agua(t):
+    """para de remar (a remada perde forca ate parar), patas soltam abertas, o corpo NAO rola (refacao 11/12), a cabeca afunda e
+    a cauda amolece; o corpo comeca a descer (o jogo continua afundando). Ultimo quadro parado."""
+    T = 3.0; r = {}; k = suave(t / 1.6)
+    nado_corpo(r, t, T, 3.0 * (1 - k), 9.0 * (1 - k), 0.0, 2.0 * (1 - k))
+    tr = math.sin(math.pi * min(1.0, t / 0.4)) if t < 0.4 else 0.0
+    rl = suave((t - 0.5) / 2.2); h = suave((t - 0.6) / 1.8)
+    r["Raiz"] = list(r.get("Raiz", [])) + [(X_, math.radians(4.0 * h))]   # 11/12 refacao: sem rolar (usuario)
+    soma_cab(r, X_, -7.0 * tr + 9.0 * h); soma(r, "Pescoco", X_, 6.0 * h); soma(r, "Pescoco", Y_, 6.0 * h)
+    r["Mandibula"] = [(X_, FECHADA + math.radians(5.0) * max(tr, h))]
+    for i, nm in enumerate(CAUDA): soma(r, nm, X_, -2.5 * h * (i / 7)); soma(r, nm, Z_, 3.0 * h)
+    pa, pb_ = remada(t, T), pes_boiando()
+    pes = {kk: (pa[kk][0].lerp(pb_[kk][0], k), pa[kk][1] + (pb_[kk][1] - pa[kk][1]) * k) for kk in PATAS}
+    return r, V((0, 0, 0.03 * math.sin(2 * math.pi * t / T) * (1 - k) + 0.05 * tr - 0.35 * h)), pes
+for nome_, fn_, dur_, ext_ in (
+        ("MorteTerra", clipe_morte_terra, 3.0, {"eventos": {"patas_cedem": 0.30, "barriga_no_chao": 1.40}, "de": "Repouso", "para": "(fica no ultimo quadro)"}),
+        ("MorteAgua", clipe_morte_agua, 3.0, {"eventos": {"para_de_nadar": 0.20}, "de": "NadoParado/Espreita", "para": "(fica no ultimo quadro; o jogo afunda)"})):
+    CLIPES[nome_] = (boca_acompanha(fn_), dur_, False, 0.0); EXTRA[nome_] = ext_
+PES_CORPO.update({"MorteTerra": 1.0, "MorteAgua": 1.0})
 # ================================================================== Lote R4: margem como um crocodilo real (so animacao)
 # Referencia: Reptilis, Trishansoz, IUCN CSG - o "rastejo de barriga" e a fuga rapida para a agua: barriga e cauda deslizando,
 # patas abertas para os lados e pes virados para fora empurrando em diagonal; em barranco ingreme escorrega com as patas
@@ -1122,7 +1164,7 @@ RAIO_CAUDA = {"Cauda2": 1.43, "Cauda3": 1.32, "Cauda4": 1.11, "Cauda5": 0.92, "C
 if "proporcoes" in arm:   # P1 07/12: cauda mais grossa (medido na malha P1, mesmo metodo que reproduz os valores antigos)
     RAIO_CAUDA = {"Cauda2": 1.96, "Cauda3": 1.75, "Cauda4": 1.38, "Cauda5": 1.06, "Cauda6": 0.84, "Cauda7": 0.58, "Cauda8": 0.22}
 PELE_ALVO = {"Cauda3": 0.40, "Cauda4": 0.04, "Cauda5": 0.04, "Cauda6": 0.04, "Cauda7": 0.04, "Cauda8": 0.04}
-SEM_CHAO = ("Nado", "NadoParado", "CurvaAquaticaEsquerda", "CurvaAquaticaDireita", "Mergulho", "Emersao", "CurvaLentaEsquerda", "CurvaLentaDireita", "Espreita", "AproximacaoSubmersa", "BoteAquatico", "RolarDaMorte", "BatidaDeCabeca", "Bramido", "CaudaDeMare", "SegurarPresaAgua", "GiroSaida")
+SEM_CHAO = ("MorteAgua", "Nado", "NadoParado", "CurvaAquaticaEsquerda", "CurvaAquaticaDireita", "Mergulho", "Emersao", "CurvaLentaEsquerda", "CurvaLentaDireita", "Espreita", "AproximacaoSubmersa", "BoteAquatico", "RolarDaMorte", "BatidaDeCabeca", "Bramido", "CaudaDeMare", "SegurarPresaAgua", "GiroSaida")
 def k_cauda(nome, t):
     if nome in SEM_CHAO: return 0.0
     if nome == "EntradaAgua": return 1.0 - suave((t - 1.0) / 0.8)
@@ -1183,6 +1225,7 @@ if OSSOS_OLHO:
         EXTRA[_n] = {"eventos": _ev, "obs": "SO OLHOS (O1): tocar por cima dos clipes de corpo; prioridade Action"}
         if _n not in QUAIS and (not A[1:] or _n in A[1].split(",")): QUAIS.append(_n)
 PERNAS_TRAVADAS = ("RolarDaMorte",)
+PERNAS_INTERP = {"MorteTerra": (0.75, 1.2), "MorteAgua": (0.35, 1.7)}   # nome -> (t0, duracao) da troca direta das pernas
 OSSOS_PERNA = [n + s for n in ("Braco", "Antebraco", "Mao", "Coxa", "Canela", "Pe") for s in ("E", "D")]
 # 09/12 lote Acabamento: deitado com as patas ESPARRAMADAS (cotovelo e joelho baixos, pe plano virado para fora). O IK com polo
 # mantem cotovelo/joelho altos; aqui a direcao de cada osso e dada (fora, frente-/tras+, cima) e misturada por pata no tempo.
@@ -1291,6 +1334,14 @@ for nome in QUAIS:
                 prev_ap[k] = pw if k in info["apoio"] else None
         quadros.append(pose)
     if "proporcoes" in arm and nome in ESPARRAMA: quadros = esparramar(nome, quadros)   # 09/12 lote Acabamento
+    if nome in PERNAS_INTERP:                                     # 11/12 lote Morte: o IK virava a pata num quadro (ate 110 graus);
+        t0_, d_ = PERNAS_INTERP[nome]; q0_ = int(round(t0_ * FPS)); Pa, Pz = quadros[q0_], quadros[-1]   # pernas vao da pose em t0
+        for qi, pose in enumerate(quadros):                        # a pose final por interpolacao direta (antes de t0 fica o IK)
+            if qi < q0_: continue
+            w = suave((qi / FPS - t0_) / d_)
+            for b in OSSOS_PERNA:
+                q = Pa[b].to_quaternion().slerp(Pz[b].to_quaternion(), w)
+                pose[b] = Matrix.Translation(Pa[b].translation.lerp(Pz[b].translation, w)) @ q.to_matrix().to_4x4()
     if nome == "EmboscadaSaida":                                  # 09/12 lote Acabamento: com IK, o alvo da mao passava rente ao
         Pn0, Pn1 = quadros[0], quadros[-1]                         # ombro e o braco virava ~175 graus em 1 quadro. As pernas vao da
         for qi, pose in enumerate(quadros):                        # pose inicial a final (iguais as de antes) por interpolacao direta

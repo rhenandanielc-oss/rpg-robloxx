@@ -1,0 +1,3 @@
+Crocodilo_MorteTerra 107729587858404
+Crocodilo_MorteAgua 103891971412629
+# r2 11/12 (de barriga / sem rolar). v1 (tomba de lado): 140569189827612 / 90119982653284, em v1_tomba_de_lado/

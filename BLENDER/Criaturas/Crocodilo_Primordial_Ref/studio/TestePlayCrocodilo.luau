@@ -36,6 +36,7 @@ local PUBLICADOS = {
 	Crocodilo_AmeacaInflada = "rbxassetid://127787471593542",
 	Crocodilo_ArrastarPresa = "rbxassetid://74450280297196",
 	Crocodilo_Morte = "rbxassetid://139565485764271",
+	Crocodilo_MorteTerra = "rbxassetid://107729587858404", Crocodilo_MorteAgua = "rbxassetid://103891971412629",   -- 11/12 lote "Morte do crocodilo"
 	Crocodilo_MordidaEsmagadora_Boca0 = "rbxassetid://73013923349964",
 	Crocodilo_MordidaEsmagadora_Boca1 = "rbxassetid://124786019964847",
 	Crocodilo_EsmagarLadoE_Boca0 = "rbxassetid://87696381289893",

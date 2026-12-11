@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_MorteTerra",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 91,
+ "duracao_json_s": 3.0,
+ "keyframes_gerados": 91,
+ "tempo_ultimo": 3.0,
+ "marcadores": {
+  "9": [
+   [
+    "patas_cedem",
+    "0.300"
+   ]
+  ],
+  "42": [
+   [
+    "barriga_no_chao",
+    "1.400"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "9bfdfbdfae1d17da723cb1a840eb0042c163ca8fcdea0c43278508e82a7df6fe",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "3cc9b2eed0b8759e4f1136617668d142e9a136fc52afad9d8a1e2d2d3f57abde",
+ "bytes_rbxmx": 1175109,
+ "so_cabeca": false
+}
