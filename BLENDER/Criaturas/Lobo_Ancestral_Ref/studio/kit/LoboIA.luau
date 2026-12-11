@@ -55,7 +55,8 @@ local function ameacaDe(L, I, a, agora, piv)
 	-- ameaca PESSOAL (quem atacou o lobo): continua inimiga enquanto for vista e estiver no territorio (como "pessoal" no
 	-- Cerebro dos dragoes); antes expirava 6 s apos o ultimo golpe e o lobo "esquecia" um rival a 4 studs (duelo 19/11)
 	local pessoal = I.ameacas[a] and I.ameacas[a].pessoal
-	if ehLoboSelvagem(a) and not L.dono and not atacou and not pessoal then return nil end
+	if ehLoboSelvagem(a) and not L.dono then return nil end                      -- 10/12 (regra 19): lobos selvagens nao brigam entre si
+	if not L.dono and A.ehLobo(a) and not atacou and not pessoal then return nil end   -- lobo de jogador: so revida
 	if not A.visao(L, a) then return nil end
 	local _, dPosto = A.pontoProximo(a, I.posto)
 	if dPosto > G.coleira + G.raioAmeaca then return nil end          -- fora do territorio: nao vira ameaca (nem pisca no log)
@@ -709,7 +710,7 @@ local function decidirCombate(L, I, a, agora, piv)
 	I.vidaAnt = L.vida
 	-- 1) escolha do PLANO (sobreposicoes duras primeiro, como no duelo tatico)
 	local novo, motivo
-	if vidaF <= P.desistirVida then novo, motivo = "Desistir", string.format("vida critica %.0f%%", vidaF * 100)
+	if vidaF <= P.desistirVida and not I.defesa then novo, motivo = "Desistir", string.format("vida critica %.0f%%", vidaF * 100)
 	elseif anun and (not I.esquivouAte or agora > I.esquivouAte) then novo, motivo = "Esquivar", "ataque anunciado: " .. anun
 	elseif I.plano == "Esquivar" and agora - I.planoDesde < P.esquiva.duracao then novo = "Esquivar"
 	elseif I.plano == "Recuperar" and (L.energia < P.recuo.recuperarAte or agora - I.planoDesde < P.recuo.minSeg) and dist > P.recuo.defenderDentro then novo = "Recuperar"
@@ -1254,6 +1255,72 @@ function M.ordemFinalizar(L, a)
 	return true, "aproximando do flanco"
 end
 
+-- ------------------------------------------------------------------ 10/12 DEFESA DO DONO e DESCANSO (lobo do jogador; regra 19)
+-- L.inimigos = quem bateu no dono (K.donoAtacado). A luta e a MESMA da IA do lobo selvagem (decidirCombate), sem territorio, sem aviso
+-- e sem desistir; nunca finaliza caido sozinho. Termina com os inimigos fora de combate, o lobo morto ou o dono mandando.
+local function soltarIA(L)
+	local I = L.ia; if not I then return end
+	if I.mov then pararMov(L, I, "Repouso") end
+	L.ia = nil; L.seguindo = false; L.esperaPos = nil; L.descansando = nil
+	L.modelo:SetAttribute("PlanoIA", nil); L.modelo:SetAttribute("Defendendo", nil); L.modelo:SetAttribute("Descansando", nil)
+end
+function M.encerrarDefesa(L, motivo)
+	L.inimigos = nil
+	if L.ia and L.ia.defesa then logIA(L, "DEFESA do dono encerrada (" .. motivo .. ")"); soltarIA(L) end
+end
+local function defesaPasso(L, I, agora)
+	if L.montada then return M.encerrarDefesa(L, "montado") end
+	if L.estado == "Caido" or L.estado == "Levantando" or L.estado == "Finalizando" or L.estado == "Retirado" then I.mov = nil; return end
+	local piv = L.modelo:GetPivot(); local algum = false
+	for a in pairs(L.inimigos or {}) do
+		if not a.Parent or not A.alvoValido(a) then L.inimigos[a] = nil; I.ameacas[a] = nil
+		elseif A.protegido(L, a) then I.ameacas[a] = nil
+		else
+			local c, dist = A.pontoProximo(a, piv.Position)
+			local e = I.ameacas[a] or {inicio = agora}; I.ameacas[a] = e; algum = true
+			e.nivel = 3; e.pessoal = true; e.autorizado = true; e.motivo = "atacou o dono"; e.t = agora; e.ultimaPos = c; e.dist = dist
+		end
+	end
+	if I.alvo and not I.ameacas[I.alvo] then I.alvo = nil end
+	if not algum then return M.encerrarDefesa(L, "inimigos fora de combate") end
+	local a = escolherAlvo(L, I)
+	I.posto = a:GetPivot().Position                          -- sem territorio: a "coleira" anda com o inimigo
+	decidirCombate(L, I, a, agora, piv)
+end
+local function novaIA(L, campo)
+	local piv = L.modelo:GetPivot(); local I = M.ligar(L, piv.Position)
+	local y = A.chaoY(L, piv.Position); I.offPiv = L.offPiv or (y and piv.Position.Y - y) or 0
+	I[campo] = true; I.assentou = (L.pitch or 0) ~= 0 or nil; L.seguindo = false
+	return I
+end
+local function verDefesa(L)
+	if not L.inimigos or L.montada then return end
+	for a in pairs(L.inimigos) do if not a.Parent or not A.alvoValido(a) then L.inimigos[a] = nil end end
+	if not next(L.inimigos) then L.inimigos = nil; return end
+	if L.ia then if L.ia.descanso then L.ia.levanta = true; L.ia.pressa = true end; return end
+	if L.estado ~= "Livre" or L.virando or L.dashando then return end
+	for a in pairs(L.inimigos) do
+		if not A.protegido(L, a) then
+			novaIA(L, "defesa"); L.modelo:SetAttribute("Defendendo", true); logIA(L, "DEFESA do dono contra " .. a.Name); return
+		end
+	end
+end
+function M.descansar(L)
+	A.pararCurvas(L, 0.2); local I = novaIA(L, "descanso")
+	L.modelo:SetAttribute("Descansando", true); logIA(L, "DESCANSO: deita")
+	I.deitouEm = os.clock() + passoDeitar(L, I)()
+	return true, "deita"
+end
+local function descansoPasso(L, I, agora)
+	if L.estado ~= "Livre" then cairNoChao(L, I); L.descansando = nil; if (L.baixou or 0) < 0.02 then soltarIA(L) end; return end
+	if not L.deitado then return soltarIA(L) end
+	L.descansando = agora >= I.deitouEm and not I.levanta
+	local ch = L.dono and L.dono.Character; local r = ch and ch.PrimaryPart
+	if I.levouGolpe then I.levanta = true; I.pressa = true end
+	if not r or flat(r.Position - L.modelo:GetPivot().Position).Magnitude > CFG.Descanso.dist then I.levanta = true end
+	if I.levanta and agora >= I.deitouEm - 0.5 and not levantar(L, I, agora, I.pressa) then logIA(L, "DESCANSO: de pe"); soltarIA(L) end
+end
+
 -- ------------------------------------------------------------------ ciclo
 function M.ligar(L, posto)
 	L.ia = {v2 = true, posto = posto, plano = nil, ameacas = {}, historico = {}, bloqueios = {}, contagem = {}, contPlanos = {},
@@ -1282,9 +1349,9 @@ end
 -- pelas 4 patas (mesma assentar do lobo do dono). Brigando volta a ficar reto, aos poucos, como antes.
 local CALMOS = {Calmo = true, Alerta = true, Avisar = true, Desistir = true}
 local function patasNoChao(L, I, dt)
-	if L.estado ~= "Livre" or L.montada or L.dono then I.assentou = nil; return end
+	if L.estado ~= "Livre" or L.montada or (L.dono and not I.defesa) then I.assentou = nil; return end
 	if L.virando or L.nadando or L.deitado then return end
-	if not I.ordem and CALMOS[I.plano or "Calmo"] and not (I.combateAte and os.clock() < I.combateAte) then
+	if not I.ordem and not I.defesa and CALMOS[I.plano or "Calmo"] and not (I.combateAte and os.clock() < I.combateAte) then
 		if I.mov or L.assenta or not I.assentou then
 			if not I.assentou then L.chao = nil; I.assentou = true end
 			L.segV = nil; A.assentar(L, L.modelo:GetPivot(), dt)
@@ -1309,6 +1376,7 @@ function M.iniciar(api)
 					local n = b + math.clamp(alvoB - b, -0.5 * dt, 0.25 * dt); L.baixou = n
 					L.modelo:PivotTo(L.modelo:GetPivot() - Vector3.new(0, n - b, 0))
 				end
+				if I.defesa and L.montada then I.mov = nil end
 				local ok, err = pcall(passoMov, L, I, dt)
 				if not ok then A.logc("IA_ERRO", L, "locomocao: " .. tostring(err)); I.mov = nil end
 				pcall(patasNoChao, L, I, dt)
@@ -1320,9 +1388,10 @@ function M.iniciar(api)
 			task.wait(P.tickCombate)
 			local agora = os.clock()
 			for _, L in pairs(A.lobos) do
+				if L.inimigos and A.vivo(L) then pcall(verDefesa, L) end
 				local I = L.ia
 				if I and I.v2 and A.vivo(L) and agora >= I.proxima then
-					local ok, err = pcall(I.ordem and ordemPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
+					local ok, err = pcall(I.ordem and ordemPasso or I.defesa and defesaPasso or I.descanso and descansoPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
 					if not ok then A.logc("IA_ERRO", L, "decisao: " .. tostring(err)) end
 					-- frequencia: combate/alerta 0,2 s; calmo 0,5 s; calmo sem jogador perto 1,5 s (varias copias, celular)
 					local emAcao = (I.plano and I.plano ~= "Calmo") or I.rot or L.deitado

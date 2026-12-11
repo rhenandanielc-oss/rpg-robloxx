@@ -3591,3 +3591,11 @@ Aprovação delegada ao Codex: itens **1, 3, 6 e 7 "aprovado pelo Codex (delegad
 - **Entrega "Lobo selvagem vivo" (10/12): place salvo v240 (volta v239 = v237), sem commit. Itens 1 a 6 aprovados pelo Codex (delegado) e APROVADOS pelo usuário (10/12).** Acertos no teste: deitado encosta no chão (`deitaBaixa` 0,35); bebe com o focinho na água (`beberDesnivel` 0,6; trecho final reto); `avisoAvanca` 10. Dois jogadores: clipes tocam nos dois clientes, recuo sem dano, golpe de outro jogador corta o aviso, anoitecer acorda. Medido: patas apoiadas 0 a 0,6 stud/s com o corpo a 3; beber interrompido em 0,13 s. Não testado: jogador montado chegando, som ouvido. Vídeo: `montaria/clipes_publicados/review_lote/lobo_selvagem_vivo.mp4`.
 
 **10/12 — Pata na beira da água (v242).** O usuário aprovou o lote "Lobo selvagem vivo" e pediu só este ajuste. O lobo sem dono e calmo agora inclina o corpo no declive (`patasNoChao` em `LoboIA.luau`, usando a `assentar` do lobo do dono); em briga volta a ficar reto. Para beber, prefere chegar de frente para a água. Medido: as quatro patas a 0,23 stud do fundo, a altura normal de apoio. Aprovado pelo Codex (delegado) e **APROVADO pelo usuário em 10/12**. Volta: v240. Sem commit.
+
+## Lote "Lobo defende o dono" (10/12) — salvo na v243 do Testes-loboancestral (volta v242); APROVADO pelo usuário em 10/12 (4 itens)
+Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) deita o lobo para recuperar energia e, em combate, ele larga a briga e volta ao dono; um novo golpe no dono faz o lobo defender de novo.
+- Lobos selvagens (Ancestral e Ártico) não se miram nem se ferem. Lado do Ártico depende do chat dele.
+- O lobo do jogador, a pé, defende o dono ferido por outro lobo Ancestral ou pelo dono dele, sem limite de distância; montado, quem comanda é o jogador. Não finaliza caído sozinho.
+- **Outras criaturas** avisam com `ServerStorage.Lobo_DonoAtacado:Fire(jogador, modeloQueBateu)` (servidor); sem o aviso, o lobo não sabe quem bateu.
+- [PROVISÓRIO] energia 2x deitado; levanta com o dono a mais de 30 studs; 3 s sem defender depois da ordem.
+- Testes: cópia local, servidor local com 2 jogadores e Play no place. Vídeo `lobo_defende_o_dono.mp4`.

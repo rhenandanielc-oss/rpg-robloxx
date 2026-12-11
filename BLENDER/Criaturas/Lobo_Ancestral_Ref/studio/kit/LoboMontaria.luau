@@ -147,6 +147,8 @@ function M.iniciar(H)
 		local mt = L.mont
 		if plr ~= L.dono then logc("MONTARIA", L, "MONTAR recusado (" .. plr.Name .. "): nao e o dono"); return end
 		if mt.fase ~= "livre" then logc("MONTARIA", L, "MONTAR recusado: fase " .. mt.fase); return end
+		if L.ia and L.ia.descanso then L.ia.levanta = true; L.ia.proxima = 0; avisar(plr, "O lobo está se levantando"); return end   -- 10/12
+		if L.ia and L.ia.defesa then K.IA2.encerrarDefesa(L, "o dono montou") end
 		if not H.vivo(L) or L.estado ~= "Livre" or L.dashando or L.modelo:GetAttribute("Caido") then
 			avisar(plr, "O lobo está ocupado"); logc("MONTARIA", L, "MONTAR recusado: lobo ocupado (" .. tostring(L.estado) .. ")"); return end
 		local hrp, hum = hrpDe(plr); local seat = L.modelo:FindFirstChild("Assento_Sela", true)

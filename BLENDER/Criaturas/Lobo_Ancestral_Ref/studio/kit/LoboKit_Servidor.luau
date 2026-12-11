@@ -240,9 +240,17 @@ local function emZonaSegura(pos)
 	end
 	return false
 end
+-- 10/12 (regra 19 do usuario): lobos selvagens nao se atacam; Lobo Ancestral e Lobo Artico contam como a mesma especie.
+local ESPECIE_LOBO = {LoboAncestral = true, LoboArtico = true}
+local function loboSelvagem(m)
+	if (m:GetAttribute("DonoUserId") or 0) ~= 0 then return false end
+	return K.lobos[m] ~= nil or ESPECIE_LOBO[m:GetAttribute("Especie") or ""] == true
+end
+local function ehLobo(m) return K.lobos[m] ~= nil or ESPECIE_LOBO[m:GetAttribute("Especie") or ""] == true end
 local function protegido(L, m)
 	local dono = L and L.dono and L.dono.UserId
 	if L and m == L.modelo then return "proprio lobo" end
+	if L and not dono and loboSelvagem(m) then return "mesma especie" end
 	if dono and m:GetAttribute("DonoUserId") == dono then return "mesmo dono" end   -- r8: criaturas do mesmo jogador
 	local plr = Players:GetPlayerFromCharacter(m)
 	if plr then
@@ -349,7 +357,7 @@ local function vivo(L) return L.ativo and L.modelo.Parent ~= nil and L.vida > 0 
 local function registrar(modelo, dono)
 	local L = {modelo = modelo, dono = dono, C = LA.preparar(modelo), mods = {}, recargas = {}, estado = "Livre",
 		energia = CFG.Energia.max, vida = CFG.Vida, ativo = true, tarefas = {}, noite = false, rastros = {}, percebidos = {}}
-	modelo:SetAttribute("DonoUserId", dono and dono.UserId or 0)
+	modelo:SetAttribute("DonoUserId", dono and dono.UserId or 0); modelo:SetAttribute("Especie", "LoboAncestral")
 	-- r8: contrato de criatura (mesmo do Lobo Artico): Criatura, Vida/VidaMax e ReceberDano(valor, elemento, fonte)
 	modelo:SetAttribute("Criatura", true); modelo:SetAttribute("VidaMax", CFG.Vida); modelo:SetAttribute("Vida", CFG.Vida)
 	-- 08/12: partes INVISIVEIS do lobo (ex.: Lobo_Ancestral_Sela, transparencia 1) nao respondem a raios: antes o toque no braco
@@ -393,6 +401,7 @@ end
 -- dano recebido (para testar esquiva): rola a chance calculada no servidor
 function K.receberDano(L, dano, origem)
 	if not vivo(L) then return "morto" end
+	if origem and not L.dono and loboSelvagem(origem) then return "mesma especie" end   -- 10/12 (regra 19)
 	if K.IA2 and K.IA2.sofreu then K.IA2.sofreu(L) end                          -- 10/12: lobo selvagem deitado levanta
 	if origem then L.atacadoPor = {alvo = origem, ate = os.clock() + 6} end     -- a IA trata como ameaca (se perceber o atacante)
 	if L.estado ~= "Caido" and L.estado ~= "Levantando" and math.random() < L.esquiva then   -- 19/11: caido nao esquiva
@@ -540,7 +549,7 @@ task.spawn(function()
 		local dt = task.wait(0.25)
 		for _, L in pairs(K.lobos) do
 			if vivo(L) then
-				L.energia = math.min(CFG.Energia.max, L.energia + CFG.Energia.regenPorS * dt)
+				L.energia = math.min(CFG.Energia.max, L.energia + CFG.Energia.regenPorS * (L.descansando and CFG.Descanso.regen or 1) * dt)
 				L.modelo:SetAttribute("Energia", math.floor(L.energia)); L.modelo:SetAttribute("Vida", L.vida)
 			end
 		end
@@ -612,6 +621,29 @@ aplicarDano = function(L, alvo, d, tipo)
 	if aplicado > 0 then L.modelo:SetAttribute("UltimoCombate", agora); alvo:SetAttribute("UltimoCombate", agora) end
 	return aplicado, via
 end
+-- 10/12 (regra 19): o animal defende o DONO. Golpe em um jogador avisa o lobo dele; o lobo a pe passa a lutar com quem bateu
+-- (o animal e, se tiver, o dono do animal). So termina se o lobo ou os inimigos cairem, ou o dono mandar (K.descansar).
+-- Protecoes (PvP desligado, aliado, zona segura) continuam valendo em alvoPermitido. Outras criaturas avisam pelo evento abaixo.
+function K.donoAtacado(plr, ag)
+	if typeof(ag) ~= "Instance" or not ag:IsA("Model") or not alvoValido(ag) then return end
+	for _, D in pairs(K.lobos) do
+		if D.dono == plr and vivo(D) and not D.montada and ag ~= D.modelo and os.clock() >= (D.pausaDefesa or 0) and not protegido(D, ag) then
+			D.inimigos = D.inimigos or {}
+			if not D.inimigos[ag] then D.inimigos[ag] = true; logc("DEFESA", D, "dono atacado por " .. ag.Name) end
+		end
+	end
+end
+function K.feriu(L, alvo)
+	local plr = Players:GetPlayerFromCharacter(alvo)
+	if not plr or plr == L.dono then return end
+	K.donoAtacado(plr, L.modelo)
+	if L.dono and L.dono.Character then K.donoAtacado(plr, L.dono.Character) end
+end
+do
+	local ev = game:GetService("ServerStorage"):FindFirstChild("Lobo_DonoAtacado") or Instance.new("BindableEvent")
+	ev.Name = "Lobo_DonoAtacado"; ev.Parent = game:GetService("ServerStorage")
+	ev.Event:Connect(function(plr, ag) K.donoAtacado(plr, ag) end)          -- outras criaturas: :Fire(jogador, modeloQueBateu)
+end
 local function causarDano(L, alvo, base, tipo)
 	local pr = protegido(L, alvo)                                          -- r6: ultima barreira (ex.: alvo entrou na zona no voo)
 	if pr then logc("PROTECAO", L, tipo .. " sem dano em " .. alvo.Name .. " (" .. pr .. ")"); return 0 end
@@ -623,6 +655,7 @@ local function causarDano(L, alvo, base, tipo)
 	logc("HABILIDADE", L, string.format("%s acertou %s: %.1f (x%.2f%s) via %s -> aplicado %.1f", tipo, alvo.Name, d, mult, marcada and ", presa marcada" or "", via, aplicado))
 	K.ultimoDano = {tipo = tipo, alvo = alvo.Name, dano = d, aplicado = aplicado, via = via, mult = mult, marcada = marcada}
 	marcar(L, alvo)
+	if aplicado > 0 then K.feriu(L, alvo) end
 	-- 19/11: controle por porte SO depois de acerto valido com dano (uma rolagem por golpe, no servidor)
 	if aplicado > 0 and K.rolarControle and alvo.Parent and (alvo:GetAttribute("Vida") or 1) > 0 and alvo:GetAttribute("Estado") ~= "Morto" then
 		local ok, R = pcall(K.rolarControle, L, alvo, tipo, aplicado, false, K.forcarControle)
@@ -1623,12 +1656,32 @@ for n, f in pairs(ACOES) do                                                  -- 
 		ACOES[n] = function(L, d) if L.nadando then return false, "nadando" end return f(L, d) end
 	end
 end
+-- 10/12 (decisao do usuario): H / botao DESCANSAR. Defendendo ou em combate = larga a briga e volta ao dono; calmo = deita e
+-- recupera energia; deitado = levanta.
+function K.descansar(L)
+	if L.montada then return false, "montado" end
+	if not K.IA2 then return false, "IA indisponivel" end
+	local ag, D = os.clock(), CFG.Descanso
+	if L.ia and L.ia.defesa or (L.inimigos and next(L.inimigos)) then
+		L.pausaDefesa = ag + D.pausaDefesa; L.parado = false
+		K.IA2.encerrarDefesa(L, "o dono mandou parar"); return true, "volta ao dono"
+	end
+	if L.ia and L.ia.descanso then L.ia.levanta = true; L.ia.proxima = 0; return true, "levanta" end
+	if L.ia then return false, "ocupado" end
+	local uc = L.modelo:GetAttribute("UltimoCombate") or -99
+	if (L.atacadoPor and ag < L.atacadoPor.ate) or workspace:GetServerTimeNow() - uc < D.combateSeg then L.parado = false; L.esperaPos = nil; return true, "volta ao dono" end
+	if L.estado ~= "Livre" or L.virando or L.dashando or L.nadando or (L.basicoAte and ag < L.basicoAte) or (L.sacodeAte and ag < L.sacodeAte) then return false, "ocupado" end
+	if K.pararGesto then K.pararGesto(L) end L.seguindo = false
+	return K.IA2.descansar(L)
+end
+ACOES.Descansar = function(L) return K.descansar(L) end
 function K.pedido(jogador, modelo, acao, dados)
 	local L = K.lobos[modelo]
 	if not L then return false, "lobo desconhecido" end
 	if L.dono ~= jogador then return false, "nao e o dono" end
 	if acao == "MordidaMira" or acao == "GarraMira" then return false, "acao invalida" end
 	local f = ACOES[acao]; if type(acao) ~= "string" or not f then return false, "acao invalida" end
+	if L.ia and L.ia.descanso and acao ~= "Descansar" then L.ia.levanta = true; L.ia.proxima = 0; return false, "levantando" end
 	if acao == "Mordida" or acao == "Garra" then f = ACOES[acao .. "Mira"] end      -- r3: alvo da mira so orienta
 	local ok, por = f(L, dados)
 	logc("HABILIDADE", L, string.format("pedido do jogador %s -> %s %s", acao, ok and "executada" or "recusada", por or ""))
@@ -1969,7 +2022,7 @@ local function gestos(L, vDono, ag)
 		logc("GESTO", L, g.nome)
 	end
 end
-K.gestos = gestos
+K.gestos = gestos; K.pararGesto = pararGesto
 -- 09/12: parado a pe com o dono VIVO o corpo nao fica estatico (clipe RepousoVivo); montar, cair e andar pedem a propria
 -- base e o trocam sozinhos. Dono morto ou fora: volta ao Repouso.
 local function repousoVivo(L, parado)
@@ -1983,6 +2036,7 @@ end
 RS.Heartbeat:Connect(function(dt)
 	for _, L in pairs(K.lobos) do
 		local pode = vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.virando and not L.dashando and not L.montada and not L.ordemFin
+			and not L.deitado and not (L.ia and (L.ia.defesa or L.ia.descanso))       -- 10/12: defendendo ou descansando
 		if not pode or L.parado or (L.sacodeAte and os.clock() < L.sacodeAte) then
 			pararGesto(L); repousoVivo(L, false); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
 		else
@@ -2173,7 +2227,7 @@ do
 				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
 				duracao = function(n) local c = LA.clipe(n); return c.quadros / c.fps end,
-				assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
+				ehLobo = ehLobo, assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
 				-- 01/12: ordem do dono (aviso ao dono e resultado da ultima finalizacao)
 				avisar = function(L, acao, ok, por) if L.dono then EVENTO:FireClient(L.dono, "Resposta", L.modelo, acao, ok, por) end end,
 				ultimaFinalizacao = function() return K.ultimaFinalizacao end})
@@ -2206,9 +2260,10 @@ if RS:IsStudio() then
 	local bf = game.ServerStorage:FindFirstChild("LoboKitTeste") or Instance.new("BindableFunction")
 	bf.Name = "LoboKitTeste"; bf.Parent = game.ServerStorage
 	local function umLobo(m) if m then return K.lobos[m] end for _, x in pairs(K.lobos) do if x.modelo.Name == "Lobo_Ancestral" then return x end end end
-	bf.OnInvoke = function(cmd, a, b, c)
+	bf.OnInvoke = function(cmd, a, b, c, d)
 		local jogador = Players:GetPlayers()[1]
 		if cmd == "pedido" then local L = umLobo(c); return K.pedido(jogador, L and L.modelo, a, b)
+		elseif cmd == "pedidoDe" then return K.pedido(a, b, c, d)                              -- (jogador, modelo, acao): testes com 2 jogadores
 		elseif cmd == "pedidoOutro" then local L = umLobo(); return K.pedido("outro", L and L.modelo, a, b)
 		elseif cmd == "estado" then
 			local L = umLobo(a); if not L then return {existe = false} end
@@ -2268,7 +2323,7 @@ if RS:IsStudio() then
 		elseif cmd == "chao" then local L = umLobo(); return K.chaoY(L, a)
 		elseif cmd == "parado" then local L = umLobo(); L.parado = a; return true
 		elseif cmd == "pivo" then local L = umLobo(b); L.modelo:PivotTo(a); return true
-		elseif cmd == "clonar" then local L0 = umLobo(); if not L0 then return nil end; local m2 = L0.modelo:Clone(); m2.Name = "Lobo_Clone"; m2.Parent = AREA; m2:PivotTo(a or CFrame.new(-680, 0, -680)); local L2 = registrar(m2, jogador); L2.parado = true; return m2
+		elseif cmd == "clonar" then local L0 = umLobo(); if not L0 then return nil end; local m2 = L0.modelo:Clone(); m2.Name = c or "Lobo_Clone"; m2.Parent = AREA; m2:PivotTo(a or CFrame.new(-680, 0, -680)); local L2 = registrar(m2, b or jogador); L2.parado = b == nil; return m2
 		end
 	end
 end
