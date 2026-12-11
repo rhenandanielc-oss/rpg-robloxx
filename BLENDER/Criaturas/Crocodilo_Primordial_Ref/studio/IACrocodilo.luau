@@ -394,6 +394,28 @@ return function(M, I)
 		end
 		usar(tok, function() return M.agarrao(a, cena) end); return true
 	end
+	-- 11/12 lote "Acertos pendentes": na agua o corpo fica parado ao morder; presa debaixo do queixo (atras do centro da boca)
+	-- nunca era alcancada e a IA mordia o ar sem fim. Recua nadando devagar ate a presa ficar a frente da boca. RETORNO: apagar.
+	local function recuarAgua(tok, a)
+		local c = I.centro(a); if not c then return end
+		local function atras() local q = I.centro(a); return q and I.modelo():GetPivot():PointToObjectSpace(q).Z > E.CENTRO_LOCAL.Z - 0.6 end
+		if not atras() then return end
+		I.log("IA: presa debaixo do queixo na agua -> recua nadando"); est.iaAnda = true; T.tocar("Crocodilo_Espreita", 0.3, nil, 0.3); liv.nome = nil
+		local t0, rec = os.clock(), 0
+		while vivo(tok) and I.alvoValido(a) and atras() and os.clock() - t0 < 4 do
+			local dt = math.min(RS.Heartbeat:Wait(), 0.1)
+			local cf = I.modelo():GetPivot(); local q = I.centro(a); if not q then break end
+			local fr = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
+			local passo = 1.6 * dt; local novo = cf.Position - fr * passo
+			local s, f = I.medirAgua(novo); if not s or s - f < C_.olhos then break end      -- atras ja e raso ou margem: para
+			local alvo = (q - novo) * XZ; local yaw = alvo.Magnitude > 0.5 and math.atan2(-alvo.X, -alvo.Z) or select(2, cf:ToOrientation())
+			local _, y0 = cf:ToOrientation(); local dy = math.atan2(math.sin(yaw - y0), math.cos(yaw - y0))
+			local px, _, pz = cf:ToOrientation()
+			I.moverPivo(CFrame.new(novo.X, cf.Y, novo.Z) * CFrame.fromOrientation(px, y0 + math.clamp(dy, -math.rad(30) * dt, math.rad(30) * dt), pz), 0)
+			rec += passo
+		end
+		est.iaAnda = false; I.log("IA: recuou %.1f studs", rec)
+	end
 	local function atacar(tok, a, defesa)                        -- defesa (do dono): sem limite de tempo, distancia, territorio nem golpes
 		estado(defesa and "defende o dono" or "ataca"); local ini = I.modelo():GetPivot().Position; local t0, golpes, corrida, gAnt = os.clock(), 0, 0, 0
 		I.log("IA: ataca %s (%s)", a.Name, est.naAgua and "emboscada na agua" or "terra")
@@ -429,6 +451,7 @@ return function(M, I)
 						golpes += 1; estado("emboscada"); usar(tok, function() return M.submersao() end, 25)
 					else
 						if dC > 5 then irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_ataque_agua, 1, 5, function() local q = I.centro(a); if not q or distCabeca(q) < 4 then return "perto" end end) end
+						recuarAgua(tok, a); if not vivo(tok) then return end   -- 11/12
 						golpes += 1; morder(tok, a)
 					end
 				else                                                      -- presa na margem: chega nadando e salta

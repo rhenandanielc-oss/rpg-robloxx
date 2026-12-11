@@ -1,0 +1,636 @@
+-- IACrocodilo (ModuleScript em ServerStorage.Crocodilo_Piloto) - 10/12 lote "Mordida justa e crocodilo vivo".
+-- IA do crocodilo SEM cavaleiro, so no servidor e so contra BONECOS (trava SoBonecos do ConfigPoderes). Decisoes do usuario
+-- (10/12): em terra avisa e so ataca quem insistir; na agua embosca sem avisar; perseguicao curta perto da agua; com pouca
+-- vida foge para a agua; com dono so se defende. 17/11: depois de vencer, inimigo perto = leva o corpo; senao come.
+-- Percebe so quem SE MOVE (como o Sentido de Vibracao): boneco parado nao e cacado.
+-- Modo: atributo workspace.Teste_Crocodilo.IA = "selvagem" (padrao) | "dono" | "desligada". Montar, painel ou remover
+-- interrompe na hora; volta `retoma` s depois. RETORNO: IA="desligada" (ou apagar este modulo). Numeros [PROVISORIO].
+local RS = game:GetService("RunService")
+return function(M, I)
+	local CFG, T, C_, E, est = I.CFG, I.T, I.C_, I.E, I.est
+	local MC = CFG.Montaria
+	local K = {
+		centro = Vector3.new(-300, 0, -300), raio = 46,        -- territorio (lago + margem)
+		agua = Vector3.new(-300, 0, -306),                     -- meio do lago (refugio)
+		vel_andar = 2.4, vel_nado = 4.5, vel_corrida = 8.75, vel_ataque_agua = 7,
+		giro_terra = 40, giro_agua = 45, giro_acel = 110,
+		pausa_min = 11, pausa_max = 18, retoma = 10,
+		ve_terra = 24, ve_agua = 34, move_min = 1.5, memoria = 4,
+		insiste = 6, avanco = 3, recuo = 4, aviso_s = 2.6,
+		persegue_s = 4.5, persegue_dist = 24, calma = 15, vida_baixa = 0.30,
+		inimigo_perto = 25, golpes_max = 3,
+	}
+	local ia = {tok = 0, ate = os.clock() + 12, estado = "inicio", pausaAte = 0, calma = setmetatable({}, {__mode = "k"}), recolhido = false, n = 0}
+	local liv = {v = 0, w = 0, pitch = 0, roll = 0}
+	local vistos = setmetatable({}, {__mode = "k"})
+	M.IA = {K = K, ia = ia}
+	local XZ = Vector3.new(1, 0, 1)
+	-- ------------------------------------------------------------ 10/12 QUEM ATACA QUEM (regra 19 do usuario; lote "Quem ataca quem")
+	-- Selvagem: nao ataca crocodilo selvagem; ataca as outras especies, ate animal de jogador. Com dono: nao comeca briga; defende o
+	-- dono (M.IA.donoAtacado) sem desistir por tempo nem distancia, ate vencer, morrer ou o dono mandar DESCANSAR (M.IA.descansar).
+	-- Atributos comuns aos animais: Especie, DonoUserId (0/nil = selvagem). Bonecos no papel de jogador: JogadorTeste = id.
+	-- Outras criaturas avisam: ServerStorage.Crocodilo_DonoAtacado:Fire(jogador, modeloQueBateu). Modo sem IA definida (ou "auto") =
+	-- pelo DonoUserId. RETORNO: studio/versao_antes_briga_1012.
+	local ESPECIE = "CrocodiloPrimordial"
+	local D = {pausa = 3, dist = 21, vel = 8.75}                 -- [PROVISORIO] pausa da defesa apos o comando; distancia do dono ao voltar
+	local def = {inimigos = {}, pausaAte = 0}
+	M.IA.def = def
+	local function donoId() return I.modelo():GetAttribute("DonoUserId") or 0 end
+	local function modo()
+		local q = workspace.Teste_Crocodilo:GetAttribute("IA")
+		if q == "selvagem" or q == "dono" or q == "desligada" then return q end
+		return donoId() ~= 0 and "dono" or "selvagem"
+	end
+	local function donoDe(a) return a:GetAttribute("DonoUserId") or 0 end
+	local function jogadorDe(a) local p = game:GetService("Players"):GetPlayerFromCharacter(a); return p and p.UserId or a:GetAttribute("JogadorTeste") or 0 end
+	local function mesmaEspecie(a) return a:GetAttribute("Especie") == ESPECIE end
+	local function doMeuDono(a) local id = donoId(); return modo() == "dono" and id ~= 0 and (donoDe(a) == id or jogadorDe(a) == id) end
+	local function revida(a)                                     -- bateu nele: revida? (selvagens da mesma especie nao brigam)
+		if modo() == "selvagem" then return not (mesmaEspecie(a) and donoDe(a) == 0) end
+		return not doMeuDono(a)
+	end
+	est.iaFiltro = function(a)                                   -- golpe comecado pela IA so fere quem pode ser atacado (tambem os de area)
+		if not ia.meuPoder then return true end
+		if modo() == "dono" then return not doMeuDono(a) and (def.inimigos[a] or a == est.agressor) and true or false end
+		return not mesmaEspecie(a) or (a == est.agressor and revida(a))
+	end
+	local function estado(s) if ia.estado ~= s then ia.estado = s; I.modelo():SetAttribute("IAEstado", s); I.log("IA: %s", s) end end
+	local function vidaFrac() return (I.modelo():GetAttribute("VidaTeste") or CFG.Escamas.vida) / CFG.Escamas.vida end
+	local function pode()
+		local m = I.modelo()
+		if not m or not m:IsDescendantOf(workspace) or modo() == "desligada" then return false end
+		if est.montadoFase then ia.ate = os.clock() + K.retoma; return false end
+		if est.poder and not ia.meuPoder then ia.ate = os.clock() + K.retoma; return false end
+		return os.clock() >= ia.ate
+	end
+	local function vivo(tok) return ia.tok == tok and I.modelo() == ia.m and pode() end
+	function M.IA.suspender(s, motivo)                           -- painel/teste: para na hora
+		ia.tok += 1; ia.ate = os.clock() + (s or K.retoma); est.virar = (est.virar or 0) + 1
+		if ia.meuPoder and est.poder then M.cancelar(motivo or "painel") end
+		ia.meuPoder = false
+	end
+	function M.IA.retomar() ia.ate = 0; ia.pausaAte = 0 end
+	-- chamada por montar(): o poder comecado pela IA cede ao cavaleiro
+	function M.IA.ceder() if ia.meuPoder and est.poder then M.cancelar("cavaleiro_montou"); ia.meuPoder = false end end
+
+	-- ------------------------------------------------------------ andar/nadar (mesmo apoio no terreno da montaria)
+	local function dif(a, b) local d = (b - a) % (2 * math.pi); if d > math.pi then d -= 2 * math.pi end; return d end
+	local function anim(nome, vel)
+		vel = vel or 1
+		if liv.nome ~= nome then
+			liv.nome = nome; liv.va = vel
+			liv.f = liv.loco and T.tocarLoco("Crocodilo_" .. nome, 0.3, vel) or T.tocar("Crocodilo_" .. nome, 0.3, vel, 0.3)
+		elseif liv.f and math.abs(vel - liv.va) > 0.08 then liv.va = vel; liv.f:AdjustSpeed(vel) end
+	end
+	local function novoMover()
+		local px, _, pz = I.modelo():GetPivot():ToOrientation()
+		liv.v = 0; liv.w = 0; liv.pitch = px; liv.roll = pz; liv.nome = nil; liv.naAgua = nil; liv.transAte = 0; liv.curva = nil
+	end
+	local function mover(dt, dir, velT, velA)
+		dt = math.min(dt, 0.1)
+		local m = I.modelo(); local cf = m:GetPivot(); local pos = cf.Position
+		local sup, fundo = I.medirAgua(pos); local prof = sup and sup - fundo or -1
+		local agua = prof >= (liv.naAgua and (C_.olhos - 0.6) or C_.olhos)
+		if liv.naAgua == nil then liv.naAgua = agua end
+		if agua ~= liv.naAgua then
+			liv.naAgua = agua
+			anim(agua and "EntradaAgua" or "SaidaAgua")
+			if not agua and liv.f then liv.f.TimePosition = 0.5 end
+			liv.transAte = os.clock() + (agua and 1.1 or 0.9)
+		end
+		est.naAgua = agua
+		local _, yaw = cf:ToOrientation(); local d = dir and dif(yaw, math.atan2(-dir.X, -dir.Z)) or 0
+		local taxa = math.rad(agua and K.giro_agua or K.giro_terra)
+		local wAlvo = dir and math.clamp(d * 2.5, -taxa, taxa) or 0
+		liv.w += math.clamp(wAlvo - liv.w, -math.rad(K.giro_acel) * dt, math.rad(K.giro_acel) * dt)
+		local giro = liv.w * dt
+		local alvoV = 0
+		if dir then
+			alvoV = agua and velA or velT
+			if math.abs(d) > math.rad(50) then alvoV = agua and alvoV * 0.35 or 0 end   -- em terra vira no lugar
+		end
+		local ac = alvoV > liv.v and (agua and MC.acel_nado or MC.acel) or MC.frear * 0.7
+		liv.v += math.clamp(alvoV - liv.v, -ac * dt, ac * dt); yaw += giro
+		local rot = CFrame.Angles(0, yaw, 0); local novo = pos + rot.LookVector * liv.v * dt
+		local y; local pA, rA = 0, 0; local k = math.min(1, dt * MC.incl_suave); local parede = false
+		if agua then
+			y = I.yEspreita((I.medirAgua(novo)) or sup); local subir = MC.subida_agua
+			local ya, pt, _, h = I.apoioTerreno(novo, yaw)
+			if ya and h then local piso = I.alturaPivo(h, liv.pitch); if piso > y then y = piso; pA = pt or 0; subir = math.max(subir, MC.subida_s) end end
+			liv.pitch += (pA - liv.pitch) * k
+			y = pos.Y + math.clamp(y - pos.Y, -MC.subida_agua * dt, subir * dt)
+		else
+			local ya, pt, rl, h, bN = I.apoioTerreno(novo, yaw); local _, _, _, _, bA = I.apoioTerreno(pos, yaw)
+			if bN and bA then for i = 1, 2 do if bN[i] - bA[i] > MC.degrau_passo then parede = true end end end
+			if parede or not ya then novo = pos; liv.v = 0; ya, pt, rl, h = I.apoioTerreno(pos, yaw); parede = true end
+			pA, rA = pt or 0, rl or 0; liv.pitch += (pA - liv.pitch) * k
+			y = h and I.alturaPivo(h, liv.pitch) or pos.Y
+			y = pos.Y + math.clamp(y - pos.Y, -MC.desce_s * dt, MC.subida_s * dt)
+		end
+		liv.roll += (rA - liv.roll) * k
+		m:SetAttribute("EstadoChao", agua and "agua" or "terra")
+		est.mov = (est.mov or 0) + 1                                -- uma volta suave pendente nao disputa o corpo
+		I.mover(CFrame.new(novo.X, y, novo.Z) * CFrame.fromOrientation(liv.pitch, yaw, liv.roll))
+		if os.clock() < liv.transAte then return parede end
+		local wg = math.deg(liv.w)
+		if agua then
+			if liv.v < 0.8 then anim("NadoParado")
+			elseif liv.curva and os.clock() - liv.curvaEm < 0.9 then anim("CurvaLenta" .. liv.curva, 1)
+			elseif math.abs(wg) > (liv.curva and 4 or 12) and liv.v < 6 then liv.curva = wg > 0 and "Esquerda" or "Direita"; liv.curvaEm = os.clock(); anim("CurvaLenta" .. liv.curva, 1)
+			else liv.curva = nil; anim("Nado", math.clamp(liv.v / MC.vel_nado, 0.6, 1.3)) end
+		else
+			if liv.v < 0.3 then
+				if math.abs(wg) > 6 then anim(wg > 0 and "VirarEsquerda" or "VirarDireita", math.clamp(math.abs(wg) / 45, 0.6, 1)) else anim("Repouso") end
+			elseif liv.v <= 3.8 then anim("Andar", math.max(0.5, liv.v / MC.vel_andar_clipe))
+			else anim("Corrida", math.clamp(liv.v / MC.vel_corrida_clipe, 0.55, 1.1)) end
+		end
+		return parede
+	end
+	local function parar(tok)                                    -- desacelera e assenta no repouso (sem estalo)
+		local t0 = os.clock()
+		while vivo(tok) and os.clock() - t0 < 1.5 and (liv.v > 0.05 or math.abs(liv.w) > 0.03 or os.clock() < (liv.transAte or 0)) do mover(RS.Heartbeat:Wait(), nil, 0, 0) end
+		if not vivo(tok) then return false end
+		T.tocar(est.naAgua and "Crocodilo_Espreita" or "Crocodilo_Repouso", 0.4, nil, 0.4); liv.nome = nil; est.iaAnda = false
+		return true
+	end
+	local function irPara(tok, alvo, velT, velA, tol, maxS, chk)  -- alvo: Vector3 ou funcao
+		est.iaAnda = true; M.pararVida(0.3, "IA anda"); if not liv.nome then novoMover() end
+		local t0, tp = os.clock(), os.clock(); local pAnt, yAnt = I.modelo():GetPivot().Position, select(2, I.modelo():GetPivot():ToOrientation())
+		while true do
+			local dt = RS.Heartbeat:Wait()
+			if not vivo(tok) then return "interrompido" end
+			local p = alvo; if typeof(alvo) == "function" then p = alvo() end
+			if not p then return "sem_alvo" end
+			local v = (p - I.modelo():GetPivot().Position) * XZ
+			if v.Magnitude <= tol then return "chegou" end
+			mover(dt, v.Unit, velT, velA)
+			if chk then local r = chk(); if r then return r end end
+			if os.clock() - t0 > maxS then return "tempo" end
+			if os.clock() - tp > 3 then                            -- travou: em 3 s nem andou nem girou
+				local cf = I.modelo():GetPivot(); local _, yw = cf:ToOrientation()
+				if ((cf.Position - pAnt) * XZ).Magnitude < 1 and math.abs(dif(yw, yAnt)) < 0.3 then return "travou" end
+				pAnt, yAnt, tp = cf.Position, yw, os.clock()
+			end
+		end
+	end
+	local function aguardarPoder(tok, maxS)                       -- espera o poder comecado pela IA
+		local t0, livres = os.clock(), 0
+		while livres < 3 do
+			RS.Heartbeat:Wait()
+			if ia.tok ~= tok or I.modelo() ~= ia.m or est.montadoFase then break end
+			if not est.poder then livres += 1 else livres = 0 end
+			if est.poder and modo() == "selvagem" and not ia.recolhido and vidaFrac() < K.vida_baixa then M.cancelar("pouca_vida"); break end
+			if os.clock() - t0 > (maxS or 25) then M.cancelar("ia_tempo"); break end
+		end
+		ia.meuPoder = false; novoMover()
+	end
+	local function usar(tok, fn, maxS)
+		est.iaAnda = false; ia.meuPoder = true
+		local r = fn(); aguardarPoder(tok, maxS); return r
+	end
+
+	-- ------------------------------------------------------------ percepcao
+	local tVisto = 0
+	local function perceber()
+		local t = os.clock(); local dt = t - tVisto; if dt < 0.25 then return end; tVisto = t
+		for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+			local c = I.alvoValido(a) and I.centro(a)
+			if c then
+				local s = vistos[a] or {moveu = -99}; vistos[a] = s
+				local meu = a:GetAttribute("Agarrado") or a:GetAttribute("Caido") or a:GetAttribute("Fugindo") or est.alvo == a
+				if s.p and not meu and dt < 1 then local v = ((c - s.p) * XZ).Magnitude / dt; if v > K.move_min and v < 60 then s.moveu = t end end
+				s.p = c
+			end
+		end
+	end
+	local function distCorpo(p)                                   -- do segmento pivo -> cabeca ao ponto (plano)
+		local cf = I.modelo():GetPivot(); local a, b = cf.Position * XZ, (cf.Position + cf.LookVector * C_.cabeca) * XZ; p = p * XZ
+		local ab = b - a; local t = math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1); return (p - (a + ab * t)).Magnitude
+	end
+	local function distCabeca(p) local cf = I.modelo():GetPivot(); return ((p - (cf.Position + cf.LookVector * C_.cabeca)) * XZ).Magnitude end
+	local function angulo(p) local l = I.modelo():GetPivot():PointToObjectSpace(p); return math.deg(math.atan2(-l.X, -l.Z)) end
+	local function naAgua(p) local s, f = I.medirAgua(p); return s ~= nil and s - f > 2 and p.Y < s + 3 end
+	local function alvoAFrente()
+		local melhor, dm; local t = os.clock(); local agua = est.naAgua
+		for a, s in pairs(vistos) do
+			local c = I.alvoValido(a) and a:IsDescendantOf(workspace.Teste_Crocodilo.Arena) and I.centro(a)
+			if c and t - s.moveu < K.memoria and t > (ia.calma[a] or 0) and ((c - K.centro) * XZ).Magnitude < K.raio + 10 then
+				local d = distCorpo(c)
+				if mesmaEspecie(a) then d = math.huge end                -- 10/12: nunca comeca briga com crocodilo
+				local serve = d <= (agua and K.ve_agua or K.ve_terra)   -- na agua: so quem esta nela ou na beirada (12 studs)
+				if agua and not naAgua(c) then local q = c + ((K.agua - c) * XZ).Unit * 12; local s2, f2 = I.medirAgua(q); serve = serve and s2 ~= nil and s2 - f2 > 2 end
+				if serve and (not dm or d < dm) then melhor, dm = a, d end
+			end
+		end
+		return melhor, dm
+	end
+	local function agressor()
+		local a = est.agressor
+		if a and os.clock() - (est.agressorEm or -99) < 8 and I.alvoValido(a) and revida(a) then return a end
+	end
+	local function inimigoDoDono()                                -- o mais perto dos que atacaram o dono (os mortos/removidos saem da lista)
+		if not next(def.inimigos) then return nil end
+		local motivo = modo() ~= "dono" and "sem dono" or (vidaFrac() <= 0 and "sem vida") or nil
+		local melhor, dm
+		for a in pairs(def.inimigos) do
+			local c = not motivo and I.alvoValido(a) and I.centro(a)
+			if not c then def.inimigos[a] = nil else local d = distCorpo(c); if not dm or d < dm then melhor, dm = a, d end end
+		end
+		if not melhor then I.log("IA: DEFESA do dono encerrada (%s)", motivo or "inimigos fora de combate") end
+		I.modelo():SetAttribute("Defendendo", melhor and true or nil)
+		return melhor
+	end
+	local function ameaca()                                       -- algo mais urgente que a patrulha
+		perceber()
+		if inimigoDoDono() then return "defesa" end
+		if modo() == "selvagem" and not ia.recolhido and vidaFrac() < K.vida_baixa then return "vida" end
+		if agressor() and not ia.recolhido then return "agressor" end
+		if modo() == "selvagem" and not ia.recolhido and alvoAFrente() then return "alvo" end
+	end
+
+	-- ------------------------------------------------------------ depois de vencer (17/11)
+	local function inimigoPerto(exceto)
+		local pos = I.modelo():GetPivot().Position; local t = os.clock()
+		for _, o in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+			if o ~= exceto and I.alvoValido(o) then
+				local s = vistos[o]
+				if (o:GetAttribute("Inimigo") or (s and t - s.moveu < 6)) and (I.centro(o) - pos).Magnitude < K.inimigo_perto then return o end
+			end
+		end
+	end
+	local function sumirCorpo(a)
+		a:SetAttribute("Comido", true); a:SetAttribute("SendoComida", nil)
+		for _, d in ipairs(a:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then d.Transparency = 1 end
+			if d:IsA("BillboardGui") then d.Enabled = false end
+		end
+	end
+	local function posVitoria(tok, a)
+		local t0 = os.clock(); while os.clock() - t0 < 1.0 do RS.Heartbeat:Wait(); perceber(); if not vivo(tok) then return end end
+		if not a.Parent or a:GetAttribute("Comido") or a:GetAttribute("PvP") then return end   -- criatura de jogador nunca e comida
+		perceber(); local rival = inimigoPerto(a)
+		a:SetAttribute("SendoComida", true)
+		for _, d in ipairs(a:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true; d.CanCollide = false end end
+		estado(rival and "leva o corpo" or "come")
+		I.log("IA: venceu %s -> %s", a.Name, rival and ("inimigo perto (" .. rival.Name .. "): leva o corpo") or "ninguem perto: come")
+		local function boca() return I.modelo():GetPivot() * E.CENTRO_LOCAL end
+		local function falta() local c = I.centro(a); return c and ((c - boca()) * XZ).Magnitude or math.huge end
+		if falta() > 2 then                                        -- encosta a boca no corpo (ou fica virado para ele, se ja esta perto)
+			irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_nado, 1, 9, function()
+				local c = I.centro(a); if not c then return "sem_alvo" end
+				if falta() <= 2 then return "boca" end
+				if math.abs(angulo(c)) < 6 and ((c - I.modelo():GetPivot().Position) * XZ).Magnitude < 15 then return "boca" end
+			end)
+		end
+		if vivo(tok) then parar(tok) end
+		if not vivo(tok) or falta() > 8 then a:SetAttribute("SendoComida", nil); I.log("IA: corpo deixado (boca a %.1f)", falta()); est.iaAnda = false; return end
+		est.iaAnda = false; ia.meuPoder = true
+		local g = I.iniciar(rival and "LevarPresa" or "Comer", true); if not g then ia.meuPoder = false; a:SetAttribute("SendoComida", nil); return end
+		local function segue() return est.gen == g and ia.tok == tok and I.modelo() == ia.m and not est.montadoFase and a.Parent ~= nil end
+		local preso, pIni, tIni = false, nil, 0
+		-- o corpo fica deitado ATRAVESSADO na boca: o lado mais comprido cruza a mandibula, pelo centro
+		local cB, tam = a:GetBoundingBox(); local meio = a:GetPivot():ToObjectSpace(cB):Inverse()
+		local deita = CFrame.Angles(tam.Y > tam.Z and math.pi / 2 or 0, 0, 0)
+		local con = RS.Heartbeat:Connect(function()                 -- o corpo segue a boca
+			if not preso or not segue() then return end
+			local b = E.boca(I.modelo()); local u = math.min(1, (os.clock() - tIni) / 0.35); u = u * u * (3 - 2 * u)
+			local lado = b.R * XZ; lado = lado.Magnitude > 0.1 and lado.Unit or Vector3.xAxis
+			a:PivotTo(pIni:Lerp((CFrame.lookAt(Vector3.zero, lado) + E.pontoBoca(b, 2.9, 12)):ToWorldSpace(deita * meio), u))
+		end)
+		local function prender() if not preso then preso = true; pIni = a:GetPivot(); tIni = os.clock() end end
+		local function espera(s) local t = os.clock(); while os.clock() - t < s do RS.Heartbeat:Wait(); if not segue() then return false end end return true end
+		local function ate(f, x)                                    -- espera o clipe chegar a x s (nil = 0,35 antes do fim)
+			local t = os.clock()
+			while os.clock() - t < 6 do
+				if f.Length > 0 and f.TimePosition >= (x or f.Length - 0.35) then break end
+				RS.Heartbeat:Wait(); if not segue() then return false end
+			end
+			return true
+		end
+		local ok, raso = true, false
+		if rival then
+			T.parcial = true; liv.loco = true; novoMover(); anim("Repouso"); I.tocarPar("Crocodilo_SegurarPresa", 0.6, 0.35); prender()
+			ok = espera(0.5)
+			local longe = (K.agua - I.centro(rival)) * XZ; longe = longe.Magnitude > 1 and longe.Unit or Vector3.xAxis
+			local ini = I.modelo():GetPivot().Position
+			local function fundo() local s, f = I.medirAgua(I.modelo():GetPivot().Position); return s ~= nil and s - f >= I.profMinSub() end
+			-- 10/12 lote Sons e acertos: parou no raso = segue ate o meio do lago; se nem la der para mergulhar, engole (o corpo nao some mais
+			-- a vista na agua rasa).
+			for _, destino in ipairs({K.agua + longe * 10, K.agua}) do
+				local t1 = os.clock()
+				while ok and segue() and os.clock() - t1 < 22 do
+					local v = (destino - I.modelo():GetPivot().Position) * XZ; if v.Magnitude < 5 then break end
+					mover(RS.Heartbeat:Wait(), v.Unit, 3.4, K.vel_nado)
+				end
+				if not ok or not segue() or fundo() then break end
+			end
+			while ok and segue() and liv.v > 0.1 do mover(RS.Heartbeat:Wait(), nil, 0, 0) end
+			ok = ok and segue()
+			if ok then
+				I.log("IA: levou o corpo por %.0f studs", ((I.modelo():GetPivot().Position - ini) * XZ).Magnitude)
+				local cf = I.modelo():GetPivot(); local s, f = I.medirAgua(cf.Position)
+				if s and s - f >= I.profMinSub() then                -- mergulha com a presa
+					I.fx("ondulacao", Vector3.new(cf.X, s, cf.Z) + cf.LookVector * 12, 1.2)
+					I.moverPivo(I.naAltura(cf, I.ySubmerso(s)), 1.4); I.modelo():SetAttribute("Superficie", s); ok = espera(1.2)
+					if ok then I.modelo():SetAttribute("Submerso", true); ok = espera(2.5) end
+					if ok then
+						sumirCorpo(a); preso = false; I.modelo():SetAttribute("Submerso", false)
+						I.moverPivo(I.naAltura(cf, I.yEspreita(s)), 1.2); ok = espera(1.3)
+					end
+				else raso = true end
+			end
+			liv.loco = nil; T.parcial = false; T.pararLoco(0.35)
+		else
+			for _ = 1, 2 do
+				local f = T.tocar("Crocodilo_Comer", 0.3, nil, 0.3); if f.TimePosition > 1 then f.TimePosition = 0 end
+				ok = ate(f, 0.62); if not ok then break end
+				prender(); ok = ate(f); if not ok then break end
+			end
+		end
+		if not rival or raso then
+			if ok then
+				local f = T.tocar("Crocodilo_Engolir", 0.3, nil, 0.3); ok = ate(f, 1.2)
+				if ok then sumirCorpo(a); preso = false; ok = ate(f) end
+			end
+		end
+		con:Disconnect()
+		if not ok and a.Parent and not a:GetAttribute("Comido") then   -- interrompido: o corpo desce ao chao
+			a:SetAttribute("SendoComida", nil)
+			local lk = I.modelo():IsDescendantOf(workspace) and I.modelo():GetPivot().LookVector * XZ or Vector3.xAxis
+			M.fugir(a, lk.Unit, 0.5, 0.35)
+		end
+		if est.gen == g then M.cancelar(ok and "fim_presa" or "presa_interrompida") end
+		ia.meuPoder = false; liv.loco = nil; novoMover()
+		ia.pausaAte = os.clock() + K.pausa_min
+	end
+
+	-- ------------------------------------------------------------ ataque, perseguicao, desistencia e fuga
+	local function voltarAgua(tok)
+		estado("volta para a agua")
+		irPara(tok, K.agua, K.vel_andar, K.vel_nado, 12, 30, function()
+			if liv.naAgua and ((I.modelo():GetPivot().Position - K.agua) * XZ).Magnitude < 16 then return "chegou" end
+			if agressor() and not ia.recolhido then return "agressor" end
+			if modo() == "selvagem" and not ia.recolhido and vidaFrac() < K.vida_baixa then return "vida" end
+		end)
+		if vivo(tok) then parar(tok) end
+		ia.pausaAte = os.clock() + math.random(6, 10)
+	end
+	local function desistir(tok, a, motivo)
+		ia.calma[a] = os.clock() + K.calma; if est.agressor == a then est.agressor = nil end
+		I.olharPara(nil); estado("desistiu"); I.log("IA: desistiu de %s (%s)", a.Name, motivo)
+		if modo() == "selvagem" then voltarAgua(tok) elseif vivo(tok) then novoMover(); parar(tok) end
+	end
+	local function girar(tok, a, tol, maxS)
+		return irPara(tok, function() local c = I.centro(a); local pv = I.modelo():GetPivot().Position; return c and pv + ((c - pv) * XZ).Unit * 40 end, 0, 1.2, 1, maxS,
+			function() local c = I.centro(a); if not c or not I.alvoValido(a) then return "sem_alvo" end if math.abs(angulo(c)) <= tol then return "virado" end end)
+	end
+	local function morder(tok, a)                                -- alinha com as patas e morde (ajuste final igual ao do painel)
+		if not I.alvoValido(a) or distCabeca(I.centro(a)) > 9 or not parar(tok) then return false end
+		ia.virando = true; M.aproximarPara(a, 3); ia.virando = nil; liv.nome = nil
+		if not vivo(tok) or not I.alvoValido(a) or distCabeca(I.centro(a)) > 9 then return false end
+		local cena = est.naAgua and "agua" or "terra"
+		if est.naAgua and not naAgua(I.centro(a)) then              -- beira rasa, patas no fundo: morde como em terra (na agua o corpo nao avanca)
+			local s, f = I.medirAgua(I.modelo():GetPivot().Position); if s and s - f < C_.olhos + 2 then cena = "terra" end
+		end
+		usar(tok, function() return M.agarrao(a, cena) end); return true
+	end
+	local function atacar(tok, a, defesa)                        -- defesa (do dono): sem limite de tempo, distancia, territorio nem golpes
+		estado(defesa and "defende o dono" or "ataca"); local ini = I.modelo():GetPivot().Position; local t0, golpes, corrida, gAnt = os.clock(), 0, 0, 0
+		I.log("IA: ataca %s (%s)", a.Name, est.naAgua and "emboscada na agua" or "terra")
+		local function longe() return ((I.modelo():GetPivot().Position - ini) * XZ).Magnitude end
+		while vivo(tok) do
+			if not I.alvoValido(a) then
+				local h = a.Parent and a:FindFirstChildOfClass("Humanoid")
+				if h and h.Health <= 0 and not defesa then posVitoria(tok, a) end
+				return
+			end
+			if defesa and not def.inimigos[a] then return end
+			if modo() == "selvagem" and vidaFrac() < K.vida_baixa then return end
+			local c = I.centro(a); local dC, ang = distCabeca(c), angulo(c)
+			I.olharPara(c)
+			if golpes > gAnt then                                       -- respira entre um golpe e outro
+				gAnt = golpes; local tp = os.clock(); local pausa = 0.8 + math.random() * 0.6
+				while vivo(tok) and os.clock() - tp < pausa do RS.Heartbeat:Wait(); perceber() end
+				if not vivo(tok) then return end
+				c = I.alvoValido(a) and I.centro(a) or c; dC, ang = distCabeca(c), angulo(c)
+			end
+			if not defesa and golpes >= K.golpes_max then return desistir(tok, a, "ja atacou " .. golpes .. " vezes") end
+			if not defesa and os.clock() - t0 > 40 then return desistir(tok, a, "tempo") end
+			if not defesa and ((c - K.centro) * XZ).Magnitude > K.raio + 12 then return desistir(tok, a, "saiu do territorio") end
+			local h = a:FindFirstChildOfClass("Humanoid")
+			if a:GetAttribute("Caido") and modo() == "selvagem" and h.Health / h.MaxHealth <= CFG.Finalizacao.vidaAlvoMax and dC < 12 then
+				golpes += 1; usar(tok, function() return M.finalizar(a) end, 15)
+			elseif est.naAgua then
+				if naAgua(c) then
+					local s, f = I.medirAgua(I.modelo():GetPivot().Position)
+					if math.abs(ang) > 12 then girar(tok, a, 8, 6); if not vivo(tok) then return end end
+					c = I.centro(a); dC = c and distCabeca(c) or 99
+					if dC > 10 and s and s - f >= I.profMinSub() then
+						golpes += 1; estado("emboscada"); usar(tok, function() return M.submersao() end, 25)
+					else
+						if dC > 5 then irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_ataque_agua, 1, 5, function() local q = I.centro(a); if not q or distCabeca(q) < 4 then return "perto" end end) end
+						golpes += 1; morder(tok, a)
+					end
+				else                                                      -- presa na margem: chega nadando e salta
+					estado("emboscada")
+					if dC > 9 then
+						irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_ataque_agua, 1, 8, function() local q = I.centro(a); if not q or not I.alvoValido(a) or distCabeca(q) <= 8 or not liv.naAgua then return "perto" end end)
+						if not vivo(tok) then return end
+					end
+					c = I.centro(a)
+					if c and math.abs(angulo(c)) > 4 then girar(tok, a, 3, 4); if not vivo(tok) then return end end
+					golpes += 1; local r = usar(tok, function() return M.emboscada() end, 12)
+					if r ~= "iniciado" then
+						golpes -= 1
+						I.log("IA: emboscada nao saiu (%s)", tostring(r))
+						if vivo(tok) and I.alvoValido(a) and (defesa or distCabeca(I.centro(a)) < 16) then   -- sobe a beira e morde
+							irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_nado, 1, 4, function() local q = I.centro(a); if not q or distCabeca(q) < 1.5 then return "perto" end end)
+							golpes += 1; morder(tok, a)
+						elseif defesa then RS.Heartbeat:Wait()
+						else return desistir(tok, a, "fora de alcance") end
+					end
+				end
+			elseif math.abs(ang) > 115 and distCorpo(c) < 9 then          -- atras: rabada
+				golpes += 1; usar(tok, function() return M.caudaDeMare() end, 8)
+			elseif dC <= 6 or distCorpo(c) < 6 then
+				if math.abs(ang) > 4 then girar(tok, a, 4, 3); if not vivo(tok) then return end end
+				golpes += 0.5; if morder(tok, a) then golpes += 0.5 end
+			else                                                          -- arrancada curta
+				estado("persegue"); local tc = os.clock()
+				irPara(tok, function() return I.centro(a) end, K.vel_corrida, K.vel_ataque_agua, 1, defesa and 8 or math.max(0.2, K.persegue_s - corrida), function()
+					local q = I.centro(a); if not q or not I.alvoValido(a) then return "sem_alvo" end
+					if distCabeca(q) <= 5 then return "perto" end
+					if not defesa and longe() > K.persegue_dist then return "longe" end
+					if vidaFrac() < K.vida_baixa and modo() == "selvagem" then return "vida" end
+				end)
+				corrida += os.clock() - tc
+				if not vivo(tok) then return end
+				if not defesa and I.alvoValido(a) and distCabeca(I.centro(a)) > 6 and (corrida >= K.persegue_s or longe() > K.persegue_dist) then
+					return desistir(tok, a, string.format("fugiu: correu %.1f s / %.0f studs", corrida, longe()))
+				end
+			end
+			RS.Heartbeat:Wait()
+		end
+	end
+	local function acalmar(a, s)
+		T.tocar("Crocodilo_Repouso", 0.4, nil, 0.4); est.iaAnda = false; I.olharPara(nil)
+		ia.calma[a] = os.clock() + K.calma; ia.pausaAte = os.clock() + s; estado("calmo")
+	end
+	local function avisar(tok, a)
+		estado("avisa"); est.iaAnda = true; M.pararVida(0.2, "IA avisa")
+		local d0 = distCorpo(I.centro(a)); I.log("IA: avisa %s (a %.0f)", a.Name, d0)
+		if math.abs(angulo(I.centro(a))) > 20 then girar(tok, a, 12, 4) end
+		if not parar(tok) then return end
+		est.iaAnda = true
+		d0 = distCorpo(I.centro(a) or I.modelo():GetPivot().Position); local dMin = d0
+		for rep = 1, 2 do                                             -- 1o aviso: da tempo de parar; 2o: quem ainda avanca (ou ficou colado) e atacado
+			local f = T.tocar("Crocodilo_AmeacaInflada", 0.25, nil, 0.25); if f.TimePosition > 0.5 then f.TimePosition = 0 end
+			local t0 = os.clock()
+			while os.clock() - t0 < K.aviso_s - 0.35 do
+				RS.Heartbeat:Wait(); if not vivo(tok) then return end
+				perceber(); if agressor() then return atacar(tok, agressor()) end
+				if vidaFrac() < K.vida_baixa then return end
+				local c = I.alvoValido(a) and I.centro(a); if not c then break end
+				I.olharPara(c); local d = distCorpo(c); dMin = math.min(dMin, d)
+				if d > dMin + K.recuo or d > K.ve_terra + 2 then
+					I.log("IA: %s recuou (%.0f -> %.0f): nao ataca", a.Name, d0, d); return acalmar(a, 6)
+				end
+				if d < 4 and (rep == 2 or os.clock() - t0 > 1.9) then return atacar(tok, a) end
+			end
+			local c = I.alvoValido(a) and I.centro(a); if not c then break end
+			local d = distCorpo(c)
+			if d <= K.insiste or (rep == 2 and d < d0 - K.avanco) then I.log("IA: %s insistiu (%.0f -> %.0f)", a.Name, d0, d); return atacar(tok, a) end
+			d0 = d
+		end
+		if vivo(tok) then acalmar(a, 4) end
+	end
+	local function fugir(tok)
+		ia.recolhido = true; estado("foge para a agua")
+		I.log("IA: pouca vida (%.0f%%) -> foge para a agua", vidaFrac() * 100)
+		local ag = est.agressor; local destino = K.agua
+		if ag and ag.Parent and I.centro(ag) then local v = (K.agua - I.centro(ag)) * XZ; if v.Magnitude > 1 then destino = K.agua + v.Unit * 6 end end
+		est.agressor = nil; est.semBote = true
+		irPara(tok, destino, K.vel_corrida, K.vel_ataque_agua, 3, 20, function()
+			local p = I.modelo():GetPivot().Position
+			if liv.naAgua then local s, f = I.medirAgua(p); if s and s - f >= I.profMinSub() + 0.3 and ((destino - p) * XZ).Magnitude < 14 then return "fundo" end end
+		end)
+		if vivo(tok) and est.naAgua then parar(tok); if vivo(tok) then usar(tok, function() return M.submersao() end, 15) end end
+		est.semBote = nil
+		if vivo(tok) then parar(tok) end
+		ia.pausaAte = os.clock() + 15; estado("recolhido")
+	end
+
+	-- ------------------------------------------------------------ patrulha
+	local function planoEm(p)
+		local s, f = I.medirAgua(p); if s and s - f >= C_.olhos + 1 then return "agua" end
+		if f < 6 then return nil end                               -- pe do barranco de fora: fora do territorio
+		for _, d in ipairs({{7, 0}, {-7, 0}, {0, 7}, {0, -7}}) do local _, f2 = I.medirAgua(p + Vector3.new(d[1], 0, d[2])); if math.abs(f2 - f) > 5 then return nil end end
+		return "terra"
+	end
+	local function pontoPatrulha()
+		ia.n += 1; local quer = (ia.n % 3 == 0) and "terra" or "agua"
+		local pos = I.modelo():GetPivot().Position
+		for i = 1, 60 do
+			local ang, r = math.random() * 2 * math.pi, math.sqrt(math.random()) * (quer == "agua" and 26 or K.raio)
+			local p = K.centro + Vector3.new(math.cos(ang) * r, pos.Y, math.sin(ang) * r)
+			if quer == "terra" and i < 30 then p = Vector3.new(-300 + (math.random() - 0.5) * 24, pos.Y, -264 + math.random() * 8) end   -- prainha (subida suave)
+			if planoEm(p) == quer and ((p - pos) * XZ).Magnitude > 14 then return p, quer end
+		end
+	end
+	local function patrulhar(tok)
+		local p, tipo = pontoPatrulha(); if not p then ia.pausaAte = os.clock() + 3; return end
+		estado("patrulha"); I.log("IA: patrulha ate %s (%.0f, %.0f)", tipo, p.X, p.Z)
+		local r = irPara(tok, p, K.vel_andar, K.vel_nado, 5, 35, ameaca)
+		if not vivo(tok) then return end
+		I.log("IA: patrulha -> %s", r)
+		if r == "chegou" or r == "travou" or r == "tempo" then
+			parar(tok); estado("pausa"); ia.pausaAte = os.clock() + math.random(K.pausa_min * 10, K.pausa_max * 10) / 10
+			M.vidaEstado().desde = os.clock(); M.vidaEstado().prox = math.random(30, 60) / 10
+		end
+	end
+	-- ------------------------------------------------------------ 10/12 defesa do dono e DESCANSAR (tecla H / botao do celular)
+	local function voltarDono(tok)
+		local p = game:GetService("Players"):GetPlayerByUserId(donoId())
+		local function pos() local h = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart"); return h and h.Position end
+		estado("volta ao dono"); I.log("IA: larga a briga e volta ao dono")
+		local r = pos() and irPara(tok, pos, D.vel, K.vel_ataque_agua, D.dist, 25, function() if inimigoDoDono() or agressor() then return "ameaca" end end)
+		if vivo(tok) then def.voltar = nil; if r ~= "ameaca" then parar(tok) end end
+	end
+	-- jogador = quem apanhou; ag = modelo que bateu nele. Entram na briga: quem bateu, o jogador por tras dele e os animais desse jogador.
+	function M.IA.donoAtacado(jogador, ag)
+		if typeof(ag) ~= "Instance" or not ag:IsA("Model") or typeof(jogador) ~= "Instance" or not jogador:IsA("Player") then return "invalido" end
+		local m = I.modelo()
+		if not m or not m:IsDescendantOf(workspace) or modo() ~= "dono" or jogador.UserId ~= donoId() then return "nao e o dono" end
+		if est.montadoFase then return "montado: o jogador comanda" end
+		if os.clock() < def.pausaAte then return "descansando a pedido do dono" end
+		if vidaFrac() <= 0 then return "sem vida" end
+		local n = 0
+		local function marca(x) if x ~= m and I.alvoValido(x) and not doMeuDono(x) and not def.inimigos[x] then def.inimigos[x] = true; n += 1; I.log("IA: DEFESA do dono contra %s", x.Name) end end
+		marca(ag)
+		local id = jogadorDe(ag); if id == 0 then id = donoDe(ag) end
+		if id ~= 0 then
+			for _, x in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do if x:IsA("Model") and (donoDe(x) == id or jogadorDe(x) == id) then marca(x) end end
+		end
+		if n > 0 then def.voltar = nil; m:SetAttribute("Defendendo", true); if not est.poder then ia.ate = 0 end end
+		return n > 0 and "defende" or "ja defendendo ou alvo invalido"
+	end
+	function M.IA.descansar(jogador)
+		local m = I.modelo()
+		if not m or not m:IsDescendantOf(workspace) or modo() ~= "dono" or jogador.UserId ~= donoId() then return "recusado: nao e o dono" end
+		if est.montadoFase then return "recusado: montado" end
+		if next(def.inimigos) or agressor() or def.voltar then      -- em briga: larga, recua e vai com o dono
+			def.inimigos = {}; est.agressor = nil; def.pausaAte = os.clock() + D.pausa; def.voltar = true
+			m:SetAttribute("Defendendo", nil); M.IA.suspender(0, "dono_mandou"); I.olharPara(nil)
+			return "volta ao dono"
+		end
+		if m:GetAttribute("Vida") == "Descansando" then M.levantar(); return "levanta" end
+		if est.poder or est.iaAnda or m:GetAttribute("Virando") then return "recusado: ocupado" end
+		local s, f = I.medirAgua(m:GetPivot().Position); if s and s - f > 1 then return "recusado: na água ele não deita" end
+		M.deitar(); return "deita"
+	end
+	do
+		local SS = game:GetService("ServerStorage"); local ev = SS:FindFirstChild("Crocodilo_DonoAtacado") or Instance.new("BindableEvent")
+		ev.Name = "Crocodilo_DonoAtacado"; ev.Parent = SS
+		ev.Event:Connect(function(j, ag) M.IA.donoAtacado(j, ag) end)
+	end
+	local function pensar(tok)
+		if vidaFrac() >= K.vida_baixa then ia.recolhido = false end
+		local am = ameaca()
+		if am then M.pararVida(0.2, "IA") end
+		if am == "vida" then return fugir(tok) end
+		if am == "defesa" then return atacar(tok, inimigoDoDono(), true) end
+		if def.voltar then return voltarDono(tok) end
+		if am == "agressor" then return atacar(tok, agressor()) end
+		if am == "alvo" then local a = alvoAFrente(); if est.naAgua then return atacar(tok, a) else return avisar(tok, a) end end
+		if modo() ~= "selvagem" then estado("com dono: parado"); return end
+		if os.clock() < ia.pausaAte then return end
+		if M.vidaEstado().tocando then return end                  -- deixa a acao de parado terminar
+		patrulhar(tok)
+	end
+	local erroAnt
+	task.spawn(function()
+		while true do
+			RS.Heartbeat:Wait()
+			do local m = I.modelo()                                  -- 10/12: especie e modo visiveis (o cliente mostra o botao Descansar)
+				if m and m:GetAttribute("Especie") ~= ESPECIE then m:SetAttribute("Especie", ESPECIE) end
+				if m and m:GetAttribute("ModoIA") ~= modo() then m:SetAttribute("ModoIA", modo()) end
+				if m and est.montadoFase and next(def.inimigos) then def.inimigos = {}; m:SetAttribute("Defendendo", nil) end   -- montado: o jogador comanda
+				if est.montadoFase then def.voltar = nil end
+			end
+			if not pode() then
+				est.iaAnda = false; liv.nome = nil; liv.loco = nil
+				if ia.estado ~= "suspensa" then ia.estado = "suspensa"; pcall(function() I.modelo():SetAttribute("IAEstado", "suspensa") end) end
+			else
+				ia.tok += 1; ia.m = I.modelo(); est.semBote = nil
+				do local s, f = I.medirAgua(ia.m:GetPivot().Position); est.naAgua = s ~= nil and s - f >= C_.olhos end
+				local okP, e = pcall(pensar, ia.tok)
+				ia.meuPoder = false
+				if est.iaAnda and pode() and not est.poder then ia.tok += 1; if not liv.nome then novoMover() end; pcall(parar, ia.tok) end
+				est.iaAnda = false; liv.nome = nil
+				if not est.poder and I.modelo():GetAttribute("AlvoOlhar") then I.olharPara(nil) end
+				if not okP and e ~= erroAnt then erroAnt = e; warn("[IACrocodilo] " .. tostring(e)) end
+			end
+		end
+	end)
+	I.log("IA ligada (modo %s)", modo())
+end
