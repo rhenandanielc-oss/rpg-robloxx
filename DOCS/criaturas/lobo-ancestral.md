@@ -3608,3 +3608,13 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
   - Presas = Cervo, CervoDoBosque, Lebre, JavaliSilvestre (ou atributo `Presa`), sem dono. Fome a cada 120–240 s (60 s depois de falhar); só caça com jogador perto e ninguém ameaçando.
   - Testes: cópia local (patrulha, uivo, sono, briga com no máximo 2 mordendo, 2 abates e 1 fuga do cervo a 14,5 studs/s, parede bloqueia mordida, lobo com vida crítica foge em vez de finalizar); 2 jogadores (briga ok, 60 Hz no servidor, fps igual com e sem lobos; as 3 caçadas desse teste falharam); Play no place real (alcateia nasce, briga ok, lobo do dono fora da alcateia). Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/alcateia_evidencias_11-12.txt`.
   - Limites: o cervo real fica no rpg_roblox (teste com boneco); loot da presa não existe; a pose Comer foi marcada pelo Codex para conferir (focinho alto).
+
+## Pedido "Desempenho no celular" (decisões do usuário, 11/12/2026) — lista do lote APROVADA ("Aprovo a lista"); nenhum clipe a publicar
+- Alcateia selvagem a mais de 300 studs de todos os jogadores pausa (IA e animações) e volta quando alguém chega [PROVISÓRIO].
+- No celular só o que está longe perde detalhe (perto, até ~60 studs, igual ao PC): menos rastro/poeira, sem passos, animação atualizada com menos frequência [PROVISÓRIO].
+- **APROVADO pelo usuário 11/12/2026 ("Aprovo todos", inclusive o item 3 parcial, sem a animação menos frequente).** Place `Testes-loboancestral` salvo **v246** (volta: v245; cópia em `ServerStorage.Backup_Desempenho_v245_2026-12-11`). Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/desempenho_evidencias_11-12.txt`; vídeo `review/desempenho_celular_11-12.mp4`.
+  - Item 1 Medir antes e item 4 Medir depois (aprovados pelo Codex, delegado): 6 lobos longe voltando/alerta, IA de 0,342–0,460 para 0,012 ms/quadro; perto, igual (6 perto 0,229 → 0,210).
+  - Item 2 Lobo longe pausa (aprovado pelo Codex, delegado): `LoboIA.luau` (`podePausar`/`pausar`), `ConfigKitLobo.Desempenho` (pausaDist 300). Só lobo sem dono; alcateia pausa só com os três fora de combate (Calmo/Alerta/Investigar/Desistir) e sem jogador a ≤300; golpe acorda.
+  - Item 3 Celular (PENDENTE para o usuário): passos, rastro e brilho dos poderes só até 60 studs no celular (toque sem teclado) — testado. **Não feito:** "animação atualizada com menos frequência" no cliente (sem controle de taxa por modelo verificável); o usuário decide se aceita a entrega parcial.
+  - Item 5 Testar e salvar (aprovado pelo Codex, delegado): 2 jogadores na cópia local (revezamento máx. 2 mordendo continua; pausa replicou nos 2 clientes), patch tudo-ou-nada no place real com hashes da v245 conferidos, Play sem erro novo, v246.
+  - Celular físico: não medido.

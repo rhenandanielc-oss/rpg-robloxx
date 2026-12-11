@@ -204,6 +204,9 @@ return {
 	},
 	-- 11/12 [PROVISORIO] lote "Alcateia e caca" (decisoes do usuario): 3 lobos sem dono; na briga cercam e so maxMordendo mordem por vez;
 	-- com fome cacam (cervo, lebre, Javali Silvestre), comem alguns segundos e saem. ligado = false: cada lobo por si, sem caca.
+	-- 11/12 [PROVISORIO] lote "Desempenho no celular" (decisoes do usuario): lobo sem dono a mais de pausaDist de todos os jogadores
+	-- pausa (IA, passos e animacoes congeladas). No celular (toque sem teclado), passos/rastro/brilho so ate celularPerto da camera.
+	Desempenho = {pausaLigada = true, pausaDist = 300, celularPerto = 60},
 	Alcateia = {
 		ligado = true, casa = 8, atras = 7, lado = 11, folga = 9, separacao = 11, folgaCalma = 1.0, trote = 14,             -- formacao atras do lider (studs)
 		maxMordendo = 2, vagaSeg = {7, 11}, vagaPausa = 2.5, cercoDist = 16, rosnaSeg = 6,
