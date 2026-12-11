@@ -3599,3 +3599,12 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
 - **Outras criaturas** avisam com `ServerStorage.Lobo_DonoAtacado:Fire(jogador, modeloQueBateu)` (servidor); sem o aviso, o lobo não sabe quem bateu.
 - [PROVISÓRIO] energia 2x deitado; levanta com o dono a mais de 30 studs; 3 s sem defender depois da ordem.
 - Testes: cópia local, servidor local com 2 jogadores e Play no place. Vídeo `lobo_defende_o_dono.mp4`.
+
+## Pedido "Alcateia e caça" (decisões do usuário, 10–11/12/2026) — lista do lote APROVADA ("Aprovo, pode publicar": clipe Comer)
+- 3 lobos por alcateia. Em briga com jogador: todos cercam, só um ou dois mordem por vez (revezam).
+- Presa abatida: comem alguns segundos e voltam a patrulhar; o corpo fica no chão (pegar o resto depende do loot, que ainda não existe).
+- **Entregue 11/12/2026** (place isolado Testes-loboancestral salvo **v245**; volta = v243, cópia em ServerStorage.Backup_Alcateia_v243_2026-12-11). Itens 1–5 aprovados pelo Codex (delegado) e **APROVADOS pelo usuário 11/12/2026 ("Aprovo todos")**; destravar lobos enroscados e folga contra presa ficam como estão.
+  - Código: `studio/kit/LoboIA.luau` (bloco "11/12 ALCATEIA E CACA"), `LoboKit_Servidor.luau` (comando de teste `alcateia`/`fome`/`bando`; golpe básico do lobo sem dono na presa com 2,5 studs de folga e linha de visão), `ConfigKitLobo.luau` (`Alcateia`, tudo PROVISÓRIO), `kit/Teste_LoboSelvagem.server.luau` (3 lobos em 650,0,430), `ClipesPublicadosLobo.luau` (`Comer = 128898441020830`).
+  - Presas = Cervo, CervoDoBosque, Lebre, JavaliSilvestre (ou atributo `Presa`), sem dono. Fome a cada 120–240 s (60 s depois de falhar); só caça com jogador perto e ninguém ameaçando.
+  - Testes: cópia local (patrulha, uivo, sono, briga com no máximo 2 mordendo, 2 abates e 1 fuga do cervo a 14,5 studs/s, parede bloqueia mordida, lobo com vida crítica foge em vez de finalizar); 2 jogadores (briga ok, 60 Hz no servidor, fps igual com e sem lobos; as 3 caçadas desse teste falharam); Play no place real (alcateia nasce, briga ok, lobo do dono fora da alcateia). Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/alcateia_evidencias_11-12.txt`.
+  - Limites: o cervo real fica no rpg_roblox (teste com boneco); loot da presa não existe; a pose Comer foi marcada pelo Codex para conferir (focinho alto).
