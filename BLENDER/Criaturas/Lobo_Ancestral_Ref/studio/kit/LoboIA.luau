@@ -1447,7 +1447,7 @@ local function decidir(L, I, agora)
 			I.ultimoIdle = agora
 			local lista = {"Observar", "Farejar", "OlharTras"}
 			local n = lista[(I.contIdle or 0) % #lista + 1]; I.contIdle = (I.contIdle or 0) + 1
-			if n == "Farejar" then L.C.base("Farejar", 0.4); task.delay(4, function() if I.plano == "Calmo" and not I.mov and L.C.baseNome == "Farejar" then L.C.base("Repouso", 0.5) end end)
+			if n == "Farejar" then L.C.base("Farejar", 0.4); task.delay(4, function() if I.plano == "Calmo" and not I.mov and not I.pausado and L.C.baseNome == "Farejar" then L.C.base("Repouso", 0.5) end end)
 			else L.C.acao(n, 0.3) end
 			logIA(L, "calmo: " .. n)
 		end
@@ -1620,12 +1620,55 @@ local function patasNoChao(L, I, dt)
 		L.modelo:PivotTo(CFrame.lookAt(Vector3.zero, flat(piv.LookVector)) * CFrame.Angles(L.pitch, 0, 0) + piv.Position)
 	end
 end
+-- 11/12 lote "Desempenho no celular" (decisao do usuario): lobo SEM dono longe de todos os jogadores pausa (para a IA, a
+-- locomocao e congela as animacoes onde estao) e volta quando alguem chega. Alcateia: so pausa com os tres longe e calmos.
+local PAUSAVEL = {Calmo = true, Alerta = true, Investigar = true, Desistir = true}     -- fora de combate
+local function calmoParaPausa(x)
+	local I = x.ia
+	return A.vivo(x) and I and not x.dono and x.estado == "Livre" and not x.nadando and not x.virando and not x.dashando
+		and (I.plano == nil or PAUSAVEL[I.plano]) and not (I.combateAte and os.clock() < I.combateAte) and not (I.bando and I.bando.caca)
+end
+local function podePausar(L, I)
+	local D = CFG.Desempenho; if not (D and D.pausaLigada) or L.dono then return false end
+	for _, x in ipairs(I.bando and I.bando.m or {L}) do
+		if A.vivo(x) then
+			if not calmoParaPausa(x) and not (x.ia and x.ia.pausado) then return false end
+			if x.atacadoPor and os.clock() < x.atacadoPor.ate then return false end       -- golpe de outro bicho acorda
+			local r = x.modelo:GetPivot().Position
+			for _, pl in ipairs(Players:GetPlayers()) do
+				local c = pl.Character and pl.Character.PrimaryPart
+				if c and (c.Position - r).Magnitude <= D.pausaDist then return false end
+			end
+		end
+	end
+	return true
+end
+local function pausar(L, I, sim)
+	if (sim and true or false) == (I.pausado == true) then return end
+	local an = L.modelo:FindFirstChildWhichIsA("Animator", true)
+	if sim then
+		I.pausado = true
+		if I.mov then I.andando = false; I.mov = nil end
+		I.velPausa = {}
+		if an then for _, t in ipairs(an:GetPlayingAnimationTracks()) do I.velPausa[t] = t.Speed; t:AdjustSpeed(0) end end
+	else
+		I.pausado = nil
+		for t, v in pairs(I.velPausa or {}) do if t.IsPlaying then t:AdjustSpeed(v) end end
+		I.velPausa = nil; I.proxima = 0
+		if L.C.baseNome == "Farejar" then L.C.base("Repouso", 0.5) end          -- troca que ficou pendente durante a pausa
+	end
+	L.modelo:SetAttribute("Pausado", sim or nil)
+	logIA(L, sim and "pausa: nenhum jogador perto" or "volta: jogador perto ou golpe")
+end
+M.pausado = function(L) return L and L.ia and L.ia.pausado == true end
 function M.iniciar(api)
 	A = api; CFG = api.CFG; P = CFG.IA_Lobo; G = CFG.IA_Guardiao; V = CFG.VidaSelvagem; AL = CFG.Alcateia
+	local custo, quadros = 0, 0                      -- 11/12 lote desempenho: ms por quadro da IA (locomocao + decisoes) em ServerStorage.LoboIAMs
 	RS.Heartbeat:Connect(function(dt)
+		local c0 = os.clock()
 		for _, L in pairs(A.lobos) do
 			local I = L.ia
-			if I and I.v2 and A.vivo(L) then
+			if I and I.v2 and A.vivo(L) and not I.pausado then
 				-- 10/12: deitado, o corpo assenta um pouco (a pose fica ~0,35 acima do chao no Studio); levantando, volta
 				local alvoB = L.deitado and not (type(I.lev) == "table" and I.lev.fim) and V.deitaBaixa or 0
 				local b = L.baixou or 0
@@ -1639,15 +1682,22 @@ function M.iniciar(api)
 				pcall(patasNoChao, L, I, dt)
 			end
 		end
+		custo += os.clock() - c0; quadros += 1
+		if quadros >= 120 then game:GetService("ServerStorage"):SetAttribute("LoboIAMs", custo / quadros * 1000); custo, quadros = 0, 0 end
 	end)
 	task.spawn(function()
 		while true do
 			task.wait(P.tickCombate)
 			local agora = os.clock()
+			local c1 = os.clock()
 			for _, L in pairs(A.lobos) do
 				if L.inimigos and A.vivo(L) then pcall(verDefesa, L) end
 				local I = L.ia
-				if I and I.v2 and A.vivo(L) and agora >= I.proxima then
+				if I and I.v2 and A.vivo(L) and not L.dono and agora >= (I.vePausa or 0) then        -- 11/12: pausa longe dos jogadores
+					I.vePausa = agora + 1
+					local ok, sim = pcall(podePausar, L, I); pausar(L, I, ok and sim)
+				end
+				if I and I.v2 and A.vivo(L) and not I.pausado and agora >= I.proxima then
 					local ok, err = pcall(I.ordem and ordemPasso or I.defesa and defesaPasso or I.descanso and descansoPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
 					if not ok then A.logc("IA_ERRO", L, "decisao: " .. tostring(err)) end
 					-- frequencia: combate/alerta 0,2 s; calmo 0,5 s; calmo sem jogador perto 1,5 s (varias copias, celular)
@@ -1655,6 +1705,7 @@ function M.iniciar(api)
 					I.proxima = agora + (emAcao and P.tickCombate or (jogadorPerto(L.modelo:GetPivot().Position) and P.tickCalmo or P.tickLonge))
 				end
 			end
+			custo += os.clock() - c1
 		end
 	end)
 	-- quando o lobo morre: para a locomocao

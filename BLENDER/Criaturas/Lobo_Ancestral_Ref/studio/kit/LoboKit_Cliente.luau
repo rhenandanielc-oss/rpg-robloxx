@@ -693,9 +693,11 @@ local TINTA_AR = Color3.fromRGB(150, 245, 215)         -- salto encadeado: verde
 local FORCA_MAX = 6.0                                  -- EmissiveStrength no pico (repouso do efeito ~ 40% disso) [A TESTAR]
 local LUZ_MAX = 1.8                                    -- brilho das luzes do pescoco/ombros no pico (Range curto) [A TESTAR]
 local CELULAR = UIS.TouchEnabled and not UIS.KeyboardEnabled
+if workspace:GetAttribute("TesteCelular") ~= nil then CELULAR = workspace:GetAttribute("TesteCelular") == true end   -- 11/12: teste no Studio
 local function sm(x) x = math.clamp(x, 0, 1); return x * x * (3 - 2 * x) end
 local function gauss(t, c, l) return math.exp(-((t - c) / l) ^ 2) end
-local function perto(m) local cam = workspace.CurrentCamera; return cam and (m:GetPivot().Position - cam.CFrame.Position).Magnitude <= 150 end
+local RAIO_FX = CELULAR and math.min(150, (CFG.Desempenho or {}).celularPerto or 150) or 150      -- 11/12: celular so perto
+local function perto(m) local cam = workspace.CurrentCamera; return cam and (m:GetPivot().Position - cam.CFrame.Position).Magnitude <= RAIO_FX end
 
 -- ----- mixer: camadas de brilho por lobo -----
 local fx = {}                                          -- [modelo] = {sa, luzes, camadas = {}, fitas = {}}
@@ -724,6 +726,7 @@ local function cortar(m, nome) local e = fx[m]; if e then e.camadas[nome] = nil 
 
 -- ----- vento: fitas (Trail) com trajetoria por funcao no espaco do RootPart (frente = -Z) -----
 local function fita(m, dur, larg, transp, vida, pos)
+	if CELULAR and not perto(m) then return end                      -- 11/12: celular longe da camera
 	local e = estadoFx(m); local root = m:FindFirstChild("RootPart"); if not root then return end
 	local a0 = Instance.new("Attachment"); local a1 = Instance.new("Attachment")
 	local tr = Instance.new("Trail"); tr.Attachment0 = a0; tr.Attachment1 = a1; tr.Lifetime = vida or 0.45; tr.MinLength = 0
@@ -766,7 +769,7 @@ local function espontaneo(m, durTotal, densidade, visF, rente)
 		while m.Parent and os.clock() - t0 < durTotal do
 			local tg = os.clock() - t0
 			local vg = visF and visF(tg) or 1
-			if vg > 0.05 then
+			if vg > 0.05 and not (CELULAR and not perto(m)) then          -- 11/12: celular longe nao cria faixa
 				local cz = -2.2 + (math.random() * 2 - 1) * 4.5
 				local cy = 1.6 + math.random() * 3.8
 				local r = (rente and 1.6 or 2.2) + math.random() * (rente and 1.2 or 2.0)
@@ -800,6 +803,11 @@ RunService.RenderStepped:Connect(function()
 			for _, l in ipairs(e.luzes) do l:Destroy() end
 			if e.aura then e.aura:Destroy() end
 			fx[m] = nil
+		elseif CELULAR and not perto(m) then                         -- 11/12: celular, longe da camera: apaga e nao atualiza
+			if e.sa and e.sa.EmissiveStrength ~= 0 then e.sa.EmissiveStrength = 0 end
+			for _, l in ipairs(e.luzes) do l.Enabled = false end
+			if e.aura then e.aura.Enabled = false end
+			for _, f in ipairs(e.fitas) do soltarFita(f) end; table.clear(e.fitas)
 		else
 			local agora = os.clock()
 			local forca, luz, ar = 0, 0, 0

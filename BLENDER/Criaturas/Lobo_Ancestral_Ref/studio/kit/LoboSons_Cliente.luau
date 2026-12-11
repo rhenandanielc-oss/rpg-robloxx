@@ -5,6 +5,7 @@
 local RS = game:GetService("RunService"); local Tw = game:GetService("TweenService")
 local PASTA = game:GetService("ReplicatedStorage"):WaitForChild("LoboAncestral")
 local S = require(PASTA:WaitForChild("SonsLobo"))
+local DES = require(PASTA:WaitForChild("ConfigKitLobo")).Desempenho or {}   -- 11/12 lote desempenho
 if not S.ligado then return end
 local AREA = workspace:WaitForChild("Teste_LoboAncestral")
 local EVENTO = PASTA:WaitForChild("Remotes"):WaitForChild("EventoKit")
@@ -129,11 +130,15 @@ local function soloDe(p, agora)
 end
 -- rastro: um pouco de poeira, neve, respingo ou grama no ponto da pisada
 local R = S.rastro
-local celular = game:GetService("UserInputService").TouchEnabled
+local UISs = game:GetService("UserInputService")
+local celular = UISs.TouchEnabled and not UISs.KeyboardEnabled        -- 11/12: mesmo criterio do LoboKit_Cliente (toque sem teclado)
+if workspace:GetAttribute("TesteCelular") ~= nil then celular = workspace:GetAttribute("TesteCelular") == true end   -- teste no Studio
+local alcRastro = celular and math.min(R.alcance, DES.celularPerto or R.alcance) or R.alcance              -- 11/12: celular so perto
+local alcPassos = celular and math.min(S.alcancePassos, DES.celularPerto or S.alcancePassos) or S.alcancePassos
 local function rastro(L, p, solo, h, f)
 	local d = R.ligado and R.solo[solo]; if not d then return end
 	local n = math.floor((d.n[1] + (d.n[2] - d.n[1]) * f) * (celular and R.toque or 1) + 0.5)
-	if n < 1 or (h.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > R.alcance then return end
+	if n < 1 or (h.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > alcRastro then return end
 	if not p.at then p.at = Instance.new("Attachment"); p.at.Name = "Lobo_Rastro"; p.at.Parent = workspace.Terrain; p.pos = {} end
 	local e = p.pos[solo]
 	if not e then
@@ -204,7 +209,7 @@ local function aguaSom(L, dt)
 end
 -- gotas ao sacudir o pelo molhado (atributo Molhado)
 local function gotas(L)
-	if (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude > R.alcance then return end
+	if (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude > alcRastro then return end
 	if not L.gotas then
 		local a = Instance.new("Attachment"); a.Name = "Lobo_Gotas"; a.Position = Vector3.new(0, 0, 0); a.Parent = workspace.Terrain; L.gotas = a
 		local e = Instance.new("ParticleEmitter"); e.Name = "gotas"; e.Enabled = false; e.Texture = R.textura; e.LightInfluence = 1
@@ -309,7 +314,7 @@ RS.Heartbeat:Connect(function(dt)
 		if m.Parent and L.root.Parent then
 			local d = (m:GetPivot().Position - cam).Magnitude
 			if d <= S.som.uivo.max then clipes(L, c0) end
-			if d <= S.alcancePassos then passos(L, c0, dt); aguaSom(L, dt) else L.pAnt = nil; L.saltou = nil; if L.agua then L.agua:Destroy(); L.agua = nil; L.onda = 0 end end
+			if d <= alcPassos then passos(L, c0, dt); aguaSom(L, dt) else L.pAnt = nil; L.saltou = nil; if L.agua then L.agua:Destroy(); L.agua = nil; L.onda = 0 end end
 		end
 	end
 	custo += os.clock() - c0; quadros += 1
