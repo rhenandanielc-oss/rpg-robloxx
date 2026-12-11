@@ -45,7 +45,8 @@ local GRUPOS = {
 		{"croc_margem", "Prainha"}, {"croc_agua", "Água (centro do lago)"}, {"croc_encosta", "Encostas"},
 		{"croc_presa_terra", "Diante da presa pequena (terra)"}, {"croc_presa_agua", "Diante da presa pequena (água)"},
 		{"croc_obstaculo", "Teste de obstáculo (pedra)"}, {"croc_margem_sul", "Teste da margem (presa na praia)"}, {"ir", "Ir até o crocodilo"}}},
-	{"Presas e bonecos", COR.botao, {{"bonecos", "Bonecos de pé"}, {"porte", "Porte das presas pequenas"}, {"golpe", "Golpear o crocodilo (Escamas)"}}},
+	{"Presas e bonecos", COR.botao, {{"bonecos", "Bonecos de pé"}, {"porte", "Porte das presas pequenas"}, {"golpe", "Golpear o crocodilo (Escamas)"},
+		{"dono", "Selvagem / com dono"}, {"dono_atacado", "Boneco perto ataca o dono"}}},
 }
 local TECLA = {[Enum.KeyCode.One] = "agarrao", [Enum.KeyCode.Two] = "emboscada", [Enum.KeyCode.Three] = "submersao", [Enum.KeyCode.Four] = "cauda",
 	[Enum.KeyCode.R] = "virar", [Enum.KeyCode.X] = "cancelar"}

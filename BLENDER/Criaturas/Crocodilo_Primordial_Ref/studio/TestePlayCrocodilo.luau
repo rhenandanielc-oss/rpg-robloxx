@@ -30,7 +30,7 @@ local PUBLICADOS = {
 	Crocodilo_ReacaoGolpe = "rbxassetid://83409656863464",
 	Crocodilo_Observar = "rbxassetid://89530916245252",
 	Crocodilo_Alerta = "rbxassetid://110146116423130",
-	Crocodilo_Bramido = "rbxassetid://82322955482487",
+	Crocodilo_Bramido = "rbxassetid://136289552741167",
 	Crocodilo_DeitadoBocaAberta = "rbxassetid://102696534916450",
 	-- 09/12 lote "Acabamento e finalizacao": 9 da finalizacao + 4 refeitos (EmboscadaSaida, Deitar, DescansoDeitado, Levantar). RETORNO: ServerStorage.Crocodilo_ANTES_Acabamento_0912
 	Crocodilo_AmeacaInflada = "rbxassetid://127787471593542",

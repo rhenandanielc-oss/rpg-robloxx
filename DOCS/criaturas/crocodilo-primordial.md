@@ -2052,3 +2052,27 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - Na água o cavaleiro deita e segura as placas do pescoço (só visual, bloco "NA AGUA"/`poseAgua`; 1,0 s deita, 0,9 s senta, PROVISÓRIO).
 - Decisão do usuário: some por completo só na Submersão. `Submersao.fundo_montado = 4,5` [PROVISÓRIO]; em água menos funda desce o que couber; a profundidade mínima do poder não mudou. Medido: topo do jogador 11,90 com a superfície em 12.
 - Vídeo: `review/sela_agua_1012/crocodilo_sela_agua.mp4`. Retorno: `studio/versao_antes_sela_agua_1012`.
+
+**10/12/2026 — Lote "Quem ataca quem" (regra 19): ENTREGUE, aguarda aprovação item por item; place não salvo, sem commit.**
+- Atributos: `Especie = CrocodiloPrimordial`, `DonoUserId`, `ModoIA` (selvagem/dono/desligada). Sem IA definida (ou "auto"), o modo vem do dono; o place de teste começa em "selvagem" e o painel troca.
+- Selvagem ignora crocodilo selvagem e ataca as outras espécies, inclusive animal de jogador. Com dono não começa briga. Golpe da IA só fere quem ela pode atacar (`est.iaFiltro`), também nos golpes de área.
+- Defesa: `ServerStorage.Crocodilo_DonoAtacado:Fire(jogador, modeloQueBateu)`; nada no jogo dispara isso sozinho ainda (cada criatura precisa avisar). Entram o agressor, o jogador por trás e os animais dele; sem limite de tempo nem distância.
+- Descansar: H no PC, botão no celular, dono a pé. Na briga larga, volta e ignora novos golpes por 3 s [PROVISÓRIO]; sem briga deita/levanta. O servidor recusa quem não é o dono.
+- Teste com 2 jogadores e bonecos: itens 1–5 sem erro. Não testado: defesa dentro d'água, montado, morte do crocodilo (ainda não existe), criaturas reais.
+- Vídeo: `review/briga_1012/crocodilo_quem_ataca_quem.mp4`. Codex: consultas 0/5, opinião 1/3. Retorno: `studio/versao_antes_briga_1012`.
+
+**11/12/2026 — Lote "Sons calmos" (o usuário reprovou na prática os sons de 10/12: "parecem falsos, altos ou exagerados"): ENTREGUE, aguarda aprovação item por item; sem salvamento deliberado, sem commit.** Um som por pisada (patas que pisam juntas tocam uma vez), areia com gravação nova; voz sem leão/touro exceto o bramido (ronco grave de garganta, gravação "lion", pela metade do volume); chiado = jacaré; ataques = boca fechando + impacto abafado; água contínua igual à do Lobo. Testado com 2 jogadores, sem erro dos sons. Não testado: sela/arrasto com cavaleiro/presa de verdade. Volumes PROVISÓRIOS. Volta: `studio/versao_antes_sons_calmos_1112/` e ServerStorage.Crocodilo_ANTES_SonsCalmos_1112. Vídeo: `review/sons_1012/crocodilo_sons_calmos.mp4`.
+
+**11/12/2026 — "Sons calmos" rodada 2 (usuário: "falta início-meio-fim, aparecem do nada e terminam como um corte"): ENTREGUE, aguarda aprovação; sem salvamento deliberado, sem commit.** Todo som entra subindo e some devagar, com eco leve no grupo; passos iniciais crescem; golpes começam pelo ar da investida; água em dois laços desencontrados; mergulho muda o som aos poucos. Vídeo: `review/sons_1012/crocodilo_sons_calmos_r2.mp4`. Volta: `studio/versao_sons_calmos_r1/`.
+
+**11/12/2026 — Bramido refeito (usuário: "achei estranho"; "Pode refazer"): prévia em vídeo, aguarda aprovação; NÃO publicado.** `clipe_bramido` novo em `scripts/anim_crocodilo.py` (5,6 s, sem patamar parado, patas remando como no NadoParado); JSON em `review/bramido_1112/clipes/`; antigo em `versao_bramido_1012/`. Ao publicar: `RITMO.Bramido=nil`, id novo em PUBLICADOS/PreCarga/S.nomes, `S.clipe.Bramido={{1.5,"bramido"}}`, JSON para clipes_P1. Atenção: rodar o gerador só em cópia do rig (ele regrava `CR_Crocodilo_Anim_P1.blend`; hoje ficou só com Bramido e NadoParado; refazer pelos scripts se precisar).
+
+**11/12/2026 — Bramido novo publicado ("Pode publicar") e ligado no Edit: 136289552741167 (antigo 82322955482487).** `RITMO` vazio, evento do som em 1,5 s; hashes: TestePlay 672362441, PreCarga 651233249, SonsCrocodilo 931230238, PoderesTeste 211261333. 2 clientes: toca inteiro (5,6 s, velocidade 1) com som, sem erro. Vídeo `review/bramido_1112/crocodilo_bramido_jogo.mp4`. Retorno: `versao_bramido_1012/`. Sem salvar deliberadamente, sem commit; aguarda o usuário.
+
+**11/12/2026 — Bramido novo APROVADO pelo usuário ("Aprovado").** Item travado. Faltam: salvar o place e commit (pedir autorização); lotes "Sons calmos" e "Quem ataca quem" seguem sem aprovação.
+
+**11/12/2026 — Lote "Sons calmos" (rodada 2) APROVADO pelo usuário ("Aprovados").** Itens travados. Falta: lote "Quem ataca quem"; depois pedir autorização para salvar o place e commit.
+
+**11/12/2026 — Lote "Quem ataca quem" APROVADO pelo usuário ("Aprovados", 5 itens).** Travado. Falta autorização para salvar o place (132737040932713) e commit/push.
+
+**11/12/2026 — Salvo e registrado ("Sim, salvar tudo"):** place do Crocodilo 132737040932713 salvo na nuvem **v144** (22 scripts conferidos, iguais ao repositório). Entram os lotes "Quem ataca quem", "Sons calmos" e o bramido novo.

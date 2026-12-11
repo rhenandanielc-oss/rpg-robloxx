@@ -266,6 +266,18 @@ ACOES.virar = function()
 	local a = presaMaisPerto(60); if not a then return "Nenhuma presa a ate 60 studs" end
 	return a.Name .. ": " .. tostring(M.virarPara(a, 3))
 end
+-- 10/12 lote "Quem ataca quem" (TESTE): o place continua selvagem; o botao troca para "com dono" (quem apertou) e volta
+if pasta:GetAttribute("IA") == nil then pasta:SetAttribute("IA", "selvagem") end
+ACOES.dono = function(plr)
+	if pasta:GetAttribute("IA") == "selvagem" then
+		modelo:SetAttribute("DonoUserId", plr.UserId); pasta:SetAttribute("IA", "auto"); return "Crocodilo COM DONO: " .. plr.Name .. " (H = Descansar)"
+	end
+	pasta:SetAttribute("IA", "selvagem"); return "Crocodilo SELVAGEM"
+end
+ACOES.dono_atacado = function(plr)
+	local a = presaMaisPerto(80, true); if not a then return "Nenhum boneco por perto" end
+	return "Boneco " .. a.Name .. " atacou voce: " .. tostring(M.IA and M.IA.donoAtacado(plr, a))
+end
 ACOES.cancelar = function() return "Cancelar: " .. tostring(M.cancelar("painel")) end
 ACOES.bonecos = function() bonecosDePe(); return "Bonecos de pe e curados" end
 ACOES.ir = function(plr)

@@ -703,24 +703,32 @@ def clipe_batida_de_cabeca(t):
     r["Mandibula"] = [(X_, FECHADA + (math.radians(ABRE_MAX) - FECHADA) * abre)]
     return r, V((0, 0, 0.25 * k)), pes_boiando()
 def clipe_bramido(t):
-    """bramido (4,0 s): HOTA com o tronco 'inflado'; vibracao subsonica sacode o dorso (no jogo: gotas 'dancando' sobre as
-    costas, VFX); depois abre parcialmente a boca e brame com a cabeca subindo; relaxa"""
-    r = {}; nado_corpo(r, t, 4.0, 1.0, 3.0, 0.0, 0.5)
-    k = suave(t / 0.7) * (1 - suave((t - 3.3) / 0.7))
-    hota(r, k, 9.0)
-    vib = suave((t - 0.8) / 0.2) * (1 - suave((t - 2.1) / 0.15))              # 0,8-2,1 s: vibracao (gotas no dorso)
-    v_ = math.radians(0.6) * vib * math.sin(2 * math.pi * t * 7.5)
-    for nm in ("Pelve", "Coluna1", "Coluna2"): r[nm] = list(r.get(nm, [])) + [(X_, v_)]
-    brame = suave((t - 2.1) / 0.3) * (1 - suave((t - 3.1) / 0.3))
-    soma(r, "Pescoco", X_, -5.0 * brame); soma_cab(r, X_, -6.0 * brame)
-    r["Mandibula"] = [(X_, FECHADA + (math.radians(ABRE_MAX) - FECHADA) * 0.5 * brame + math.radians(0.4) * brame * math.sin(2 * math.pi * t * 6))]
-    return r, V((0, 0, 0.30 * k + 0.02 * vib * math.sin(2 * math.pi * t * 7.5))), pes_boiando()
+    """bramido (5,6 s; refeito 11/12, usuario achou o antigo estranho/congelado): enche o peito e o corpo sobe um pouco (0-1,0);
+    cabeca e cauda saem da agua devagar (0,4-2,0); o dorso treme e a boca abre pouco com o ronco (1,7-3,8, pico ~2,9) enquanto
+    a cabeca continua subindo e ja comeca a descer; fecha, o corpo afunda de leve e volta a boiar (3,6-5,5). Nunca fica parado."""
+    r = {}; nado_corpo(r, t, 2.8, 2.0, 7.0, 0.0, 1.2)
+    k = suave((t - 0.3) / 1.7) * (1 - suave((t - 3.3) / 1.9))
+    inspira = suave(t / 1.0) * (1 - suave((t - 2.4) / 1.8))
+    brame = suave((t - 1.7) / 1.2) * (1 - suave((t - 2.9) / 1.3))          # uma subida e uma descida, sem patamar
+    vib = suave((t - 1.5) / 0.5) * (1 - suave((t - 3.2) / 0.7))
+    solta = suave((t - 3.7) / 0.7) * (1 - suave((t - 4.4) / 1.1))             # o ar sai: afunda de leve e volta
+    r["Raiz"] = list(r.get("Raiz", [])) + [(X_, math.radians(-3.5 * k + 0.8 * solta))]
+    soma(r, "Coluna1", X_, -1.5 * k); soma(r, "Coluna2", X_, -1.5 * k - 0.8 * inspira)
+    soma(r, "Pescoco", X_, -4.0 * k - 5.0 * brame + 1.5 * solta); soma_cab(r, X_, -5.0 * k - 6.0 * brame + 2.0 * solta)
+    vira = math.sin(2 * math.pi * t / 5.6) * k                                # a cabeca nao fica travada para a frente
+    soma(r, "Pescoco", Z_, 2.0 * vira); soma_cab(r, Z_, 2.5 * vira)
+    for i, nm in enumerate(CAUDA): soma(r, nm, X_, (7.5 if i < 4 else -4.5) * k * (1.0 + 0.10 * math.sin(2 * math.pi * (t / 1.9 - 0.08 * i))))
+    tr = math.radians(0.45) * vib * math.sin(2 * math.pi * t * 7.5)
+    for nm in ("Pelve", "Coluna1", "Coluna2"): r[nm] = list(r.get(nm, [])) + [(X_, tr)]
+    garganta = math.radians(0.6) * brame * math.sin(2 * math.pi * t * 5)
+    r["Mandibula"] = [(X_, FECHADA + (math.radians(ABRE_MAX) - FECHADA) * 0.42 * suave((t - 1.8) / 0.8) * (1 - suave((t - 3.0) / 1.1)) + garganta)]
+    return r, V((0, 0, 0.16 * inspira + 0.14 * k - 0.14 * solta + 0.012 * vib * math.sin(2 * math.pi * t * 7.5))), remada(t, 2.8)
 for nome_, fn_, dur_, loop_, ext_ in (
         ("AmeacaInflada", clipe_ameaca_inflada, 2.6, False, {"eventos": {"sibilo": 0.30, "bote_curto": 1.72}, "de": "Repouso", "para": "Repouso",
                                                             "obs": "sem canal de escala: inflar = postura alta e dorso arqueado"}),
         ("BatidaDeCabeca", clipe_batida_de_cabeca, 2.6, False, {"eventos": {"batida_agua": 1.20}, "de": "NadoParado/Espreita", "para": "NadoParado",
                                                                "obs": "som de estalo + respingo no evento (jogo)"}),
-        ("Bramido", clipe_bramido, 4.0, False, {"eventos": {"vibracao_inicio": 0.80, "vibracao_fim": 2.10, "bramido": 2.20}, "de": "NadoParado", "para": "NadoParado",
+        ("Bramido", clipe_bramido, 5.6, False, {"eventos": {"vibracao_inicio": 1.50, "vibracao_fim": 3.90, "bramido": 1.50}, "de": "NadoParado", "para": "NadoParado",
                                                 "obs": "VFX de gotas no dorso durante a vibracao (desempenho a medir)"})):
     CLIPES[nome_] = (boca_acompanha(fn_), dur_, loop_, 0.0); EXTRA[nome_] = ext_
 PES_CORPO.update({"BatidaDeCabeca": 1.0, "Bramido": 1.0})

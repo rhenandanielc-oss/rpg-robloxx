@@ -863,8 +863,36 @@ pcall(function()
 		if gui and ehCelular() ~= CELULAR then destruir() end      -- refeito no proximo quadro no outro layout (uma copia so)
 	end)
 end)
+-- 10/12 DESCANSAR (decisao do usuario, igual ao Lobo Ancestral): H no PC, botao no celular, com o dono a pe. Fora de briga o crocodilo
+-- deita (de novo = levanta); em briga larga, recua e vai com o dono. O servidor decide (IACrocodilo: M.IA.descansar).
+local function possoDescansar()
+	local f = croc:GetAttribute("FaseMontaria")
+	return croc:GetAttribute("DonoUserId") == lp.UserId and croc:GetAttribute("ModoIA") == "dono" and (f == nil or f == "livre")
+end
+do
+	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_DescansarCrocodilo"); if velho then velho:Destroy() end
+	local g = novo("ScreenGui", {Name = "HUD_DescansarCrocodilo", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
+	local b = novo("TextButton", {Name = "Btn_Descansar", Size = UDim2.fromOffset(112, 44), Position = UDim2.new(1, -124, 0, 8), BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.15,
+		TextColor3 = COR.creme, Font = Enum.Font.GothamBold, TextSize = 14, Text = "DESCANSAR", Visible = false}, g)
+	cantos(b, UDim.new(1, 0)); contorno(b, COR.turquesa, 1.5, 0.35)
+	local t = texto(g, {Name = "Aviso", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 56), Size = UDim2.fromOffset(240, 22), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.4, Text = ""})
+	b.Activated:Connect(function() if Cmd and possoDescansar() then Cmd:FireServer("descansar") end end)
+	local n = 0
+	local con = Cmd and Cmd.OnClientEvent:Connect(function(tipo, r)
+		if tipo ~= "descanso" then return end
+		n += 1; local meu = n; t.Text = tostring(r):gsub("^recusado: ", ""):gsub("^%l", string.upper)
+		task.delay(2, function() if n == meu then t.Text = "" end end)
+	end)
+	RS.Heartbeat:Connect(function()
+		if not g.Parent then return end
+		b.Visible = possoDescansar() and ehCelular()
+		local quer = croc:GetAttribute("Vida") == "Descansando" and "LEVANTAR" or "DESCANSAR"; if b.Text ~= quer then b.Text = quer end
+	end)
+	script.Destroying:Connect(function() g:Destroy() end)
+end
 UIS.InputBegan:Connect(function(io, gp)
 	if gp then return end
+	if io.KeyCode == Enum.KeyCode.H and possoDescansar() and Cmd then Cmd:FireServer("descansar") end   -- 10/12
 	if io.KeyCode == Enum.KeyCode.E and souCavaleiro() and Cmd then Cmd:FireServer("desmontar") end
 	if TECLA_PODER[io.KeyCode] and montado() and Cmd then
 		if ui then ui.pedido = TECLA_PODER[io.KeyCode]; ui.tPedido = os.clock() end

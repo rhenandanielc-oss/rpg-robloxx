@@ -36,6 +36,7 @@ local function limparCons() for _, c in ipairs(est.cons) do c:Disconnect() end; 
 local function alvoValido(a)
 	if not a or not a.Parent or not a:IsDescendantOf(workspace) then return false end
 	if CFG.SoBonecos and not a:GetAttribute("BonecoTeste") then return false end
+	if est.iaFiltro and not est.iaFiltro(a) then return false end  -- 10/12 regra 19: golpe da IA so em quem ela pode atacar
 	local h = a:FindFirstChildOfClass("Humanoid"); return h ~= nil and h.Health > 0
 end
 -- 16/11 (P3): o pivo do crocodilo muda de altura sempre por transicao suave (antes: PivotTo direto = salto de 2,4)
@@ -114,7 +115,7 @@ local function presaAFrente(cf)
 	local cab = cf.Position + cf.LookVector * C_.cabeca
 	local melhor, dm = nil, CFG.Submersao.deteccao
 	for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
-		if a:GetAttribute("BonecoTeste") and a.Parent and a:FindFirstChildOfClass("Humanoid") and a:FindFirstChildOfClass("Humanoid").Health > 0 then
+		if a:GetAttribute("BonecoTeste") and a.Parent and a:FindFirstChildOfClass("Humanoid") and a:FindFirstChildOfClass("Humanoid").Health > 0 and (not est.iaFiltro or est.iaFiltro(a)) then
 			local c = (a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart); local v = c and (c.Position - cab)
 			if v then
 				local plano = Vector3.new(v.X, 0, v.Z)
@@ -2705,6 +2706,10 @@ function M.montariaIniciar()
 			r = ok and tostring(r) or ("erro: " .. tostring(r)); log("PODER MONTADO (%s): %s", plr.Name, r)
 			Cmd:FireClient(plr, "msg", r); return
 		end
+		if acao == "descansar" then                                -- 10/12 tecla H / botao Descansar (o servidor valida o dono)
+			if os.clock() - (est.tDescansar or -9) < 0.4 then return end; est.tDescansar = os.clock()
+			local r = M.IA and M.IA.descansar(plr) or "recusado"; log("DESCANSAR (%s): %s", plr.Name, r); Cmd:FireClient(plr, "descanso", r); return
+		end
 		if acao == "pronto_montar" then                                                   -- 08/12 refacao r2 (aproximacao)
 			if plr == mont.plr and mont.fase == "subindo" then mont.prontoTok = mont.tok; mont.prontoCF = (typeof(nome) == "CFrame") and nome or nil end
 			return
@@ -2920,7 +2925,7 @@ local VIDA = {espera_min = 6, espera_max = 12, deitado = 6, boca = 12, perto = 2
 M.VIDA = VIDA
 -- 10/12 pedido do usuario (bramido natural e junto da boca): o clipe publicado abre a boca so 1 s; o trecho da boca aberta toca mais
 -- devagar, e a boca fecha enquanto o som morre. {segundo do clipe, velocidade}. RETORNO: RITMO.Bramido = nil.
-local RITMO = {Bramido = {{2.1, 0.75}, {2.4, 0.4}, {3.1, 0.2}, {3.4, 0.35}}}
+local RITMO = {}                                                -- 11/12: o bramido novo (5,6 s) toca no ritmo normal
 local vida = {gen = 0, desde = 0, prox = 8, vez = 0, ultReacao = -99, ultAlerta = -99, cf = nil, modelo = nil}
 M.vidaEstado = function() return vida end
 local function vidaLivre()                                      -- ninguem montado, sem poder, sem andar/virar
@@ -2955,6 +2960,12 @@ M.vidaTeste = function(nome)                                    -- (teste/video)
 	if nome == "Descanso" then vidaSeq("Descanso", {{"Deitar", 0.3}, {"DescansoDeitado", 0.3, VIDA.deitado}, {"DeitadoBocaAberta", 0.6, VIDA.boca}, {"DescansoDeitado", 0.6, 2}, {"Levantar", 0.3}})
 	else vidaSeq(nome, {{nome, 0.35}}) end
 end
+-- 10/12 DESCANSAR (ordem do dono): deita e fica ate mandarem levantar, montarem, golpearem ou a IA precisar. So visual.
+function M.deitar()
+	local ja = vida.tocando == "Descanso"                        -- ja deitado por conta propria: so continua deitado
+	vidaSeq("Descansando", ja and {{"DescansoDeitado", 0.5, 3600}} or {{"Deitar", 0.3}, {"DescansoDeitado", 0.3, 3600}})
+end
+function M.levantar() vidaSeq("Levantando", {{"Levantar", 0.3}}) end
 function M.reagirGolpe()
 	if est.poder or est.iaAnda or not modelo:IsDescendantOf(workspace) or modelo:GetAttribute("Virando") or os.clock() - vida.ultReacao < VIDA.reacao_cada then return false end
 	if est.montadoFase and (est.montadoFase ~= "montado" or mont.naAgua or mont.caindo or mont.v > 0.25 or mont.dir) then return false end

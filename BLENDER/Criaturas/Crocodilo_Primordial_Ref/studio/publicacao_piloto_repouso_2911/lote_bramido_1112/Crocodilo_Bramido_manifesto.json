@@ -1,0 +1,36 @@
+{
+ "nome": "Crocodilo_Bramido",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 169,
+ "duracao_json_s": 5.6,
+ "keyframes_gerados": 169,
+ "tempo_ultimo": 5.6,
+ "marcadores": {
+  "45": [
+   [
+    "vibracao_inicio",
+    "1.500"
+   ],
+   [
+    "bramido",
+    "1.500"
+   ]
+  ],
+  "117": [
+   [
+    "vibracao_fim",
+    "3.900"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "2679b6c015df34fce55a63c3ce08fc3262f0fde6306013286b615c2d53495a2c",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "c334613afe942b8ef8eb5b996048de300013142d1195f56f565d1af1d3a643bd",
+ "bytes_rbxmx": 2287455,
+ "so_cabeca": false
+}
