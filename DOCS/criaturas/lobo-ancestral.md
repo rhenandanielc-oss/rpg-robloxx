@@ -3728,3 +3728,13 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
 - **Evidências:** `review/acabamento_hud_evidencias_12-12.txt`. Vídeo: `review/acabamento_hud_12-12.mp4` (20 s, 3 capítulos).
 - **Não verificado:** aparelho físico, PC sem emulador e 2 jogadores.
 
+## Lote "HUD montado" (12/12/2026) — APROVADO PELO USUÁRIO ("Aprovo todos"), place v266
+- **Decisões do usuário:**
+  - Correr e Passo com desenho, como os poderes.
+  - Descer no mesmo lugar, em couro, com seta.
+  - Só as barras do lobo, sem a Vida do cavaleiro.
+  - Mochila igual montado.
+- **Item 1 — Correr e Passo:** quadrados iguais aos dos poderes, com desenho e sem texto. Correr é uma pegada com linhas de velocidade; Passo são duas pegadas com uma seta para o lado. Acendem em verde quando ligados. Os desenhos são feitos por código (`IconesLobo`, gerados por `gerar_icones_lobo.py`), sem asset.
+- **Item 2 — Descer:** moldura de couro com uma placa de madeira por dentro, como os espaços da mochila, seta para baixo e aro de ferro. Fica no alto à direita, na mesma borda de antes. Tem 64x48 (antes, uma pílula de texto de 96x48).
+- **Item 3 — testes e salvamento:** testado no celular emulado; nada cobre o andar, o pulo, as barras ou os poderes. Place salvo na **v266**, depois das duas aprovações; para voltar, use a v264.
+- **Vídeo:** `review/hud_montado_12-12.mp4`. **Evidências:** `review/hud_montado_evidencias_12-12.txt`.

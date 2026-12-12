@@ -441,27 +441,51 @@ local function hud(on)
 			-- 02/12 Lote A (padrao do Crocodilo, decisao do usuario): Correr e Passo redondos em arco em volta do botao de PULO
 			-- do Roblox (que pula o LOBO, ver JumpRequest); Descer em pilula no alto a direita. [PROVISORIO]
 			local COR_DESL, COR_LIG = Color3.fromRGB(30, 40, 34), Color3.fromRGB(60, 140, 75)
-			local function redondo(nome, txt, fn)
+			-- 12/12 lote "HUD montado" (decisoes do usuario): Correr e Passo com DESENHO, iguais aos botoes de poder (sem texto);
+			-- Descer no mesmo lugar, em couro e madeira, com seta para baixo. Desenhos por codigo (IconesLobo), nenhum asset.
+			local okIc, ICONES = pcall(function()
+				local kc = script.Parent and script.Parent:WaitForChild("LoboKit_Cliente", 5)
+				return require(kc:WaitForChild("IconesLobo", 5))
+			end)
+			if not okIc then ICONES = nil end
+			local COR_ICONE = Color3.fromRGB(235, 240, 215)
+			local function desenho(b, nome, txt, tam)
+				local c = ICONES and ICONES.conteudo(nome)
+				if c then
+					local ic = Instance.new("ImageLabel"); ic.Name = "Icone"; ic.ImageContent = c; ic.ImageColor3 = COR_ICONE
+					ic.BackgroundTransparency = 1; ic.AnchorPoint = Vector2.new(0.5, 0.5); ic.Position = UDim2.fromScale(0.5, 0.5)
+					ic.Size = tam; ic.Parent = b; if b:IsA("TextButton") then b.Text = "" end
+				elseif b:IsA("TextButton") then b.Text = txt end            -- sem EditableImage: nome curto
+			end
+			local function redondo(nome, icone, txt, fn)
 				local b = Instance.new("TextButton"); b.Name = nome; b.Size = UDim2.new(0, 52, 0, 52)   -- r2: quadrado da grade
 				b.BackgroundColor3 = COR_DESL; b.BackgroundTransparency = 0.15; b.TextColor3 = Color3.new(1, 1, 1)
-				b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.Text = txt
+				b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.AutoButtonColor = false
+				desenho(b, icone, txt, UDim2.fromScale(0.68, 0.68))
 				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
 				local st = Instance.new("UIStroke"); st.Thickness = 2; st.Color = Color3.fromRGB(150, 230, 150); st.Transparency = 0.6; st.Parent = b
 				b.Activated:Connect(function() fn(b, st) end); b.Parent = gui; return b
 			end
 			local function marcar(b, st, on) b.BackgroundColor3 = on and COR_LIG or COR_DESL; st.Transparency = on and 0 or 0.6 end
-			local bCorrer = redondo("Btn_Correr", "Correr", function(b, st) correrToque = not correrToque; marcar(b, st, correrToque) end)
-			local bPasso = redondo("Btn_Passo", "Passo", function(b, st) passoLigado = not passoLigado; marcar(b, st, passoLigado) end)
-			local bDescer = Instance.new("TextButton"); bDescer.Name = "Btn_Descer"; bDescer.Size = UDim2.new(0, 96, 0, 48)
-			bDescer.BackgroundColor3 = COR_DESL; bDescer.BackgroundTransparency = 0.15; bDescer.TextColor3 = Color3.new(1, 1, 1)
-			bDescer.Font = Enum.Font.GothamBold; bDescer.TextSize = 15; bDescer.Text = "Descer"
-			Instance.new("UICorner", bDescer).CornerRadius = UDim.new(1, 0)
+			local bCorrer = redondo("Btn_Correr", "correr", "Correr", function(b, st) correrToque = not correrToque; marcar(b, st, correrToque) end)
+			local bPasso = redondo("Btn_Passo", "passo", "Passo", function(b, st) passoLigado = not passoLigado; marcar(b, st, passoLigado) end)
+			local bDescer = Instance.new("TextButton"); bDescer.Name = "Btn_Descer"; bDescer.Size = UDim2.new(0, 64, 0, 48)
+			bDescer.BackgroundColor3 = Color3.fromRGB(74, 50, 32); bDescer.BackgroundTransparency = 0.08; bDescer.TextColor3 = COR_ICONE   -- moldura de couro (mochila)
+			bDescer.Font = Enum.Font.GothamBold; bDescer.TextSize = 15; bDescer.AutoButtonColor = false; bDescer.Text = ""
+			local tabua = Instance.new("Frame"); tabua.Name = "Madeira"; tabua.BackgroundColor3 = Color3.fromRGB(58, 42, 28)   -- placa de madeira por dentro, como os espacos da mochila
+			tabua.BorderSizePixel = 0; tabua.Size = UDim2.new(1, -10, 1, -10); tabua.Position = UDim2.fromOffset(5, 5); tabua.Active = false; tabua.Parent = bDescer
+			Instance.new("UICorner", tabua).CornerRadius = UDim.new(0, 8)
+			local veio = Instance.new("UIStroke"); veio.Thickness = 1; veio.Color = Color3.fromRGB(110, 84, 56); veio.Transparency = 0.3; veio.Parent = tabua
+			desenho(tabua, "descer", "Descer", UDim2.fromOffset(28, 28))
+			if not tabua:FindFirstChild("Icone") then tabua:Destroy(); bDescer.Text = "Descer" end   -- sem EditableImage: so o nome
+			Instance.new("UICorner", bDescer).CornerRadius = UDim.new(0, 12)
+			local stD = Instance.new("UIStroke"); stD.Thickness = 1.5; stD.Color = Color3.fromRGB(112, 104, 94); stD.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; stD.Parent = bDescer   -- aro de ferro
 			bDescer.Activated:Connect(function() if Cmd then Cmd:FireServer("desmontar") end end); bDescer.Parent = gui
 			local function posicionar()
 				local g = gradeToque(workspace.CurrentCamera.ViewportSize)   -- r2: fileira de baixo = Correr | Passo | PULO
 				bPasso.Position = UDim2.new(1, -g.c1 - g.B / 2, 1, -g.rb - g.B / 2)
 				bCorrer.Position = UDim2.new(1, -g.c2 - g.B / 2, 1, -g.rb - g.B / 2)
-				bDescer.Position = UDim2.new(1, -112, 0, 8)
+				bDescer.Position = UDim2.new(1, -80, 0, 8)                -- mesma borda direita de antes (16 px)
 			end
 			posicionar()
 			local cx = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(posicionar)

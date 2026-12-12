@@ -1,4 +1,4 @@
-"""Gera os icones dos 5 poderes do Lobo Ancestral (02/12, lote botoes de poderes no celular) como MASCARAS de alfa
+"""Gera os icones dos 5 poderes do Lobo Ancestral (02/12, lote botoes de poderes no celular) e, desde 12/12, Correr, Passo e Descer (HUD montado) como MASCARAS de alfa
 128x128 (desenho vetorial em 512 px reduzido com antisserrilhado), comprime (RLE + base64) e escreve o ModuleScript
 IconesLobo.luau. No jogo cada mascara vira um EditableImage branco; a cor vem de ImageColor3 (sem imagem externa,
 sem publicar asset). Mesmo formato do IconesCrocodilo, desenhos proprios do Lobo.
@@ -69,7 +69,35 @@ def uivo():                         # cabeca de lobo erguida uivando + ondas de 
         d.arc((nx - r, ny - r, nx + r, ny + r), -95, 5, fill=255, width=e)
     return im
 
-ICONES = {"salto": salto, "uivo": uivo, "investida": investida, "mordida": mordida, "garra": garra}
+def pegada(d, cx, cy, e, ang=0):    # pegada de lobo: almofada + 4 dedos, girada (ang em graus, 0 = dedos para cima)
+    c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    T = lambda x, y: (cx + (x * c - y * s_) * e, cy + (x * s_ + y * c) * e)
+    def oval(x, y, rx, ry):
+        pts = [T(x + rx * math.cos(t / 20 * math.tau), y + ry * math.sin(t / 20 * math.tau)) for t in range(20)]
+        d.polygon(pts, fill=255)
+    oval(0, 30, 62, 52)
+    for x, y in ((-68, -38), (-24, -78), (24, -78), (68, -38)):
+        oval(x, y, 22, 30)
+def correr():                       # 12/12 HUD montado: pegada inclinada para a frente + linhas de velocidade atras
+    im = tela(); d = ImageDraw.Draw(im)
+    pegada(d, 320, 270, 1.55, 60)
+    for y, x0, x1, e in ((150, 20, 170, 22), (260, 0, 150, 30), (370, 30, 170, 22)):
+        faixa(d, [(x0, y), (x1, y)], e * 0.3, e)
+    return im
+def passo():                        # 12/12 HUD montado: duas pegadas lado a lado + seta curta para o lado (passo lateral)
+    im = tela(); d = ImageDraw.Draw(im)
+    pegada(d, 150, 330, 0.95, 0); pegada(d, 360, 330, 0.95, 0)
+    faixa(d, [(90, 110), (380, 110)], 34, 34)
+    d.polygon([(370, 50), (470, 110), (370, 170)], fill=255)
+    return im
+def descer():                       # 12/12 HUD montado: seta grossa para baixo pousando numa linha de chao
+    im = tela(); d = ImageDraw.Draw(im)
+    d.rectangle((206, 40, 306, 250), fill=255)
+    d.polygon([(110, 240), (402, 240), (256, 400)], fill=255)
+    d.rounded_rectangle((70, 430, 442, 470), radius=20, fill=255)
+    return im
+
+ICONES = {"salto": salto, "uivo": uivo, "investida": investida, "mordida": mordida, "garra": garra, "correr": correr, "passo": passo, "descer": descer}
 
 def rle(buf):
     out = bytearray(); i = 0
@@ -83,7 +111,7 @@ linhas = ["-- IconesLobo (ModuleScript filho de LoboKit_Cliente) - 02/12 botoes 
           "-- GERADO por studio/ui/gerar_icones_lobo.py (nao editar a mao). Mascaras de alfa %dx%d (16 niveis), RLE + base64." % (OUT, OUT),
           "-- Cada mascara vira um EditableImage BRANCO (a cor vem de ImageColor3). Sem imagem externa, nenhum asset enviado.",
           "local TAM = %d" % OUT, "local D = {"]
-prev = Image.new("RGB", (5 * 150 + 10, 330), (16, 24, 18))
+prev = Image.new("RGB", (len(ICONES) * 150 + 10, 330), (16, 24, 18))
 for k, (nome, f) in enumerate(ICONES.items()):
     big = f(); m = big.resize((OUT, OUT), Image.LANCZOS)
     m = m.point(lambda v: min(255, round(v / 17) * 17))   # 16 niveis de alfa: corridas longas no RLE (~12 KB no total)
