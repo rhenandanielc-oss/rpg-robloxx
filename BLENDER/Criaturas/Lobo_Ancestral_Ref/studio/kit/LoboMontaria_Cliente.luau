@@ -396,7 +396,10 @@ local CELULAR = UIS.TouchEnabled and not UIS.KeyboardEnabled
 -- 02/12 (decisao do usuario): no TOQUE, botoes em bloco 2x2 no canto inferior direito, acima do botao de pulo do Roblox
 -- (padrao aprovado no Crocodilo), sem a legenda; avisos com a largura da tela. PC: como antes. [PROVISORIO]
 local TextService = game:GetService("TextService")
-local function ehToque() return UIS.TouchEnabled and (not UIS.KeyboardEnabled or UIS.PreferredInput == Enum.PreferredInput.Touch) end
+local function ehToque()
+	if lp:GetAttribute("TesteForcarPC") == true then return false end   -- 12/12 lote "HUD no PC": teste da tela do PC dentro do emulador
+	return UIS.TouchEnabled and (not UIS.KeyboardEnabled or UIS.PreferredInput == Enum.PreferredInput.Touch)
+end
 -- 02/12 Lote A (decisao do usuario, padrao do Crocodilo): no TOQUE o canto direito e o botao de PULO do Roblox com Correr
 -- e Passo redondos em arco em volta. Geometria do pulo = regra do TouchJump do Roblox. [PROVISORIO]
 local function arcoToque(vp)
@@ -430,14 +433,9 @@ local function hud(on)
 	if on and not gui then
 		gui = Instance.new("ScreenGui"); gui.Name = "HUD_MontariaLobo"; gui.ResetOnSpawn = false
 		local toque = ehToque()
-		if not toque then   -- 02/12: no celular sem legenda (cobria o analogico)
-			local dica = Instance.new("TextLabel"); dica.Size = UDim2.new(0, 640, 0, 28); dica.Position = UDim2.new(0.5, -320, 1, -96)
-			dica.BackgroundTransparency = 0.45; dica.BackgroundColor3 = Color3.new(0, 0, 0); dica.TextColor3 = Color3.new(1, 1, 1)
-			dica.Font = Enum.Font.GothamMedium; dica.TextSize = 16
-			dica.Text = "WASD: mover  •  Ctrl: passo  •  Shift: correr  •  Espaço: pular  •  E: descer  •  Z X C V B: poderes"
-			Instance.new("UICorner", dica).CornerRadius = UDim.new(0, 8); dica.Parent = gui
-		end
-		if toque then
+		-- 12/12 lote "HUD no PC" (decisao do usuario: icones com a letra): sem a faixa de texto; no PC os mesmos botoes do
+		-- celular com a tecla no canto (Shift, Ctrl, E), Correr e Passo logo acima da fileira de poderes. Clicar tambem funciona.
+		do
 			-- 02/12 Lote A (padrao do Crocodilo, decisao do usuario): Correr e Passo redondos em arco em volta do botao de PULO
 			-- do Roblox (que pula o LOBO, ver JumpRequest); Descer em pilula no alto a direita. [PROVISORIO]
 			local COR_DESL, COR_LIG = Color3.fromRGB(30, 40, 34), Color3.fromRGB(60, 140, 75)
@@ -457,12 +455,19 @@ local function hud(on)
 					ic.Size = tam; ic.Parent = b; if b:IsA("TextButton") then b.Text = "" end
 				elseif b:IsA("TextButton") then b.Text = txt end            -- sem EditableImage: nome curto
 			end
+			local function tecla(b, t)                                      -- PC: tecla no canto do botao
+				local tk = Instance.new("TextLabel"); tk.Name = "Tecla"; tk.Text = t; tk.Size = UDim2.fromOffset(#t > 1 and 30 or 16, 14)
+				tk.AnchorPoint = Vector2.new(1, 1); tk.Position = UDim2.new(1, -2, 1, -2); tk.BackgroundColor3 = Color3.fromRGB(44, 30, 20)
+				tk.BackgroundTransparency = 0.1; tk.TextColor3 = COR_ICONE; tk.Font = Enum.Font.GothamBold; tk.TextSize = 10; tk.ZIndex = 4
+				Instance.new("UICorner", tk).CornerRadius = UDim.new(0, 4); tk.Parent = b
+			end
 			local function redondo(nome, icone, txt, fn)
 				local b = Instance.new("TextButton"); b.Name = nome; b.Size = UDim2.new(0, 52, 0, 52)   -- r2: quadrado da grade
 				b.BackgroundColor3 = COR_DESL; b.BackgroundTransparency = 0.15; b.TextColor3 = Color3.new(1, 1, 1)
 				b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.AutoButtonColor = false
 				desenho(b, icone, txt, UDim2.fromScale(0.68, 0.68))
 				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
+				if not toque then tecla(b, nome == "Btn_Correr" and "Shift" or "Ctrl") end
 				local st = Instance.new("UIStroke"); st.Thickness = 2; st.Color = Color3.fromRGB(150, 230, 150); st.Transparency = 0.6; st.Parent = b
 				b.Activated:Connect(function() fn(b, st) end); b.Parent = gui; return b
 			end
@@ -478,14 +483,25 @@ local function hud(on)
 			local veio = Instance.new("UIStroke"); veio.Thickness = 1; veio.Color = Color3.fromRGB(110, 84, 56); veio.Transparency = 0.3; veio.Parent = tabua
 			desenho(tabua, "descer", "Descer", UDim2.fromOffset(28, 28))
 			if not tabua:FindFirstChild("Icone") then tabua:Destroy(); bDescer.Text = "Descer" end   -- sem EditableImage: so o nome
+			if not toque then tecla(bDescer, "E") end
 			Instance.new("UICorner", bDescer).CornerRadius = UDim.new(0, 12)
 			local stD = Instance.new("UIStroke"); stD.Thickness = 1.5; stD.Color = Color3.fromRGB(112, 104, 94); stD.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; stD.Parent = bDescer   -- aro de ferro
 			bDescer.Activated:Connect(function() if Cmd then Cmd:FireServer("desmontar") end end); bDescer.Parent = gui
 			local function posicionar()
-				local g = gradeToque(workspace.CurrentCamera.ViewportSize)   -- r2: fileira de baixo = Correr | Passo | PULO
-				bPasso.Position = UDim2.new(1, -g.c1 - g.B / 2, 1, -g.rb - g.B / 2)
-				bCorrer.Position = UDim2.new(1, -g.c2 - g.B / 2, 1, -g.rb - g.B / 2)
+				local vp = workspace.CurrentCamera.ViewportSize
 				bDescer.Position = UDim2.new(1, -80, 0, 8)                -- mesma borda direita de antes (16 px)
+				if toque then
+					local g = gradeToque(vp)                              -- r2: fileira de baixo = Correr | Passo | PULO
+					bPasso.Position = UDim2.new(1, -g.c1 - g.B / 2, 1, -g.rb - g.B / 2)
+					bCorrer.Position = UDim2.new(1, -g.c2 - g.B / 2, 1, -g.rb - g.B / 2)
+				else                                                      -- PC: mesma conta da fileira do LoboKit_Cliente (48 px, vao 8, margem 16)
+					local B, G, MG = 48, 8, 16
+					local esq = vp.X - MG - (5 * B + 4 * G)
+					local fundo = ((vp.X / 2 + 118 > esq) and 46 or MG) + B + G
+					bPasso.Size = UDim2.fromOffset(B, B); bCorrer.Size = UDim2.fromOffset(B, B)
+					bPasso.Position = UDim2.new(1, -MG - B, 1, -fundo - B)
+					bCorrer.Position = UDim2.new(1, -MG - 2 * B - G, 1, -fundo - B)
+				end
 			end
 			posicionar()
 			local cx = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(posicionar)

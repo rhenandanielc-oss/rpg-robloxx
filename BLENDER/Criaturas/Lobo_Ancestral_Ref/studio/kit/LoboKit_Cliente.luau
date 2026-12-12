@@ -31,7 +31,10 @@ txt.Text = "Lobo Ancestral"; txt.Parent = gui
 -- da montaria (mesma conta do LoboMontaria_Cliente: acima do botao de pulo do Roblox), aviso com a largura da tela e ate
 -- 2 linhas; o rotulo do botao mostra so a tecla do aparelho em uso. PC e controle: layout de antes.
 local TextService = game:GetService("TextService")
-local function ehToque() return UIS.TouchEnabled and (not UIS.KeyboardEnabled or UIS.PreferredInput == Enum.PreferredInput.Touch) end
+local function ehToque()
+	if eu:GetAttribute("TesteForcarPC") == true then return false end   -- 12/12 lote "HUD no PC": teste da tela do PC dentro do emulador
+	return UIS.TouchEnabled and (not UIS.KeyboardEnabled or UIS.PreferredInput == Enum.PreferredInput.Touch)
+end
 local function baseToque(vp)   -- topo do botao de pulo do Roblox (px a partir de baixo) + 10
 	local js = math.min(vp.X, vp.Y) <= 500 and 70 or 120
 	return (js <= 70 and js + 20 or js * 1.75) + 10
@@ -111,16 +114,10 @@ task.spawn(function()
 	while true do
 		local m = meuLobo()
 		barras.Visible = m ~= nil
-		txt.Visible = not ehToque()                                       -- celular: so as barras; PC: barras + teclas de ajuda
+		txt.Visible = false                                                -- 12/12 lote "HUD no PC": sem o bloco de texto (celular e PC); PC usa icones com a tecla
 		if m then
 			porBarra(bVida, (m:GetAttribute("Vida") or 0) / math.max(m:GetAttribute("VidaMax") or 1, 1))
 			porBarra(bEnergia, (m:GetAttribute("Energia") or 0) / math.max(m:GetAttribute("EnergiaMax") or 100, 1))
-			if not ehToque() then
-				txt.Text = string.format("Lobo Ancestral  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos | H Descansar\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
-					m:GetAttribute("Noite") and "NOITE" or "dia",
-					(m:GetAttribute("Bonus") or "") ~= "" and m:GetAttribute("Bonus") or "-",
-					m:GetAttribute("VelMult") or 1, (m:GetAttribute("Esquiva") or 0) * 100, m:GetAttribute("DanoMult") or 1, ultima)
-			end
 		end
 		task.wait(0.1)
 	end
@@ -565,11 +562,11 @@ end
 local okIc, ICONES = pcall(function() return require(script:WaitForChild("IconesLobo", 5)) end)
 if not okIc then ICONES = nil end
 local PODERES = {
-	{acao = "Mordida", icone = "mordida", rot = "Morder", col = "c0", fil = "r0", grande = true, cfg = CFG.Basico.Mordida},
-	{acao = "Garra", icone = "garra", rot = "Garra", col = "c1", fil = "r0", cfg = CFG.Basico.Garra},
-	{acao = "Investida", icone = "investida", rot = "Invest.", col = "c2", fil = "r0", cfg = CFG.Investida},
-	{acao = "SaltoPredatorio", icone = "salto", rot = "Salto", col = "c0", fil = "r1", cfg = CFG.SaltoPredatorio, energiaMin = CFG.SaltoPredatorio.energiaSemAlvo},
-	{acao = "UivoAncestral", icone = "uivo", rot = "Uivo", col = "c1", fil = "r1", cfg = CFG.UivoAncestral},
+	{acao = "Mordida", tecla = "V", icone = "mordida", rot = "Morder", col = "c0", fil = "r0", grande = true, cfg = CFG.Basico.Mordida},
+	{acao = "Garra", tecla = "B", icone = "garra", rot = "Garra", col = "c1", fil = "r0", cfg = CFG.Basico.Garra},
+	{acao = "Investida", tecla = "C", icone = "investida", rot = "Invest.", col = "c2", fil = "r0", cfg = CFG.Investida},
+	{acao = "SaltoPredatorio", tecla = "Z", icone = "salto", rot = "Salto", col = "c0", fil = "r1", cfg = CFG.SaltoPredatorio, energiaMin = CFG.SaltoPredatorio.energiaSemAlvo},
+	{acao = "UivoAncestral", tecla = "X", icone = "uivo", rot = "Uivo", col = "c1", fil = "r1", cfg = CFG.UivoAncestral},
 }
 local PB_DESL, PB_APERTO, PB_OK, PB_NAO = Color3.fromRGB(30, 40, 34), Color3.fromRGB(70, 110, 78), Color3.fromRGB(60, 150, 75), Color3.fromRGB(170, 45, 40)
 local PB_ICONE, PB_TRACO = Color3.fromRGB(235, 240, 215), Color3.fromRGB(150, 230, 150)
@@ -594,7 +591,10 @@ for _, p in ipairs(PODERES) do
 	esc.Size = UDim2.fromScale(1, 1); esc.Visible = false; esc.ZIndex = 2; Instance.new("UICorner", esc).CornerRadius = cant; esc.Parent = b
 	local cont = Instance.new("TextLabel"); cont.Name = "Contagem"; cont.BackgroundTransparency = 1; cont.Size = UDim2.fromScale(1, 1); cont.ZIndex = 3
 	cont.TextColor3 = Color3.new(1, 1, 1); cont.Font = Enum.Font.GothamBold; cont.TextSize = 20; cont.Text = ""; cont.TextStrokeTransparency = 0.4; cont.Parent = b
-	p.btn, p.st, p.ic, p.esc, p.cont = b, st, ic, esc, cont
+	local tk = Instance.new("TextLabel"); tk.Name = "Tecla"; tk.Text = p.tecla; tk.Size = UDim2.fromOffset(16, 14); tk.AnchorPoint = Vector2.new(1, 1)
+	tk.Position = UDim2.new(1, -2, 1, -2); tk.BackgroundColor3 = Color3.fromRGB(44, 30, 20); tk.BackgroundTransparency = 0.1; tk.TextColor3 = PB_ICONE
+	tk.Font = Enum.Font.GothamBold; tk.TextSize = 11; tk.ZIndex = 4; tk.Visible = false; Instance.new("UICorner", tk).CornerRadius = UDim.new(0, 4); tk.Parent = b   -- PC: tecla no canto
+	p.btn, p.st, p.ic, p.esc, p.cont, p.tk, p.t = b, st, ic, esc, cont, tk, t
 	p.flashAte, p.flashCor, p.apertado = 0, nil, false
 	b.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then p.apertado = true end
@@ -612,7 +612,26 @@ local function posPoderes(vp)
 	local g = gradeToque(vp)
 	for _, p in ipairs(PODERES) do
 		local m = p.grande and g.M / 2 or g.B / 2
+		p.btn.Size = UDim2.fromOffset(p.t, p.t); p.tk.Visible = false
 		p.btn.Position = UDim2.new(1, -g[p.col] - m, 1, -g[p.fil] - m)
+	end
+end
+-- 12/12 lote "HUD no PC" (decisao do usuario: icones com a letra): no PC os mesmos botoes numa FILEIRA embaixo a direita, na
+-- ordem do teclado (Z X C V B), 48 px, com a tecla no canto; clicar tambem usa o poder. Sobe se a tela for estreita e
+-- a fileira encostar nas barras do lobo (embaixo, no centro). Mesma conta no LoboMontaria_Cliente (Correr/Passo acima). [PROVISORIO]
+local PC_B, PC_G, PC_MARGEM = 48, 8, 16
+local function fileiraPC(vp)
+	local larg = 5 * PC_B + 4 * PC_G
+	local esq = vp.X - PC_MARGEM - larg
+	local fundo = (vp.X / 2 + 110 + 8 > esq) and 46 or PC_MARGEM
+	return esq, fundo
+end
+local ORDEM_PC = {SaltoPredatorio = 0, UivoAncestral = 1, Investida = 2, Mordida = 3, Garra = 4}
+local function posPoderesPC(vp)
+	local esq, fundo = fileiraPC(vp)
+	for _, p in ipairs(PODERES) do
+		p.btn.Size = UDim2.fromOffset(PC_B, PC_B); p.tk.Visible = true
+		p.btn.Position = UDim2.new(0, esq + ORDEM_PC[p.acao] * (PC_B + PC_G), 1, -fundo - PC_B)
 	end
 end
 -- recarga estimada SO de sinais do servidor: quando Recarga_<nome> muda, o servidor acabou de gastar (fim = agora + recarga
@@ -664,7 +683,7 @@ EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
 			recFim[a] = os.clock() + n
 			local R = m and m:GetAttribute("Recarga_" .. a); if type(R) == "number" then offRel = R - recFim[a] end
 		end
-		if ultimaOrigem[a] == "toque" and pbQuadro.Visible then finToast("Recusado: " .. tostring(c), Color3.fromRGB(255, 140, 120)) end
+		if pbQuadro.Visible then finToast("Recusado: " .. tostring(c), Color3.fromRGB(255, 140, 120)) end
 	end
 end)
 -- 10/12 (decisao do usuario): botao DESCANSAR no toque, a pe, no lugar do "Descer" (que so existe montado)
@@ -759,15 +778,15 @@ end)
 local function atualizarDescanso(m, vis)
 	local fase = m and m:GetAttribute("FaseMontaria")
 	dsBtn.Visible = vis and (fase == nil or fase == "livre" or fase == "")
-	if m then dsBtn.Text = m:GetAttribute("Descansando") and "LEVANTAR" or "DESCANSAR" end
+	if m then dsBtn.Text = (m:GetAttribute("Descansando") and "LEVANTAR" or "DESCANSAR") .. (ehToque() and "" or "  H") end   -- PC: com a tecla
 end
 local pbChave = nil
 local function atualizarPoderes()
-	local m = meuLobo(); local vis = m ~= nil and ehToque() and not m:GetAttribute("Incapacitado") and not m:GetAttribute("NoRefugio") and not gui:GetAttribute("MenuLoboAberto")   -- 11/12: caido/refugio/menu aberto sem poderes
+	local m = meuLobo(); local vis = m ~= nil and not m:GetAttribute("Incapacitado") and not m:GetAttribute("NoRefugio") and not gui:GetAttribute("MenuLoboAberto")   -- 11/12: caido/refugio/menu aberto sem poderes
 	pbQuadro.Visible = vis; ligarLobo(m); atualizarDescanso(m, vis)
 	if not vis then return end
-	local vp = workspace.CurrentCamera.ViewportSize; local ch = vp.X .. "," .. vp.Y
-	if ch ~= pbChave then pbChave = ch; posPoderes(vp) end
+	local vp = workspace.CurrentCamera.ViewportSize; local toque = ehToque(); local ch = vp.X .. "," .. vp.Y .. tostring(toque)
+	if ch ~= pbChave then pbChave = ch; if toque then posPoderes(vp) else posPoderesPC(vp) end end
 	local en = m:GetAttribute("Energia") or 0; local agora = os.clock()
 	for _, p in ipairs(PODERES) do
 		local fim = recFim[p.acao]

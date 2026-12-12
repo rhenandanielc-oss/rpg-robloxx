@@ -3738,3 +3738,11 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
 - **Item 2 — Descer:** moldura de couro com uma placa de madeira por dentro, como os espaços da mochila, seta para baixo e aro de ferro. Fica no alto à direita, na mesma borda de antes. Tem 64x48 (antes, uma pílula de texto de 96x48).
 - **Item 3 — testes e salvamento:** testado no celular emulado; nada cobre o andar, o pulo, as barras ou os poderes. Place salvo na **v266**, depois das duas aprovações; para voltar, use a v264.
 - **Vídeo:** `review/hud_montado_12-12.mp4`. **Evidências:** `review/hud_montado_evidencias_12-12.txt`.
+
+## Lote "HUD no PC" (12/12/2026) — APROVADO PELO USUÁRIO ("Aprovo todos"), place v267; o teste num PC de verdade ainda não foi feito
+- **Decisões do usuário:** "PROXIMO LOTE, APROVO A SUA SUGESTAO", com ícones e a letra da tecla; a barra de vida do Roblox fica como está.
+- **Item 1 — a pé no PC:** o bloco de texto saiu (teclas, NOITE/dia e números do bônus). Os poderes ficam numa fileira embaixo à direita (Z X C V B, 48 px), com a tecla no canto, recarga e clique. O Descansar mostra "H", e as recusas aparecem no aviso.
+- **Item 2 — montado no PC:** a faixa de texto saiu. Correr (Shift) e Passo (Ctrl) ficam acima da fileira e o Descer (E) no alto à direita, todos com a tecla no canto.
+- **Item 3 — PENDENTE:** o teste num PC de verdade fica com o usuário, porque o Studio está no emulador. O PC foi simulado com o atributo `TesteForcarPC`.
+- **Place:** v267, gravada pelo salvamento automático do Team Create com os scripts já aprovados. Para voltar, use a v266.
+- **Vídeo:** `review/hud_pc_12-12.mp4`. **Evidências:** `review/hud_pc_evidencias_12-12.txt`.
