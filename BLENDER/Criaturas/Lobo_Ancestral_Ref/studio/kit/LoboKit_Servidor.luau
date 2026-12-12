@@ -358,7 +358,7 @@ local function vivo(L) return L.ativo and L.modelo.Parent ~= nil and L.vida > 0 
 local function registrar(modelo, dono)
 	local L = {modelo = modelo, dono = dono, C = LA.preparar(modelo), mods = {}, recargas = {}, estado = "Livre",
 		energia = CFG.Energia.max, vida = CFG.Vida, ativo = true, tarefas = {}, noite = false, rastros = {}, percebidos = {}}
-	modelo:SetAttribute("DonoUserId", dono and dono.UserId or 0); modelo:SetAttribute("Especie", "LoboAncestral")
+	modelo:SetAttribute("DonoUserId", dono and dono.UserId or 0); modelo:SetAttribute("Especie", "LoboAncestral"); L.donoUid = dono and dono.UserId or nil
 	-- r8: contrato de criatura (mesmo do Lobo Artico): Criatura, Vida/VidaMax e ReceberDano(valor, elemento, fonte)
 	modelo:SetAttribute("Criatura", true); modelo:SetAttribute("VidaMax", CFG.Vida); modelo:SetAttribute("Vida", CFG.Vida)
 	-- 08/12: partes INVISIVEIS do lobo (ex.: Lobo_Ancestral_Sela, transparencia 1) nao respondem a raios: antes o toque no braco
@@ -392,6 +392,7 @@ function K.remover(L, motivo)
 	log("lobo encerrado: " .. motivo)
 end
 function K.morrer(L)
+	if L.dono and K.incapacitar then return K.incapacitar(L, "vida zerada") end    -- 11/12: lobo de jogador nao morre, vai ao refugio
 	if K.limparFinalizacao then K.limparFinalizacao(L, "lobo morreu") end
 	L.vida = 0; L.estado = "Morto"; L.mods = {}; recalcular(L)
 	L.modelo:SetAttribute("Caido", nil); L.modelo:SetAttribute("CaidoAte", nil)
@@ -410,7 +411,7 @@ function K.receberDano(L, dano, origem)
 		if K.esquivaDesloc then task.spawn(K.esquivaDesloc, L, origem, "passiva") end   -- 19/11: reacao visivel (sem mudar o resultado)
 		return "esquivou"
 	end
-	L.vida -= dano; L.modelo:SetAttribute("Vida", math.max(0, L.vida)); if L.vida <= 0 then K.morrer(L) end
+	L.vida -= dano; L.ultimoDanoS = workspace:GetServerTimeNow(); L.modelo:SetAttribute("Vida", math.max(0, L.vida)); if L.vida <= 0 then K.morrer(L) end
 	logc("HABILIDADE", L, string.format("recebeu %.1f de %s (vida %.0f)", dano, origem and origem.Name or "?", math.max(0, L.vida)))
 	return "acertou"
 end
@@ -551,6 +552,10 @@ task.spawn(function()
 		for _, L in pairs(K.lobos) do
 			if vivo(L) then
 				L.energia = math.min(CFG.Energia.max, L.energia + CFG.Energia.regenPorS * (L.descansando and CFG.Descanso.regen or 1) * dt)
+				local RFv = CFG.Refugio                                              -- 11/12: depois do Chamar a vida sobe devagar fora de combate
+				if L.recuperando and RFv and workspace:GetServerTimeNow() - (L.ultimoDanoS or 0) >= RFv.regenEsperaSeg then
+					L.vida = math.min(CFG.Vida, L.vida + RFv.regenVidaPorS * dt); if L.vida >= CFG.Vida then L.recuperando = nil end
+				end
 				L.modelo:SetAttribute("Energia", math.floor(L.energia)); L.modelo:SetAttribute("Vida", L.vida)
 			end
 		end
@@ -626,6 +631,7 @@ end
 -- (o animal e, se tiver, o dono do animal). So termina se o lobo ou os inimigos cairem, ou o dono mandar (K.descansar).
 -- Protecoes (PvP desligado, aliado, zona segura) continuam valendo em alvoPermitido. Outras criaturas avisam pelo evento abaixo.
 function K.donoAtacado(plr, ag)
+	if K.marcarCombateDono then K.marcarCombateDono(plr) end                        -- 11/12: refugio conta o combate do dono
 	if typeof(ag) ~= "Instance" or not ag:IsA("Model") or not alvoValido(ag) then return end
 	for _, D in pairs(K.lobos) do
 		if D.dono == plr and vivo(D) and not D.montada and ag ~= D.modelo and os.clock() >= (D.pausaDefesa or 0) and not protegido(D, ag) then
@@ -893,7 +899,8 @@ local function desfecho(L, alvo)
 	local L2 = K.lobos[alvo]
 	if deJogador(alvo) then
 		alvo:SetAttribute("RetiradaDeCombate", true); alvo:SetAttribute("Incapacitado", true); alvo:SetAttribute("Caido", nil)
-		if L2 then L2.estado = "Retirado"; for _, tk in ipairs(L2.tarefas) do pcall(task.cancel, tk) end; L2.tarefas = {} end
+		if L2 and K.incapacitar then K.incapacitar(L2, "finalizado")                     -- 11/12: cai, fica deitado e vai ao refugio
+		elseif L2 then L2.estado = "Retirado"; for _, tk in ipairs(L2.tarefas) do pcall(task.cancel, tk) end; L2.tarefas = {} end
 		logc("CONTROLE", L, alvo.Name .. ": criatura de jogador RETIRADA da luta (refugio: integracao pendente; sem morte permanente)")
 		return "retirada"
 	end
@@ -1682,6 +1689,11 @@ function K.pedido(jogador, modelo, acao, dados)
 	if not L then return false, "lobo desconhecido" end
 	if L.dono ~= jogador then return false, "nao e o dono" end
 	if acao == "MordidaMira" or acao == "GarraMira" then return false, "acao invalida" end
+	if acao == "ChamarLobo" then return K.chamar(L, jogador) end                    -- 11/12 refugio da retirada
+	if acao == "VoltarRefugio" then return K.voltarRefugio(L, jogador) end          -- 11/12 menu do lobo caido
+	if acao == "PocaoReviver" then return K.pocaoReviver(L, jogador) end
+	if L.estado == "Retirado" then return false, "o lobo está incapacitado" end
+	if L.estado == "Refugio" then return false, "o lobo está no refúgio" end
 	local f = ACOES[acao]; if type(acao) ~= "string" or not f then return false, "acao invalida" end
 	if L.ia and L.ia.descanso and acao ~= "Descansar" then L.ia.levanta = true; L.ia.proxima = 0; return false, "levantando" end
 	if acao == "Mordida" or acao == "Garra" then f = ACOES[acao .. "Mira"] end      -- r3: alvo da mira so orienta
@@ -1690,6 +1702,183 @@ function K.pedido(jogador, modelo, acao, dados)
 	return ok, por
 end
 local ultimoPedido = {}
+-- ------------------------------------------------------------------ 11/12 REFUGIO DA RETIRADA (piloto so no Lobo; decisoes do usuario)
+-- Regra oficial (RPG_01): criatura com vida zerada fica incapacitada e volta ao refugio apos o combate. Refugio pessoal e pocoes
+-- ainda NAO existem: o "Chamar lobo" (tecla R / botao) faz o papel da volta. Lobo de JOGADOR incapacitado (vida 0 ou finalizado):
+-- cai de lado e fica deitado; ninguem mira (Incapacitado); o dono perde o apoio (sem ordens). Dono semCombateSeg sem bater nem
+-- levar golpe (ou fora do jogo) -> o lobo some (vai ao refugio). Chamar so depois de chamarSeg, com vidaVolta da vida, e a vida
+-- sobe devagar ate encher (regenVidaPorS, parando regenEsperaSeg apos cada golpe). Numeros em ConfigKitLobo.Refugio [PROVISORIO].
+local RF = CFG.Refugio or {semCombateSeg = 10, chamarSeg = 60, vidaVolta = 0.25, regenVidaPorS = 2, regenEsperaSeg = 5}
+K.refugioAte = {}            -- UserId -> hora do servidor em que o Chamar libera (vale ao sair e voltar ao jogo nesta sessao do servidor)
+K.combateDono = {}           -- UserId -> ultima hora de combate do dono (golpe recebido, aviso de agressor, UltimoCombate do personagem)
+function K.marcarCombateDono(plr) if plr then K.combateDono[plr.UserId] = agoraS() end end
+local function ultimoCombateDono(L)
+	local t = K.combateDono[L.donoUid or 0] or 0
+	local ch = L.dono and L.dono.Character
+	if ch then t = math.max(t, ch:GetAttribute("UltimoCombate") or 0) end     -- quem bate no dono (ou o dono, se o sistema dele marcar)
+	return t
+end
+local function mostrarLobo(L, sim)
+	if not sim then
+		L.refugioSalvo = {}
+		for _, p in ipairs(L.modelo:GetDescendants()) do
+			if p:IsA("BasePart") then L.refugioSalvo[p] = {p.Transparency, p.CanCollide, p.CanQuery, p.CanTouch, p.Anchored}
+				p.CanCollide = false; p.CanQuery = false; p.CanTouch = false
+			elseif p:IsA("Decal") or p:IsA("Texture") then L.refugioSalvo[p] = {p.Transparency}
+			elseif p:IsA("ParticleEmitter") or p:IsA("Trail") or p:IsA("Beam") or p:IsA("Light") or p:IsA("ProximityPrompt") or p:IsA("BillboardGui") then
+				L.refugioSalvo[p] = {p.Enabled}; p.Enabled = false end
+		end
+		local raiz = L.modelo.PrimaryPart; if raiz then raiz.Anchored = true end
+		local salvo = L.refugioSalvo
+		for i = 1, 8 do                                                          -- some em 0,8 s
+			if L.estado ~= "Refugio" or L.refugioSalvo ~= salvo then break end    -- chamado no meio do sumico: para (ja foi restaurado)
+			for p, v in pairs(salvo) do
+				if p.Parent and (p:IsA("BasePart") or p:IsA("Decal") or p:IsA("Texture")) then p.Transparency = v[1] + (1 - v[1]) * i / 8 end
+			end
+			task.wait(0.1)
+		end
+	else
+		for p, v in pairs(L.refugioSalvo or {}) do
+			if p.Parent then
+				if p:IsA("BasePart") then p.Transparency, p.CanCollide, p.CanQuery, p.CanTouch, p.Anchored = v[1], v[2], v[3], v[4], v[5]
+				elseif p:IsA("Decal") or p:IsA("Texture") then p.Transparency = v[1]
+				else p.Enabled = v[1] end
+			end
+		end
+		L.refugioSalvo = nil
+	end
+end
+function K.irRefugio(L, motivo)
+	if L.estado ~= "Retirado" then return end
+	L.estado = "Refugio"
+	local ate = agoraS() + RF.chamarSeg
+	K.refugioAte[L.donoUid or 0] = ate
+	L.modelo:SetAttribute("NoRefugio", true); L.modelo:SetAttribute("RefugioAte", ate)
+	logc("CONTROLE", L, string.format("REFUGIO: some (%s); Chamar libera em %d s", motivo, RF.chamarSeg))
+	mostrarLobo(L, false)
+end
+function K.incapacitar(L, motivo)
+	if L.estado == "Retirado" or L.estado == "Refugio" then return end
+	local m = L.modelo
+	local jaCaido = L.estado == "Caido" and m:GetAttribute("CaidoLado")
+	if K.limparFinalizacao then pcall(K.limparFinalizacao, L, "lobo incapacitado") end
+	for _, tk in ipairs(L.tarefas) do pcall(task.cancel, tk) end; L.tarefas = {}
+	local lado = jaCaido
+	if not lado then
+		local ag = L.atacadoPor and L.atacadoPor.alvo
+		local LA2 = ag and K.lobos[ag]
+		local ok, l = false, nil
+		if LA2 then ok, l = pcall(K.escolherLadoQueda, LA2, m) end
+		lado = (ok and (l == "E" or l == "D")) and l or "E"
+	end
+	local QL = CT.queda.lateral
+	m:SetAttribute("Incapacitado", true); m:SetAttribute("RetiradaDeCombate", true); m:SetAttribute("Estado", "Incapacitado")
+	m:SetAttribute("CaidoLado", lado); m:SetAttribute("CaidoAte", nil)
+	-- montado: arremessa o cavaleiro para o lado de cima ANTES de zerar a vida (com vida 0 a montaria so desmontava no lugar)
+	if L.mont and (L.mont.fase == "montado" or L.mont.fase == "subindo") and K.arremessarCavaleiro then pcall(K.arremessarCavaleiro, L) end
+	L.vida = 0; L.estado = "Retirado"; L.mods = {}; recalcular(L); L.recuperando = nil; L.dashando = false; L.basicoAte = nil
+	m:SetAttribute("EmAtaque", nil); m:SetAttribute("Vida", 0)
+	pcall(function() if K.IA2 and K.IA2.pararMov and L.ia then K.IA2.pararMov(L, L.ia, "Repouso") end end)
+	if L.ia then L.ia.mov = nil; L.ia.andando = false end
+	m:SetAttribute("Caido", true)                                              -- o Montar fica escondido ate o Chamar
+	if jaCaido then L.C.base(QL.clipeCaido .. lado, 0.15)
+	else
+		local okQ, clQ = pcall(LA.clipe, QL.clipeQueda .. lado)
+		local lenQ = (okQ and clQ and clQ.quadros) and ((clQ.quadros - 1) / clQ.fps) or 1.1
+		L.C.pararTudo(0.1); L.C.acao(QL.clipeQueda .. lado, 0.08)
+		task.delay(math.max(0.2, lenQ - 0.12), function() if L.estado == "Retirado" then L.C.base(QL.clipeCaido .. lado, 0.12) end end)
+	end
+	L.poseServidor = {clipe = QL.clipeCaido .. lado, t = 0}
+	L.incapDesde = agoraS()
+	logc("CONTROLE", L, string.format("INCAPACITADO (%s): cai de lado %s e fica deitado; vai ao refugio apos %d s sem combate do dono", motivo or "?", lado, RF.semCombateSeg))
+	task.spawn(function()
+		local hum0, saude = nil, 0
+		while L.ativo and L.estado == "Retirado" do
+			local dono = L.dono
+			local presente = dono ~= nil and dono.Parent == Players
+			if presente then
+				local hum = dono.Character and dono.Character:FindFirstChildOfClass("Humanoid")
+				if hum then
+					if hum ~= hum0 then hum0, saude = hum, hum.Health
+					elseif hum.Health < saude - 0.01 then K.combateDono[L.donoUid or 0] = agoraS() end
+					saude = hum.Health
+				end
+			end
+			local quieto = agoraS() - math.max(ultimoCombateDono(L), L.incapDesde or 0)
+			if not presente or quieto >= RF.semCombateSeg then
+				K.irRefugio(L, presente and string.format("dono %.1f s sem combate", quieto) or "dono saiu do jogo"); break
+			end
+			task.wait(0.25)
+		end
+	end)
+end
+-- 11/12 lote "Menu do lobo caido" (decisoes do usuario): perto do lobo caido o dono abre um menu (so ele ve) com
+-- "Voltar ao refugio" (vai na hora; sem clique continua o automatico de semCombateSeg) e "Usar pocao de reviver". Pocoes e
+-- inventario ainda NAO existem: K.temPocaoReviver devolve false e o pedido e recusado "sem poção". K.reviver ja levanta o lobo
+-- (reviverVida, so fora de combate) para quando o item existir; hoje so o gancho de teste o chama.
+local function pertoDoLobo(L, jogador)
+	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return false, "sem personagem" end
+	local d = (hrp.Position - L.modelo:GetPivot().Position) * Vector3.new(1, 0, 1)
+	if d.Magnitude > (RF.menuDist or 12) + 4 then return false, "longe do lobo" end      -- +4: folga da rede
+	return true
+end
+function K.voltarRefugio(L, jogador)
+	if L.estado == "Refugio" then return false, "o lobo já está no refúgio" end
+	if L.estado ~= "Retirado" then return false, "o lobo não está caído" end
+	local ok, por = pertoDoLobo(L, jogador); if not ok then return false, por end
+	task.spawn(K.irRefugio, L, "dono mandou pelo menu")
+	return true
+end
+function K.temPocaoReviver(jogador) return false end                               -- inventario futuro substitui esta funcao
+function K.reviver(L, jogador)
+	if L.estado ~= "Retirado" then return false, "o lobo não está caído" end
+	local ok, por = pertoDoLobo(L, jogador); if not ok then return false, por end
+	local quieto = agoraS() - math.max(ultimoCombateDono(L), L.incapDesde or 0, L.ultimoDanoS or 0)   -- dono E lobo sem combate
+	if quieto < (RF.reviverSemCombateSeg or 5) then return false, string.format("em combate (espere %d s)", math.ceil((RF.reviverSemCombateSeg or 5) - quieto)) end
+	L.vida = math.floor(CFG.Vida * (RF.reviverVida or 0.5)); L.estado = "Livre"; L.recuperando = true; L.poseServidor = nil; L.atacadoPor = nil
+	local m = L.modelo
+	for _, k in ipairs({"Incapacitado", "RetiradaDeCombate", "Estado", "CaidoLado", "CaidoAte"}) do m:SetAttribute(k, nil) end
+	m:SetAttribute("Vida", L.vida)
+	m:SetAttribute("Caido", nil)
+	L.C.pararTudo(0.2); L.C.base("Repouso", 0.3); L.assenta = true; recalcular(L)
+	if K.ehNoite() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}) end
+	if L.ia then L.ia.proxima = 0 end
+	logc("CONTROLE", L, string.format("REVIVER: levanta no lugar com vida %d de %d", L.vida, CFG.Vida))
+	return true
+end
+function K.pocaoReviver(L, jogador)
+	if L.estado ~= "Retirado" then return false, "o lobo não está caído" end
+	if not K.temPocaoReviver(jogador) then return false, "sem poção" end
+	return K.reviver(L, jogador)
+end
+function K.chamar(L, jogador)
+	if L.estado == "Retirado" then return false, "incapacitado: vai ao refúgio quando a luta acabar" end
+	if L.estado ~= "Refugio" then return false, "o lobo não está no refúgio" end
+	local falta = (K.refugioAte[L.donoUid or 0] or 0) - agoraS()
+	if falta > 0 then return false, string.format("o lobo ainda se recupera (%d s)", math.ceil(falta)) end
+	local hrp = jogador.Character and jogador.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return false, "sem personagem" end
+	local piv = L.modelo:GetPivot()
+	local yAnt = chaoY(L, piv.Position); local offY = yAnt and (piv.Position.Y - yAnt) or 0
+	local fr = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z); fr = fr.Magnitude > 0.01 and fr.Unit or Vector3.zAxis
+	local p = hrp.Position + hrp.CFrame.RightVector * 6 - fr * 2
+	local y = chaoY(L, p) or (hrp.Position.Y - 3)
+	mostrarLobo(L, true)
+	L.modelo:PivotTo(CFrame.lookAt(Vector3.new(p.X, y + offY, p.Z), Vector3.new(p.X, y + offY, p.Z) + fr))
+	L.vida = math.floor(CFG.Vida * RF.vidaVolta); L.estado = "Livre"; L.recuperando = true; L.poseServidor = nil; L.atacadoPor = nil
+	L.energia = CFG.Energia.max * RF.vidaVolta
+	K.refugioAte[L.donoUid or 0] = nil
+	local m = L.modelo
+	for _, k in ipairs({"Incapacitado", "RetiradaDeCombate", "Estado", "NoRefugio", "RefugioAte", "CaidoLado", "CaidoAte", "UltimoCombate"}) do m:SetAttribute(k, nil) end
+	m:SetAttribute("Vida", L.vida)
+	m:SetAttribute("Caido", nil)                                               -- por ultimo: a montaria libera o Montar
+	L.C.pararTudo(0); L.C.base("Repouso", 0); L.assenta = true; recalcular(L)
+	if K.ehNoite() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}) end
+	if L.ia then L.ia.proxima = 0 end
+	logc("CONTROLE", L, string.format("CHAMAR: volta do refugio ao lado de %s com vida %d de %d (recupera %.1f/s fora de combate)", jogador.Name, L.vida, CFG.Vida, RF.regenVidaPorS))
+	return true
+end
 PEDIDO.OnServerEvent:Connect(function(jogador, modelo, acao, dados)
 	local t = os.clock(); if ultimoPedido[jogador] and t - ultimoPedido[jogador] < 0.1 then return end   -- limite de spam
 	ultimoPedido[jogador] = t
@@ -2250,7 +2439,8 @@ end
 -- lobo do teste: dono = primeiro jogador que entrar
 local function iniciar(jogador)
 	local m = AREA:FindFirstChild("Lobo_Ancestral")
-	if m and not K.lobos[m] then registrar(m, jogador) end
+	if m and not K.lobos[m] then registrar(m, jogador)
+	elseif m and K.lobos[m] and K.lobos[m].donoUid == jogador.UserId then K.lobos[m].dono = jogador end   -- 11/12: voltou ao jogo (o tempo do refugio continua)
 end
 Players.PlayerAdded:Connect(iniciar)
 for _, p in ipairs(Players:GetPlayers()) do iniciar(p) end
@@ -2281,6 +2471,11 @@ if RS:IsStudio() then
 			for _ = 1, b or 1 do local x = K.receberDano(L, a); r[x] += 1 end
 			return r
 		elseif cmd == "morrer" then K.morrer(umLobo(a)); return true
+		elseif cmd == "reviverTeste" then return K.reviver(umLobo(a), b)                  -- 11/12 teste: reviver sem pocao (item nao existe)
+		elseif cmd == "refugioAdiantar" then local L = umLobo(a); K.refugioAte[L.donoUid or 0] = agoraS(); return true   -- 11/12: so o tempo
+		elseif cmd == "montar" then local L = umLobo(a); if K.montar then K.montar(L, b) end; return L.mont and L.mont.fase   -- 11/12 teste
+		elseif cmd == "refugio" then local L = umLobo(a)                                -- 11/12 teste: estado do refugio
+			return {estado = L.estado, vida = L.vida, fase = L.mont and L.mont.fase, ate = K.refugioAte[L.donoUid or 0] and (K.refugioAte[L.donoUid or 0] - agoraS()), dono = L.dono and L.dono.Name, rec = L.recuperando}
 		elseif cmd == "reviver" then local L = umLobo(); L.vida = CFG.Vida; L.estado = "Livre"; L.modelo:SetAttribute("Estado", nil); L.C.pararTudo(0); L.C.base("Repouso", 0); recalcular(L)
 			if K.ehNoite() then setMod(L, "CacadorNoturno", {vel = CN.velocidade, esq = CN.esquiva, dano = CN.danoFisico}) end; return true
 		elseif cmd == "recargas" then local L = umLobo(c); L.recargas = {}; L.energia = CFG.Energia.max; L.saltoCadeiaAte = nil; return true   -- 17/11: zera tambem a janela do encadeado

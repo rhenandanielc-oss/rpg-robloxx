@@ -147,6 +147,7 @@ function M.iniciar(H)
 		local mt = L.mont
 		if plr ~= L.dono then logc("MONTARIA", L, "MONTAR recusado (" .. plr.Name .. "): nao e o dono"); return end
 		if mt.fase ~= "livre" then logc("MONTARIA", L, "MONTAR recusado: fase " .. mt.fase); return end
+		if L.modelo:GetAttribute("Nadando") then avisar(plr, "O lobo está nadando"); logc("MONTARIA", L, "MONTAR recusado: nadando"); return end   -- 11/12: vale tambem pelo menu
 		if L.ia and L.ia.descanso then L.ia.levanta = true; L.ia.proxima = 0; avisar(plr, "O lobo está se levantando"); return end   -- 10/12
 		if L.ia and L.ia.defesa then K.IA2.encerrarDefesa(L, "o dono montou") end
 		if not H.vivo(L) or L.estado ~= "Livre" or L.dashando or L.modelo:GetAttribute("Caido") then
@@ -154,7 +155,7 @@ function M.iniciar(H)
 		local hrp, hum = hrpDe(plr); local seat = L.modelo:FindFirstChild("Assento_Sela", true)
 		if not (hrp and hum and hum.Health > 0 and seat) then return end
 		local d = (hrp.Position - seat.Position).Magnitude
-		if d > MC.raio + 2 then logc("MONTARIA", L, string.format("MONTAR recusado: longe (%.1f)", d)); return end
+		if d > MC.raio + 2 then avisar(plr, "Chegue mais perto do lobo"); logc("MONTARIA", L, string.format("MONTAR recusado: longe (%.1f)", d)); return end
 		if hum.Sit or hum.SeatPart then logc("MONTARIA", L, "MONTAR recusado: ja sentado"); return end
 		local xl = L.modelo:GetPivot():PointToObjectSpace(hrp.Position).X
 		local lado = (xl < 0) and "E" or "D"                               -- E = -X local (frente -Z; medido no export)
@@ -575,6 +576,10 @@ function M.iniciar(H)
 		for _, L in pairs(K.lobos) do if L.mont and L.mont.plr == plr then return L end end
 	end
 	Cmd.OnServerEvent:Connect(function(plr, acao)
+		if acao == "montar" then                                           -- 11/12 lote "Tocar no lobo": Montar pelo menu (mesmas regras do botao)
+			for _, L2 in pairs(K.lobos) do if L2.dono == plr and L2.mont then montar(L2, plr); return end end
+			return
+		end
 		local L = loboDoCavaleiro(plr); if not L then return end
 		if acao == "desmontar" then desmontar(L, "pedido", false) elseif acao == "pular" then pular(L, plr) end
 	end)

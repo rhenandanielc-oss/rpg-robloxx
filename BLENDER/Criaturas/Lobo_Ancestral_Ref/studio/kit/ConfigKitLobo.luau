@@ -207,6 +207,13 @@ return {
 	-- 11/12 [PROVISORIO] lote "Desempenho no celular" (decisoes do usuario): lobo sem dono a mais de pausaDist de todos os jogadores
 	-- pausa (IA, passos e animacoes congeladas). No celular (toque sem teclado), passos/rastro/brilho so ate celularPerto da camera.
 	Desempenho = {pausaLigada = true, pausaDist = 300, celularPerto = 60},
+	-- 11/12 [PROVISORIO] lote "Refugio da retirada" (decisoes do usuario; piloto so no Lobo): lobo de jogador incapacitado cai e fica
+	-- deitado; dono semCombateSeg sem combate -> vai ao refugio; Chamar so depois de chamarSeg, com vidaVolta da vida, que sobe
+	-- regenVidaPorS por segundo (parando regenEsperaSeg depois de cada golpe) ate encher.
+	Refugio = {semCombateSeg = 10, chamarSeg = 60, vidaVolta = 0.25, regenVidaPorS = 2, regenEsperaSeg = 5,
+		-- 11/12 lote "Menu do lobo caido" [PROVISORIO]: menu so perto (menuDist studs); pocao de reviver levanta com reviverVida
+		-- da vida, so com o dono reviverSemCombateSeg sem combate (pocoes ainda nao existem: o botao fica apagado "sem poção").
+		menuDist = 12, reviverVida = 0.5, reviverSemCombateSeg = 5},
 	Alcateia = {
 		ligado = true, casa = 8, atras = 7, lado = 11, folga = 9, separacao = 11, folgaCalma = 1.0, trote = 14,             -- formacao atras do lider (studs)
 		maxMordendo = 2, vagaSeg = {7, 11}, vagaPausa = 2.5, cercoDist = 16, rosnaSeg = 6,

@@ -625,6 +625,89 @@ dsBtn.BackgroundColor3 = PB_DESL; dsBtn.BackgroundTransparency = 0.15; dsBtn.Tex
 dsBtn.TextSize = 14; dsBtn.Text = "DESCANSAR"; dsBtn.Visible = false; Instance.new("UICorner", dsBtn).CornerRadius = UDim.new(1, 0); dsBtn.Parent = gui
 dsBtn.Activated:Connect(function() local m = meuLobo(); if m then pedirPoder(m, "Descansar", "toque") end end)
 EVENTO.OnClientEvent:Connect(function(tipo, _, a, ok, por) if tipo == "Resposta" and a == "Descansar" and not ok then finToast("Recusado: " .. tostring(por), Color3.fromRGB(255, 140, 120)) end end)
+-- 12/12 lote "Meus animais" (decisoes do usuario): sem botao CHAMAR LOBO nem contagem na tela. O lobo tem um cartao no painel
+-- comum ReplicatedStorage.Comum.PainelMeusAnimais (icone de pata no canto): lugar (Com voce / No mundo / No refugio) e estado
+-- (Caido / Descansando); no refugio, o Chamar fica no cartao, apagado com o anel enchendo ate o fim da espera (sem texto).
+-- O servidor continua decidindo (K.chamar recusa antes do tempo); a tecla R chama quando a espera acabou, sem mensagem.
+local CHAMAR_SEG = (CFG.Refugio and CFG.Refugio.chamarSeg) or 60
+local function faltaChamar(m) return (m:GetAttribute("RefugioAte") or 0) - workspace:GetServerTimeNow() end
+local PainelAnimais = require(game:GetService("ReplicatedStorage"):WaitForChild("Comum"):WaitForChild("PainelMeusAnimais"))
+PainelAnimais.registrar({
+	id = "LoboAncestral", nome = "Lobo Ancestral", ordem = 1,
+	espaco = "guardiao",                                -- mochila: o lobo e o animal que luta (Guardiao); fica la ate no refugio
+	modelo = meuLobo,
+	lugar = function(m)
+		if m:GetAttribute("NoRefugio") then return "refugio" end
+		if m:GetAttribute("CavaleiroUserId") == eu.UserId then return "comigo" end
+		local hrp = eu.Character and eu.Character:FindFirstChild("HumanoidRootPart")
+		return (hrp and (hrp.Position - m:GetPivot().Position).Magnitude <= 40) and "comigo" or "mundo"   -- 40 studs [PROVISORIO]
+	end,
+	estado = function(m)
+		if m:GetAttribute("NoRefugio") then return nil end
+		if m:GetAttribute("Incapacitado") then return "Caído" end
+		if m:GetAttribute("Descansando") then return "Descansando" end
+		return nil
+	end,
+	chamar = {
+		visivel = function(m) return m:GetAttribute("NoRefugio") == true end,
+		progresso = function(m) return 1 - math.max(0, faltaChamar(m)) / CHAMAR_SEG end,
+		acao = function(m) pedirPoder(m, "ChamarLobo", "painel") end,
+	},
+})
+-- 11/12 lote "Tocar no lobo" (decisoes do usuario; principio do Adopt Me, visual do nosso jogo): o dono A PE toca/clica no
+-- proprio lobo (ate menuDist studs; E = atalho no PC) e abre uma LISTA DE ACOES presa ao lado do lobo na tela, conforme o estado:
+-- de pe = Montar / Descansar (Levantar) / Fechar; caido = Voltar ao refugio / Pocao de reviver (apagada "sem poção") / Fechar;
+-- no refugio nao abre (o Chamar fica no painel Meus animais). Substitui, na tela do dono, o aviso "Montar" (E). O servidor decide tudo.
+local MENU_DIST = math.min((CFG.Refugio and CFG.Refugio.menuDist) or 12, (CFG.Montaria and CFG.Montaria.raio) or 12)   -- abre so onde o Montar tambem aceita
+local MONT_PASTA = PASTA:WaitForChild("Montaria", 30); local MONT_CMD = MONT_PASTA and MONT_PASTA:WaitForChild("Comando", 10)
+-- 11/12 lote "Menu do lobo em roda" + "Roda comum dos animais" (decisoes do usuario): a roda de medalhoes (madeira entalhada + aro
+-- de ferro) vem do modulo comum ReplicatedStorage.Comum.MenuRodaAnimal; aqui ficam so as acoes do lobo, os icones e o tema.
+-- Imagens: kit/icones_menu (ASSETS.txt).
+local ICONE = {sela = "rbxassetid://96244341557107", lua = "rbxassetid://106640856805354", fogueira = "rbxassetid://76678839457807",
+	frasco = "rbxassetid://105018534762120", fechar = "rbxassetid://135508056567540", placa = "rbxassetid://130519625903218"}
+local Roda = require(game:GetService("ReplicatedStorage"):WaitForChild("Comum"):WaitForChild("MenuRodaAnimal"))
+finAviso.ZIndex = 10                                                            -- o aviso de recusa (finToast) aparece por cima da roda
+local function estadoLobo(m)
+	if m:GetAttribute("NoRefugio") then return nil end                          -- no refugio a roda nao abre (Chamar no painel Meus animais)
+	if m:GetAttribute("Incapacitado") then return "caido" end
+	return "pe"
+end
+local function aPe() local m = meuLobo(); return not (m and m:GetAttribute("CavaleiroUserId") == eu.UserId and m:GetAttribute("FaseMontaria") ~= "livre" and m:GetAttribute("FaseMontaria") ~= nil) end
+local function pertoDe(m)
+	local hrp = eu.Character and eu.Character:FindFirstChild("HumanoidRootPart")
+	return hrp and ((hrp.Position - m:GetPivot().Position) * Vector3.new(1, 0, 1)).Magnitude <= MENU_DIST
+end
+local rodaLobo = Roda.novo({
+	gui = gui, nome = "MenuLobo", atributoAberto = "MenuLoboAberto", teclaAtalho = Enum.KeyCode.E,
+	tema = {placa = ICONE.placa},
+	modelo = meuLobo,
+	estado = estadoLobo,
+	podeAbrir = function(m) return aPe() and pertoDe(m) and estadoLobo(m) ~= nil end,
+	aoAbrir = function(_, e) logBtn({tipo = "menu", acao = "abrir", origem = e}) end,
+	porQuadro = function(m)                                                     -- o aviso "Montar" (E) da sela fica desligado na tela do dono
+		local sela = m and m:FindFirstChild("Assento_Sela", true); local sp = sela and sela:FindFirstChildOfClass("ProximityPrompt")
+		if sp and sp.Enabled then sp.Enabled = false end
+	end,
+	acoes = {
+		{nome = "Btn_Montar", icone = ICONE.sela, rotulo = "Montar",
+			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Nadando") end,
+			acao = function() if MONT_CMD then logBtn({tipo = "pedido", acao = "Montar", origem = "menu"}); MONT_CMD:FireServer("montar") end end},
+		{nome = "Btn_Descansar", icone = ICONE.lua, rotulo = function(m) return m and m:GetAttribute("Descansando") and "Levantar" or "Descansar" end,
+			visivel = function(_, e) return e == "pe" end,
+			acao = function(m) pedirPoder(m, "Descansar", "menu") end},
+		{nome = "Btn_VoltarRefugio", icone = ICONE.fogueira, rotulo = "Refúgio",
+			visivel = function(_, e) return e == "caido" end,
+			acao = function(m) pedirPoder(m, "VoltarRefugio", "menu") end},
+		{nome = "Btn_PocaoReviver", icone = ICONE.frasco, rotulo = "Poção", manterAberta = true,
+			visivel = function(_, e) return e == "caido" end, apagado = function() return true end,     -- 12/12: apagada e sem reacao ate existir pocao (inventario futuro)
+			acao = function(m) pedirPoder(m, "PocaoReviver", "menu") end},
+		{nome = "Btn_Fechar", icone = ICONE.fechar, rotulo = "Fechar",
+			visivel = function() return true end, acao = function() end},
+	},
+})
+EVENTO.OnClientEvent:Connect(function(tipo, _, a, ok, por)
+	if tipo == "Resposta" and a == "VoltarRefugio" and not ok then finToast("Recusado: " .. tostring(por), Color3.fromRGB(255, 140, 120)) end
+end)
 local function atualizarDescanso(m, vis)
 	local fase = m and m:GetAttribute("FaseMontaria")
 	dsBtn.Visible = vis and (fase == nil or fase == "livre" or fase == "")
@@ -632,7 +715,7 @@ local function atualizarDescanso(m, vis)
 end
 local pbChave = nil
 local function atualizarPoderes()
-	local m = meuLobo(); local vis = m ~= nil and ehToque()
+	local m = meuLobo(); local vis = m ~= nil and ehToque() and not m:GetAttribute("Incapacitado") and not m:GetAttribute("NoRefugio") and not gui:GetAttribute("MenuLoboAberto")   -- 11/12: caido/refugio/menu aberto sem poderes
 	pbQuadro.Visible = vis; ligarLobo(m); atualizarDescanso(m, vis)
 	if not vis then return end
 	local vp = workspace.CurrentCamera.ViewportSize; local ch = vp.X .. "," .. vp.Y
@@ -669,7 +752,8 @@ UIS.InputBegan:Connect(function(inp, gp)
 	elseif k == Enum.KeyCode.C then pedirPoder(m, "Investida", "C")
 	elseif k == Enum.KeyCode.V then pedirPoder(m, "Mordida", "V")
 	elseif k == Enum.KeyCode.B then pedirPoder(m, "Garra", "B")
-	elseif k == Enum.KeyCode.H then pedirPoder(m, "Descansar", "H") end
+	elseif k == Enum.KeyCode.H then pedirPoder(m, "Descansar", "H")
+	elseif k == Enum.KeyCode.R and m:GetAttribute("NoRefugio") and faltaChamar(m) <= 0 then pedirPoder(m, "ChamarLobo", "R") end   -- 12/12: so quando pode, sem mensagem
 end)
 
 -- ------------------------------------------------------------------ efeitos r3 (17/11/2026) [PROPOSTA] [A TESTAR]

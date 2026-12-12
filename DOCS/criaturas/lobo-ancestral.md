@@ -3618,3 +3618,102 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
   - Item 3 Celular (PENDENTE para o usuário): passos, rastro e brilho dos poderes só até 60 studs no celular (toque sem teclado) — testado. **Não feito:** "animação atualizada com menos frequência" no cliente (sem controle de taxa por modelo verificável); o usuário decide se aceita a entrega parcial.
   - Item 5 Testar e salvar (aprovado pelo Codex, delegado): 2 jogadores na cópia local (revezamento máx. 2 mordendo continua; pausa replicou nos 2 clientes), patch tudo-ou-nada no place real com hashes da v245 conferidos, Play sem erro novo, v246.
   - Celular físico: não medido.
+
+## Pedido "Refúgio da retirada" (decisões do usuário, 11/12/2026) — lista do lote APROVADA ("Aprovo a lista"); nenhum clipe a publicar
+- Base oficial (RPG_01): "criatura com vida zerada fica incapacitada e volta ao refúgio após o combate; cura com poções ou no refúgio". RPG_02 deixa pendente a retirada do campo. Refúgio pessoal e poções ainda não existem no jogo.
+- Decisões do usuário (11/12):
+  - Durante a luta, o lobo do jogador incapacitado **cai e fica deitado**; ninguém pode mais atacá-lo; o dono perde o apoio.
+  - "Luta acabou" = **dono 10 s sem bater nem levar golpe** [PROVISÓRIO]; então o lobo some (vai ao refúgio).
+  - Volta: **botão "Chamar lobo" depois de 60 s** [PROVISÓRIO], com pouca vida, recuperando devagar; quando o refúgio de verdade existir, entra no lugar.
+  - **Só no Lobo, como piloto**, no place isolado; sem arquivos compartilhados.
+- **Entregue 11/12/2026 (aguarda aprovação do usuário item por item).** Itens 1-5 aprovados pelo Codex (delegado). Place `Testes-loboancestral` salvo **v248** (volta: v246; a v247 não foi deste chat, provável salvamento automático do Team Create; backup `ServerStorage.Backup_Refugio_v246_2026-12-11`). Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/refugio_evidencias_11-12.txt`; vídeo `review/refugio_retirada_11-12.mp4`.
+  - Código: `LoboKit_Servidor.luau` (`K.incapacitar`, `K.irRefugio`, `K.chamar`, vigia do combate do dono, vida que sobe depois do Chamar, dono religado pelo UserId ao voltar), `LoboKit_Cliente.luau` (botão CHAMAR LOBO / tecla R, aviso LOBO CAÍDO, poderes escondidos), `ConfigKitLobo.Refugio` [PROVISÓRIO].
+  - Testado: montado (arremesso 7,2 studs), refúgio 10,1-10,4 s após o último combate, espera real de 60 s, recusas (cedo, outro jogador, lobo livre), dono morre, dono sai, 2 clientes (clipes publicados QuedaLado/CaidoLado nos dois).
+  - Não testado: voltar ao jogo ao vivo; celular físico; ataques do próprio dono a pé (não existe arma humana; só contam se marcarem UltimoCombate).
+- **Ajustes pedidos pelo usuário (11/12/2026, depois da entrega):** "assim que o lobo morrer, o dono clica nele e clica em Voltar ao refúgio, ou dá uma poção de revive". Decisões:
+  - Ida ao refúgio: **clique + automático** — o dono pode mandar na hora pelo menu; sem clique, continua indo sozinho após 10 s sem combate.
+  - Abrir o menu: **chegar perto do lobo caído e tocar/clicar** (E no PC, toque no celular), como o Montar; só o dono vê.
+  - Poção de reviver: **opção pronta, sem poção ainda** — botão apagado "sem poção" até existirem inventário e poções (sem inventar regra de item agora).
+  - Reviver (quando existir): **50% da vida, só fora de combate** [PROVISÓRIO].
+  - Vídeos: **sem textos sobre a tela do jogo** — o usuário quer ver a tela do jogador como ela é.
+- **Lote "Menu do lobo caído" (11/12/2026) — lista APROVADA pelo usuário ("Aprovo a lista"); entregue, aguarda aprovação item por item.** Itens 1-5 aprovados pelo Codex (delegado). Place `Testes-loboancestral` salvo **v250** (v249 sem 2 correções visuais; voltar ao antes do lote: v248; backup `ServerStorage.Backup_MenuCaido_v248_2026-12-11`). Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/menu_caido_evidencias_11-12.txt`; vídeo `review/menu_lobo_caido_11-12.mp4` (tela limpa do jogador).
+  - Código: `LoboKit_Servidor.luau` (`K.voltarRefugio`, `K.reviver`, `K.pocaoReviver`, `K.temPocaoReviver` = false até existir inventário; gancho de teste `reviverTeste`), `LoboKit_Cliente.luau` (aviso `Prompt_LoboCaido` criado só no cliente do dono, menu `MenuLoboCaido`, Montar desligado na tela do dono enquanto o lobo está caído/no refúgio), `ConfigKitLobo.Refugio.menuDist/reviverVida/reviverSemCombateSeg` [PROVISÓRIO: 12 studs, 50%, 5 s].
+  - "Fora de combate" do reviver = dono E lobo 5 s sem combate (decisão técnica minha; a queda conta como combate).
+  - Não testado: celular físico (só emulador do Studio); poção real (não existe item).
+- **Pedido "Interação ao tocar no lobo" (decisões do usuário, 11/12/2026):** "quero a interação igual ao Adopt Me, porém ao nosso jogo" (só o princípio: tocar no próprio animal abre a lista de ações; visual do nosso jogo).
+  - Menu **sempre, único**: substitui o aviso "Montar" (E) e o aviso do lobo caído na tela do dono.
+  - Abrir: **tocar/clicar no corpo do lobo**, perto; E continua como atalho no PC.
+  - Visual: **lista ao lado do lobo**, acompanhando-o na tela, no estilo do jogo (fantasia natural), sem copiar cores do Adopt Me.
+  - Poção (pendente do lote anterior): **a queda conta como combate** — a poção só funciona 5 s depois da queda (como implementado).
+- **Lote "Tocar no lobo" (11/12/2026) — entregue, itens 1-5 aprovados pelo Codex (delegado); aguarda o usuário.** Place Testes-loboancestral **v251** (volta v250); backup `Backup_TocarLobo_v250_2026-12-11`.
+  - `kit/LoboKit_Cliente.luau`: menu `MenuLobo` (couro/madeira, 176 px) ao lado do lobo, no lado com mais espaço; lobo fora da tela = menu no meio. Abre só para o dono a pé, a até 10 studs (menor entre `Refugio.menuDist` e `Montaria.raio`), quando o PRIMEIRO objeto do raio do toque é o corpo do lobo (parede/chão na frente = não abre); E = atalho. De pé: MONTAR (some nadando) / DESCANSAR-LEVANTAR / FECHAR; caído: VOLTAR AO REFÚGIO / POÇÃO (apagada) / FECHAR; no refúgio não abre. Tocar fora fecha. Poderes escondidos com o menu aberto. Aviso "Montar" da sela desligado na tela do dono; botão do HUD só no refúgio (CHAMAR LOBO).
+  - `kit/LoboMontaria.luau`: Comando "montar" (menu) usa a mesma função `montar`; recusa nadando ("O lobo está nadando") e longe ("Chegue mais perto do lobo").
+  - Testes: cópia local + servidor local com 2 jogadores (outro jogador não monta/descansa/manda ao refúgio; dono longe recusado; perto monta). Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/tocar_lobo_evidencias_11-12.txt`; vídeo `review/tocar_lobo_11-12.mp4`.
+  - Limitações: celular físico não testado; o botão "Descer" não respondeu ao toque simulado no Studio (lote antigo; fora deste); provisórios: 10 studs e o visual.
+  - **Decisões do usuário (11/12/2026, após a entrega):** "esse menu ta muito formal, tem que ser algo mais puxado ao rpg" → formato **roda de ícones em volta do lobo** (nome embaixo de cada ícone), material **madeira escura entalhada + aro de ferro envelhecido**, fonte de fantasia. Distância de abrir **10 studs** (provisório) e **bloqueio de montar nadando** (menu e sela) mantidos.
+- **Lote "Menu do lobo em roda" (11/12/2026) — entregue; itens 1, 2, 3 e 5 aprovados pelo Codex (delegado), item 4 (testes) pendente para o usuário; aguarda o usuário.** Place Testes-loboancestral **v252** (volta v251); backup `Backup_MenuRoda_v251_2026-12-11`.
+  - `kit/LoboKit_Cliente.luau`: `MenuLobo` virou roda — medalhões de 60 px em arco por cima do lobo (205° a 335°, raio 92 no celular / 112 em tela alta), placa de nome (fonte Fantasy), abre crescendo (0,16 s), ícone afunda ao tocar; Poção cinza "Sem poção"; roda inteira presa na tela; lobo fora da tela = roda no meio. Lógica (quem abre, estados, distância, nadando) igual ao lote "Tocar no lobo". Servidor sem mudança.
+  - Imagens: `kit/icones_menu/` (gerador `desenhar_icones.py`; ids em `ASSETS.txt`): sela, lua, fogueira, frasco, X e placa — publicadas na conta do usuário com a autorização da lista.
+  - Evidências: `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/menu_roda_evidencias_11-12.txt`; vídeo `review/menu_roda_11-12.mp4`.
+  - Pendências: item 4 — o Codex queria toque real em 2 clientes da mesma sessão (a ferramenta não alcança os clientes do teste multijogador; feito: avaliação nos 2 clientes + toque real visitante/dono no Play local); PC sem emulador e celular físico não verificados.
+  - Achado fora do lote: o painel do HUD mostra a vida com muitas casas decimais depois da recuperação (ex.: "Vida 122.762105400000011"), vindo da regeneração do lote "Refúgio da retirada".
+  - Lição de teste: no emulador, a ferramenta de toque do Studio desloca X em −59 px; compensar (+59) para tocar em botões.
+- **Lote "Roda comum dos animais (base no Lobo)" (11/12/2026), entregue; itens 1 a 5 aprovados pelo Codex (delegado); aguarda o usuário.**
+  - **Decisões do usuário:** os ícones estavam "muito grandes". Ele quer a mesma roda em todos os animais do jogador, com moldura e ícones mudando conforme o animal, feita por um módulo comum, e um pedido para o chat de cada criatura.
+  - **Place:** Testes-loboancestral **v255**. As versões 253 e 254 foram salvamentos automáticos do Team Create durante os patches. Para voltar ao estado antes do lote, use a **v252**. Backup: `Backup_RodaComum_v252_2026-12-11`.
+  - **Módulo** `BLENDER/Criaturas/_Comum/menu_roda/MenuRodaAnimal.luau`, em `ReplicatedStorage.Comum` no place:
+    - medalhões de 44 px, raio de 70 ou 84 px e placa de 64×18 em fonte 12;
+    - a roda encolhe para caber na tela, sem erro em tela estreita;
+    - ela se redispõe quando a altura da tela muda com a roda aberta;
+    - um rótulo escrito como função só é avaliado depois que o modelo existe.
+  - **Cliente:** `kit/LoboKit_Cliente.luau` passou a usar o módulo, com as mesmas ações e regras. O servidor não mudou.
+  - **Gerador e pedidos:**
+    - gerador de temas em `_Comum/menu_roda/desenhar_roda.py` (prévia em `previa/folha_temas.png`; nada publicado);
+    - ficha do padrão em `DOCS/MENU-RODA-ANIMAIS.md`;
+    - 10 pedidos `DOCS/pedidos/2026-12-11-*-roda-de-acoes.md`, retidos. Leão e Búfalo não têm place registrado.
+  - **Evidências:** `review/roda_comum_evidencias_11-12.txt`. Vídeo: `review/roda_comum_11-12.mp4`.
+
+## Pedido "Meus animais" (decisões do usuário, 12/12/2026) — lista APROVADA ("Aprovo a lista"); lote entregue, itens 1-4 aprovados pelo Codex (delegado); aguarda o usuário
+- **Pedido:** "Não quero o Chamar lobo na tela". Ele quer um lugar que mostre todos os animais do jogador (com ele, no mundo ou no refúgio), e de onde se chama o lobo, sem avisos na tela. Na poção, quando não há poção, não aparece nada: o botão só não deixa clicar.
+- **Decisões:**
+  - abrir por um **ícone discreto de pata no canto**; tocar abre o painel "Meus animais" e tocar fora fecha;
+  - a espera depois da queda aparece como um **anel enchendo no Chamar, sem texto**;
+  - os lugares são **Com você / No mundo / No refúgio**, mais Caído ou Descansando. "Fazenda" vira o refúgio, como no RPG_01 ("refúgios são espaços particulares instanciados");
+  - o painel é um **módulo comum** em `_Comum`, como a roda.
+- **Entrega (12/12):**
+  - Place `Testes-loboancestral` salvo **v259** (256–259 = salvamentos automáticos do Team Create durante os patches). Para voltar ao antes do lote: **v255**. Backup `ServerStorage.Backup_MeusAnimais_v255_2026-12-12`.
+  - Módulo novo `BLENDER/Criaturas/_Comum/menu_animais/PainelMeusAnimais.luau` (`ReplicatedStorage.Comum`):
+    - pata de 40 px em (12,38), desenhada com círculos (nenhuma imagem enviada);
+    - painel de 236 px que encolhe ou desce para caber na tela;
+    - retrato tirado com o animal visível, o último fica guardado e, sem nenhum, aparece a pata;
+    - laço de 0,1 s só com o painel aberto;
+    - Chamar sem texto e apagado enquanto o anel de 20 contas enche.
+  - `MenuRodaAnimal.luau`: um botão apagado não reage (não afunda, não age, sem aviso).
+  - `LoboKit_Cliente.luau`:
+    - sem o botão CHAMAR LOBO na tela; o cartão do lobo foi registrado no painel ("comigo" = montado ou até 40 studs [PROVISÓRIO]);
+    - a tecla R só chama quando pode;
+    - a poção mostra "Poção", apagada e sem aviso.
+  - O servidor não mudou.
+  - **Evidências:** `review/meus_animais_evidencias_12-12.txt`. Vídeo: `review/meus_animais_12-12.mp4`.
+  - **Não verificado:** aparelho físico, PC sem emulador e 2 jogadores.
+
+## Pedido "Mochila de animais" (decisões do usuário, 12/12/2026) — lista APROVADA ("Aprovo a lista"); lote entregue; itens 1-3 APROVADOS PELO USUÁRIO em 12/12 ("Aprovo todos"; item 3 incluído, apesar de o Codex não ter provado a ordem do salvamento automático); place v260
+- **Pedido:** "Quero algo como um inventário mesmo, uma mochila de animais", com uma parte de animais ativos, dividida entre os de combate e os da fazenda, mas sem esses nomes.
+- **Decisões:**
+  - parte de cima "Ao seu lado", com 2 espaços: **Guardião** (luta) e **Ajudante** (suporte, não luta), conforme a regra oficial de 1 de combate + 1 de suporte (RPG_01);
+  - parte de baixo **Refúgio**, com os animais guardados;
+  - formato **mochila em grade**: os 2 espaços grandes em cima e uma grade de quadrados embaixo, em couro e madeira;
+  - **só mostrar**: trocar animais fica para um pedido próprio, porque é regra oficial pendente.
+- **Entrega (12/12):**
+  - Place `Testes-loboancestral` na **v260**: o salvamento automático do Team Create, às 18:47Z, já tinha gravado os patches. Meu `save_place` depois das aprovações respondeu "NotNeeded". Para voltar ao antes deste lote: **v259**. Backup `ServerStorage.Backup_Mochila_v259_2026-12-12`.
+  - `PainelMeusAnimais.luau` agora desenha a mochila:
+    - título "Mochila", em couro com costura;
+    - em cima, "Ao seu lado", com os espaços Guardião e Ajudante (138x120);
+    - embaixo, "Refúgio", com 8 quadrados [PROVISÓRIO];
+    - espaço vazio mostra a pata;
+    - `registrar` recebe `espaco`;
+    - tamanho base 304x330, que encolhe ou desce para baixo da pata para caber na tela.
+  - `LoboKit_Cliente.luau`: só a linha `espaco = "guardiao"`. O servidor não mudou.
+  - A ficha comum `DOCS/MENU-RODA-ANIMAIS.md` diz agora "Poção" (apagada, sem reação), e não mais "Sem poção".
+  - Evidências: `review/mochila_animais_evidencias_12-12.txt`. Vídeo: `review/mochila_animais_12-12.mp4`, com 49,5 s e 4 capítulos.
+  - Não verificado: aparelho físico, PC sem emulador e 2 jogadores.

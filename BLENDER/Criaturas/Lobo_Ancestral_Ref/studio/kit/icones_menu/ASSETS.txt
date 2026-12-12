@@ -1,0 +1,8 @@
+Menu do lobo em roda — assets publicados 11/12/2026 (upload_image, conta do usuário; lote "Menu do lobo em roda", autorizado pela lista aprovada)
+icone_sela.png      rbxassetid://96244341557107   (Montar)
+icone_lua.png       rbxassetid://106640856805354  (Descansar/Levantar)
+icone_fogueira.png  rbxassetid://76678839457807   (Voltar ao refúgio)
+icone_frasco.png    rbxassetid://105018534762120  (Poção de reviver)
+icone_fechar.png    rbxassetid://135508056567540  (Fechar)
+placa_nome.png      rbxassetid://130519625903218  (placa do nome embaixo de cada ícone)
+Gerador: desenhar_icones.py
