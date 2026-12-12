@@ -1249,9 +1249,9 @@ function M.submersao(meio)
 				RS.Heartbeat:Wait()
 			end
 		end
-		seq({function() local f = T.tocar("Crocodilo_Deitar", 0.2, nil, 0.2); log("TERRA: deitar (postura baixa)"); quaseFim(f, 0.25) end,
+		seq({function() local f = T.tocar("Crocodilo_Deitar", 0.2, nil, 0.2); log("TERRA: deitar (postura baixa)"); fx("camuflagem", "entra"); quaseFim(f, 0.25) end,   -- 12/12 pistas: capim e lama ao se mexer
 			function() T.tocar("Crocodilo_DescansoDeitado", 0.25, nil, 0.25); log("escondido em cobertura (visivel)"); task.wait(C.tempo_terra) end,
-			function() if est.gen ~= g then return end local f = T.tocar("Crocodilo_Levantar", 0.25, nil, 0.25); log("levanta")
+			function() if est.gen ~= g then return end local f = T.tocar("Crocodilo_Levantar", 0.25, nil, 0.25); log("levanta"); fx("camuflagem", "sai")
 				if est.montadoFase == "montado" then T.tocarLoco("Crocodilo_Repouso", 0.25) else restoAoFim(g, f) end
 				quaseFim(f, 0.02) end})
 		return "iniciado"
@@ -1327,6 +1327,10 @@ function M.submersao(meio)
 				cf = naAltura(cf + cf.LookVector * passo, ySubmerso(sAqui or s2 or sup)); modelo:PivotTo(cf); andou += passo
 				BASE = naAltura(cf, yEspreita(sAqui or s2 or sup))  -- cancelar aqui = sobe no lugar, sem voltar
 				if mont_ and trSub then trSub:AdjustSpeed(anda and C.vel_clipe or 0.25) end
+				-- 12/12 pistas: parado submerso (montado sem tecla) = sem esteira, so bolhas raras; so conta parado depois de 0,6 s sem andar
+				if passo > 0 then est.tAndouSub = os.clock() end
+				local mv = passo > 0 or (est.tAndouSub ~= nil and os.clock() - est.tAndouSub < 0.6)
+				if modelo:GetAttribute("Movendo") ~= mv then modelo:SetAttribute("Movendo", mv) end
 				if not mont_ and andou >= C.distancia then break end
 			end
 			modelo:SetAttribute("PresaAoAlcance", nil); modelo:SetAttribute("EnergiaSubmersao", nil)
@@ -2721,6 +2725,16 @@ function M.montariaIniciar()
 			if os.clock() - (est.tDescansar or -9) < 0.4 then return end; est.tDescansar = os.clock()
 			local r = M.IA and M.IA.descansar(plr) or "recusado"; log("DESCANSAR (%s): %s", plr.Name, r); Cmd:FireClient(plr, "descanso", r); return
 		end
+		if acao == "montar" then                                   -- 12/12 lote "Roda e mochila": Montar pela roda = mesmas checagens do aviso da sela
+			if os.clock() - (est.tMontarRoda or -9) < 0.6 then return end; est.tMontarRoda = os.clock()
+			montar(plr); return
+		end
+		if acao == "refugio" or acao == "chamar" then             -- 12/12 lote "Roda e mochila": o servidor valida dono, estado e espera
+			if os.clock() - (est.tRefugio or -9) < 0.4 then return end; est.tRefugio = os.clock()
+			local ok, r = pcall(acao == "refugio" and M.refugioJa or M.chamar, plr)
+			r = ok and tostring(r) or ("erro: " .. tostring(r)); log("%s (%s): %s", acao == "refugio" and "REFUGIO" or "CHAMAR", plr.Name, r)
+			Cmd:FireClient(plr, acao, r); return                   -- a tela so mostra recusa do Refugio; a do Chamar fica so no servidor
+		end
 		if acao == "pronto_montar" then                                                   -- 08/12 refacao r2 (aproximacao)
 			if plr == mont.plr and mont.fase == "subindo" then mont.prontoTok = mont.tok; mont.prontoCF = (typeof(nome) == "CFrame") and nome or nil end
 			return
@@ -3036,7 +3050,8 @@ end
 -- `fim_combate` s sem golpes nele nem no dono e some (volta ao refugio). MONTADO: o cavaleiro desce na hora, em pe ao lado. SELVAGEM:
 -- o corpo fica `corpo_selvagem` s e some devagar. Na agua o corpo afunda. Sem loot (nao decidido). Teste: painel "Trazer de volta
 -- curado". [PROVISORIO: tempos]. RETORNO: apagar este bloco e as linhas "11/12 lote Morte" (aqui e no IACrocodilo).
-local MORTE = {fim_combate = 8, corpo_selvagem = 20, some_s = 3, afunda_s = 0.3, refugio = CFrame.new(-700, -150, -640)}
+local MORTE = {fim_combate = 8, corpo_selvagem = 20, some_s = 3, afunda_s = 0.3, refugio = CFrame.new(-700, -150, -640),
+	chamar_s = 60, vida_volta = 0.25, regen_s = 2, regen_espera = 5}   -- 12/12 lote "Roda e mochila": Chamar igual ao Lobo [PROVISORIO]
 M.MORTE = MORTE
 local function aguaFunda(pos) local s, f = medirAgua(pos); return s ~= nil and (s - f) >= C_.olhos, s, f end
 local function partesVisiveis()
@@ -3099,8 +3114,8 @@ function M.cair(motivo)
 				if cf.Y > yMin then est.mov = (est.mov or 0) + 1; BASE = cf - Vector3.new(0, math.min(MORTE.afunda_s * dt, cf.Y - yMin), 0); modelo:PivotTo(BASE) end
 			end
 			if not fadeEm then
-				if (c.selvagem and agora_ - c.em >= MORTE.corpo_selvagem) or (not c.selvagem and agora_ - c.ult >= MORTE.fim_combate) then
-					fadeEm = agora_; c.partes = partesVisiveis()
+				if (c.selvagem and agora_ - c.em >= MORTE.corpo_selvagem) or (not c.selvagem and (agora_ - c.ult >= MORTE.fim_combate or c.pedidoRefugio)) then   -- 12/12: Refugio na hora (roda)
+					fadeEm = (c.pedidoRefugio and not c.selvagem) and (agora_ - MORTE.some_s) or agora_; c.partes = partesVisiveis()   -- pedido pela roda: some na hora (igual ao Lobo)
 					log("SEM VIDA: %s -> some devagar (%.1f s caido)", c.selvagem and "corpo do selvagem" or "fim do combate", agora_ - c.em)
 				end
 			elseif not sumiu then
@@ -3109,6 +3124,7 @@ function M.cair(motivo)
 				if k >= 1 then
 					sumiu = true; est.mov = (est.mov or 0) + 1; BASE = MORTE.refugio; modelo:PivotTo(MORTE.refugio)
 					modelo:SetAttribute(c.selvagem and "Morto" or "NoRefugio", true)
+					if not c.selvagem then modelo:SetAttribute("RefugioDesde", workspace:GetServerTimeNow()) end   -- 12/12: o cliente mostra a espera do Chamar
 					log("SEM VIDA: %s", c.selvagem and "selvagem sumiu (corpo removido)" or "voltou ao refugio")
 				end
 			end
@@ -3116,21 +3132,58 @@ function M.cair(motivo)
 	end)
 	return "caiu"
 end
-function M.reviver(motivo)                                    -- (teste) traz de volta curado no lugar onde caiu
+function M.reviver(motivo, destino, fracVida)                -- (teste) traz de volta curado no lugar onde caiu; 12/12: Chamar passa destino e vida
 	local c = est.caido; if not c then return "nao esta caido" end
 	est.caido = nil
 	if c.partes then for p, t in pairs(c.partes) do if p.Parent then p.Transparency = t end end end
-	local _, yw = c.cf0:ToOrientation(); local cf = CFrame.new(c.cf0.Position) * CFrame.Angles(0, yw, 0)
+	local base0 = destino or c.cf0
+	local _, yw = base0:ToOrientation(); local cf = CFrame.new(base0.Position) * CFrame.Angles(0, yw, 0)
 	local deep, s = aguaFunda(cf.Position)
 	cf = deep and naAltura(cf, yEspreita(s)) or M.apoiado(cf)
 	est.mov = (est.mov or 0) + 1; BASE = cf; modelo:PivotTo(cf); est.naAgua = deep
-	for _, a in ipairs({"Incapacitado", "NoRefugio", "Morto", "Queda"}) do modelo:SetAttribute(a, nil) end
-	modelo:SetAttribute("VidaTeste", CFG.Escamas.vida)
+	for _, a in ipairs({"Incapacitado", "NoRefugio", "Morto", "Queda", "RefugioDesde"}) do modelo:SetAttribute(a, nil) end
+	modelo:SetAttribute("VidaTeste", CFG.Escamas.vida * (fracVida or 1))
 	for _, d in ipairs(modelo:GetDescendants()) do if d:IsA("ProximityPrompt") then d.Enabled = true end end
 	T.tocar(M.clipeLivre(), 0.3, nil, 0.3)
 	if M.IA then M.IA.retomar() end
-	log("CURADO (%s): crocodilo de volta com vida cheia", motivo or "teste")
+	log("CURADO (%s): crocodilo de volta com %d%% da vida", motivo or "teste", math.floor((fracVida or 1) * 100 + 0.5))
 	return "curado"
+end
+
+-- 12/12 lote "Roda e mochila do Crocodilo" (decisoes do usuario: igual ao Lobo). Refugio na hora: o dono manda o crocodilo CAIDO
+-- (de jogador) para o refugio sem esperar os 8 s. Chamar: no refugio ha chamar_s s, volta ao lado do dono com vida_volta da vida,
+-- que sobe regen_s/s depois de regen_espera s sem levar golpe. [PROVISORIO: tempos]. RETORNO: apagar este bloco e as linhas "12/12".
+local function ehDono(plr) return plr and (modelo:GetAttribute("DonoUserId") or 0) == plr.UserId end
+function M.refugioJa(plr)
+	if not ehDono(plr) then return "recusado: nao e o dono" end
+	local c = est.caido
+	if not c or c.selvagem or modelo:GetAttribute("NoRefugio") then return "recusado: nao esta caido" end
+	if c.pedidoRefugio then return "ja indo" end
+	c.pedidoRefugio = true; return "vai ao refugio"
+end
+function M.chamar(plr)
+	if not ehDono(plr) then return "recusado: nao e o dono" end
+	if not modelo:GetAttribute("NoRefugio") then return "recusado: nao esta no refugio" end
+	local desde = modelo:GetAttribute("RefugioDesde") or 0
+	local falta = MORTE.chamar_s - (workspace:GetServerTimeNow() - desde)
+	if falta > 0.05 then return string.format("recusado: espera (%.0f s)", falta) end
+	local hrp, hum = hrpDe(plr); if not (hrp and hum and hum.Health > 0) then return "recusado: dono sem personagem" end
+	local lado = hrp.CFrame.RightVector * (modelo:GetExtentsSize().X / 2 + 4)
+	local p = hrp.Position + lado
+	local r = M.reviver("chamado", CFrame.lookAt(p, p + hrp.CFrame.LookVector * Vector3.new(1, 0, 1)), MORTE.vida_volta)
+	if r ~= "curado" then return "recusado: " .. tostring(r) end
+	local tok = {}; est.regen = tok
+	task.spawn(function()                                     -- a vida sobe devagar; golpe recebido (vida caiu) reinicia a espera
+		local ult, calmoDesde = modelo:GetAttribute("VidaTeste") or 0, os.clock()
+		while est.regen == tok and modelo.Parent and not est.caido do
+			local dt = math.min(RS.Heartbeat:Wait(), 0.2); local v = modelo:GetAttribute("VidaTeste") or 0
+			if v < ult - 0.01 then calmoDesde = os.clock() end
+			if os.clock() - calmoDesde >= MORTE.regen_espera and v < CFG.Escamas.vida then v = math.min(CFG.Escamas.vida, v + MORTE.regen_s * dt); modelo:SetAttribute("VidaTeste", v) end
+			if v >= CFG.Escamas.vida then break end
+			ult = v
+		end
+	end)
+	return "voltou"
 end
 
 -- 10/12 lote "Mordida justa e crocodilo vivo": IA do crocodilo sem cavaleiro (modulo IACrocodilo). RETORNO: apagar este bloco.

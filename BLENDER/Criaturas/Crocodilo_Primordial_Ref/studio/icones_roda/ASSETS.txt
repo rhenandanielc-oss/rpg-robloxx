@@ -1,0 +1,8 @@
+Icones da roda do Crocodilo Primordial (tema "crocodilo" do gerador comum _Comum/menu_roda/desenhar_roda.py), publicados 12/12/2026
+com autorizacao do usuario (lote "Roda e mochila do Crocodilo").
+sela (Montar)        rbxassetid://135292919831543
+lua (Descansar)      rbxassetid://128124033890085
+fogueira (Refugio)   rbxassetid://110631144882884
+frasco (Pocao)       rbxassetid://90179128746995
+fechar (Fechar)      rbxassetid://132317256192047
+placa_nome           rbxassetid://70398523089575

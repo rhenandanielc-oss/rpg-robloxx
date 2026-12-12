@@ -885,7 +885,7 @@ do
 	end)
 	RS.Heartbeat:Connect(function()
 		if not g.Parent then return end
-		b.Visible = possoDescansar() and ehCelular()
+		b.Visible = false   -- 12/12 roda: Descansar/Levantar foi para a roda do crocodilo (RodaCrocodilo_Cliente); H continua no PC
 		local quer = croc:GetAttribute("Vida") == "Descansando" and "LEVANTAR" or "DESCANSAR"; if b.Text ~= quer then b.Text = quer end
 	end)
 	script.Destroying:Connect(function() g:Destroy() end)
