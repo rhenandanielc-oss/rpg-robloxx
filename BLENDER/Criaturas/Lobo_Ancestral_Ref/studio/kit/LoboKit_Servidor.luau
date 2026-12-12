@@ -12,7 +12,9 @@ local PASTA = Rep:WaitForChild("LoboAncestral")
 local CFG = require(PASTA:WaitForChild("ConfigKitLobo"))
 local LA = require(PASTA:WaitForChild("LoboAnimacao"))
 local AdL = require(PASTA:WaitForChild("AdaptadorLobo"))   -- 29/11: pose animada calculada no servidor (posOsso)
-local AREA = workspace:WaitForChild("Teste_LoboAncestral")
+-- 12/12 (lote "Lobo no mapa do jogo"): pasta do jogo "Fauna_LoboAncestral" (antes "Teste_LoboAncestral"); criada se faltar
+local AREA = workspace:FindFirstChild("Fauna_LoboAncestral")
+if not AREA then AREA = Instance.new("Folder"); AREA.Name = "Fauna_LoboAncestral"; AREA.Parent = workspace end
 
 local remotes = PASTA:FindFirstChild("Remotes") or Instance.new("Folder", PASTA); remotes.Name = "Remotes"
 local function remote(n) local r = remotes:FindFirstChild(n) or Instance.new("RemoteEvent", remotes); r.Name = n; return r end
@@ -2436,22 +2438,150 @@ do
 	end
 end
 
--- lobo do teste: dono = primeiro jogador que entrar
+-- ------------------------------------------------------------------ 12/12 lote "Lobo no mapa do jogo" [PROVISORIO]
+-- Modelo-base: ServerStorage.LoboAncestral_Modelo (atributo AlturaPivo = altura do pivo acima do chao).
+-- Cada jogador recebe o seu lobo ao entrar (ate existir o sistema de domar) e ele some quando o jogador sai.
+-- Selvagens: parte "TerritorioLobo" = alcateia de 3; parte "LoboSolitario" = 1 lobo sozinho. Renascem depois de um tempo.
+local SS = game:GetService("ServerStorage")
+local MAPA = CFG.Mapa or {}
+local LIMPAR_ATR = {"EmAtaque", "PlanoIA", "UltimoCombate", "Caido", "CaidoAte", "LentidaoControle", "LentidaoAte", "Mancando",
+	"RetiradaDeCombate", "Incapacitado", "Estado", "FinalizacaoDe", "PorteOmbro", "Idade", "Forca", "DecisaoQueda", "Estrangulado", "MordidoPor",
+	"NoRefugio", "RefugioAte", "CaidoLado", "Vida", "VidaMax", "DonoUserId", "CavaleiroUserId", "Noite"}
+local function modeloBase() return SS:FindFirstChild("LoboAncestral_Modelo") end
+K.modeloBase = modeloBase
+local function novoLobo(nome, cf)
+	local base = modeloBase(); if not base then return nil end
+	local m = base:Clone(); m.Name = nome
+	for _, k in ipairs(LIMPAR_ATR) do m:SetAttribute(k, nil) end
+	m:SetAttribute("AlturaPivo", nil)
+	m:PivotTo(cf); m.Parent = AREA
+	return m, base:GetAttribute("AlturaPivo") or 0
+end
+local function noChao(L, pos, olhar, altura)
+	local y = chaoY(L, pos) or pos.Y
+	local p = Vector3.new(pos.X, y + altura, pos.Z)
+	L.modelo:PivotTo(CFrame.lookAt(p, p + olhar))
+end
+function K.novoSelvagem(cf, nome)
+	if not IA2 then return nil end
+	local m, alt = novoLobo(nome or "Lobo_Selvagem", cf); if not m then return nil end
+	m:SetAttribute("Criatura", true)
+	local L = registrar(m, nil)
+	local f = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z); f = f.Magnitude > 0.01 and f.Unit or Vector3.zAxis
+	noChao(L, cf.Position, f, alt)
+	IA2.ligar(L, cf.Position); return m, L
+end
+function K.novaAlcateia(cf, nome)
+	if not IA2 then return nil end
+	local ms, Ls = {}, {}
+	for k, o in ipairs({CFrame.new(0, 0, 0), CFrame.new(-8, 0, 6), CFrame.new(8, 0, 6)}) do
+		local m, L = K.novoSelvagem(cf * o, (nome or "Lobo_Alcateia") .. k)
+		if m then table.insert(ms, m); table.insert(Ls, L) end
+	end
+	if #Ls > 0 then IA2.alcateia(Ls, cf) end
+	return ms
+end
+
+-- lobo do jogador
+local function loboDe(uid) for m, L in pairs(K.lobos) do if L.donoUid == uid and m.Parent then return L end end end
+local function darLobo(jogador, hrp)
+	if loboDe(jogador.UserId) then return end
+	local fr = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z); fr = fr.Magnitude > 0.01 and fr.Unit or Vector3.zAxis
+	local pos = hrp.Position + hrp.CFrame.RightVector * 6 - fr * 2
+	local m, alt = novoLobo("Lobo_Ancestral", CFrame.new(pos)); if not m then return end
+	local L = registrar(m, jogador)
+	noChao(L, pos, fr, alt)
+	local ate = K.refugioAte[jogador.UserId]                                -- voltou ao jogo com o lobo no refugio: o tempo continua
+	if ate and ate > agoraS() then
+		L.estado = "Retirado"; K.irRefugio(L, "dono voltou ao jogo")
+		K.refugioAte[jogador.UserId] = ate; m:SetAttribute("RefugioAte", ate)
+	end
+	logc("CONTROLE", L, "lobo do jogador criado para " .. jogador.Name)
+end
 local function iniciar(jogador)
+	if modeloBase() then
+		local function comPersonagem(ch)
+			local hrp = ch:WaitForChild("HumanoidRootPart", 15)
+			if not hrp then return end
+			task.wait(1)
+			if jogador.Parent == Players and jogador.Character == ch and hrp.Parent then darLobo(jogador, hrp) end   -- saiu na espera: nada
+		end
+		jogador.CharacterAdded:Connect(comPersonagem)
+		if jogador.Character then task.spawn(comPersonagem, jogador.Character) end
+		return
+	end
+	-- sem modelo-base (place antigo de teste): o lobo da pasta fica com o primeiro jogador
 	local m = AREA:FindFirstChild("Lobo_Ancestral")
 	if m and not K.lobos[m] then registrar(m, jogador)
 	elseif m and K.lobos[m] and K.lobos[m].donoUid == jogador.UserId then K.lobos[m].dono = jogador end   -- 11/12: voltou ao jogo (o tempo do refugio continua)
 end
 Players.PlayerAdded:Connect(iniciar)
-for _, p in ipairs(Players:GetPlayers()) do iniciar(p) end
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(iniciar, p) end
+Players.PlayerRemoving:Connect(function(jogador)
+	if not modeloBase() then return end
+	task.defer(function()                                                   -- depois da montaria descer o cavaleiro
+		local L = loboDe(jogador.UserId); if L and L.modelo.Parent then L.modelo:Destroy() end
+	end)
+end)
 K.registrar = registrar
+
+-- territorios dos selvagens
+do
+	local RENASCE = MAPA.renasceSeg or 90                                  -- [PROVISORIO] tempo para a toca ganhar lobos de novo
+	local LIMPA = MAPA.corpoSomeSeg or 15                                  -- corpo do selvagem some depois disto
+	local marcas = {}
+	local function marcar(p)
+		if marcas[p] or not p:IsA("BasePart") then return end
+		local tipo = (p.Name == "TerritorioLobo" and "alcateia") or (p.Name == "LoboSolitario" and "solitario") or nil
+		if not tipo then return end
+		p.Anchored = true; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false; p.Transparency = 1
+		marcas[p] = {tipo = tipo, lobos = {}, vazioDesde = -math.huge}
+	end
+	for _, d in ipairs(workspace:GetDescendants()) do marcar(d) end
+	workspace.DescendantAdded:Connect(marcar)
+	task.spawn(function()
+		task.wait(3)
+		while true do
+			local n = 0
+			for p, M in pairs(marcas) do
+				n += 1
+				if not p:IsDescendantOf(workspace) then                          -- marcador apagado ou tirado do mapa: leva os lobos dele
+					for _, m in ipairs(M.lobos) do if m.Parent then m:Destroy() end end
+					marcas[p] = nil
+				else
+					local vivos = 0
+					for i = #M.lobos, 1, -1 do
+						local m = M.lobos[i]
+						if not m.Parent then table.remove(M.lobos, i)
+						elseif (m:GetAttribute("Vida") or 1) <= 0 or m:GetAttribute("Estado") == "Morto" then
+							local t = m:GetAttribute("MortoEm")
+							if not t then m:SetAttribute("MortoEm", os.clock()) elseif os.clock() - t > LIMPA then m:Destroy(); table.remove(M.lobos, i) end
+						else vivos += 1 end
+					end
+					if vivos == 0 and #M.lobos == 0 then
+						if M.vazioDesde == nil then M.vazioDesde = os.clock() end
+						if os.clock() - M.vazioDesde >= RENASCE or M.vazioDesde == -math.huge then
+							local ok, r = pcall(function()
+								if M.tipo == "alcateia" then return K.novaAlcateia(p.CFrame, "Lobo_Alcateia") end
+								local m = K.novoSelvagem(p.CFrame, "Lobo_Solitario"); return m and {m} or nil
+							end)
+							if ok and r and #r > 0 then M.lobos = r; M.vazioDesde = nil; log("[MAPA] " .. M.tipo .. " nasceu em " .. tostring(p.Position))
+							elseif not ok then log("[MAPA] falhou: " .. tostring(r)); M.vazioDesde = os.clock() end
+						end
+					elseif vivos > 0 then M.vazioDesde = nil end
+				end
+			end
+			task.wait(n > 0 and 2 or 5)
+		end
+	end)
+end
 
 -- ------------------------------------------------------------------ gancho de TESTE (so Studio; ServerStorage nao replica)
 -- usa exatamente K.pedido / K.receberDano / K.morrer; nao ha atalho que pule a validacao
 if RS:IsStudio() then
 	local bf = game.ServerStorage:FindFirstChild("LoboKitTeste") or Instance.new("BindableFunction")
 	bf.Name = "LoboKitTeste"; bf.Parent = game.ServerStorage
-	local function umLobo(m) if m then return K.lobos[m] end for _, x in pairs(K.lobos) do if x.modelo.Name == "Lobo_Ancestral" then return x end end end
+	local function umLobo(m) if m then return K.lobos[m] end for _, x in pairs(K.lobos) do if x.modelo.Name == "Lobo_Ancestral" and x.modelo.Parent then return x end end end
 	bf.OnInvoke = function(cmd, a, b, c, d)
 		local jogador = Players:GetPlayers()[1]
 		if cmd == "pedido" then local L = umLobo(c); return K.pedido(jogador, L and L.modelo, a, b)

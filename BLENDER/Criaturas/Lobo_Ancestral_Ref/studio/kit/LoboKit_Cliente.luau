@@ -14,7 +14,7 @@ local REM = PASTA:WaitForChild("Remotes")
 local PEDIDO, EVENTO = REM:WaitForChild("PedidoKit"), REM:WaitForChild("EventoKit")
 local eu = Players.LocalPlayer
 local mouse = eu:GetMouse()
-local AREA = workspace:WaitForChild("Teste_LoboAncestral")
+local AREA = workspace:WaitForChild("Fauna_LoboAncestral")   -- 12/12: pasta do jogo (antes Teste_LoboAncestral)
 
 local function meuLobo()
 	for _, m in ipairs(AREA:GetChildren()) do

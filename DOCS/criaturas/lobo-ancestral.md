@@ -3746,3 +3746,30 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
 - **Item 3 — PENDENTE:** o teste num PC de verdade fica com o usuário, porque o Studio está no emulador. O PC foi simulado com o atributo `TesteForcarPC`.
 - **Place:** v267, gravada pelo salvamento automático do Team Create com os scripts já aprovados. Para voltar, use a v266.
 - **Vídeo:** `review/hud_pc_12-12.mp4`. **Evidências:** `review/hud_pc_evidencias_12-12.txt`.
+
+## Lote "Lobo no mapa do jogo" (12/12/2026) — APROVADO PELO USUÁRIO ("Aprovo", 12/12, inclusive manter o ensaio do Lobo Ártico desligado); rpg_roblox com o Lobo na v671 (salvamento automático do Team Create)
+- **Decisões do usuário:**
+  - pacote limpo;
+  - territórios por marcadores;
+  - "1 alcateia, e lobos solitarios espalhados";
+  - lobo do jogador ao entrar, como no teste, até existir o sistema de domar;
+  - "Voce consegue importar no rpg_roblox e abrir tambem, lhe dou permissao para tud que precisa fazer".
+- **Código** (`LoboKit_Servidor` hash 502320699; clientes e montaria):
+  - A pasta do jogo agora é `Workspace.Fauna_LoboAncestral`.
+  - O modelo-base fica em `ServerStorage.LoboAncestral_Modelo`, com o atributo `AlturaPivo`.
+  - Cada jogador recebe o seu lobo ao entrar, e o lobo some quando ele sai. Se o dono volta com o lobo no refúgio, o tempo do refúgio continua.
+  - A peça `TerritorioLobo` gera uma alcateia de 3; a peça `LoboSolitario` gera 1 lobo selvagem.
+  - O corpo some em 15 s e a toca renasce em 90 s [PROVISÓRIO; `ConfigKitLobo.Mapa`]. Um marcador tirado do mapa leva os lobos dele.
+- **Testes-loboancestral:**
+  - Teste com 2 jogadores aprovado: cada jogador ganhou o seu lobo; quem saiu perdeu o lobo; o solitário morto renasceu em 111 s.
+  - Place salvo na **v270** (para voltar: v267).
+  - `ServerStorage.PACOTE_LoboAncestral` guarda a cópia do que vai para o jogo, com LEIA-ME.
+- **rpg_roblox (114230639394991):**
+  - O pacote foi copiado e distribuído (os hashes conferem).
+  - Territórios nas tocas que o mapa já tinha: alcateia na `Habitats.Toca_Lobo_1` (1029,-520); solitários nos `Exp_Lobos.Territorio_Lobos` 11, 4, 7, 9 e 14.
+  - O ensaio do Lobo Ártico (`Teste_LoboArtico`) cobria o HUD. Só `Controle_Cliente` e `Kit_Cliente` foram **desligados** (Enabled=false, atributo `DesligadoPor`).
+  - O Team Create salvou sozinho a **v671**, já com tudo isso. Para voltar: v669 ou v670.
+  - Não chamei `save_place` no rpg_roblox: o Codex pediu a autorização explícita do usuário.
+- **Clipes:** 58 publicados. Os 13 não publicados não são usados pelo código.
+- **Vídeo:** `review/lobo_no_mapa_12-12.mp4`. **Evidências:** `review/lobo_mapa_evidencias_12-12.txt`.
+- **Fechamento (12/12):** o usuário aprovou e pediu para terminar tudo sem perguntar ("nao quero que me pergunte se aprova"). A v671 do rpg_roblox já tem tudo; não houve mudança depois dela. O teste com 2 jogadores no rpg_roblox não foi feito: o place usa 9,6 GB e o PC tinha cerca de 8,7 GB livres. O teste com 2 jogadores foi no place de testes.

@@ -17,7 +17,7 @@
 local Players = game:GetService("Players"); local RS = game:GetService("RunService"); local UIS = game:GetService("UserInputService")
 local Rep = game:GetService("ReplicatedStorage")
 local lp = Players.LocalPlayer
-local AREA = workspace:WaitForChild("Teste_LoboAncestral")
+local AREA = workspace:WaitForChild("Fauna_LoboAncestral")   -- 12/12: pasta do jogo (antes Teste_LoboAncestral)
 local PASTA = Rep:WaitForChild("LoboAncestral")
 local CFG = require(PASTA:WaitForChild("ConfigKitLobo"))
 local MC = CFG.Montaria

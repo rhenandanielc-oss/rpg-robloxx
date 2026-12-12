@@ -7,7 +7,7 @@ local PASTA = game:GetService("ReplicatedStorage"):WaitForChild("LoboAncestral")
 local S = require(PASTA:WaitForChild("SonsLobo"))
 local DES = require(PASTA:WaitForChild("ConfigKitLobo")).Desempenho or {}   -- 11/12 lote desempenho
 if not S.ligado then return end
-local AREA = workspace:WaitForChild("Teste_LoboAncestral")
+local AREA = workspace:WaitForChild("Fauna_LoboAncestral")   -- 12/12: pasta do jogo (antes Teste_LoboAncestral)
 local EVENTO = PASTA:WaitForChild("Remotes"):WaitForChild("EventoKit")
 local eu = game:GetService("Players").LocalPlayer
 local rng = Random.new()

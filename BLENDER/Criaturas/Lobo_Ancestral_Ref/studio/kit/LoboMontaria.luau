@@ -62,7 +62,7 @@ function M.iniciar(H)
 	local function filtroLados(L)
 		local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.RespectCanCollide = true
 		local l = {L.modelo}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(l, pl.Character) end end
-		local a = workspace:FindFirstChild("Teste_LoboAncestral") and workspace.Teste_LoboAncestral:FindFirstChild("Alvos"); if a then table.insert(l, a) end
+		local a = workspace:FindFirstChild("Fauna_LoboAncestral") and workspace.Fauna_LoboAncestral:FindFirstChild("Alvos"); if a then table.insert(l, a) end
 		p.FilterDescendantsInstances = l; return p
 	end
 	-- lado seguro para subir/descer: chao firme no ponto de apoio (desnivel <= MC.desnivel_lado) e nada entre o flanco e ele
