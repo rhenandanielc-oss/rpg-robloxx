@@ -47,7 +47,8 @@ local GRUPOS = {
 		{"croc_obstaculo", "Teste de obstáculo (pedra)"}, {"croc_margem_sul", "Teste da margem (presa na praia)"}, {"ir", "Ir até o crocodilo"}}},
 	{"Presas e bonecos", COR.botao, {{"bonecos", "Bonecos de pé"}, {"porte", "Porte das presas pequenas"}, {"golpe", "Golpear o crocodilo (Escamas)"},
 		{"dono", "Selvagem / com dono"}, {"dono_atacado", "Boneco perto ataca o dono"},
-		{"zerar_vida", "Zerar a vida do crocodilo (teste)"}, {"reviver", "Trazer de volta curado (teste)"}}},   -- 11/12 lote Morte
+		{"zerar_vida", "Zerar a vida do crocodilo (teste)"}, {"reviver", "Trazer de volta curado (teste)"},   -- 11/12 lote Morte
+		{"matar_presa", "Presa morre (corpo largado)"}, {"ladrao", "Soltar o ladrão (teste)"}, {"ladrao_forte", "Ladrão forte (teste)"}}},   -- 11/12 lote Depois do agarrao
 }
 local TECLA = {[Enum.KeyCode.One] = "agarrao", [Enum.KeyCode.Two] = "emboscada", [Enum.KeyCode.Three] = "submersao", [Enum.KeyCode.Four] = "cauda",
 	[Enum.KeyCode.R] = "virar", [Enum.KeyCode.X] = "cancelar"}

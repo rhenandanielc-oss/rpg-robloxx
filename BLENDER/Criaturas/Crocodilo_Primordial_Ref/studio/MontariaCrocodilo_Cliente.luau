@@ -890,8 +890,44 @@ do
 	end)
 	script.Destroying:Connect(function() g:Destroy() end)
 end
+-- 11/12 lote "Depois do agarrao" (decisao do usuario): montado, com um corpo perto da boca aparecem COMER e LEVAR; levando, COMER e
+-- SOLTAR. F e G no PC. O servidor decide (IACrocodilo: M.IA.comida) e diz quando mostrar (atributos CorpoPerto e Carregando).
+local function pedirComida(k) if Cmd and montado() then Cmd:FireServer("comida", k) end end
+local function comidaVisivel() return montado() and (croc:GetAttribute("CorpoPerto") == true or croc:GetAttribute("Carregando") == true) end
+do
+	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_ComidaCrocodilo"); if velho then velho:Destroy() end
+	local g = novo("ScreenGui", {Name = "HUD_ComidaCrocodilo", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
+	local function botao(nome, x)
+		local b = novo("TextButton", {Name = nome, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 44), Position = UDim2.new(0.5, x, 0, 8), BackgroundColor3 = COR.fundo,
+			BackgroundTransparency = 0.15, TextColor3 = COR.creme, Font = Enum.Font.GothamBold, TextSize = 14, Text = "", Visible = false}, g)
+		cantos(b, UDim.new(1, 0)); contorno(b, COR.turquesa, 1.5, 0.35); return b
+	end
+	local bC, bL = botao("Btn_Comer", -66), botao("Btn_Levar", 66)
+	local t = texto(g, {Name = "Aviso", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.fromOffset(300, 22), TextSize = 13, TextStrokeTransparency = 0.4})
+	bC.Activated:Connect(function() pedirComida("comer") end)
+	bL.Activated:Connect(function() pedirComida(croc:GetAttribute("Carregando") and "soltar" or "levar") end)
+	local n = 0
+	task.spawn(function()
+		while not Cmd do task.wait(0.5) end
+		Cmd.OnClientEvent:Connect(function(tipo, r)
+			if tipo ~= "comida" then return end
+			n += 1; local meu = n; t.Text = tostring(r):gsub("^recusado: ", ""):gsub("^%l", string.upper)
+			task.delay(2, function() if n == meu then t.Text = "" end end)
+		end)
+	end)
+	RS.Heartbeat:Connect(function()
+		if not g.Parent then return end
+		local vis = comidaVisivel(); local cel = ehCelular(); local lev = croc:GetAttribute("Carregando") == true
+		bC.Visible = vis; bL.Visible = vis
+		local tc = cel and "COMER" or "COMER [F]"; if bC.Text ~= tc then bC.Text = tc end
+		local tl = lev and (cel and "SOLTAR" or "SOLTAR [G]") or (cel and "LEVAR" or "LEVAR [G]"); if bL.Text ~= tl then bL.Text = tl end
+	end)
+	script.Destroying:Connect(function() g:Destroy() end)
+end
 UIS.InputBegan:Connect(function(io, gp)
 	if gp then return end
+	if io.KeyCode == Enum.KeyCode.F and comidaVisivel() then pedirComida("comer") end   -- 11/12
+	if io.KeyCode == Enum.KeyCode.G and comidaVisivel() then pedirComida(croc:GetAttribute("Carregando") and "soltar" or "levar") end
 	if io.KeyCode == Enum.KeyCode.H and possoDescansar() and Cmd then Cmd:FireServer("descansar") end   -- 10/12
 	if io.KeyCode == Enum.KeyCode.E and souCavaleiro() and Cmd then Cmd:FireServer("desmontar") end
 	if TECLA_PODER[io.KeyCode] and montado() and Cmd then

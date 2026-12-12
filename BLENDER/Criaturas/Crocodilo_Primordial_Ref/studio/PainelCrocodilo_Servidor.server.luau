@@ -66,8 +66,10 @@ local function criarPresa()
 	h.Died:Connect(function()
 		print("[PainelCrocodilo] Presa_Viva morreu; renasce em 6 s")
 		task.delay(6, function()
-			local lim = os.clock() + 40                               -- 10/12 IA: nao some enquanto o crocodilo come/leva o corpo
-			while m.Parent and m:GetAttribute("SendoComida") and os.clock() < lim do task.wait(0.3) end
+			-- 11/12 lote "Depois do agarrao": o corpo fica largado ate 60 s (IACrocodilo); a presa nova so nasce quando ele some ou e comido
+			local lim = os.clock() + 80                               -- 10/12 IA: nao some enquanto o crocodilo come/leva o corpo
+			while m.Parent and not m:GetAttribute("Comido") and os.clock() < lim do task.wait(0.3) end
+			task.wait(2)                                              -- o clipe de engolir termina antes de a presa nova nascer
 			if presa == m then m:Destroy(); presa = criarPresa() end end)
 	end)
 	print("[PainelCrocodilo] Presa_Viva criada em " .. tostring(pos))
@@ -288,6 +290,124 @@ ACOES.zerar_vida = function(plr)
 	return "Vida zerada: " .. tostring(modelo:GetAttribute("Queda") or "?")
 end
 ACOES.reviver = function() return "Trazer de volta: " .. tostring(M.reviver("painel")) end
+-- 11/12 lote "Depois do agarrao": LADRAO DE TESTE (outra especie, come carne; so neste place). Vai ao corpo largado mais perto,
+-- pega, leva para longe do crocodilo e come em 6 s. Apanhou = larga o corpo e briga (morde o crocodilo a cada 1,3 s, ate 9 studs);
+-- o crocodilo foi embora (mais de 30 studs) = volta para o corpo. Forte = mais vida e mordida maior (para ver o crocodilo perdendo).
+local ladrao
+local XZ = Vector3.new(1, 0, 1)
+local function centroDe(a) local p = a.PrimaryPart or a:FindFirstChild("HumanoidRootPart") or a:FindFirstChildWhichIsA("BasePart"); return p and p.Position end
+local function criarLadrao(forte)
+	if ladrao and ladrao.Parent then ladrao:Destroy() end
+	local croc = pasta:FindFirstChild("Crocodilo_Primordial")
+	local m = Instance.new("Model"); m.Name = "Ladrao_Teste"
+	local base = croc and croc:GetPivot().Position or AREA
+	local p0 = Vector3.new(base.X - 30, 0, base.Z + 12); p0 = Vector3.new(p0.X, chao(p0), p0.Z)
+	local hrp = Instance.new("Part"); hrp.Name = "HumanoidRootPart"; hrp.Size = Vector3.new(2, 2, 3); hrp.Transparency = 1   -- porte da Presa_Viva: cabe na boca
+	hrp.CFrame = CFrame.new(p0 + Vector3.new(0, 2.5, 0)); hrp.Parent = m; m.PrimaryPart = hrp
+	local cinza, esc = Color3.fromRGB(70, 74, 80), Color3.fromRGB(45, 47, 52)
+	parte(m, "Corpo", Vector3.new(2.2, 1.9, 3.6), cinza, CFrame.new(0, 0.2, 0), hrp)
+	parte(m, "Head", Vector3.new(1.4, 1.3, 1.5), cinza, CFrame.new(0, 0.7, -2.2), hrp)
+	for i, xz in ipairs({{-0.7, -1.2}, {0.7, -1.2}, {-0.7, 1.2}, {0.7, 1.2}}) do
+		parte(m, "Pata" .. i, Vector3.new(0.5, 1.2, 0.5), esc, CFrame.new(xz[1], -1.1, xz[2]), hrp)
+	end
+	local h = Instance.new("Humanoid"); h.RigType = Enum.HumanoidRigType.R15; h.HipHeight = 1.7; h.WalkSpeed = 9
+	h.BreakJointsOnDeath = false; h.MaxHealth = forte and 900 or 40; h.Health = h.MaxHealth   -- vida do BONECO de teste (fraco = o crocodilo vence)
+	h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer; h.Parent = m
+	m:SetAttribute("BonecoTeste", true); m:SetAttribute("ComeCarne", true); m:SetAttribute("Especie", "LadraoTeste")
+	m:SetAttribute("DanoMordida", forte and 150 or 30)
+	m.Parent = arena; hrp:SetNetworkOwner(nil); ladrao = m
+	local carregando, con, briga, ultMord, vidaAnt, satisfeito = nil, nil, 0, 0, h.Health, false
+	local okE, EB = pcall(require, game:GetService("ServerStorage").Crocodilo_Piloto.EncaixeBoca)
+	local function bocaDe(cr) return okE and (cr:GetPivot() * EB.CENTRO_LOCAL) or cr:GetPivot().Position end
+	local function largar()
+		if con then con:Disconnect(); con = nil end
+		local a = carregando; carregando = nil
+		if a and a.Parent and not a:GetAttribute("Comido") then
+			local cB, tam = a:GetBoundingBox(); local y = chao(cB.Position)
+			a:PivotTo(a:GetPivot() + Vector3.new(0, y - (cB.Y - tam.Y / 2), 0)); a:SetAttribute("CarregadoPor", nil)
+			print("[Ladrao] largou " .. a.Name)
+		end
+	end
+	h.HealthChanged:Connect(function(v)
+		if v < vidaAnt and not satisfeito then briga = os.clock() + 6; if carregando then largar() end end
+		vidaAnt = v
+	end)
+	h.Died:Connect(function() largar(); print("[Ladrao] morreu") end)
+	task.spawn(function()
+		while m.Parent and h.Health > 0 do
+			task.wait(0.15)
+			local cr = pasta:FindFirstChild("Crocodilo_Primordial")
+			if m:GetAttribute("Agarrado") or m:GetAttribute("Caido") or not cr then h:MoveTo(hrp.Position)
+			else
+				local cp = cr:GetPivot().Position; local dc = ((cp - hrp.Position) * XZ).Magnitude
+				local bp = bocaDe(cr); local db = math.min(dc, ((bp - hrp.Position) * XZ).Magnitude)   -- perto = da boca ou do corpo
+				local ie = cr:GetAttribute("IAEstado")                -- o crocodilo partiu para cima dele: larga o corpo e encara
+				if satisfeito then h:MoveTo(hrp.Position + ((hrp.Position - cp) * XZ).Unit * 10)   -- comeu: vai embora, sem briga
+				elseif db < 12 and (ie == "ataca" or ie == "persegue" or ie == "emboscada" or ie == "defende a comida") then briga = math.max(briga, os.clock() + 3); if carregando then largar() end end
+				if satisfeito then -- (ja tratado acima)
+				elseif os.clock() < briga and not cr:GetAttribute("Incapacitado") then
+					if dc > 30 then briga = 0
+					else
+						if db > 6 then h:MoveTo(bp) else h:MoveTo(hrp.Position); hrp.CFrame = CFrame.lookAt(hrp.Position, Vector3.new(bp.X, hrp.Position.Y, bp.Z)) end   -- encara a boca, sem empurrar
+						if db < 8 and os.clock() - ultMord > 1.3 then
+							ultMord = os.clock(); M.receberGolpe(m:GetAttribute("DanoMordida") or 30, hrp.Position, true, {agressor = m, de = m.Name})
+							print(string.format("[Ladrao] mordeu o crocodilo (vida %s)", tostring(cr:GetAttribute("VidaTeste"))))
+						end
+					end
+				elseif carregando then
+					if not carregando.Parent or carregando:GetAttribute("Comido") then largar()
+					elseif dc < 30 then h:MoveTo(hrp.Position + ((hrp.Position - cp) * XZ).Unit * 8)
+					else
+						h:MoveTo(hrp.Position); print("[Ladrao] comendo " .. carregando.Name)
+						local t0, ok = os.clock(), true
+						while os.clock() - t0 < 6 do
+							task.wait(0.15); if not carregando or os.clock() < briga or h.Health <= 0 then ok = false; break end
+							local c2 = cr.Parent and cr:GetPivot().Position
+							local b2 = cr.Parent and bocaDe(cr)
+							if c2 and math.min(((c2 - hrp.Position) * XZ).Magnitude, ((b2 - hrp.Position) * XZ).Magnitude) < 14 and not cr:GetAttribute("Incapacitado") then   -- o dono da comida chegou: larga e encara
+								ok = false; briga = os.clock() + 3; largar(); break
+							end
+						end
+						if ok and carregando then
+							local a = carregando; if con then con:Disconnect(); con = nil end; carregando = nil
+							a:SetAttribute("Comido", true); a:SetAttribute("CarregadoPor", nil)
+							for _, d in ipairs(a:GetDescendants()) do if d:IsA("BasePart") or d:IsA("Decal") then d.Transparency = 1 elseif d:IsA("BillboardGui") then d.Enabled = false end end
+							print("[Ladrao] comeu " .. a.Name); satisfeito = true; briga = 0
+						end
+					end
+				else
+					local melhor, dm
+					for _, a in ipairs(arena:GetChildren()) do
+						local h2 = a:FindFirstChildOfClass("Humanoid")   -- livre, ou o crocodilo comendo (vai roubar)
+						local comendo = h2 and h2.Health <= 0 and a:GetAttribute("SendoComida") and not a:GetAttribute("CarregadoPor") and not a:GetAttribute("Comido") and not a:GetAttribute("Sumindo")
+						if a ~= m and M.IA and M.IA.corpoDisponivel and (M.IA.corpoDisponivel(a) or comendo) then
+							local c = centroDe(a); local d = c and ((c - hrp.Position) * XZ).Magnitude
+							if d and d < 150 and (not dm or d < dm) then melhor, dm = a, d end
+						end
+					end
+					if not melhor then h:MoveTo(hrp.Position)
+					elseif not M.IA.corpoDisponivel(melhor) then             -- o crocodilo come: chega pela frente da boca e espera ele largar
+						local c = centroDe(melhor); local fr = ((c - cp) * XZ); fr = fr.Magnitude > 0.1 and fr.Unit or Vector3.xAxis
+						local alvo = c + fr * 5; if ((alvo - hrp.Position) * XZ).Magnitude > 2 then h:MoveTo(alvo) else h:MoveTo(hrp.Position) end
+					elseif dm > 4.5 then h:MoveTo(centroDe(melhor))
+					else
+						carregando = melhor; melhor:SetAttribute("CarregadoPor", m.Name); print("[Ladrao] pegou " .. melhor.Name)
+						for _, d in ipairs(melhor:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true; d.CanCollide = false end end
+						local a = melhor
+						con = RS.Heartbeat:Connect(function() if a.Parent and hrp.Parent then a:PivotTo(hrp.CFrame * CFrame.new(0, 0.2, -4.2)) end end)
+					end
+				end
+			end
+		end
+	end)
+	return "Ladrao de teste solto" .. (forte and " (forte)" or "")
+end
+ACOES.ladrao = function() return criarLadrao(false) end
+ACOES.ladrao_forte = function() return criarLadrao(true) end
+ACOES.matar_presa = function()                                -- teste: a presa viva morre na hora (vira corpo largado)
+	if presa and presa.Parent then local h = presa:FindFirstChildOfClass("Humanoid"); if h and h.Health > 0 then h.Health = 0; return "Presa morta: corpo largado" end end
+	return "sem presa viva"
+end
 ACOES.ir = function(plr)
 	local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return "sem personagem" end
 	local cf = modelo:GetPivot(); hrp.CFrame = CFrame.lookAt(cf.Position - cf.RightVector * 9 + Vector3.new(0, 3, 0), cf.Position)

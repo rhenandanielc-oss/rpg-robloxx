@@ -372,3 +372,4 @@ Preencher: objeto/arquivo alterado, resumo, testes executados, resultados, probl
 
 Mensagem de commit sugerida: `docs: registrar resultado da inspeção M0 em PROJECT-STATE`
 - 11/12 Crocodilo Primordial — lote "Morte do crocodilo": 5 itens APROVADOS pelo usuário (item 1 refeito de barriga, clipes r2 publicados com autorização); place salvo v150; commit + push autorizados. Ver `DOCS/criaturas/crocodilo-primordial.md`.
+- 12/12 Crocodilo Primordial — lote "Depois do agarrão": 5 itens APROVADOS pelo usuário (botões COMER/LEVAR/SOLTAR montado; corpo largado 60 s [PROVISÓRIO] que some devagar; ladrão de teste; defesa da comida, selvagem e com dono sozinho — exceção à regra 19 autorizada; volta ao corpo 25 studs). Place salvo v160 (volta v150); commit + push. Ícones dos botões adiados (outro chat).

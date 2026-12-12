@@ -2328,6 +2328,7 @@ local function desmontar(motivo, imediato)
 	local plr, lado = mont.plr, mont.lado or "E"
 	local hrp, hum = hrpDe(plr)
 	local seat = modelo:FindFirstChild("Assento_Sela")
+	if est.carregando and M.IA and M.IA.soltarCarregado then pcall(M.IA.soltarCarregado, "desmontou") end   -- 11/12 lote "Depois do agarrao"
 	local w = seat and seat:FindFirstChild("SeatWeld"); if w then w:Destroy() end
 	if hum then hum.Sit = false end
 	log("DESMONTAR (%s): %s pelo lado %s", motivo, plr and plr.Name or "?", lado)
@@ -2711,6 +2712,11 @@ function M.montariaIniciar()
 			r = ok and tostring(r) or ("erro: " .. tostring(r)); log("PODER MONTADO (%s): %s", plr.Name, r)
 			Cmd:FireClient(plr, "msg", r); return
 		end
+		if acao == "comida" then                                   -- 11/12 lote "Depois do agarrao": comer / levar / soltar (o servidor valida)
+			if os.clock() - (est.tComida or -9) < 0.4 then return end; est.tComida = os.clock()
+			local ok, r = pcall(function() return M.IA and M.IA.comida(plr, nome) or "recusado" end)
+			r = ok and tostring(r) or ("erro: " .. tostring(r)); log("COMIDA (%s, %s): %s", plr.Name, tostring(nome), r); Cmd:FireClient(plr, "comida", r); return
+		end
 		if acao == "descansar" then                                -- 10/12 tecla H / botao Descansar (o servidor valida o dono)
 			if os.clock() - (est.tDescansar or -9) < 0.4 then return end; est.tDescansar = os.clock()
 			local r = M.IA and M.IA.descansar(plr) or "recusado"; log("DESCANSAR (%s): %s", plr.Name, r); Cmd:FireClient(plr, "descanso", r); return
@@ -2771,6 +2777,7 @@ end
 function M.poderMontado(plr, nome)
 	if type(nome) ~= "string" or not NOMES_PODER[nome] then return "poder desconhecido" end
 	if plr ~= mont.plr or mont.fase ~= "montado" then return "recusado: so o cavaleiro montado" end
+	if est.carregando then return "recusado: solte o corpo primeiro" end   -- 11/12 lote "Depois do agarrao"
 	local modoSub = est.poder == "Submersao" and est.emergindo ~= est.gen
 	if est.poder and not modoSub then return "ocupado: " .. est.poder end
 	if mont.ultimoPoder and os.clock() - mont.ultimoPoder < 0.3 then return "aguarde" end
@@ -3133,7 +3140,9 @@ function M.ligarIA()
 		require(mod)(M, {CFG = CFG, T = T, C_ = C_, E = E, est = est, log = log, fx = fx, medirAgua = medirAgua, yEspreita = yEspreita, ySubmerso = ySubmerso,
 			profMinSub = profMinSub, naAltura = naAltura, centro = centro, alvoValido = alvoValido, olharPara = olharPara, apoioTerreno = apoioTerreno,
 			alturaPivo = alturaPivo, iniciar = iniciar, tocarPar = tocarPar, moverPivo = function(cf, d) BASE = cf; moverPivo(cf, d) end,
-			mover = function(cf) BASE = cf; modelo:PivotTo(cf) end, modelo = function() return modelo end})
+			mover = function(cf) BASE = cf; modelo:PivotTo(cf) end, modelo = function() return modelo end,
+			-- 11/12 lote "Depois do agarrao": montado, comer trava a locomocao como um poder de corpo (volta sozinha no fim)
+			mont = function() return mont end, travarMont = function() T.pararLoco(0.35); mont.corpo = true; T.parcial = false; mont.v = 0; mont.anim = nil; BASE = modelo:GetPivot() end})
 	end)
 	if not ok then warn("[PoderesTeste] IA: " .. tostring(e)) end
 end

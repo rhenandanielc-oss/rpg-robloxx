@@ -20,7 +20,7 @@ return function(M, I)
 		persegue_s = 4.5, persegue_dist = 24, calma = 15, vida_baixa = 0.30,
 		inimigo_perto = 25, golpes_max = 3,
 	}
-	local ia = {tok = 0, ate = os.clock() + 12, estado = "inicio", pausaAte = 0, calma = setmetatable({}, {__mode = "k"}), recolhido = false, n = 0}
+	local ia = {tok = 0, ate = os.clock() + 12, estado = "inicio", pausaAte = 0, calma = setmetatable({}, {__mode = "k"}), tentou = setmetatable({}, {__mode = "k"}), recolhido = false, n = 0}
 	local liv = {v = 0, w = 0, pitch = 0, roll = 0}
 	local vistos = setmetatable({}, {__mode = "k"})
 	M.IA = {K = K, ia = ia}
@@ -51,7 +51,7 @@ return function(M, I)
 	end
 	est.iaFiltro = function(a)                                   -- golpe comecado pela IA so fere quem pode ser atacado (tambem os de area)
 		if not ia.meuPoder then return true end
-		if modo() == "dono" then return not doMeuDono(a) and (def.inimigos[a] or a == est.agressor) and true or false end
+		if modo() == "dono" then return not doMeuDono(a) and (def.inimigos[a] or a == est.agressor or (ia.ladrao and (ia.ladrao[a] or 0) > os.clock())) and true or false end   -- 11/12: + quem rouba a comida (lote aprovado)
 		return not mesmaEspecie(a) or (a == est.agressor and revida(a))
 	end
 	local function estado(s) if ia.estado ~= s then ia.estado = s; I.modelo():SetAttribute("IAEstado", s); I.log("IA: %s", s) end end
@@ -266,6 +266,115 @@ return function(M, I)
 			if d:IsA("BillboardGui") then d.Enabled = false end
 		end
 	end
+	-- ------------------------------------------------------------ 11/12 lote "Depois do agarrao" (decisoes do usuario 11/12)
+	-- Corpo largado: fica CORPO.fica s no chao e qualquer animal pode come-lo; o crocodilo volta para ele; depois some devagar.
+	-- Roubo: animal que come carne (atributo ComeCarne) perto do corpo = ladrao; o crocodilo larga o corpo, briga e volta a comer;
+	-- perdendo (pouca vida), desiste e o ladrao leva. Com dono andando sozinho = igual ao selvagem. Montado: o jogador escolhe
+	-- (M.IA.comida: comer, levar, soltar). Numeros [PROVISORIO]. RETORNO: studio/versao_antes_agarrao_1112.
+	local CORPO = {fica = 60, some = 3, volta = 25, ladrao = 12, boca = 12}
+	M.IA.CORPO = CORPO
+	local function arena() local p = workspace:FindFirstChild("Teste_Crocodilo"); return p and p:FindFirstChild("Arena") end
+	local function agora() return workspace:GetServerTimeNow() end
+	local function corpoLivre(a)                                -- morto, nao comido, nao e de jogador
+		if not a:IsA("Model") or not a.Parent or a:GetAttribute("Comido") or a:GetAttribute("PvP") or a:GetAttribute("RetiradaDeCombate") then return false end
+		if a:GetAttribute("JogadorTeste") or donoDe(a) ~= 0 then return false end
+		local h = a:FindFirstChildOfClass("Humanoid"); return h ~= nil and h.Health <= 0
+	end
+	local function corpoDisponivel(a)
+		return corpoLivre(a) and not a:GetAttribute("Sumindo") and not a:GetAttribute("SendoComida") and not a:GetAttribute("CarregadoPor") and not a:GetAttribute("Agarrado")
+	end
+	M.IA.corpoDisponivel = corpoDisponivel
+	local function podeSerLadrao(o)                              -- vivo e atacavel neste place (o filtro da regra 19 so vale para golpes)
+		if o:GetAttribute("Incapacitado") or (CFG.SoBonecos and not o:GetAttribute("BonecoTeste")) then return false end
+		local h = o:FindFirstChildOfClass("Humanoid"); return h ~= nil and h.Health > 0
+	end
+	local function ladraoDe(a)                                  -- quem come carne e esta junto do corpo (ou o carrega)
+		local c = I.centro(a); local ar = arena(); if not c or not ar then return nil end
+		for _, o in ipairs(ar:GetChildren()) do
+			if o ~= a and o:IsA("Model") and o:GetAttribute("ComeCarne") and not mesmaEspecie(o) and not doMeuDono(o) and podeSerLadrao(o) then
+				local q = I.centro(o)
+				if a:GetAttribute("CarregadoPor") == o.Name or (q and (q - c).Magnitude < CORPO.ladrao) then return o end
+			end
+		end
+	end
+	local function sumirDevagar(a)
+		local ps = {}
+		for _, d in ipairs(a:GetDescendants()) do if (d:IsA("BasePart") or d:IsA("Decal")) and d.Transparency < 1 then ps[d] = d.Transparency end end
+		local t0 = os.clock()
+		while os.clock() - t0 < CORPO.some and a.Parent do
+			local u = (os.clock() - t0) / CORPO.some
+			for d, t in pairs(ps) do d.Transparency = t + (1 - t) * u end
+			RS.Heartbeat:Wait()
+		end
+		if a.Parent then
+			a:SetAttribute("Comido", true); a:SetAttribute("CorpoSumiu", true)
+			for _, d in ipairs(a:GetDescendants()) do if d:IsA("BasePart") or d:IsA("Decal") then d.Transparency = 1 elseif d:IsA("BillboardGui") then d.Enabled = false end end
+			I.log("CORPO: %s sumiu (%d s largado)", a.Name, CORPO.fica)
+		end
+	end
+	task.spawn(function()                                       -- relogio dos corpos largados
+		while true do
+			task.wait(0.5)
+			local ar = arena()
+			if ar then
+				for _, a in ipairs(ar:GetChildren()) do
+					if corpoLivre(a) and not a:GetAttribute("Sumindo") then
+						if a:GetAttribute("SendoComida") or a:GetAttribute("CarregadoPor") or a:GetAttribute("Agarrado") then
+							if a:GetAttribute("CorpoAte") then a:SetAttribute("CorpoAte", nil) end
+						elseif not a:GetAttribute("CorpoAte") then
+							a:SetAttribute("CorpoAte", agora() + CORPO.fica); I.log("CORPO: %s largado no chao (fica %d s)", a.Name, CORPO.fica)
+						elseif agora() >= a:GetAttribute("CorpoAte") then
+							a:SetAttribute("Sumindo", true); task.spawn(sumirDevagar, a)
+						end
+					end
+				end
+			end
+		end
+	end)
+	local function corpoPerto()                                 -- corpo livre perto, sem ladrao junto, que ele ainda nao tentou agora
+		local ar = arena(); if not ar then return nil end
+		local pos = I.modelo():GetPivot().Position; local melhor, dm
+		for _, o in ipairs(ar:GetChildren()) do
+			if corpoDisponivel(o) and (ia.tentou[o] or 0) < os.clock() and not ladraoDe(o) then
+				local c = I.centro(o); local d = c and ((c - pos) * XZ).Magnitude
+				if d and d < CORPO.volta and (not dm or d < dm) then melhor, dm = o, d end
+			end
+		end
+		return melhor
+	end
+	local function comidaAmeacada()                             -- ladrao num corpo perto do crocodilo (ou levando um corpo)
+		local ar = arena(); if not ar then return nil end
+		local pos = I.modelo():GetPivot().Position
+		for _, o in ipairs(ar:GetChildren()) do
+			if corpoLivre(o) and not o:GetAttribute("Sumindo") then
+				local c = I.centro(o)
+				if c and ((c - pos) * XZ).Magnitude < CORPO.volta + 10 then
+					local l = ladraoDe(o); if l and (ia.calma[l] or 0) < os.clock() then return l, o end
+				end
+			end
+		end
+	end
+	local function prenderNaBoca(a, ativo)                      -- o corpo segue a boca, deitado atravessado (igual ao levar da IA)
+		for _, d in ipairs(a:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true; d.CanCollide = false end end
+		local cB, tam = a:GetBoundingBox(); local meio = a:GetPivot():ToObjectSpace(cB):Inverse()
+		local deita = CFrame.Angles(tam.Y > tam.Z and math.pi / 2 or 0, 0, 0)
+		local pIni, tIni = a:GetPivot(), os.clock()
+		return RS.Heartbeat:Connect(function()
+			if not ativo() then return end
+			local b = E.boca(I.modelo()); local u = math.min(1, (os.clock() - tIni) / 0.35); u = u * u * (3 - 2 * u)
+			local lado = b.R * XZ; lado = lado.Magnitude > 0.1 and lado.Unit or Vector3.xAxis
+			a:PivotTo(pIni:Lerp((CFrame.lookAt(Vector3.zero, lado) + E.pontoBoca(b, 2.9, 12)):ToWorldSpace(deita * meio), u))
+		end)
+	end
+	local function poeNoChao(a)                                 -- larga o corpo onde esta: no chao (ou boiando na agua)
+		local cB, tam = a:GetBoundingBox()
+		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = {a, I.modelo(), arena()}; rp.IgnoreWater = true
+		local r = workspace:Raycast(cB.Position + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), rp)
+		local chao = r and r.Position.Y or (cB.Y - tam.Y / 2)
+		local s, f = I.medirAgua(cB.Position)
+		local base = (s and s - f > 1) and (s - tam.Y * 0.6) or chao
+		a:PivotTo(a:GetPivot() + Vector3.new(0, base - (cB.Y - tam.Y / 2), 0))
+	end
 	local function posVitoria(tok, a)
 		local t0 = os.clock(); while os.clock() - t0 < 1.0 do RS.Heartbeat:Wait(); perceber(); if not vivo(tok) then return end end
 		if not a.Parent or a:GetAttribute("Comido") or a:GetAttribute("PvP") then return end   -- criatura de jogador nunca e comida
@@ -287,7 +396,8 @@ return function(M, I)
 		if not vivo(tok) or falta() > 8 then a:SetAttribute("SendoComida", nil); I.log("IA: corpo deixado (boca a %.1f)", falta()); est.iaAnda = false; return end
 		est.iaAnda = false; ia.meuPoder = true
 		local g = I.iniciar(rival and "LevarPresa" or "Comer", true); if not g then ia.meuPoder = false; a:SetAttribute("SendoComida", nil); return end
-		local function segue() return est.gen == g and ia.tok == tok and I.modelo() == ia.m and not est.montadoFase and a.Parent ~= nil end
+		local engoliu = false                                      -- 11/12: depois de engolir o corpo some (e a presa de teste renasce): so termina o clipe
+		local function segue() return est.gen == g and ia.tok == tok and I.modelo() == ia.m and not est.montadoFase and (engoliu or (a.Parent ~= nil and (rival or not ladraoDe(a)))) end   -- 11/12: ladrao chegou = larga para brigar
 		local preso, pIni, tIni = false, nil, 0
 		-- o corpo fica deitado ATRAVESSADO na boca: o lado mais comprido cruza a mandibula, pelo centro
 		local cB, tam = a:GetBoundingBox(); local meio = a:GetPivot():ToObjectSpace(cB):Inverse()
@@ -335,7 +445,7 @@ return function(M, I)
 					I.moverPivo(I.naAltura(cf, I.ySubmerso(s)), 1.4); I.modelo():SetAttribute("Superficie", s); ok = espera(1.2)
 					if ok then I.modelo():SetAttribute("Submerso", true); ok = espera(2.5) end
 					if ok then
-						sumirCorpo(a); preso = false; I.modelo():SetAttribute("Submerso", false)
+						sumirCorpo(a); preso = false; engoliu = true; I.modelo():SetAttribute("Submerso", false)
 						I.moverPivo(I.naAltura(cf, I.yEspreita(s)), 1.2); ok = espera(1.3)
 					end
 				else raso = true end
@@ -351,18 +461,19 @@ return function(M, I)
 		if not rival or raso then
 			if ok then
 				local f = T.tocar("Crocodilo_Engolir", 0.3, nil, 0.3); ok = ate(f, 1.2)
-				if ok then sumirCorpo(a); preso = false; ok = ate(f) end
+				if ok then sumirCorpo(a); preso = false; engoliu = true; ate(f) end
 			end
 		end
 		con:Disconnect()
 		if not ok and a.Parent and not a:GetAttribute("Comido") then   -- interrompido: o corpo desce ao chao
 			a:SetAttribute("SendoComida", nil)
 			local lk = I.modelo():IsDescendantOf(workspace) and I.modelo():GetPivot().LookVector * XZ or Vector3.xAxis
-			M.fugir(a, lk.Unit, 0.5, 0.35)
+			if ladraoDe(a) then poeNoChao(a) else M.fugir(a, lk.Unit, 0.5, 0.35) end   -- 11/12: largou para brigar = fica ali
 		end
 		if est.gen == g then M.cancelar(ok and "fim_presa" or "presa_interrompida") end
 		ia.meuPoder = false; liv.loco = nil; novoMover()
 		ia.pausaAte = os.clock() + K.pausa_min
+		if not ok and not rival and a.Parent then local l = ladraoDe(a); if l then I.log("IA: ladrao %s junto da comida -> larga o corpo e briga", l.Name); return l end end   -- 11/12
 	end
 
 	-- ------------------------------------------------------------ ataque, perseguicao, desistencia e fuga
@@ -417,18 +528,26 @@ return function(M, I)
 		end
 		est.iaAnda = false; I.log("IA: recuou %.1f studs", rec)
 	end
-	local function atacar(tok, a, defesa)                        -- defesa (do dono): sem limite de tempo, distancia, territorio nem golpes
+	local function atacar(tok, a, defesa, comida)                -- defesa (do dono): sem limite de tempo, distancia, territorio nem golpes
+		-- 11/12 comida (ladrao) = o corpo disputado: sem limite de golpes, tempo e territorio; desiste com pouca vida (o ladrao leva)
+		-- ou quando a comida acabou
 		estado(defesa and "defende o dono" or "ataca"); local ini = I.modelo():GetPivot().Position; local t0, golpes, corrida, gAnt = os.clock(), 0, 0, 0
+		if comida then ia.ladrao = ia.ladrao or setmetatable({}, {__mode = "k"}); ia.ladrao[a] = os.clock() + 60 end   -- 11/12: com dono, o ladrao pode ser mordido
 		I.log("IA: ataca %s (%s)", a.Name, est.naAgua and "emboscada na agua" or "terra")
 		local function longe() return ((I.modelo():GetPivot().Position - ini) * XZ).Magnitude end
+		local function levaComida() return typeof(comida) == "Instance" and comida:GetAttribute("CarregadoPor") == a.Name end   -- 11/12: fugindo com o corpo = segue
 		while vivo(tok) do
 			if not I.alvoValido(a) then
 				local h = a.Parent and a:FindFirstChildOfClass("Humanoid")
-				if h and h.Health <= 0 and not defesa then posVitoria(tok, a) end
+				if h and h.Health <= 0 then local l = posVitoria(tok, a); if l and vivo(tok) then return atacar(tok, l, false, a) end end   -- 11/12: com dono tambem (andando sozinho = igual ao selvagem)
 				return
 			end
 			if defesa and not def.inimigos[a] then return end
-			if modo() == "selvagem" and vidaFrac() < K.vida_baixa then return end
+			if typeof(comida) == "Instance" and (not comida.Parent or comida:GetAttribute("Comido")) then return desistir(tok, a, "a comida acabou") end   -- 11/12
+			if (modo() == "selvagem" or comida) and vidaFrac() < K.vida_baixa then
+				if comida then ia.calma[a] = os.clock() + 2 * K.calma; I.log("IA: perdendo para o ladrao %s (vida %.0f%%) -> desiste da comida", a.Name, vidaFrac() * 100) end
+				return
+			end
 			local c = I.centro(a); local dC, ang = distCabeca(c), angulo(c)
 			I.olharPara(c)
 			if golpes > gAnt then                                       -- respira entre um golpe e outro
@@ -437,9 +556,9 @@ return function(M, I)
 				if not vivo(tok) then return end
 				c = I.alvoValido(a) and I.centro(a) or c; dC, ang = distCabeca(c), angulo(c)
 			end
-			if not defesa and golpes >= K.golpes_max then return desistir(tok, a, "ja atacou " .. golpes .. " vezes") end
-			if not defesa and os.clock() - t0 > 40 then return desistir(tok, a, "tempo") end
-			if not defesa and ((c - K.centro) * XZ).Magnitude > K.raio + 12 then return desistir(tok, a, "saiu do territorio") end
+			if not defesa and not comida and golpes >= K.golpes_max then return desistir(tok, a, "ja atacou " .. golpes .. " vezes") end
+			if not defesa and not comida and os.clock() - t0 > 40 then return desistir(tok, a, "tempo") end
+			if not defesa and not comida and ((c - K.centro) * XZ).Magnitude > K.raio + 12 then return desistir(tok, a, "saiu do territorio") end
 			local h = a:FindFirstChildOfClass("Humanoid")
 			if a:GetAttribute("Caido") and modo() == "selvagem" and h.Health / h.MaxHealth <= CFG.Finalizacao.vidaAlvoMax and dC < 12 then
 				golpes += 1; usar(tok, function() return M.finalizar(a) end, 15)
@@ -484,12 +603,12 @@ return function(M, I)
 				irPara(tok, function() return I.centro(a) end, K.vel_corrida, K.vel_ataque_agua, 1, defesa and 8 or math.max(0.2, K.persegue_s - corrida), function()
 					local q = I.centro(a); if not q or not I.alvoValido(a) then return "sem_alvo" end
 					if distCabeca(q) <= 5 then return "perto" end
-					if not defesa and longe() > K.persegue_dist then return "longe" end
+					if not defesa and not levaComida() and longe() > K.persegue_dist then return "longe" end
 					if vidaFrac() < K.vida_baixa and modo() == "selvagem" then return "vida" end
 				end)
 				corrida += os.clock() - tc
 				if not vivo(tok) then return end
-				if not defesa and I.alvoValido(a) and distCabeca(I.centro(a)) > 6 and (corrida >= K.persegue_s or longe() > K.persegue_dist) then
+				if not defesa and not levaComida() and I.alvoValido(a) and distCabeca(I.centro(a)) > 6 and (corrida >= K.persegue_s or longe() > K.persegue_dist) then
 					return desistir(tok, a, string.format("fugiu: correu %.1f s / %.0f studs", corrida, longe()))
 				end
 			end
@@ -627,6 +746,16 @@ return function(M, I)
 		if def.voltar then return voltarDono(tok) end
 		if am == "agressor" then return atacar(tok, agressor()) end
 		if am == "alvo" then local a = alvoAFrente(); if est.naAgua then return atacar(tok, a) else return avisar(tok, a) end end
+		do                                                          -- 11/12 lote "Depois do agarrao": defende a comida e volta para ela
+			local l, o = comidaAmeacada()
+			if l then estado("defende a comida"); I.log("IA: ladrao %s no corpo %s -> briga", l.Name, o.Name); return atacar(tok, l, false, o) end
+			local cp = corpoPerto()
+			if cp then
+				ia.tentou[cp] = os.clock() + 8; estado("volta para a comida"); I.log("IA: volta para o corpo %s", cp.Name)
+				local l2 = posVitoria(tok, cp); if l2 and vivo(tok) then return atacar(tok, l2, false, cp) end
+				return
+			end
+		end
 		if modo() ~= "selvagem" then estado("com dono: parado"); return end
 		if os.clock() < ia.pausaAte then return end
 		if M.vidaEstado().tocando then return end                  -- deixa a acao de parado terminar
@@ -654,6 +783,105 @@ return function(M, I)
 				est.iaAnda = false; liv.nome = nil
 				if not est.poder and I.modelo():GetAttribute("AlvoOlhar") then I.olharPara(nil) end
 				if not okP and e ~= erroAnt then erroAnt = e; warn("[IACrocodilo] " .. tostring(e)) end
+			end
+		end
+	end)
+	-- ------------------------------------------------------------ 11/12 lote "Depois do agarrao": MONTADO, o jogador escolhe
+	-- Corpo perto da boca: COMER (para e come) ou LEVAR (segura na boca andando e nadando; a cabeca na pose de segurar, a locomocao
+	-- continua). Levando: COMER ou SOLTAR. Desmontar/cair/poder = solta. Atributos para o cliente: CorpoPerto, Carregando.
+	local carga = {}
+	local function bocaPos() return I.modelo():GetPivot() * E.CENTRO_LOCAL end
+	local function corpoNaBoca()
+		local ar = arena(); if not ar then return nil end
+		local b = bocaPos(); local melhor, dm
+		for _, o in ipairs(ar:GetChildren()) do
+			if corpoDisponivel(o) then
+				local c = I.centro(o); local d = c and (c - b).Magnitude
+				if d and d < CORPO.boca and (not dm or d < dm) then melhor, dm = o, d end
+			end
+		end
+		return melhor
+	end
+	local function soltarCarregado(motivo)
+		local a = est.carregando; if not a then return "nao esta levando nada" end
+		est.carregando = nil
+		if carga.con then carga.con:Disconnect(); carga.con = nil end
+		if est.par and not est.poder then for i = 1, 2 do pcall(function() est.par[i]:Stop(0.3) end) end; est.par = nil end
+		if a.Parent and not a:GetAttribute("Comido") then
+			poeNoChao(a); a:SetAttribute("CarregadoPor", nil); a:SetAttribute("SendoComida", nil)
+		end
+		I.log("MONTADO: soltou o corpo %s (%s)", a.Name, motivo or "?")
+		return "Soltou o corpo"
+	end
+	M.IA.soltarCarregado = soltarCarregado
+	local function comerMontado(a, mt)
+		I.travarMont()
+		local g = I.iniciar("Comer", true); if not g then return "recusado: ocupado" end
+		local levando = est.carregando == a
+		if levando then
+			est.carregando = nil; if carga.con then carga.con:Disconnect(); carga.con = nil end
+			if est.par then for i = 1, 2 do pcall(function() est.par[i]:Stop(0.3) end) end; est.par = nil end
+		end
+		a:SetAttribute("SendoComida", true); a:SetAttribute("CarregadoPor", nil)
+		task.spawn(function()
+			local engoliu = false                                 -- depois de engolir o corpo some (Comido): so termina o clipe
+			local function segue() return est.gen == g and mt.fase == "montado" and (engoliu or (a.Parent ~= nil and not a:GetAttribute("Comido"))) end
+			local preso, con = false, nil
+			local function prender() if not preso then preso = true; con = prenderNaBoca(a, function() return preso and segue() end) end end
+			if levando then prender() end
+			local function ate(f, x)
+				local t = os.clock()
+				while os.clock() - t < 6 do
+					if f.Length > 0 and f.TimePosition >= (x or f.Length - 0.35) then break end
+					RS.Heartbeat:Wait(); if not segue() then return false end
+				end
+				return true
+			end
+			local ok = true
+			for _ = 1, 2 do
+				local f = T.tocar("Crocodilo_Comer", 0.3, nil, 0.3); if f.TimePosition > 1 then f.TimePosition = 0 end
+				ok = ate(f, 0.62); if not ok then break end
+				prender(); ok = ate(f); if not ok then break end
+			end
+			if ok then local f = T.tocar("Crocodilo_Engolir", 0.3, nil, 0.3); ok = ate(f, 1.2); if ok then sumirCorpo(a); preso = false; engoliu = true; ate(f) end end
+			if con then con:Disconnect() end
+			if not ok and a.Parent and not a:GetAttribute("Comido") then poeNoChao(a); a:SetAttribute("SendoComida", nil) end
+			I.log("MONTADO: %s %s", ok and "comeu" or "parou de comer", a.Name)
+			if est.gen == g then M.cancelar(ok and "fim_presa" or "presa_interrompida") end
+		end)
+		return "Comendo o corpo"
+	end
+	function M.IA.comida(plr, acao)
+		local mt = I.mont()
+		if plr ~= mt.plr or mt.fase ~= "montado" then return "recusado: so o cavaleiro montado" end
+		if acao == "soltar" then return soltarCarregado("o jogador soltou") end
+		if acao ~= "comer" and acao ~= "levar" then return "recusado" end
+		if est.poder then return "ocupado: " .. est.poder end
+		local a = est.carregando or corpoNaBoca(); if not a then return "nenhum corpo perto da boca" end
+		if acao == "comer" then I.log("MONTADO: %s manda comer %s", plr.Name, a.Name); return comerMontado(a, mt) end
+		if est.carregando then return "ja esta levando" end
+		est.carregando = a; a:SetAttribute("CarregadoPor", I.modelo().Name); a:SetAttribute("SendoComida", true)
+		carga.con = prenderNaBoca(a, function()
+			if est.carregando ~= a or not a.Parent or mt.fase ~= "montado" then
+				if est.carregando == a then task.defer(soltarCarregado, "fim da montaria") end
+				return false
+			end
+			return true
+		end)
+		I.tocarPar("Crocodilo_SegurarPresa", 0.6, 0.35)
+		I.log("MONTADO: %s leva o corpo %s na boca", plr.Name, a.Name)
+		return "Levando o corpo"
+	end
+	task.spawn(function()                                       -- botoes do cliente
+		while true do
+			task.wait(0.2)
+			local m = I.modelo()
+			if m and m.Parent then
+				local mt = I.mont()
+				local perto = mt.fase == "montado" and not est.poder and not est.carregando and corpoNaBoca() ~= nil
+				if m:GetAttribute("CorpoPerto") ~= perto then m:SetAttribute("CorpoPerto", perto) end
+				local lev = est.carregando ~= nil
+				if m:GetAttribute("Carregando") ~= lev then m:SetAttribute("Carregando", lev) end
 			end
 		end
 	end)
