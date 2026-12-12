@@ -61,20 +61,68 @@ local function gradeToque(vp)
 		topo = base + M + G + B, esq = c2 + B / 2}           -- topo da grade e borda esquerda (px a partir de baixo/direita)
 end
 local ultima = ""
+-- 12/12 lote "Acabamento do HUD" (decisoes do usuario): Vida e Energia do lobo em BARRAS que diminuem, sem numero, no estilo
+-- couro e madeira da mochila (moldura escura, aro de ferro; Vida vermelha, Energia dourada). Ao perder, a barra cai na hora e um
+-- rastro claro desce devagar atras dela (mostra quanto foi perdido); ao ganhar, enche suave. So a tela: o servidor decide os valores.
+local barras = Instance.new("Frame"); barras.Name = "BarrasLobo"; barras.Size = UDim2.fromOffset(220, 26)
+barras.AnchorPoint = Vector2.new(0.5, 1); barras.Position = UDim2.new(0.5, 0, 1, -10)   -- 12/12 (usuario): embaixo, no centro, entre o andar e o pulo
+barras.BackgroundColor3 = Color3.fromRGB(44, 30, 20); barras.BackgroundTransparency = 0.08; barras.Visible = false; barras.Parent = gui
+do
+	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 7); c.Parent = barras
+	local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(112, 104, 94); s.Thickness = 1.5; s.Parent = barras
+end
+local function novaBarra(nome, y, alt, cor, corRastro)
+	local function redondo(o) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = o end
+	local icone = Instance.new("Frame"); icone.Name = "Icone" .. nome; icone.Size = UDim2.fromOffset(8, 8); icone.Position = UDim2.fromOffset(7, y + alt / 2 - 4)
+	icone.BackgroundColor3 = cor; icone.BorderSizePixel = 0; redondo(icone); icone.Parent = barras
+	local fundo = Instance.new("Frame"); fundo.Name = "Barra" .. nome; fundo.Size = UDim2.new(1, -28, 0, alt); fundo.Position = UDim2.fromOffset(20, y)
+	fundo.BackgroundColor3 = Color3.fromRGB(22, 16, 10); fundo.BorderSizePixel = 0; fundo.ClipsDescendants = true; redondo(fundo); fundo.Parent = barras
+	local rastro = Instance.new("Frame"); rastro.Name = "Rastro"; rastro.Size = UDim2.fromScale(1, 1); rastro.BackgroundColor3 = corRastro
+	rastro.BorderSizePixel = 0; redondo(rastro); rastro.Parent = fundo
+	local cheio = Instance.new("Frame"); cheio.Name = "Cheio"; cheio.Size = UDim2.fromScale(1, 1); cheio.BackgroundColor3 = cor
+	cheio.BorderSizePixel = 0; cheio.ZIndex = 2; redondo(cheio); cheio.Parent = fundo
+	return {fundo = fundo, rastro = rastro, cheio = cheio, v = nil}
+end
+local bVida = novaBarra("Vida", 5, 8, Color3.fromRGB(178, 46, 40), Color3.fromRGB(242, 206, 168))
+local bEnergia = novaBarra("Energia", 16, 5, Color3.fromRGB(214, 176, 104), Color3.fromRGB(250, 238, 206))
+local function porBarra(b, f)
+	f = math.clamp(f, 0, 1)
+	if b.v == nil then b.cheio.Size = UDim2.fromScale(f, 1); b.rastro.Size = UDim2.fromScale(f, 1); b.v = f; return end
+	if math.abs(f - b.v) < 0.0005 then return end
+	if b.tc then b.tc:Cancel() end
+	if f < b.v then                                                       -- perdeu: cai na hora, o rastro desce devagar depois
+		b.cheio.Size = UDim2.fromScale(f, 1)
+		if b.tr then b.tr:Cancel() end
+		b.tr = TweenService:Create(b.rastro, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.35), {Size = UDim2.fromScale(f, 1)})
+		b.tr:Play()
+	else                                                                  -- ganhou: enche suave; o rastro acompanha
+		if b.tr then b.tr:Cancel() end
+		if b.rastro.Size.X.Scale < f then b.rastro.Size = UDim2.fromScale(f, 1)
+		else                                                              -- rastro ainda acima: continua descendo ate a barra (nao fica parado)
+			b.tr = TweenService:Create(b.rastro, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(f, 1)})
+			b.tr:Play()
+		end
+		b.tc = TweenService:Create(b.cheio, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(f, 1)})
+		b.tc:Play()
+	end
+	b.v = f
+end
 task.spawn(function()
 	while true do
 		local m = meuLobo()
+		barras.Visible = m ~= nil
+		txt.Visible = not ehToque()                                       -- celular: so as barras; PC: barras + teclas de ajuda
 		if m then
-			if ehToque() then   -- 02/12: celular = painel compacto (so Vida e Energia; teclas do PC nao servem no toque)
-				txt.Text = string.format("Vida %s  •  Energia %s", tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")))
-			else
-				txt.Text = string.format("Lobo Ancestral  Vida %s  Energia %s  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos | H Descansar\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
-					tostring(m:GetAttribute("Vida")), tostring(m:GetAttribute("Energia")), m:GetAttribute("Noite") and "NOITE" or "dia",
+			porBarra(bVida, (m:GetAttribute("Vida") or 0) / math.max(m:GetAttribute("VidaMax") or 1, 1))
+			porBarra(bEnergia, (m:GetAttribute("Energia") or 0) / math.max(m:GetAttribute("EnergiaMax") or 100, 1))
+			if not ehToque() then
+				txt.Text = string.format("Lobo Ancestral  %s\nT trava | Z Salto | X Uivo | C Investida | V/B basicos | H Descansar\nBonus: %s  (vel x%.2f, esquiva %.0f%%, dano x%.2f)\n%s",
+					m:GetAttribute("Noite") and "NOITE" or "dia",
 					(m:GetAttribute("Bonus") or "") ~= "" and m:GetAttribute("Bonus") or "-",
 					m:GetAttribute("VelMult") or 1, (m:GetAttribute("Esquiva") or 0) * 100, m:GetAttribute("DanoMult") or 1, ultima)
 			end
 		end
-		task.wait(0.2)
+		task.wait(0.1)
 	end
 end)
 

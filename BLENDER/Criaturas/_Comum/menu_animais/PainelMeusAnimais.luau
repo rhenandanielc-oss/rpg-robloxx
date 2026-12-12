@@ -1,7 +1,7 @@
 --!strict
 -- PainelMeusAnimais (ModuleScript em ReplicatedStorage.Comum) — a MOCHILA DE ANIMAIS do jogador.
 -- Decisoes do usuario em 12/12/2026 (lotes "Meus animais" e "Mochila de animais", base no Lobo Ancestral):
---   * um icone discreto de pata no canto da tela abre a mochila; tocar fora (ou na pata) fecha. Nada de avisos na tela.
+--   * um icone discreto de pata no canto da tela abre a mochila logo abaixo dele; tocar fora (ou na pata) fecha. Nada de avisos na tela.
 --   * em cima, "Ao seu lado": 2 espacos — GUARDIAO (o animal que luta) e AJUDANTE (o de suporte, que nao luta),
 --     conforme a regra oficial de 1 criatura de combate + 1 de suporte (RPG_01). Cada espaco mostra retrato, nome e lugar
 --     (Com voce / No mundo / No refugio) com o estado (Caido / Descansando). Espaco sem animal = moldura vazia com a pata.
@@ -41,7 +41,7 @@ local Y_ESP = Y_SEC1 + 18
 local Y_SEC2 = Y_ESP + ESP_A + 10
 local Y_GRADE = Y_SEC2 + 18
 local ALTO = Y_GRADE + LINHAS * QUAD + (LINHAS - 1) * QUAD_VAO + PAD
-local PATA_X, PATA_Y = 12, 38
+local PATA_X, PATA_Y = 12, 6                                            -- 12/12: pata no alto (as barras do animal foram para baixo)
 
 local estado: any = nil                                                    -- a instancia unica (criada no 1o registrar)
 
@@ -102,16 +102,13 @@ local function novoRetrato(pai: GuiObject, tam: number, pos: UDim2, z: number)
 end
 
 -- posicao, tamanho (antes da escala) e escala da mochila para uma area de tela (sem efeito; usado nos testes)
-function Painel._medir(area: Vector2): (Vector2, Vector2, number)
-	local pos = Vector2.new(PATA_X + ICONE + 8, 8)                         -- ao lado da pata, do alto da tela
-	local livreX, livreY = area.X - pos.X - 8, area.Y - pos.Y - 8
-	local ajuste = math.min(1, livreX / LARG, livreY / ALTO)
-	if ajuste < 0.5 then                                                   -- tela muito estreita: a mochila desce para baixo da pata
-		local pos2 = Vector2.new(8, PATA_Y + ICONE + 6)
-		local aj2 = math.min(1, (area.X - 16) / LARG, (area.Y - pos2.Y - 8) / ALTO)
-		if aj2 > ajuste then pos, ajuste = pos2, aj2 end
-	end
-	return pos, Vector2.new(LARG, ALTO), math.max(0.25, ajuste)
+function Painel._medir(area: Vector2, limiteY: number?): (Vector2, Vector2, number)
+	-- 12/12 (decisoes do usuario): a mochila fica no ALTO da tela, logo abaixo da pata, nunca ao lado, e nao cobre o
+	-- controle de andar (limiteY = topo do analogico); encolhe para caber
+	local pos = Vector2.new(PATA_X, PATA_Y + ICONE + 6)
+	local fundo = math.min(area.Y, limiteY or area.Y)
+	local ajuste = math.min(1, (area.X - pos.X - 8) / LARG, (fundo - pos.Y - 8) / ALTO)
+	return pos, Vector2.new(LARG, ALTO), math.max(0.05, ajuste)               -- tela minuscula: fica pequena, mas nunca sai da tela
 end
 
 local function criar()
@@ -178,7 +175,16 @@ local function criar()
 	E.pata, E.quadro, E.fora, E.qEsc = pata, quadro, fora, qEsc
 
 	function E.dimensionar()                                               -- cabe na tela (tela estreita/baixa encolhe)
-		local pos, _, ajuste = Painel._medir(gui.AbsoluteSize)
+		local limite = nil                                                 -- topo do controle de andar do celular (analogico), se houver
+		local tg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui") and Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
+		if tg then
+			for _, d in tg:GetDescendants() do
+				if (d.Name == "ThumbstickStart" or d.Name == "ThumbstickFrame") and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 then
+					limite = math.min(limite or math.huge, d.AbsolutePosition.Y)
+				end
+			end
+		end
+		local pos, _, ajuste = Painel._medir(gui.AbsoluteSize, limite)
 		quadro.Position = UDim2.fromOffset(pos.X, pos.Y)
 		E.ajuste = ajuste
 		return ajuste

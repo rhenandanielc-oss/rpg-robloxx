@@ -3717,3 +3717,14 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
   - A ficha comum `DOCS/MENU-RODA-ANIMAIS.md` diz agora "Poção" (apagada, sem reação), e não mais "Sem poção".
   - Evidências: `review/mochila_animais_evidencias_12-12.txt`. Vídeo: `review/mochila_animais_12-12.mp4`, com 49,5 s e 4 capítulos.
   - Não verificado: aparelho físico, PC sem emulador e 2 jogadores.
+
+## Lote "Acabamento do HUD" (lista aprovada pelo usuário em 12/12/2026) — entregue; itens 1-3 aprovados pelo Codex (delegado); aguarda o usuário
+- **APROVADO PELO USUÁRIO em 12/12 ("Aprovo todos"):** os itens 1, 2 e 3, na versão final: barras embaixo, mochila no alto, place v264.
+- **Barras embaixo, mochila no alto (refeito em 12/12, pedido do usuário "Não quero que cubra o andar, deixe a barra abaixo na tela, e a mochila acima").** As barras de Vida e Energia ficam embaixo, no centro, entre o controle de andar e o pulo. A pata fica no alto, em (12,6). A mochila abre logo abaixo dela e termina antes do topo do controle de andar: o módulo comum lê a posição do analógico. Place v264, gravada pelo salvamento automático do Team Create antes da aprovação do Codex; para voltar, use a v263. Vídeo: `review/barras_baixo_mochila_alto_12-12.mp4`.
+- **Mochila abaixo da pata (refeito em 12/12, pedido do usuário "pode ser acima, ou abaixo, não do lado").** A mochila agora abre logo abaixo da pata, alinhada a ela. Acima não há espaço, por causa da barra do Roblox e das barras do lobo. Em tela muito pequena ela encolhe até caber; o mínimo é 5%. A mudança está no módulo comum `PainelMeusAnimais._medir`. Place v263. Vídeo: `review/mochila_abaixo_pata_12-12.mp4`.
+- **Vida e Energia em barras (refeito em 12/12, depois que o usuário reprovou os números).** Ele pediu: "prefiro vida e energia em barras. que decrescem". Agora são só barras, sem número, em couro e madeira: Vida vermelha e Energia dourada, no alto à esquerda (220x26). Ao perder, a barra cai na hora e um rastro claro desce devagar; ao ganhar, enche suave. No PC, o texto de ajuda das teclas continua, sem os números. O servidor não mudou. Vídeo: `review/barras_vida_energia_12-12.mp4`.
+- **Mochila abaixo da barra de Vida:** `PainelMeusAnimais._medir` (módulo comum) passa a começar a mochila na altura da pata (y 38), e não em y 8. No celular, a mochila tem 264x287 a partir de (60,38), e a barra de Vida (y 6..30) fica à vista.
+- **Place:** v261 com os números inteiros. As barras ficaram na **v262**, que o salvamento automático do Team Create gravou às 19:27Z, antes da aprovação do Codex (19:28Z); o meu save depois disso não teve nada a acrescentar. Para voltar: v261 (números) ou v260 (antes do lote). Backup em `ServerStorage.Backup_HUD_v260_2026-12-12`.
+- **Evidências:** `review/acabamento_hud_evidencias_12-12.txt`. Vídeo: `review/acabamento_hud_12-12.mp4` (20 s, 3 capítulos).
+- **Não verificado:** aparelho físico, PC sem emulador e 2 jogadores.
+
