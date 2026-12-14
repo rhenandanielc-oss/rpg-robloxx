@@ -50,7 +50,21 @@ local IDS = {
 	ArremessarPresaE_Boca0_cabeca = 76901089561505,
 	ArremessarPresaE_Boca1_cabeca = 138740132666076,
 	ArremessarPresaD_Boca0_cabeca = 96755398899370,
-	ArremessarPresaD_Boca1_cabeca = 85691130710637,}
+	ArremessarPresaD_Boca1_cabeca = 85691130710637,
+	-- 14/12 arrasto da presa
+	ArrastarSegurarPresa_Boca0 = 114757698521681,
+	ArrastarSegurarPresa_Boca1 = 118260626120801,
+	ArrastarSegurarLadoE_Boca0 = 103025081111622,
+	ArrastarSegurarLadoE_Boca1 = 126631260867871,
+	ArrastarSegurarLadoD_Boca0 = 128559424365395,
+	ArrastarSegurarLadoD_Boca1 = 106211210349397,
+	ArrastarSegurarPresa_Boca0_cabeca = 124921827857081,
+	ArrastarSegurarPresa_Boca1_cabeca = 93363314626375,
+	ArrastarSegurarLadoE_Boca0_cabeca = 79545729215783,
+	ArrastarSegurarLadoE_Boca1_cabeca = 111354623867222,
+	ArrastarSegurarLadoD_Boca0_cabeca = 75000734261562,
+	ArrastarSegurarLadoD_Boca1_cabeca = 136106535992050,
+}
 local lista = {}
 for _, id in pairs(IDS) do local a = Instance.new("Animation"); a.AnimationId = "rbxassetid://" .. id; table.insert(lista, a) end
 local ok, err = pcall(function() CP:PreloadAsync(lista) end)

@@ -317,7 +317,7 @@ function M.cancelar(motivo)
 	est.pvp = nil; est.limite = nil; est.cavaleiro = nil  -- PvP: fim da pegada
 	if M._patasNoLugar then M._patasNoLugar() end; est.esforco = nil; est.escapeEm = nil; est.tPega = nil
 	if est.baseLuta and est.montadoFase ~= "montado" then BASE = est.baseLuta end; est.baseLuta = nil
-	est.ponto = nil; est.yFix = nil; est.pegada = nil; est.par = nil; est.debatendo = nil
+	est.ponto = nil; est.yFix = nil; est.pegada = nil; est.par = nil; est.debatendo = nil; est.arrAgua = nil; est.arrAndou = nil; est.arrastando = nil; est.arrPar = nil
 	-- 02/12: mantem o repouso que ja entrou (Cauda sem cavaleiro em terra) e, ao interromper, o clipe do poder SAI em 0,2 s
 	-- enquanto o repouso entra (antes: cortado na hora; B com peso 0,31 ao cancelar a Cauda). RETORNO: T.parar().
 	if est.restoJa and not T.faixa(est.restoJa).IsPlaying then est.restoJa = nil end   -- 09/12: o repouso ja tinha saido = volta a tocar
@@ -694,6 +694,8 @@ local function lutaW(pg)                                      -- rotacao/puxao d
 			local u = math.clamp((tp - (est.escapeEm - L.esforco_s)) / L.esforco_s, 0, 1)
 			local fora = -pg.pontoLocal; puxa = fora.Magnitude > 0.05 and fora.Unit * L.esforco_puxa * u * u or Vector3.zero
 		end
+	elseif est.arrastando then                                 -- 14/12 usuario ("se tremendo"): arrastada, a presa so balanca de leve (sem o tremor)
+		rot = CFrame.Angles(0.5 * L.balanco_rad * math.sin(4.2 * tp) * math.exp(-0.45 * tp), 0, 0)
 	else                                                       -- pequena: balanco com peso (pendulo amortecido) + tremor
 		rot = CFrame.Angles(L.balanco_rad * math.sin(4.2 * tp) * math.exp(-0.45 * tp) + 0.02 * math.sin(11 * tp), 0, 0.6 * L.balanco_rad * math.sin(3.1 * tp + 0.8))
 	end
@@ -930,6 +932,71 @@ local function encostarBoca(g, alvo, agua, maxCorr)
 	end
 	local dd = bocaNoCorpo(alvo); return dd, dd <= CFG.Agarrao.contato_raio and "encostou" or "longe"
 end
+-- 14/12 decisao do usuario: ARRASTO durante o agarrao. Segurando a presa viva EM TERRA (so PvE: jogador nao e arrastado), o
+-- crocodilo anda de RE puxando a presa pela boca: selvagem/sozinho = para a agua mais perto; montado = quando o cavaleiro puxa
+-- para tras. Para ao chegar na agua ou depois de `max` studs. Clipe ArrastarPresa (ja publicado, boca travada como a do par) no
+-- lugar do par de sustentacao; parado, o par volta com o mesmo peso da pegada. Numeros PROVISORIOS.
+-- RETORNO: CFG.Agarrao.arrasto.ativo = false (ou apagar esta funcao e a chamada "arrastar(dt, cena)").
+local function aguaPerto(pos, raio)
+	for r = 4, raio, 4 do
+		local melhor, dm = nil, math.huge
+		for i = 0, 15 do
+			local a = i * math.pi / 8; local p = pos + Vector3.new(math.cos(a), 0, math.sin(a)) * r
+			if medirAgua(p) then local d = (p - pos).Magnitude; if d < dm then melhor, dm = p, d end end
+		end
+		if melhor then return melhor end
+	end
+	return nil
+end
+local function pararArrasto(fade)
+	if not est.arrastando then return end
+	est.arrastando = false
+	local f = est.arrSom; est.arrSom = nil; if f and f.IsPlaying then f:Stop(fade or 0.25) end   -- so a faixa que o arrasto tocou
+	if est.arrPar then for _, x in ipairs(est.arrPar) do if x.IsPlaying then x:Stop(fade or 0.25) end end; est.arrPar = nil end
+	if est.pegada and est.pegada.w then pesoPar(est.pegada.w, fade or 0.25) end
+end
+local function arrastar(dt, cena)
+	local A = CFG.Agarrao.arrasto
+	if not A or A.ativo == false or est.pvp or cena == "agua" or est.naAgua or not est.alvo or ehPvP(est.alvo) then return end
+	est.baseLuta = est.baseLuta or modelo:GetPivot()
+	local b = est.baseLuta
+	local tras = -Vector3.new(b.LookVector.X, 0, b.LookVector.Z).Unit
+	local quer
+	if montado() then
+		local md = est.tRumo and os.clock() - est.tRumo < 0.5 and est.dirMont; local d = md and Vector3.new(md.X, 0, md.Z)
+		if d and d.Magnitude > 0.1 and d.Unit:Dot(tras) > A.cos_re then quer = d.Unit end
+	else
+		if est.arrAgua == nil then est.arrAgua = aguaPerto(b.Position, A.raio_agua) or false
+			log("ARRASTO: %s", est.arrAgua and string.format("agua a %.1f studs", (est.arrAgua - b.Position).Magnitude) or "sem agua perto (nao arrasta)") end
+		if est.arrAgua then local v = (est.arrAgua - b.Position) * Vector3.new(1, 0, 1); if v.Magnitude > 0.5 then quer = v.Unit end end
+	end
+	local andou = est.arrAndou or 0
+	if not quer or andou >= A.max or medirAgua(b.Position) then
+		if est.arrastando then log("ARRASTO parou: %.1f studs (%s)", andou, andou >= A.max and "limite" or (medirAgua(b.Position) and "chegou na agua" or "sem comando")) end
+		pararArrasto(); return
+	end
+	local ang = math.atan2(tras:Cross(quer).Y, tras:Dot(quer)); local passo = math.rad(A.giro) * dt
+	local rot = CFrame.Angles(0, math.clamp(ang, -passo, passo), 0) * b.Rotation
+	local v = A.vel * math.max(0, math.cos(ang))
+	local re = -Vector3.new(rot.LookVector.X, 0, rot.LookVector.Z).Unit
+	local nb = M.noChao(CFrame.new(b.Position + re * v * dt) * rot, dt)
+	est.baseLuta = nb; BASE = nb; est.arrAndou = andou + v * dt
+	if not est.arrastando then
+		est.arrastando = true; log("ARRASTO comeca (%s)", montado() and "cavaleiro puxou para tras" or "para a agua")
+		-- 14/12 medido: com o ArrastarPresa puro a boca fechava mais que a da pegada (dentes 1,19 dentro da presa; parado 0,27).
+		-- Agora toca o PAR "Arrastar<base>_Boca0/1" (patas/corpo/cauda do ArrastarPresa + pescoco/cabeca/mandibula do par da
+		-- pegada) com o mesmo peso da pegada; o ArrastarPresa fica por baixo com peso minimo so para o som de arrasto.
+		local sp = A.vel / A.vel_clipe; local nb0 = est.par and est.par[3] and ("Crocodilo_Arrastar" .. est.par[3]:sub(11))
+		if est.par then est.par[1]:AdjustWeight(0.001, 0.25); est.par[2]:AdjustWeight(0.001, 0.25) end
+		if nb0 and PASTA.Animacoes:FindFirstChild(nb0 .. "_Boca0") then
+			local w = est.pegada and est.pegada.w or 0.5
+			local a0, a1 = T.faixa(nb0 .. "_Boca0"), T.faixa(nb0 .. "_Boca1")
+			a0:Play(0.25, math.max(0.001, 1 - w), sp); a1:Play(0.25, math.max(0.001, w), sp); est.arrPar = {a0, a1}
+		end
+		-- montado (T.parcial) as patas ja tocam o ArrastarPresa inteiro na locomocao (som incluso): sem a copia #cabeca dele
+		if not (est.arrPar and T.parcial) then est.arrSom = T.faixa("Crocodilo_ArrastarPresa"); est.arrSom:Play(0.25, est.arrPar and 0.001 or 1, sp) end
+	end
+end
 function M.agarrao(alvo, cena, opcoes)
 	opcoes = opcoes or {}
 	local g = iniciar("Agarrao", opcoes.emboscada); if not g then return "ocupado" end
@@ -1017,9 +1084,11 @@ function M.agarrao(alvo, cena, opcoes)
 			if est.gen ~= g or not est.alvo or est.fase ~= "segurando" then return end
 			if not alvoValido(est.alvo) then M.cancelar("alvo_removido_ou_derrotado"); return end
 			t += dt; ferir(est.alvo, CFG.Agarrao.dano_por_segundo * dt, "MordidaAgarrao")
+			arrastar(dt, cena)                                     -- 14/12 usuario: anda de re puxando a presa (so PvE, em terra)
 			do local L = CFG.Agarrao.luta                          -- 27/11 revisao: o crocodilo segura contra a luta (corpo sacode de leve)
 				local amp = math.rad(est.debatendo and L.croc_forte_graus or L.croc_graus)
 				est.baseLuta = est.baseLuta or modelo:GetPivot()
+				if est.arrastando then amp = 0 end                 -- 14/12 usuario ("esta se tremendo"): arrastando, o corpo fica firme
 				modelo:PivotTo(est.baseLuta * CFrame.Angles(0, amp * math.sin(t * 6.5), amp * 0.4 * math.sin(t * 9.1))) end
 			if escapeEm and t >= escapeEm then
 				local a = est.alvo; log("PRESA ESCAPOU: %s (porte %s) se soltou aos %.2f s da captura (esforco final nos ultimos %.1f s)", a.Name, porteP.nome, t, CFG.Agarrao.luta.esforco_s)
@@ -2557,6 +2626,15 @@ local function passoMont(dt)
 		log("MONTADO: poder terminou -> controle de volta ao cavaleiro")
 	end
 	if est.pegandoAgora or (est.poder == "Agarrao" and (est.fase == "soltando" or est.fase == "solto")) then if mont.tr then soltarPassagem(); animMont("Repouso", 1, 0.25) end return end   -- pegada e sacudida/arremesso: corpo fica com o poder
+	-- 14/12 arrasto montado: segurando a presa em terra o corpo fica com o agarrao (antes a locomocao virava o crocodilo para o
+	-- comando enquanto a luta prendia o corpo no lugar). Com o arrasto, as patas tocam o ArrastarPresa na camada de locomocao
+	-- (montado os clipes do poder sao so da cabeca). RETORNO: apagar este bloco.
+	if est.poder == "Agarrao" and est.fase == "segurando" and not est.naAgua and not mont.naAgua then
+		if mont.tr then soltarPassagem() end
+		local A = CFG.Agarrao.arrasto
+		if est.arrastando and A then animMont("ArrastarPresa", A.vel / A.vel_clipe, 0.25) else animMont("Repouso", 1, 0.25) end
+		mont.v = 0; return
+	end
 	local dir = mont.dir
 	if os.clock() - (mont.tIn or 0) > MC.timeout then dir = nil end            -- pacote velho = solta o comando
 	local cf = modelo:GetPivot(); local pos = cf.Position
@@ -2651,8 +2729,12 @@ local function passoMont(dt)
 			end
 		elseif math.abs(w) > 10 then mont.curva = lado; mont.curvaEm = os.clock() end
 		if mont.v < 0.6 then animMont("NadoParado", 1)
-		elseif mont.curva then animMont("CurvaLenta" .. mont.curva, math.clamp(mont.v / MC.vel_nado * 1.4, 0.8, 1.5), 0.4)
-		else animMont("Nado", math.clamp(mont.v / MC.vel_nado, 0.6, 1.6), string.find(mont.anim or "", "^CurvaLenta") and 0.4 or nil) end   -- 12/12: sai da curva no mesmo tempo em que ela entrou
+		elseif mont.curva then
+			-- 14/12 usuario ("na curva em S nao teve animacao nenhuma"): nadando, a curva toca o CurvaAquatica (bate a cauda como o
+			-- Nado e dobra o corpo para o lado); o CurvaLenta (cauda quase parada) fica so para virar devagar. RETORNO: MC.curva_nadando_v = math.huge
+			if mont.v >= (MC.curva_nadando_v or 3) then animMont("CurvaAquatica" .. mont.curva, math.clamp(mont.v / MC.vel_nado, 0.6, 1.6), 0.4)
+			else animMont("CurvaLenta" .. mont.curva, math.clamp(mont.v / MC.vel_nado * 1.4, 0.8, 1.5), 0.4) end
+		else animMont("Nado", math.clamp(mont.v / MC.vel_nado, 0.6, 1.6), string.find(mont.anim or "", "^Curva") and 0.4 or nil) end   -- 12/12: sai da curva no mesmo tempo em que ela entrou
 	else
 		if alvoAnt and alvoN ~= alvoAnt and not mont.caindo then escolherPassagem(alvoAnt, alvoN) end
 		if passoPassagem() then return end

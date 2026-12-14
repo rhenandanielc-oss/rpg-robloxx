@@ -8,6 +8,10 @@ return {
 	Agarrao = {
 		alcance = 6.5,                      -- studs da PONTA DOS DENTES ate o centro do boneco no contato
 		ponta = 3.15,                       -- 07/12 P1: 4,5 x 0,70 (cabeca menor). ponta dos dentes = 3,15 a frente do osso Mandibula (+Y do osso)
+		-- 14/12 usuario: arrasto durante o agarrao (so PvE, em terra). [PROVISORIO] vel studs/s de re; max studs; giro graus/s para a
+		-- cauda apontar para onde puxa; raio_agua = busca da agua (selvagem); cos_re = quanto o comando do cavaleiro precisa apontar
+		-- para tras; vel_clipe = studs/s do ArrastarPresa a velocidade 1. RETORNO: ativo = false
+		arrasto = {ativo = true, vel = 1.3, max = 10, giro = 70, raio_agua = 32, cos_re = 0.3, vel_clipe = 0.79},
 		sustentacao = 3.5,                  -- s segurando antes de soltar (usuario 16/11: 3,5 s por enquanto)
 		dano_contato = 10, dano_por_segundo = 4,
 		cone_frontal = 20, estalo_frontal = 0.38, virar_vel = 45, cone_virar = 30, peso_alto = 3, bote_frontal = 0.9,   -- 20/11 movimento natural [PROVISORIO]: bote frontal ate 20 graus; vira com as patas a 45 graus/s se a presa passar de 30; alvo em pe: +3 de custo por stud acima da faixa baixa

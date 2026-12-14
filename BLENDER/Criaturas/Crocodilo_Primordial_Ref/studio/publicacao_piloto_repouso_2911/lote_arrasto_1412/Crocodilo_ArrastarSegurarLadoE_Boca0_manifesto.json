@@ -1,0 +1,19 @@
+{
+ "nome": "Crocodilo_ArrastarSegurarLadoE_Boca0",
+ "fps": 30,
+ "loop": true,
+ "quadros_json": 54,
+ "duracao_json_s": 1.8,
+ "keyframes_gerados": 55,
+ "tempo_ultimo": 1.8,
+ "marcadores": {},
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "4d495e07c35ec9f5c6265f0ac5a2eae7bccc6330e15052970be42f9d919efbf4",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "647eb75fd29d3a8d319932e12e256012715e6f45f0fdbed55d7ee2ed5d8f1487",
+ "bytes_rbxmx": 746456,
+ "so_cabeca": false
+}

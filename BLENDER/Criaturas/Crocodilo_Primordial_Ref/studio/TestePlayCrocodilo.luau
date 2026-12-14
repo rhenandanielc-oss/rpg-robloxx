@@ -99,6 +99,19 @@ local PUBLICADOS = {
 	["Crocodilo_ArremessarPresaE_Boca1#cabeca"] = "rbxassetid://138740132666076",
 	["Crocodilo_ArremessarPresaD_Boca0#cabeca"] = "rbxassetid://96755398899370",
 	["Crocodilo_ArremessarPresaD_Boca1#cabeca"] = "rbxassetid://85691130710637",
+	-- 14/12 arrasto da presa (publicados com autorizacao do usuario; o par do arrasto + copias #cabeca do montado)
+	["Crocodilo_ArrastarSegurarPresa_Boca0"] = "rbxassetid://114757698521681",
+	["Crocodilo_ArrastarSegurarPresa_Boca1"] = "rbxassetid://118260626120801",
+	["Crocodilo_ArrastarSegurarLadoE_Boca0"] = "rbxassetid://103025081111622",
+	["Crocodilo_ArrastarSegurarLadoE_Boca1"] = "rbxassetid://126631260867871",
+	["Crocodilo_ArrastarSegurarLadoD_Boca0"] = "rbxassetid://128559424365395",
+	["Crocodilo_ArrastarSegurarLadoD_Boca1"] = "rbxassetid://106211210349397",
+	["Crocodilo_ArrastarSegurarPresa_Boca0#cabeca"] = "rbxassetid://124921827857081",
+	["Crocodilo_ArrastarSegurarPresa_Boca1#cabeca"] = "rbxassetid://93363314626375",
+	["Crocodilo_ArrastarSegurarLadoE_Boca0#cabeca"] = "rbxassetid://79545729215783",
+	["Crocodilo_ArrastarSegurarLadoE_Boca1#cabeca"] = "rbxassetid://111354623867222",
+	["Crocodilo_ArrastarSegurarLadoD_Boca0#cabeca"] = "rbxassetid://75000734261562",
+	["Crocodilo_ArrastarSegurarLadoD_Boca1#cabeca"] = "rbxassetid://136106535992050",
 }
 M.PUBLICADOS = PUBLICADOS
 local avisados = {}

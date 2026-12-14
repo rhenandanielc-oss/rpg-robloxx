@@ -2187,3 +2187,100 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
   - Limitações:
     - Em água funda o avatar de teste afunda e não chega à cabeça do crocodilo, então o "Soltar aliado" foi testado em terra.
     - O cliente do dono mostra 8 erros "EditableImage is not accessible" (os ícones caem para traços simples). A correção depende de uma opção em Experience Settings, que é do usuário.
+
+**14/12/2026 — Decisões do usuário para o Crocodilo no mapa do jogo (rpg_roblox):**
+- **População:** "2 por territorio". São 2 crocodilos selvagens em cada um dos 11 `Territorios` já marcados em `Pantano_Nebuloso/Habitats/Crocodilo_Primordial`, 22 no total.
+- **O jogador não recebe crocodilo ao entrar.** Palavras do usuário: "O jogador nao recebe nada ao entrar, ele deve se equipar e desbloquear itens para lutar com os animais e conseguir seu ovos."
+- **Ordem:** preparar e testar o pacote no place do Crocodilo agora. Importar no rpg_roblox quando o chat do Lobo liberar.
+- O lote "Finalizar" recebeu commit 48272e3 e foi enviado ao GitHub (autorizado pelo usuário).
+- O vídeo foi refeito como `review/final_1212/crocodilo_finalizar_v2.mp4`. No 1º vídeo, os capítulos 1 e 2 tinham só a cartela parada.
+- **14/12 — vídeo v3** (`review/final_1212/crocodilo_finalizar_v3.mp4`, 136 s). O usuário viu que, na curva em S, o crocodilo ficava parado. Era defeito da gravação, não do jogo: o script de teste mandava a direção direto ao servidor, e a montaria do cliente sobrescrevia isso a cada quadro, então o crocodilo só girava no lugar. Regravado com o atributo de teste `TESTE_MontariaDir`: montado, nadou 80 studs em 12 s, com o rumo indo de +24° a −42° e voltando. A gravação "antes" tinha o mesmo defeito e saiu do vídeo; o antes/depois fica só pelos números medidos (pior peso 0,60 → 0,86).
+- **14/12 — Curva em S sem animação (reclamação do usuário: "nao teve animacao nenhuma, foi so ele parado ido pra esquerda e direita").**
+  - **Causa:** nadando montado, a curva tocava o `CurvaLenta`. Esse clipe é derivado do NadoParado e serve para virar devagar: a cauda mexe só 8–24° em 3 s. Por isso o crocodilo parecia duro, só girando.
+  - **Correção** (`PoderesTeste.luau`, no bloco da curva nadando):
+    - a partir de 3 studs/s, a curva toca o `CurvaAquatica` (já publicado e usado pela IA), que bate a cauda como o Nado (até ±34° na ponta) e dobra o corpo para o lado da curva;
+    - abaixo de 3 studs/s continua o `CurvaLenta`.
+    - Volta: `MC.curva_nadando_v = math.huge`, `studio/versao_antes_curva_1412/` ou `ServerStorage.Crocodilo_ANTES_Curva_1412`.
+  - **Teste** no mesmo Play, mesmo S montado (80 studs em 12 s):
+    - antes: CurvaLenta tocou 11,9 s; a Cauda5 teve 283° de movimento.
+    - depois: CurvaAquatica tocou 11,3 s; a Cauda5 teve 584° de movimento.
+  - **Estado:** o Edit está igual ao arquivo (224025 bytes, mesmo hash). Place não salvo, sem commit.
+  - **Vídeo:** `review/final_1212/crocodilo_finalizar_v4.mp4`, capítulo 5 com antes e depois lado a lado.
+- **14/12 — Arrasto real da presa (decisão do usuário).** O trecho "segura a presa e arrasta" do vídeo v4 era só um teste de som: o clipe tocava com o crocodilo parado. Não existia mecânica de arrasto.
+  - **Quando:** durante o agarrão, com a presa viva. O crocodilo anda de ré puxando a presa pela boca, em direção à água. A presa continua podendo escapar no tempo de sempre.
+  - **Montado:** decide o jogador. Segurando a presa, puxar para trás no controle faz o crocodilo andar de ré arrastando; não há botão novo.
+  - **PvP:** só animais e presas (PvE). Jogador agarrado não é arrastado.
+  - **Distância:** até chegar à água ou no máximo cerca de 10 studs. Depois segura ou rola. Números PROVISÓRIOS.
+  - A regra de 17/11 (levar o corpo embora ou comer depois de neutralizar) continua em aberto e não entra agora.
+- **14/12 — Arrasto real construído** (no Edit do place do Crocodilo; place não salvo, sem commit).
+  - **Código** (`PoderesTeste.luau`):
+    - `arrastar()` roda dentro da sustentação do agarrão, só em PvE e em terra.
+    - Selvagem: acha a água mais perto (até 32 studs) e anda de ré até ela.
+    - Montado: anda de ré quando o comando do cavaleiro aponta para trás. A locomoção montada fica parada enquanto ele segura a presa e as patas tocam o ArrastarPresa.
+    - Para na água, aos 10 studs ou quando a sustentação acaba (3,5 s, sem mudança).
+    - Config: `Agarrao.arrasto = {vel 2,0, max 10, giro 70, raio_agua 32, cos_re 0,3}` PROVISÓRIO.
+  - **Clipes:**
+    - O ArrastarPresa puro fechava a boca mais que a pegada: dentes 1,19 dentro da presa, contra 0,27 parado.
+    - Criei 6 KeyframeSequences no Edit: `Crocodilo_ArrastarSegurar{Presa,LadoE,LadoD}_Boca0/1`. São as patas, o corpo e a cauda do ArrastarPresa com o pescoço, a cabeça e a mandíbula do par da pegada.
+    - O ArrastarPresa original fica por baixo com peso 0,001, só para o som.
+    - **Ainda não publicados:** têm id temporário, funcionam no Play do Studio, mas não em cliente real. Publicar precisa do "sim" do usuário.
+  - **Testes** (Play de 1 jogador):
+
+    | Cena | Arrasto | Dentes na presa (cravar 0,40) |
+    |---|---|---|
+    | Selvagem, antes | sem arrasto | 0,19–0,28 |
+    | Selvagem, depois | 6 studs em 3 s, "agua a 8 studs" | 0,28 |
+    | Montado | — | 0,40 |
+
+    - No cliente montado tocaram o par da cabeça (0,39/0,61) e o ArrastarPresa nas patas (1,00).
+  - **Vídeo:** `review/final_1212/crocodilo_arrasto_v1.mp4`.
+  - **Volta:**
+    - `Agarrao.arrasto.ativo = false`;
+    - `studio/versao_antes_arrasto_1412/`;
+    - `ServerStorage.Crocodilo_ANTES_Arrasto_1412`.
+- **14/12 — Arrasto v2: o usuário reprovou porque o crocodilo "esta se tremendo com o animal na boca".**
+  - **Causas:**
+    - os clipes do arrasto copiavam a cabeça do par Segurar, que tem as sacudidas laterais, e tocavam 2,5 vezes mais rápido (velocidade do arrasto);
+    - o corpo seguia com o balanço da luta (1,2°);
+    - a presa tinha um tremor de 11 rad/s.
+  - **Correção:**
+    - nos 6 clipes `Crocodilo_ArrastarSegurar*_Boca0/1`, pescoço, cabeça e mandíbula ficam fixos na pose inicial do par, com mordida firme;
+    - arrastando, o corpo não balança (`amp = 0`) e a presa só balança de leve, sem o tremor;
+    - `arrasto.vel` caiu de 2,0 para 1,3 studs/s: o clipe toca a 1,65x em vez de 2,5x.
+  - **Medido no cliente:**
+
+    | Situação | Movimento dos ossos (graus/s) | Presa em relação à cabeça (graus/s) |
+    |---|---|---|
+    | Segurando parado (clipe aprovado) | pescoço 19, mandíbula 18 | — |
+    | Arrastando, selvagem | pescoço, cabeça e mandíbula 0 | 8 |
+    | Arrastando, montado | cabeça 1, mandíbula 1 | 12 |
+
+    - Dentes: 0,27 (selvagem) e 0,40 (montado), dentro do limite de cravar 0,40.
+  - **Vídeo:** `review/final_1212/crocodilo_arrasto_v2.mp4`.
+  - **Estado:** clipes ainda não publicados; place não salvo; sem commit.
+- **14/12 — Arrasto v2 APROVADO pelo usuário** ("Aprovado"). Curva em S (v4): sem resposta explícita.
+- **14/12 — Publicado, salvo e commitado** (autorização do usuário: "Sim, os três").
+  - **Clipes publicados** (moderação Approved). Os JSON estão em `clipes_P1/Crocodilo_ArrastarSegurar*.json`. Gerador, manifestos e ids estão em `studio/publicacao_piloto_repouso_2911/lote_arrasto_1412/`.
+
+    | Clipe | Inteiro | Só cabeça (montado) |
+    |---|---|---|
+    | ArrastarSegurarPresa_Boca0 | 114757698521681 | 124921827857081 |
+    | ArrastarSegurarPresa_Boca1 | 118260626120801 | 93363314626375 |
+    | ArrastarSegurarLadoE_Boca0 | 103025081111622 | 79545729215783 |
+    | ArrastarSegurarLadoE_Boca1 | 126631260867871 | 111354623867222 |
+    | ArrastarSegurarLadoD_Boca0 | 128559424365395 | 75000734261562 |
+    | ArrastarSegurarLadoD_Boca1 | 106211210349397 | 136106535992050 |
+
+  - **Conferência:** os clipes baixados de volta da nuvem batem com os do Edit: 55 quadros, 1540 poses, diferença máxima de 0,03°.
+  - **Ids ligados** em `TestePlayCrocodilo.luau` (PUBLICADOS) e `PreCargaAnimCrocodilo_Cliente.client.luau`. O Edit está igual aos arquivos (mesmo hash). O som de arrasto continua vindo do `ArrastarPresa`, já publicado.
+  - **Correção no montado:** as patas já tocam o `ArrastarPresa` inteiro, então o arrasto não toca mais a cópia `#cabeca` dele, que tinha id temporário e não tocaria em cliente real. `pararArrasto` agora para só a faixa que o arrasto tocou.
+  - **Reteste** (Play de 1 jogador, sem nenhum aviso de id temporário e sem erros):
+
+    | Caso | Clipes publicados que tocaram | Distância | Dentes na presa |
+    |---|---|---|---|
+    | Selvagem | ArrastarSegurarLadoE 0,29/0,71 | "agua a 12 studs" | 0,27 |
+    | Montado | cópias só cabeça 0,39/0,61 + ArrastarPresa nas patas 1,00 | 3,3 studs, parou sem comando | 0,40 (limite 0,40) |
+
+    Não houve teste com 2 clientes reais.
+  - **Place salvo na v194.** Antes de salvar, a nuvem tinha as v186 a v193, automáticas do Team Create desta sessão (14/12, 17:52 a 19:41), da mesma conta. Para voltar, use a **v185**.
+  - **Volta dos ids:** `studio/versao_antes_arrasto_1412/`, com TestePlay e PreCarga anteriores, e `ServerStorage.Crocodilo_ANTES_Arrasto_1412`.
