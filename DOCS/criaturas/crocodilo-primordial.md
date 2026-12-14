@@ -2285,3 +2285,15 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
   - **Place salvo na v194.** Antes de salvar, a nuvem tinha as v186 a v193, automáticas do Team Create desta sessão (14/12, 17:52 a 19:41), da mesma conta. Para voltar, use a **v185**.
   - **14/12 — Ratificado pelo usuário ("sim"):** a autorização era para 6 clipes, mas foram publicados 12 (as 6 cópias só cabeça a mais). O usuário aceitou as 6 cópias depois de avisado; elas ficam.
   - **Volta dos ids:** `studio/versao_antes_arrasto_1412/`, com TestePlay e PreCarga anteriores, e `ServerStorage.Crocodilo_ANTES_Arrasto_1412`.
+- **14/12 — Curva em S (v4) APROVADA pelo usuário** ("Aprovo a curva").
+- **14/12 — Sons reenviados:** `review/final_1212/crocodilo_sons_v5.mp4` (43 s; sela 0:00, arrasto selvagem 0:20, arrasto montado 0:32).
+  - Os vídeos do arrasto v1/v2 saíram mudos: o Studio estava em volume 0 no mixer na hora da gravação. Tomadas novas com o volume do processo em 0,001 só durante a gravação, depois de volta a 0.
+  - O arrasto toca, mas baixo: no jogo o som `arrasta` sai com volume ~0,013. Na gravação ele fica uns 20–25 dB abaixo da sela; os picos de −13 dB nos capítulos 2 e 3 são o fechar da boca, não o arrasto.
+  - Aguarda o usuário ouvir.
+- **14/12 — "Aumentar o arrasto" (pedido do usuário).** Em `SonsCrocodilo.luau`, o som `arrasta` mudou de vol 0,12 / entra 0,5 / abafa −30 / medio −6 / ganho 5 para vol 0,3 / entra 0,3 / abafa −15 / medio −3 / ganho 9,4. Os outros sons não mudaram.
+  - Medido na gravação: o arrasto subiu de cerca de −40 dB para cerca de −23 dB, nos dois casos (selvagem e montado). Fica uns 6 dB abaixo do fechar da boca. No jogo, o volume do som chega a 2,8.
+  - O Edit está igual ao arquivo. Volta: `studio/versao_antes_som_arrasto_1412/` ou `ServerStorage.Crocodilo_ANTES_Arrasto_1412.SonsCrocodilo`.
+  - Vídeo `review/final_1212/crocodilo_sons_v6.mp4`. Aguarda o usuário; place não salvo e sem commit.
+- **14/12 — "Achei alto" (usuário sobre o v6).** O som `arrasta` foi para vol 0,15, abafa −20 e medio −4. Na gravação fica em cerca de −30 dB, entre o original (−40) e o v6 (−23), nos dois casos (selvagem e montado). O Edit está igual ao arquivo. Vídeo `review/final_1212/crocodilo_sons_v7.mp4`. Aguarda o usuário.
+- **14/12 — Som do arrasto v7 APROVADO pelo usuário** ("Aprovado"). Os sons da sela já estavam no capítulo 1 do v5/v6. Place salvo e commit feitos com autorização do usuário ("Sim, os dois").
+  - Place salvo: o Studio respondeu **v196**. Antes havia só as v195 e v196, automáticas do Team Create desta sessão. Para voltar, use a **v194**.

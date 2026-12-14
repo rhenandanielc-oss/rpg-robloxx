@@ -20,7 +20,7 @@ S.som = {
 	solo_madeira = {ids = {{9120880575, 0, 64}, {9120880810, 0, 52}, {9120880067, 0, 38}}, vol = 0.3, tom = 0.9, varia = 0.08, min = 7, max = 60, dur = 0.16, entra = 0.04, sai = 0.5, abafa = -20, medio = -4},
 	solo_neve = {ids = {{9119310905, 0, 37}, {9119310649, 0, 31}, {9119310368, 0, 35}}, vol = 0.44, tom = 0.8, varia = 0.08, min = 7, max = 60, dur = 0.16, entra = 0.05, sai = 0.45, abafa = -12, medio = -2},
 	solo_lama = {ids = {{9117943083, 0, 9}, {9117943465, 0, 7}}, vol = 0.66, tom = 0.7, varia = 0.08, min = 7, max = 60, dur = 0.2, entra = 0.06, sai = 0.5, abafa = -30, medio = -10, ganho = 20},
-	arrasta = {ids = {{9118771547, 0.3, 16}}, vol = 0.12, tom = 0.8, varia = 0.06, min = 6, max = 45, dur = 1, entra = 0.5, sai = 1.2, abafa = -30, medio = -6, cada = 1},
+	arrasta = {ids = {{9118771547, 0.3, 16}}, vol = 0.15, tom = 0.8, varia = 0.06, min = 6, max = 45, dur = 1, entra = 0.3, sai = 1.2, abafa = -20, medio = -4, cada = 1, ganho = 9.4},   -- 14/12 usuario "Aumentar o arrasto", depois "Achei alto" (r1: vol 0.3, abafa -15, medio -3) (antes vol 0.12, entra 0.5, abafa -30, medio -6, ganho 5)
 	pouso = {ids = {{9113470178, 0.15, 343}}, vol = 0.6, tom = 0.75, varia = 0.05, min = 10, max = 90, dur = 0.2, entra = 0.04, sai = 1.3, abafa = -40, medio = -14, cada = 0.8},
 	-- voz: o chiado e de jacare gravado; o bramido e um ronco de garganta grave e calmo
 	respira = {ids = {{9113586144, 1.1, 22}}, vol = 0.18, tom = 0.7, varia = 0.05, min = 5, max = 28, dur = 0.8, entra = 0.45, sai = 1, abafa = -20, medio = -4, ganho = 14},
