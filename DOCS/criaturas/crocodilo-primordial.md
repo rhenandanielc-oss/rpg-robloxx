@@ -2283,4 +2283,5 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 
     Não houve teste com 2 clientes reais.
   - **Place salvo na v194.** Antes de salvar, a nuvem tinha as v186 a v193, automáticas do Team Create desta sessão (14/12, 17:52 a 19:41), da mesma conta. Para voltar, use a **v185**.
+  - **14/12 — Ratificado pelo usuário ("sim"):** a autorização era para 6 clipes, mas foram publicados 12 (as 6 cópias só cabeça a mais). O usuário aceitou as 6 cópias depois de avisado; elas ficam.
   - **Volta dos ids:** `studio/versao_antes_arrasto_1412/`, com TestePlay e PreCarga anteriores, e `ServerStorage.Crocodilo_ANTES_Arrasto_1412`.
