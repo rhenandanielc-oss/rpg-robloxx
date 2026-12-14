@@ -2157,3 +2157,33 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
   - Correção depois da revisão automática do Codex (12/12): (a) o Refúgio pela roda agora vai na hora, sem o desaparecimento de 3 s, igual ao `K.voltarRefugio` do Lobo; a espera do Chamar começa no mesmo instante. Sem toque, a queda continua voltando sozinha em 8 s, com o desaparecimento. (b) A recusa do Chamar não aparece mais na tela: o servidor responde com o tipo "chamar" e só registra no log; a recusa do Refúgio continua aparecendo. Reteste (2 jogadores): REFUGIO 159,61 → "voltou ao refugio" 159,63; Chamar forçado logo depois: "recusado: espera (59 s)", aviso vazio; recusa do Refúgio na tela "Nao esta caido"; Chamar depois dos 60 s: "de volta com 25% da vida"; queda sem toque: 8,0 s; 0 erros. O capítulo 2 do vídeo ainda mostra o desaparecimento antigo (as 2 regravações não pegaram o momento).
 - **12/12 — lote "Roda e mochila do Crocodilo" APROVADO pelo usuário ("Aprovo tudo", itens 1–6).** Place ainda não salvo, sem commit.
   - Place salvo **v182** (12/12; volta v160, o último salvamento deste chat; v161–v181 são versões automáticas do Team Create). Por decisão do usuário o salvamento leva junto o lote "Pistas da aproximação" (ainda não aprovado); o código das Pistas (`CrocodiloFX_Cliente`) fica fora do commit até a aprovação.
+
+**12/12/2026 — Modo automático para finalizar o Crocodilo (decisão do usuário neste chat).** Palavras do usuário: "Quero que finalize o crocodilo, porem neste place, depois mandamos o crocodilo para o place do jogo, pois o lobo esta usando agora. Igulamnet ao lobo, quero que finalize tudo que falta do crocodilo, junto ao codex, sem minha aprovaçao, seguindo os conceitos e design de um rpg realista fantasioso, baseado em aprovações minhas e designs que eu aprovei [...] voce te toda permissão que precisa para terminar o crocodilo, portanto nao me pergunte nada". Vale como a regra 18 para este chat: o "ok" do Codex aprova o item ("aprovado pelo Codex (delegado)"); salvar só no place do Crocodilo (132737040932713); nada no rpg_roblox; regra de jogo nova fica de fora (registrada como pendente para o usuário), seguindo só o que ele já aprovou.
+- **12/12 — lote "Finalizar o Crocodilo" (modo automático, aprovação delegada ao Codex).** Fonte das provas: `review/final_1212/` (vídeo `crocodilo_finalizar.mp4`, 115,5 s, e textos/respostas em `conferir/`).
+  1. Pistas da aproximação (fechar): **aprovado pelo Codex (delegado)**, rodada 2.
+  2. Pistas com o dono andando sozinho: **aprovado pelo Codex (delegado)**. Em 16 s na água, nenhuma esteira, nenhuma bolha, submerso 0%.
+  3. Agarrão PvP com jogadores reais: **aprovado pelo Codex (delegado)**, rodada 3.
+     - Só o aliado vê "Soltar aliado [E]"; o dono do crocodilo não vê. As duas telas foram gravadas no mesmo instante.
+     - O clique real leva o aliado até a cabeça, e os golpes acertam a 4,7–5,5 studs.
+     - A pegada conta a partir do contato e solta em 2,50 s exatos; com o aliado, soltou em 1,73 s.
+     - Depois vem a imunidade de 8 s: uma 2ª tentativa vira só a mordida.
+  4. Agarrão em água rasa com a presa andando: **aprovado pelo Codex (delegado)**.
+     - Em 1 de 3 tentativas a presa foi capturada pela cabeça (deriva 0, arremesso de 8 studs).
+     - Em 2 de 3 foi só a mordida (dano 10, com encosto), porque a presa anda 0,72 stud entre a colocação e o fechamento.
+     - A mira não foi mudada. **Fica para o usuário** decidir se quer que a boca acompanhe a presa nos últimos 0,2 s.
+  5. Curva em S montado: **corrigido e aprovado pelo Codex (delegado)**.
+     - Correção em `PoderesTeste.luau` (~2643): ao virar direto para o outro lado, a curva troca de lado sem passar 1 quadro pelo Nado, e a saída da curva para o Nado leva 0,4 s.
+     - Antes: em 7 de 7 trocas o peso descia a 0,60 por 0,30 s (18,4% do tempo abaixo de 0,9).
+     - Depois: o pior caso nas trocas é 0,861 (4,1% do tempo abaixo de 0,9, média 0,987).
+     - A parada final ainda desce a 0,755 por 0,23 s; não foi mexida.
+  6. Sons calmos com sela, arrasto e presa: **PENDENTE para o usuário**. O Codex não ouve áudio, então precisa ouvir o capítulo 6.
+     - Medido: sela de 0 a 0,154 em 0,2 s, some em 1,1 s; passos na areia somem em 0,6 s; arrasto de 0 a pico em 0,5 s, some em 1,2 s, só fora da água.
+     - O "estalo" já chega ao silêncio antes do fim da amostra; o Codex retirou a correção que tinha pedido.
+  7. Sentido de Vibração: **aprovado pelo Codex (delegado)**.
+     - Percebe 2 jogadores ao mesmo tempo; o dono recebeu 25 eventos e o outro jogador 0 (com 1 cópia do módulo).
+     - Custo de 11–20 µs por leitura, ou seja 0,05–0,08 ms/s por crocodilo.
+  8. Os 7 pedidos do Crocodilo que estavam "despacho: pronto" foram marcados como concluídos: **aprovado pelo Codex (delegado)**.
+  9. Place salvo **v185**. Para voltar, use a v182; v183 e v184 são automáticas do Team Create.
+  - Limitações:
+    - Em água funda o avatar de teste afunda e não chega à cabeça do crocodilo, então o "Soltar aliado" foi testado em terra.
+    - O cliente do dono mostra 8 erros "EditableImage is not accessible" (os ícones caem para traços simples). A correção depende de uma opção em Experience Settings, que é do usuário.

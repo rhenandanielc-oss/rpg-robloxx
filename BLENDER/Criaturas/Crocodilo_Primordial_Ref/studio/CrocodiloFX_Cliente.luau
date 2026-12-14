@@ -79,27 +79,119 @@ local function recusa(pos, texto)
 	Debris:AddItem(bb, 1.8)
 end
 
--- laco: bolhas e rastro enquanto o servidor marca Submerso/Movendo
-local acc, accR = 0, 0
+-- 12/12 lote "Pistas da aproximacao" (decisoes do usuario): pistas DISCRETAS, so de perto. Submerso andando = esteira fraca em V
+-- na superficie + poucas bolhas; submerso parado (so acontece montado) = uma bolha a cada 3-6 s, sem esteira. Tudo so ate
+-- PISTA studs da camera, sumindo aos poucos depois de PISTA_CHEIA (25) [PROVISORIO]. Antes: aneis + 5 bolhas/s ate 150 studs.
+-- RETORNO: studio/versao_antes_pistas_1212/CrocodiloFX_Cliente.luau
+local PISTA, PISTA_CHEIA = 40, 25
+local function distCam(pos) return (cam.CFrame.Position - pos).Magnitude end
+local function risco(pos, dir, comp, alfa, fora)                    -- um braco do V: faixa clara (desenhada na superficie, como os aneis) que se abre e some
+	local p = Instance.new("Part"); p.Name = "FX_Esteira"; p.Anchored = true; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false
+	p.CastShadow = false; p.Transparency = 1; p.Size = Vector3.new(0.8, 0.05, comp); p.CFrame = CFrame.lookAt(pos, pos + dir); p.Parent = pasta
+	local sg = Instance.new("SurfaceGui"); sg.Face = Enum.NormalId.Top; sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 24; sg.LightInfluence = 1; sg.Parent = p
+	local f = Instance.new("Frame"); f.Size = UDim2.fromScale(1, 1); f.BorderSizePixel = 0; f.BackgroundColor3 = Color3.fromRGB(226, 234, 228)
+	f.BackgroundTransparency = alfa; f.Parent = sg
+	local g = Instance.new("UIGradient"); g.Rotation = 90                      -- mais forte perto da cabeca, apagando na ponta
+	g.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.15), NumberSequenceKeypoint.new(1, 0.8)}); g.Parent = f
+	Instance.new("UICorner", f).CornerRadius = UDim.new(0.5, 0)
+	local ti = TweenInfo.new(2.2, Enum.EasingStyle.Linear)   -- o braco se afasta para FORA do V (fora = vetor lateral do seu lado)
+	TS:Create(f, ti, {BackgroundTransparency = 1}):Play()
+	TS:Create(p, ti, {Size = Vector3.new(1.3, 0.05, comp * 1.6), CFrame = CFrame.lookAt(pos + fora * 2.5, pos + fora * 2.5 + dir)}):Play()
+	Debris:AddItem(p, 2.3)
+end
+local function esteiraV(cabeca, frente, sup, fade)
+	local f = Vector3.new(frente.X, 0, frente.Z); if f.Magnitude < 0.1 then return end; f = f.Unit
+	local base = Vector3.new(cabeca.X, sup + 0.14, cabeca.Z) + f * 2.5   -- ponta do focinho; acima da crista das ondas do terreno
+	local alfa = 0.2 + 0.55 * fade                              -- de perto se ve; de 25 a 40 studs vai sumindo
+	for _, s in ipairs({-1, 1}) do
+		local dir = (CFrame.Angles(0, math.rad(145 * s), 0):VectorToWorldSpace(f))   -- para tras, abrindo 35 graus
+		local fora = Vector3.new(dir.Z, 0, -dir.X); if fora:Dot(dir - (-f)) < 0 then fora = -fora end   -- lateral do proprio braco, para fora do V
+		risco(base + dir * 3, dir, 5, alfa, fora)
+	end
+	anel(base, 0.5, 2.6, 0.9, alfa, 4)                         -- marola curta onde esta a cabeca
+end
+local function esperaBolha() return 3 + math.random() * 3 end   -- 12/12: 1 bolha a cada 3-6 s parado submerso [PROVISORIO]
+local accB, accE, proxBolha = 0, 0, esperaBolha()
 RS.Heartbeat:Connect(function(dt)
-	if not croc:GetAttribute("Submerso") then return end
+	if not croc:GetAttribute("Submerso") then proxBolha = esperaBolha(); return end
 	local sup = croc:GetAttribute("Superficie"); if not sup then return end
 	local cab = osso("Cabeca"); local cauda = osso("Cauda5"); if not cab then return end
-	local movendo = croc:GetAttribute("Movendo")
-	acc += dt * (movendo and 5 or 1.5) * ESCALA
-	while acc >= 1 do
-		acc -= 1
-		local fonte = (math.random() < 0.6 or not cauda) and cab or cauda
-		bolha(fonte.TransformedWorldCFrame.Position + Vector3.new(0, 1, 0), sup)
-	end
-	if movendo then                                            -- rastro: aneis rasos acima da cabeca, ficando para tras
-		accR += dt
-		if accR >= 0.3 / ESCALA then
-			accR = 0; local p = cab.TransformedWorldCFrame.Position
-			anel(Vector3.new(p.X, sup, p.Z), 1.0, 5.5, 1.6, 0.55, 4)
+	local pc = cab.TransformedWorldCFrame.Position
+	local pv = croc:GetPivot().Position                              -- distancia ate a parte mais perto (cabeca ou meio do corpo): o cavaleiro, atras, tambem ve a sua
+	local d = math.min(distCam(Vector3.new(pc.X, sup, pc.Z)), distCam(Vector3.new(pv.X, sup, pv.Z))); if d > PISTA then return end
+	local fade = math.clamp((d - PISTA_CHEIA) / (PISTA - PISTA_CHEIA), 0, 1)
+	if croc:GetAttribute("Movendo") then
+		accB += dt * 2.5 * ESCALA * (1 - 0.6 * fade)
+		while accB >= 1 do
+			accB -= 1
+			local fonte = (math.random() < 0.6 or not cauda) and cab or cauda
+			bolha(fonte.TransformedWorldCFrame.Position + Vector3.new(0, 1, 0), sup)
+		end
+		accE += dt; proxBolha = esperaBolha()                    -- andando: a espera recomeca; a 1a bolha parado so sai 3-6 s depois de parar
+		if accE >= 0.25 / ESCALA then accE = 0; esteiraV(pc, croc:GetPivot().LookVector, sup, fade) end
+	else
+		proxBolha -= dt
+		if proxBolha <= 0 then
+			bolha(pc + Vector3.new(0, 1, 0), sup)
+			proxBolha = esperaBolha()
 		end
 	end
 end)
+
+-- 12/12 item 3: camuflagem em terra - ao deitar e ao levantar (o momento em que ele se mexe), o capim/folhas por cima balancam
+-- e sai um pouco de lama das patas. Deitado e parado, nada. Mesmo limite de 40 studs.
+local MAT_LAMA = {[Enum.Material.Mud] = Color3.fromRGB(78, 62, 44), [Enum.Material.Ground] = Color3.fromRGB(96, 80, 58),
+	[Enum.Material.Grass] = Color3.fromRGB(88, 76, 52), [Enum.Material.LeafyGrass] = Color3.fromRGB(84, 72, 50)}
+local function matChao(pos)
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = {croc, pasta}; rp.IgnoreWater = false
+	local r = workspace:Raycast(pos + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), rp); return r and r.Material, r and r.Position
+end
+local CORES_FOLHA = {Color3.fromRGB(176, 160, 96), Color3.fromRGB(150, 128, 72), Color3.fromRGB(124, 140, 70), Color3.fromRGB(190, 176, 118)}   -- capim seco/palha: destaca sobre a grama viva
+local function folhas(pos, n)                                   -- folhas/talos de capim: pecas finas que pulam e caem girando
+	for _ = 1, math.max(1, math.floor(n * ESCALA)) do
+		local p = Instance.new("Part"); p.Name = "FX_Folha"; p.Anchored = true; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false
+		p.CastShadow = false; p.Material = Enum.Material.SmoothPlastic; p.Color = CORES_FOLHA[math.random(#CORES_FOLHA)]
+		p.Size = Vector3.new(0.35 + math.random() * 0.15, 0.05, 1.4 + math.random() * 0.8)
+		local o = pos + Vector3.new(math.random() * 3 - 1.5, 0, math.random() * 3 - 1.5)
+		p.CFrame = CFrame.new(o) * CFrame.Angles(math.random() * 6.28, math.random() * 6.28, 0); p.Parent = pasta
+		local alto = 2.4 + math.random() * 1.4; local lado = Vector3.new(math.random() * 2 - 1, 0, math.random() * 2 - 1)   -- alto: acima da grama decorativa do terreno (~2 studs), senao some nela
+		local giro = CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
+		TS:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = CFrame.new(o + lado * 0.8 + Vector3.new(0, alto, 0)) * giro}):Play()
+		task.delay(0.35, function() if p.Parent then
+			TS:Create(p, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = CFrame.new(o + lado * 1.6 + Vector3.new(0, -0.3, 0)) * giro * giro, Transparency = 0.5}):Play()
+		end end)
+		Debris:AddItem(p, 1.25)
+	end
+end
+local function lamaPata(pos, cor)
+	local a = Instance.new("Attachment"); a.WorldPosition = pos; a.Parent = workspace.Terrain
+	local e = Instance.new("ParticleEmitter"); e.Name = "FX_LamaPata"; e.Texture = "rbxasset://textures/particles/smoke_main.dds"; e.Color = ColorSequence.new(cor:Lerp(Color3.new(1, 1, 1), 0.3))   -- lama molhada brilha um pouco: destaca do chao escuro
+	e.LightEmission = 0; e.LightInfluence = 1; e.Transparency = NumberSequence.new(0, 1); e.Size = NumberSequence.new(1, 2)
+	e.Lifetime = NumberRange.new(0.5, 0.9); e.Speed = NumberRange.new(4, 7); e.SpreadAngle = Vector2.new(45, 45)
+	e.Acceleration = Vector3.new(0, -workspace.Gravity * 0.4, 0); e.Drag = 1; e.Enabled = false; e.Parent = a
+	e:Emit(math.max(1, math.floor(6 * ESCALA))); Debris:AddItem(a, 1.1)
+end
+local CAPIM = {[Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true}
+local function camuflagem(fase)                                          -- capim: folhas + um pouco de terra; lama/terra: so lama; areia/pedra: nada
+	for k = 0, 2 do task.delay(k * 0.45, function()
+		if not croc.Parent then return end
+		local cf = croc:GetPivot(); if distCam(cf.Position) > PISTA then return end
+		local m, chao = matChao(cf.Position); local y = chao and chao.Y or cf.Y - 2.5
+		for _, z in ipairs({-6, 0, 6}) do                                    -- capim/folhas ao longo do corpo
+			local p = cf.Position + cf.LookVector * z; local mm = matChao(p)
+			if CAPIM[mm] then folhas(Vector3.new(p.X, y + 0.6, p.Z), fase == "entra" and 9 or 6) end
+		end
+		for _, n in ipairs({"MaoD", "MaoE", "PeD", "PeE"}) do                  -- lama das patas (so em chao de lama/terra/capim)
+			local b = osso(n); if b then
+				local pp = b.TransformedWorldCFrame.Position; local mm = matChao(pp)
+				local fora = (pp - cf.Position) * Vector3.new(1, 0, 1); fora = fora - cf.LookVector * fora:Dot(cf.LookVector)
+				if fora.Magnitude > 0.05 then pp += fora.Unit * 1.2 end   -- respingo do lado de fora do corpo, nao embaixo da barriga
+				local cor = MAT_LAMA[mm or m]; if cor then lamaPata(Vector3.new(pp.X, y + (CAPIM[mm or m] and 1.6 or 0.3), pp.Z), cor) end   -- no capim sai acima da grama
+			end
+		end
+	end) end
+end
 
 -- ---------------------------------------------------------------- ONDA 3D (20/11, usuario: "onda 3D + espuma")
 -- Parede de agua REAL em anel: segmentos 3D (vidro esverdeado do pantano; em terra, lama) que nascem abaixo da superficie,
@@ -243,6 +335,7 @@ ev.OnClientEvent:Connect(function(tipo, a, b, c, d, e, f)
 	elseif tipo == "giro_pouso" then embPouso(a, b, c)
 	elseif tipo == "onda" then ondaCauda(a, b, c, d, e, f)
 	elseif tipo == "escamas_pulso" then escamasPulso(a)
+	elseif tipo == "camuflagem" then camuflagem(a)   -- 12/12
 	elseif tipo == "limpar" then pasta:ClearAllChildren()
 	end
 end)

@@ -2644,11 +2644,15 @@ local function passoMont(dt)
 		local w = mont.wGiro; local lado = w > 0 and "Esquerda" or "Direita"
 		if mont.v < 0.6 or mont.correr or not dir or MC.curva_nado == false then mont.curva = nil
 		elseif mont.curva then
-			if os.clock() - mont.curvaEm > 0.9 and (math.abs(w) < 4 or lado ~= mont.curva) then mont.curva = nil end
+			if os.clock() - mont.curvaEm > 0.9 and (math.abs(w) < 4 or lado ~= mont.curva) then
+				-- 12/12 lote "Finalizar": virou direto para o outro lado -> troca de lado sem passar 1 quadro pelo Nado (o Nado
+				-- apagava a curva em 0,25 s e a nova entrava em 0,4 s: peso somado caia a 0,60 por 0,3 s em cada troca da curva em S)
+				if lado ~= mont.curva and math.abs(w) > 10 then mont.curva = lado; mont.curvaEm = os.clock() else mont.curva = nil end
+			end
 		elseif math.abs(w) > 10 then mont.curva = lado; mont.curvaEm = os.clock() end
 		if mont.v < 0.6 then animMont("NadoParado", 1)
 		elseif mont.curva then animMont("CurvaLenta" .. mont.curva, math.clamp(mont.v / MC.vel_nado * 1.4, 0.8, 1.5), 0.4)
-		else animMont("Nado", math.clamp(mont.v / MC.vel_nado, 0.6, 1.6)) end
+		else animMont("Nado", math.clamp(mont.v / MC.vel_nado, 0.6, 1.6), string.find(mont.anim or "", "^CurvaLenta") and 0.4 or nil) end   -- 12/12: sai da curva no mesmo tempo em que ela entrou
 	else
 		if alvoAnt and alvoN ~= alvoAnt and not mont.caindo then escolherPassagem(alvoAnt, alvoN) end
 		if passoPassagem() then return end
