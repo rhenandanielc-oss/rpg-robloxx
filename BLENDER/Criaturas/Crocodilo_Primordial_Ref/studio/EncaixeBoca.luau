@@ -83,7 +83,16 @@ end
 -- (vao <= JUNTA) viram um corpo so; vale o que contem q (ou o mais perto, ate 0,1). Antes: do 1o toque de cima ao 1o de
 -- baixo, somando partes separadas por ar (a pata embaixo da cabeca dava 2,1-2,9 de "espessura" na sustentacao).
 M.JUNTA = 0.05
-local function partesDe(presa) local t = {} for _, d in ipairs(presa:GetDescendants()) do if d:IsA("BasePart") then table.insert(t, d) end end return t end
+-- 15/12 usuario ("use o agarrao" no jogador): no personagem de JOGADOR, acessorios (cabelo, chapeu: Handle) e a HumanoidRootPart
+-- (invisivel) nao sao corpo; antes o Handle de 2,2 virava a regiao mais perto e a pegada dava "nao cabe". So jogadores; as
+-- presas/bonecos continuam iguais. RETORNO: M.SO_CORPO_JOGADOR = false.
+M.SO_CORPO_JOGADOR = true
+local PlayersE = game:GetService("Players")
+local function foraDoCorpo(presa, d)
+	if not M.SO_CORPO_JOGADOR or not PlayersE:GetPlayerFromCharacter(presa) then return false end
+	return d.Name == "HumanoidRootPart" or d:FindFirstAncestorWhichIsA("Accessory") ~= nil
+end
+local function partesDe(presa) local t = {} for _, d in ipairs(presa:GetDescendants()) do if d:IsA("BasePart") and not foraDoCorpo(presa, d) then table.insert(t, d) end end return t end
 local function entradas(origem, dir, partes)
 	local resto = table.clone(partes); local out = {}
 	for _ = 1, 8 do
@@ -145,7 +154,7 @@ function M.candidatos(presa)
 	end
 	if #out == 0 then
 		for _, pt in ipairs(presa:GetDescendants()) do
-			if pt:IsA("BasePart") and pt.Transparency < 1 and not pt:GetAttribute("NaoMorder") then   -- 26/11: apoio decorativo de boneco de teste
+			if pt:IsA("BasePart") and pt.Transparency < 1 and not pt:GetAttribute("NaoMorder") and not foraDoCorpo(presa, pt) then   -- 26/11: apoio decorativo de boneco de teste; 15/12: sem acessorio do jogador
 				local cf, s = pt.CFrame, pt.Size; local ax = (s.X >= s.Y and s.X >= s.Z) and cf.RightVector * s.X or ((s.Y >= s.Z) and cf.UpVector * s.Y or cf.LookVector * s.Z)
 				for _, u in ipairs({-0.35, 0, 0.35}) do table.insert(out, {p = cf.Position + ax * u, nome = pt.Name}) end
 			end

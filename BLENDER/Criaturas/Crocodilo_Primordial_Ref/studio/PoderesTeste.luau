@@ -263,7 +263,7 @@ local function soltar(motivo)
 		end
 		do local s2, f2 = medirAgua(p or a:GetPivot().Position)     -- 26/11: solto na agua funda = volta a BOIAR (centro na superficie)
 			if p and s2 and (s2 - f2) > 2 and math.abs(p.Y - s2) < 3 then local cf = a:GetPivot(); a:PivotTo(cf + Vector3.new(0, s2 + 0.1 - p.Y, 0)) end end
-		a:SetAttribute("Agarrado", false)
+		a:SetAttribute("Agarrado", false); if M.travarJogador then M.travarJogador(a, false) end   -- 15/12
 		log("alvo %s solto (%s)", a.Name, motivo)
 		-- 27/11 robustez: pegada cortada sem arremesso/fuga (X, crocodilo removido, alvo derrotado, aliado...) deixava a presa
 		-- PENDURADA onde estava a boca; agora ela desce ao chao/superficie com afastamento curto, sem teleporte
@@ -399,6 +399,27 @@ end
 -- espessura (pesos do par _Boca0/_Boca1) e prende a presa ao referencial da boca; nao cabe -> so mordida; fora -> erra.
 -- Enquanto segura, revalida (espessura x vao) e registra penetracao (espessura - vao na abertura medida) e deriva.
 local E = require(MODS.EncaixeBoca)
+-- 15/12 usuario ("use o agarrao" no jogador; "mira o pe ou a mao"): o avatar e mais grosso que a boca (vao max 1,06); contra
+-- JOGADOR a pegada e a aproximacao preferem as partes finas que cabem (pe, mao, antebraco), sem afrouxar o encaixe; preso, o
+-- jogador segue a regra da presa pequena (fica a sustentacao inteira, 3,5 s). So jogadores. [PROVISORIO] RETORNO: JOGADOR_PEGA.ligado = false.
+local JOGADOR_PEGA = {ligado = true, preferir = {"Foot", "Hand", "LowerArm"}, como_pequeno = true, alcance_agua = 2.5}   -- 15/12 usuario: alcance no plano contra jogador na agua ate 2,5 (era 1,5)
+local function prefJogador(a)
+	if JOGADOR_PEGA.ligado and typeof(a) == "Instance" and Players_A:GetPlayerFromCharacter(a) then return JOGADOR_PEGA.preferir end
+	return nil
+end
+M.prefJogador = prefJogador
+-- 15/12 usuario: jogador preso nao anda (nem nada/pula) enquanto preso; volta ao valor de antes ao soltar (qualquer motivo)
+function M.travarJogador(a, on)
+	if not prefJogador(a) then return end
+	local h = a:FindFirstChildOfClass("Humanoid"); if not h then return end
+	if on then
+		if a:GetAttribute("WsAntesPegada") == nil then a:SetAttribute("WsAntesPegada", h.WalkSpeed); a:SetAttribute("JhAntesPegada", h.JumpHeight); a:SetAttribute("JpAntesPegada", h.JumpPower) end
+		h.WalkSpeed = 0; h.JumpHeight = 0; h.JumpPower = 0
+	elseif a:GetAttribute("WsAntesPegada") ~= nil then
+		h.WalkSpeed = a:GetAttribute("WsAntesPegada"); h.JumpHeight = a:GetAttribute("JhAntesPegada") or h.JumpHeight; h.JumpPower = a:GetAttribute("JpAntesPegada") or h.JumpPower
+		a:SetAttribute("WsAntesPegada", nil); a:SetAttribute("JhAntesPegada", nil); a:SetAttribute("JpAntesPegada", nil)
+	end
+end
 local vigiaAlvo                                            -- (definida logo abaixo)
 local OFS_ALFA = 8.01                                      -- calibrado no Studio: par em _Boca0 = -8,01 graus mandibula/cranio
 local function alfaAtual()
@@ -1104,6 +1125,7 @@ function M.agarrao(alvo, cena, opcoes)
 		-- 27/11 decisao do usuario: no PvE a presa ESCAPA por TEMPO conforme o porte dela (sem sorteio); PvP segue o contrato 19/11
 		local escapeEm, porteP = nil, nil
 		if not est.pvp and est.alvo then porteP = M.classePorte(est.alvo); escapeEm = CFG.Agarrao.escape_porte[porteP.nome] end
+		if escapeEm and JOGADOR_PEGA.como_pequeno and prefJogador(est.alvo) then escapeEm = nil end   -- 15/12: jogador = regra da presa pequena
 		est.debatendo = escapeEm ~= nil; est.escapeEm = escapeEm
 		log("PEGADA: presa %s porte %s (%.1f, %s) -> %s", est.alvo and est.alvo.Name or "?", porteP and porteP.nome or "PvP", porteP and porteP.medida or 0, porteP and porteP.fonte or "", escapeEm and string.format("se debate e ESCAPA aos %.1f s", escapeEm) or "fica presa a sustentacao inteira")
 		table.insert(est.cons, RS.Heartbeat:Connect(function(dt)
@@ -1200,7 +1222,9 @@ function M.agarrao(alvo, cena, opcoes)
 		end
 		-- 20/11 PEGADA REAL: regiao que cabe, boca centralizada, fecha ate a espessura; nao cabe = so mordida
 		pegando = true; est.pegandoAgora = true                -- 23/11 montado: a locomocao segura o corpo so durante a pegada
-		local r = pegar(g, alvo, cena == "agua", CFG.Agarrao.corrigir_agarrao + (frontal and CFG.Agarrao.bote_frontal or 0))   -- bote frontal: o corpo ja avanca no impulso
+		local mcPega = CFG.Agarrao.corrigir_agarrao + (frontal and CFG.Agarrao.bote_frontal or 0)
+		if cena == "agua" and prefJogador(alvo) then mcPega = math.max(mcPega, JOGADOR_PEGA.alcance_agua) end   -- 15/12: jogador na agua alcanca o pe/mao ate 2,5
+		local r = pegar(g, alvo, cena == "agua", mcPega, prefJogador(alvo))   -- bote frontal: o corpo ja avanca no impulso; 15/12: jogador = pe/mao
 		pegando = false; est.pegandoAgora = nil; M.ultimaPegada = r
 		if est.gen ~= g then return end
 		log("PEGADA %s: regiao %s, pose %s; %s%s", string.upper(r.modo), tostring(r.nome), tostring(r.pose), r.motivo or "",
@@ -1256,7 +1280,7 @@ function M.agarrao(alvo, cena, opcoes)
 					end)
 				end))
 			else est.pvp = nil; est.limite = nil; est.pvpFim = nil end
-			est.alvo = alvo; alvo:SetAttribute("Agarrado", true)
+			est.alvo = alvo; alvo:SetAttribute("Agarrado", true); M.travarJogador(alvo, true)   -- 15/12: jogador preso nao anda
 			if est.pvp then avisarAliados(alvo) end                -- 19/11: aparece "Soltar aliado" para os aliados
 			fixarPegada(g, alvo, r)
 			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
@@ -3018,7 +3042,7 @@ function M.aproximarPara(alvo, maxDist)
 		if est.virar ~= tok or est.poder or est.montadoFase or not alvoValido(alvo) then break end
 		local cf = modelo:GetPivot(); local s0, f0 = medirAgua(cf.Position); local agua = s0 ~= nil and (s0 - f0) >= C_.olhos
 		do   -- para quando a regiao que a PEGADA escolheria estiver a `alcance_aprox` do centro da boca da pose de segurar
-			local sim, nao = E.escolher(modelo, alvo, 40, nil, nil, not agua and (cf.Y - C_.pivo + CFG.Agarrao.altura_lado) or nil, not agua and CFG.Agarrao.peso_alto or nil)
+			local sim, nao = E.escolher(modelo, alvo, 40, prefJogador(alvo), nil, not agua and (cf.Y - C_.pivo + CFG.Agarrao.altura_lado) or nil, not agua and CFG.Agarrao.peso_alto or nil)   -- 15/12: jogador = pe/mao
 			local r = sim or nao
 			if r then   -- distancia PARA A FRENTE entre a regiao e o centro da boca da pose que a pegada vai usar (altura e lado o corpo corrige)
 				local loc = cf:PointToObjectSpace(r.p); local baixo = not agua and M.altPata(cf, r.p) <= CFG.Agarrao.altura_lado

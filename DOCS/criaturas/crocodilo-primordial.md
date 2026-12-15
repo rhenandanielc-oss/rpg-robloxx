@@ -2380,3 +2380,107 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - **Vídeo:** `review/final_1212/crocodilo_vez_v1.mp4` (28 s, 1 capítulo com cartela).
 - **Opinião do Codex sobre o vídeo (3/3):** "não dá para ver nos quadros". Não há sobreposição evidente, mas não dá para confirmar a espera nem a distância pela prancha; ele pede conferir no vídeo contínuo.
 - **15/12: APROVADO pelo usuário** ("Aprovo"). Interruptores: `SEP.r = 0` e `VEZ.ligado = false`. O filtro dos raios (`outrosCrocs`) não tem interruptor; volta só pelas cópias de antes. Place não salvo; sem commit.
+
+**15/12/2026 — Lote "Crocodilo com 2 jogadores": lista aprovada pelo usuário ("Pode seguir").**
+- Escolha do usuário para o próximo lote: "Teste com 2 jogadores". Fica no place do Crocodilo, com servidor local e 2 clientes abertos pelo Claude.
+- **Itens:**
+  1. Os dois veem os mesmos crocodilos no mesmo lugar, com animações nos dois (fundo, boiando, nado), olhos, bolhas e sons.
+  2. Emboscada: o jogador 1 entra na água e o jogador 2 vê o ataque e o dano.
+  3. Dois jogadores na água: "um de cada vez" no mesmo alvo e alvos diferentes, sem um crocodilo subir no outro.
+  4. Morte e volta em 180 s, vistas pelos dois.
+  5. Dormir e acordar.
+  6. Vídeo com capítulos e relatório.
+- **Aceite:** zero erros no servidor e nos clientes; mesmas posições nos dois clientes; animações tocando nos dois.
+- **Defeitos:** correção só nos scripts do Crocodilo, dentro do lote. Salvar e commit só com pedido do usuário.
+- **15/12 — Lote ENTREGUE, aguarda o usuário item por item.** Vídeo `review/final_1212/crocodilo_2jogadores_v1.mp4` (175 s). Tela dividida: à esquerda o jogador 1, à direita o jogador 2; cartela preta com o título antes de cada capítulo. Tomadas e montagem em `review/dois_1512/` (`montar.py`). Nenhum script do jogo foi mudado; o Edit não foi salvo; sem commit.
+  1. **Mesmos crocodilos:** em 20 s de amostras a cada 0,2 s, as posições dos 4 crocodilos batem entre o servidor e os dois clientes, no mesmo horário do servidor (diferença abaixo de 0,5 stud nas amostras comparadas). Nos dois clientes, todas as animações tocaram com duração real (nenhuma faixa com duração 0) e os sons tocaram nos crocodilos perto dos jogadores.
+  2. **Emboscada:** o jogador 1 entra na água; os dois crocodilos sobem do fundo; um ataca e o outro espera a vez. A vida caiu de 100 para 90, 82 e 75. O cliente do jogador 2 viu essas quedas com menos de 0,2 s de diferença do servidor, e as animações de subir e atacar (Emersão, mordida etc.) com duração real.
+  3. **Dois jogadores na água:**
+     - O 01_1 atacou o jogador 1 e, quando o jogador 2 entrou, passou para ele (vida do jogador 2: 100 para 74).
+     - Os dois crocodilos nunca ficaram a menos de 10 studs um do outro.
+     - Teste dedicado com dois crocodilos no mesmo jogador: o 01_1 mordeu 3 vezes (100 para 64) e desistiu; o 01_2 ganhou a vez e acertou as 3 dele (67 para 29).
+     - **Observação, não reproduzida:** numa rodada, o crocodilo que esperou a vez fez 3 tentativas sem dano contra um jogador parado na beirada rasa e desistiu. Não se repetiu no teste dedicado.
+  4. **Morte:** derrubado pelo `ReceberGolpe` (o caminho do jogo). Os dois clientes viram, com menos de 0,5 s de diferença: queda (3290,6), afundar devagar, sumir aos poucos (3311–3314) e ir para o refúgio.
+  5. **Volta:** "CURADO (renasceu)" em 3471,3, ou seja, 180,7 s depois da queda, com 100% da vida. Os dois clientes mostram o crocodilo no mesmo ponto e na mesma hora, e ele volta a patrulhar.
+  6. **Dormir e acordar:** com os jogadores a cerca de 400 studs, os 4 crocodilos dormiram em 0,3 s. Quando os jogadores voltaram à margem, acordaram em 0,7 s. O jogador 2 viu as duas mudanças na mesma hora.
+  - **Erros:** 0 no servidor e 0 nos dois clientes (conferido na 2ª sessão, ao final dos itens 4 e 5). Na 1ª sessão: 0 no servidor e 0 nos clientes no começo; não conferi os clientes de novo antes de fechar.
+  - **Erro meu de teste, corrigido:**
+    - O `require` do módulo pelo console da integração criou uma 2ª cópia do PoderesTeste. A morte feita por ela não voltava ("não está caído"), porque a cópia do jogo não sabia da queda.
+    - A sessão foi refeita do zero e a morte passou a ser feita pelo `ReceberGolpe`. Não é defeito do jogo.
+    - Também desliguei a IA do crocodilo de teste no lugar errado (na pasta, não no modelo) na 1ª rodada do item 3. A rodada foi repetida com ele desligado e fora do lago.
+  - **Opinião do Codex sobre o vídeo (1/3):**
+    - itens 1, 2 e 4: "parece bom";
+    - itens 3, 5 e 6: "não dá para ver nos quadros" (a vez de atacar, a volta e o repouso não aparecem nas pranchas). As medidas estão acima.
+  - **Consultas ao Codex:** nenhuma.
+
+**15/12/2026 — Pedido do usuário: "O crocodilo deve ser mais agressivo e rastrear mais de longe, e ser mais rápido também na água". Decisões do usuário (15/12), todas [PROVISÓRIO]:**
+- Alcance: na água de 34 para cerca de 60 studs; em terra, de 24 para 40.
+- Velocidade na água +50%: nado de 4,5 para 6,8; ataque na água de 7 para 10,5.
+- Desiste menos: de 3 para 5 mordidas; calma depois de desistir de 15 para 6 s.
+- Vê quem está parado na água (hoje só percebe quem se mexeu nos últimos 4 s).
+- Ficam como estão: perseguir fora do território e o aviso antes de morder em terra.
+- **15/12 — decisão do usuário durante o lote:** "Só desiste se a pessoa fugir". O tempo de perseguição (4,5 s) e a distância (24 studs) só contam enquanto o alvo se **afasta** da boca do crocodilo; se o alvo está parado ou sendo alcançado, ele continua. O limite do território não mudou. Chave `K.so_fuga` (para voltar: `false`). [PROVISÓRIO]
+
+**Lote "Crocodilo mais agressivo" — ENTREGUE em 15/12, aguarda o usuário item por item.**
+- **Mudança:** só em `studio/IACrocodilo.luau`, igual no arquivo e no Edit (hash 745987489).
+  - Números: `ve_agua` 60, `ve_terra` 40, `vel_nado` 6,8, `vel_ataque_agua` 10,5, `golpes_max` 5, `calma` 6.
+  - Chaves novas, cada uma desligável com `false`: `ve_parado` (vê quem está parado na água) e `so_fuga` (só desiste da perseguição se o alvo fugir).
+  - Cópias de segurança: `studio/versao_antes_agressivo_1512/IACrocodilo.luau` e `ServerStorage.Crocodilo_ANTES_Agressivo_1512` no Edit (hash 431963647).
+  - O place não foi salvo; não houve commit.
+- **Teste:** servidor local com 2 jogadores. Vídeo `review/final_1212/crocodilo_agressivo_v1.mp4` (91 s, 5 capítulos), montado com `review/dois_1512/montar_agr.py`.
+  1. **Mais longe:** um jogador parado na água a 46 studs foi notado. O crocodilo subiu do fundo e foi atacar (o limite antigo era 34).
+  2. **Velocidade:** no ataque nadando, chegou a 10,7 studs/s (o limite novo é 10,5); na patrulha nadando, a 7,4 studs/s (eram 4,5).
+     - A aproximação submersa de longe usa o poder Submersão, que tem velocidade própria. Ela **não mudou** (não estava nos itens aprovados).
+     - Também continua o limite de 40 s por ataque, que existia antes ("desistiu: tempo").
+  3. **Desiste menos:** "desistiu de Player1 (já atacou 5 vezes)", mais de uma vez. **Atenção:** o limite conta **golpes**, não só mordidas. Entram na conta a mordida, a Submersão, a Emboscada e a Cauda de Maré; em terra, uma tentativa de mordida que erra conta meio golpe. A contagem é a mesma de antes; só o limite subiu de 3 para 5. Depois de desistir, voltou ao mesmo jogador cerca de 6 s depois (calma de 6 s).
+  4. **Parado:** jogador preso no lugar, sem se mexer, desde o segundo 0. O crocodilo atacou aos 8,1 s, a 30 studs, depois de passada a memória de 4 s. O outro crocodilo atacou aos 34,9 s.
+  5. **Um de cada vez:** continua; o segundo crocodilo ficou em "espera a vez".
+  6. **Fuga para a terra:** os dois desistiram ao sair do território e voltaram para a água.
+  - **Erros:** 0 no servidor nas duas sessões.
+- **Ocorrência:** o PC reiniciou às 17:21 no meio do teste e fechou todos os Studios. As mudanças no Edit sobreviveram (Team Create; os hashes conferem) e o teste foi refeito.
+- **Opinião do Codex sobre o vídeo (1/3):**
+  - item 1: "parece bom" (a distância não se mede pela imagem);
+  - itens 2 e 3: "não dá para ver nos quadros";
+  - item 4: "parece bom";
+  - item 5: "ajustar" (a fuga em terra e o ponto onde desistem ficam pouco claros; pede câmera mais perto da margem).
+- **Consultas ao Codex:** nenhuma.
+
+**15/12/2026 — Pedido do usuário: "Quero que ele fique mordendo mais e use o agarrão". Decisões do usuário (15/12), todas [PROVISÓRIO]:**
+- Mordidas mais seguidas: a pausa entre mordidas cai de ~2,5 s para ~1,2 s, e o limite sobe de 5 para 8 golpes.
+- O Agarrão prende o jogador com as regras já aprovadas para presa pequena: segura 3,5 s, 10 de dano ao pegar mais 4 por segundo, e o jogador não anda enquanto está preso.
+- Vale na água e na beira rasa. Em terra continua como está.
+- Na água ele só segura; não puxa para o fundo.
+- **15/12 — decisão do usuário durante o lote:** "Mira o pé ou a mão". Contra o jogador, a pegada e a aproximação preferem as partes finas que cabem na boca (pé, mão, antebraço), sem afrouxar o encaixe. [PROVISÓRIO]
+
+**Lote "Crocodilo morde mais e agarra" — PARCIAL em 15/12, parado numa decisão do usuário.**
+- **Mudanças** (arquivo local igual ao Edit; cópias de segurança em `studio/versao_antes_morde_1512/` e `ServerStorage.Crocodilo_ANTES_Morde_1512`):
+  - `IACrocodilo` (hash 631780679): `golpes_max` 8; pausa entre golpes `K.respira` de 0,15 a 0,40 s (antes 0,8 a 1,4 s); contra jogador, vira o corpo para o pé ou a mão antes de morder.
+  - `EncaixeBoca` (hash 626261383): no personagem de jogador, acessórios (Handle de cabelo ou chapéu) e a `HumanoidRootPart` deixam de contar como corpo. Era isso que fazia o Handle de 2,2 de espessura virar "não cabe". Chave `M.SO_CORPO_JOGADOR`.
+  - `PoderesTeste` (hash 543098296):
+    - contra jogador, prefere pé, mão e antebraço (`JOGADOR_PEGA`);
+    - o jogador preso fica os 3,5 s inteiros (regra da presa pequena; antes ele era classificado como porte médio e escapava aos 2,5 s);
+    - o jogador preso fica com velocidade e pulo em zero, que voltam ao valor anterior quando é solto (`M.travarJogador`).
+- **Testes** (servidor local com 2 jogadores, 0 erros):
+  - **Mordidas seguidas:** uma mordida a cada 1,3–1,8 s (antes ~2,7 s); desistência em "já atacou 8 vezes". Num jogador parado na água, dois crocodilos alternando levaram a vida de 100 a 0 em cerca de 40 s.
+  - **Agarrão:** 4 rodadas.
+    - Numa rodada, prendeu o jogador 2 vezes pelo pé e segurou os 3,5 s inteiros.
+    - Nas outras 3, só mordidas simples.
+    - Causas registradas: o pé fica 1,3–1,6 stud abaixo da boca; na água o corpo fica parado ao morder (decisão de 03/12) e não desce; e a coxa e a canela do avatar (1,6–2,0) não cabem no vão máximo (1,06).
+  - **Ainda não verificado:** a trava do andar durante a pegada (foi aplicada depois da rodada que teve capturas).
+- **Vídeo parcial:** `review/final_1212/crocodilo_mordemais_parcial_v1.mp4` (33 s), com o item 1.
+- **15/12 — decisões do usuário depois do parcial:**
+  - Manter o dano como está.
+  - Contra jogador na água, a pegada alcança o pé ou a mão até 2,5 studs no plano (antes 1,5). Continua só prendendo o que cabe na boca. Chave `JOGADOR_PEGA.alcance_agua`, [PROVISÓRIO].
+  - Correção do meu diagnóstico: a altura não era o problema, porque na água a pegada já alcança até 5 studs na vertical. O que barrava era a distância no plano.
+- **Lote ENTREGUE em 15/12, aguarda o usuário item por item.**
+  - `PoderesTeste` final: hash 533847589. `IACrocodilo`: 631780679. `EncaixeBoca`: 626261383. O arquivo local e o Edit estão iguais.
+  - **Teste final** (2 jogadores, 0 erros): mordidas a cada 1,4–2,0 s. Prendeu o jogador 2 vezes pela mão (espessura 1,03 e 1,04). Cada pegada segurou ~3,6 s. Durante a pegada, WalkSpeed 0 e JumpHeight 0; ao soltar, voltaram a 16 e 7,2. O deslocamento máximo de ~2 studs é a mão sendo puxada até a boca. Desistiu em "já atacou 8 vezes", e o outro crocodilo assumiu a vez.
+  - **Taxa de captura:** varia. Na rodada final foram 2 capturas em 8 golpes; nas rodadas anteriores ao alcance novo, 2 capturas em 4 rodadas. Continua só prendendo o que cabe.
+  - **Vídeo:** `review/final_1212/crocodilo_morde_agarra_v1.mp4` (40,5 s, 4 capítulos), montado com `review/dois_1512/montar_agarra.py`.
+  - **Opinião do Codex sobre o vídeo (1/3):**
+    - itens 1 a 3: "não dá para ver nos quadros" (câmera distante; ele pede conferir se a boca prende só a mão, a duração e a trava);
+    - item 4: "parece bom".
+  - **Consultas ao Codex:** nenhuma.
+  - Place não salvo; sem commit.
+- **15/12 — Lote "Crocodilo morde mais e agarra" APROVADO pelo usuário ("Aprovo todos"), os 4 itens.** Place não salvo; sem commit.
+- **15/12 — Place salvo na nuvem a pedido do usuário: v214** (volta v207). As versões v208 a v214 eram salvamentos automáticos do Team Create desta sessão. O place inclui os lotes "mais agressivo" e "morde mais e agarra"; o "mais agressivo" e o "2 jogadores" ainda aguardam a aprovação do usuário.
