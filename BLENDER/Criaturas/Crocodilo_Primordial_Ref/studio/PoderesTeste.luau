@@ -354,6 +354,9 @@ function M.cancelar(motivo)
 			if s2 and (s2 - f2) >= C_.olhos and not modelo:GetAttribute("NoAr") then   -- 27/11: nivela (a Emboscada pousa arfada e ficava de focinho para cima)
 				local _, yw = BASE:ToOrientation(); BASE = naAltura(CFrame.new(BASE.Position) * CFrame.Angles(0, yw, 0), yEspreita(s2)) end end
 		if emTerra then BASE = M.apoiado(BASE) end              -- 10/12: apoia nas 4 patas (pousa arfado)
+		-- 15/12 usuario ("inclinado assim fica meio bugado voando"): o fim de QUALQUER poder em terra (mordida, Agarrao) tambem
+		-- apoia nas 4 patas; antes so a Emboscada, e o corpo arfado/deslocado no ajuste da boca ficava no ar. RETORNO: apagar a linha.
+		if not emTerra and not modelo:GetAttribute("NoAr") and not nadaEm(BASE.Position) then BASE = M.apoiado(BASE) end
 		local dy = (modelo:GetPivot().Position - BASE.Position).Magnitude
 		moverPivo(BASE, dy > 0.05 and 0.4 or 0)               -- volta a altura normal sem salto
 	end
@@ -578,7 +581,10 @@ local function pegarEm(g, alvo, agua, maxCorr, alvoR, sim)
 			local dyT = (not agua) and (pR - Mp).Y or 0                 -- 27/11: em terra a ALTURA da boca e corrigida arfando o corpo
 			if math.abs(dyT) > 0.03 then                                -- em torno das patas (encosta inclina o corpo; os pes ficam no chao)
 				local dth = math.clamp(math.atan(dyT / 15), -0.04, 0.04)
-				if math.abs(arfou + dth) <= math.rad(CFG.Agarrao.arfar_max) then arfou += dth; BASE = modelo:GetPivot() * CFrame.Angles(dth, 0, 0); modelo:PivotTo(BASE) else dyT = 0 end
+				if math.abs(arfou + dth) <= math.rad(CFG.Agarrao.arfar_max) then arfou += dth; BASE = modelo:GetPivot() * CFrame.Angles(dth, 0, 0)
+					local px, yw = BASE:ToOrientation(); local _, _, _, hT = M.apoioTerreno(BASE.Position, yw)   -- 15/12: arfa sem tirar as patas do chao (nenhuma enterra, o outro par so ergue)
+					if hT then BASE = BASE + Vector3.new(0, M.alturaPivo(hT, px) - BASE.Y, 0) end
+					modelo:PivotTo(BASE) else dyT = 0 end
 			end
 			if hz.Magnitude < 0.03 and math.abs(dy) < 0.03 and math.abs(dyT) < 0.03 then break end
 			if dy ~= 0 then subiu += dy; BASE = modelo:GetPivot() + Vector3.new(0, dy, 0); modelo:PivotTo(BASE); est.yBote = BASE.Y end
@@ -590,7 +596,12 @@ local function pegarEm(g, alvo, agua, maxCorr, alvoR, sim)
 			if liq > maxCorr then
 				return {modo = "erro", motivo = string.format("fora de alcance: o corpo precisaria se ajustar %.2f (max %.1f)", liq, maxCorr), p = pR, nome = alvoR.nome, pose = pose}
 			end
-			andou = liq; BASE = modelo:GetPivot() + hz; modelo:PivotTo(BASE); RS.Heartbeat:Wait()
+			andou = liq; BASE = modelo:GetPivot() + hz
+			if not agua and M.apoioTerreno then                       -- 15/12: em terra o ajuste segue o chao (ladeira: antes andava reto e ficava no ar)
+				local px, yw = BASE:ToOrientation(); local _, _, _, hT = M.apoioTerreno(BASE.Position, yw)
+				if hT then BASE = BASE + Vector3.new(0, M.alturaPivo(hT, px) - BASE.Y, 0) end
+			end
+			modelo:PivotTo(BASE); RS.Heartbeat:Wait()
 			if est.gen ~= g then return {modo = "erro", motivo = "cancelado"} end   -- 09/12: cancelado/removido durante o ajuste (antes seguia mexendo no modelo)
 		end
 		if volta == 2 then break end

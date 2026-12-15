@@ -17,7 +17,7 @@ return function(M, I)
 		pausa_min = 11, pausa_max = 18, retoma = 10,
 		ve_terra = 40, ve_agua = 60, move_min = 1.5, memoria = 4,   -- 15/12 usuario: rastreia de mais longe (era 24 / 34) [PROVISORIO]
 		insiste = 6, avanco = 3, recuo = 4, aviso_s = 2.6,
-		persegue_s = 4.5, persegue_dist = 24, calma = 6, vida_baixa = 0.30,   -- 15/12 usuario: desiste menos (calma era 15) [PROVISORIO]
+		persegue_s = 4.5, persegue_dist = 24, calma = 6, vida_baixa = 0.25,   -- 15/12 usuario: desiste menos (calma era 15); foge ferido abaixo de 25% (era 0,30) [PROVISORIO]
 		inimigo_perto = 25, golpes_max = 8,                     -- 15/12 usuario: morde mais (era 3, depois 5) [PROVISORIO]
 		respira = {0.15, 0.25},                                 -- 15/12 usuario: mordidas mais seguidas; pausa = [1] + aleatorio*[2] s (era 0,8 + 0,6) [PROVISORIO]
 		ve_parado = true,                                       -- 15/12 usuario: ve quem esta PARADO na agua. RETORNO: false
@@ -604,7 +604,8 @@ return function(M, I)
 		if not VEZ.ligado then return nil end
 		local eu = I.modelo(); local meu = eu:GetAttribute("IAAlvoDesde") or math.huge; local id = a:GetFullName()
 		for _, o in ipairs(vizinhos()) do
-			if o:GetAttribute("IAAlvo") == id and not o:GetAttribute("Incapacitado") and (o:GetAttribute("IAAlvoDesde") or math.huge) < meu then return o end
+			if o:GetAttribute("IAAlvo") == id and not o:GetAttribute("Incapacitado") and o:GetAttribute("IA") ~= "desligada" and not o:GetAttribute("Dormindo")   -- 15/12: parado/dormindo nao guarda a vez
+				and (o:GetAttribute("IAAlvoDesde") or math.huge) < meu then return o end
 		end
 	end
 	local atacar

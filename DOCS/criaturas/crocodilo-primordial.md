@@ -2484,3 +2484,48 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
   - Place não salvo; sem commit.
 - **15/12 — Lote "Crocodilo morde mais e agarra" APROVADO pelo usuário ("Aprovo todos"), os 4 itens.** Place não salvo; sem commit.
 - **15/12 — Place salvo na nuvem a pedido do usuário: v214** (volta v207). As versões v208 a v214 eram salvamentos automáticos do Team Create desta sessão. O place inclui os lotes "mais agressivo" e "morde mais e agarra"; o "mais agressivo" e o "2 jogadores" ainda aguardam a aprovação do usuário.
+
+**15/12/2026 — Lote "Jogador fere o crocodilo" (escolha do usuário; "Pode seguir" da lista em 15/12).** Decisões do usuário, todas [PROVISÓRIO]:
+- Arma: espada de teste provisória, só no place do Crocodilo. Clique = golpe curto. O servidor valida a distância (~8 studs) e o intervalo (~0,8 s). As armas oficiais vão usar a mesma entrada de dano.
+- Uns 15 golpes para matar: dano de teste 75; com a Escamas (−15%) dá ~64 de 950.
+- Reação: revida quem bateu, na água e em terra. Abaixo de 25% de vida (antes 30%), foge para a água funda e se esconde no fundo.
+- Acerto: encolhida rápida, som de dor e barra de vida pequena sobre ele, só durante a luta.
+- Morte: usa a queda e a volta já aprovadas.
+- **Lote ENTREGUE em 15/12, aguarda o usuário item por item.**
+  - **Arquivos:** o local e o Edit estão iguais, conferido por hash.
+    - `EspadaTeste_Servidor` (novo, ServerScriptService; hash 293649158): dá a espada no nascimento. O `Tool.Activated` chega ao servidor, que confere o intervalo (0,8 s) e o alcance (leque de raios de 8 studs a partir do peito, só contra o corpo dos crocodilos). O golpe entra por `CrocodiloMapa_Mods.<nome>.ReceberGolpe` com dano 75, Escamas e `agressor` = personagem.
+    - `BarraVidaCrocodilo_Cliente` (novo, StarterPlayerScripts; hash 319299771): barra 6×0,55 stud, 4 studs acima da cabeça, sempre por cima (`AlwaysOnTop`), até 90 studs. Aparece no golpe e some 8 s depois do último.
+    - `SonsCrocodilo_Cliente` (110764676): a cada acerto que não mata tocam "golpeado" e "dor" (condição `v > 0`), também na água e em movimento, onde o clipe de reação não toca. O golpe fatal não toca o som de dor: segue para a queda já aprovada.
+    - `IACrocodilo` (487998097):
+      - `vida_baixa` passou de 0,30 para 0,25;
+      - na regra "um de cada vez", um crocodilo com IA desligada ou dormindo deixa de guardar a vez. Antes, um crocodilo parado no meio de um ataque mantinha `IAAlvo` e travava o outro em "espera a vez".
+  - **Cópias de segurança:** `studio/versao_antes_espada_1512/` e `ServerStorage.Crocodilo_ANTES_Espada_1512`.
+  - O `PACOTE_CrocodiloPrimordial` ainda **não** tem a espada, a barra nem o som novo. A espada é de teste e não deve ir para o jogo.
+  - **Testes** (servidor local + 2 jogadores, 0 erros em 5 rodadas):
+    - **Em terra:** 2 jogadores, 16 acertos de 64. O crocodilo revidou com 4 mordidas no jogador 1, fugiu com 19% de vida e caiu no 16º acerto, ainda fugindo. O corpo sumiu aos 20 s.
+    - **Na água:** mordeu quem bateu, fugiu com 13% de vida e ficou no fundo ("recolhido", 33 s).
+    - **Volta:** o T02_1, morto numa rodada, voltou com 950 de vida antes da rodada seguinte.
+    - **Barra:** liga e desliga no cliente na hora certa. Na 1ª versão, sem ficar por cima, ela não aparecia na imagem.
+  - **Limites:**
+    - a reação em clipe ("encolhida") só toca em terra e parado, como já era; na água e andando ficam o recuo, o som e a barra;
+    - com 2 jogadores ele morre em ~14 s;
+    - a espada acerta qualquer crocodilo ao alcance, inclusive um vizinho.
+  - **Nota de teste:** a IA dos crocodilos do mapa é desligada pelo atributo `IA` da **pasta** (raiz, `Fauna_CrocodiloPrimordial.<nome>`), e a do crocodilo de teste pelo de `workspace.Teste_Crocodilo`. O atributo no modelo não faz nada. Por isso testes anteriores tinham crocodilos "desligados" ainda ativos.
+  - **Vídeo:** `review/final_1212/crocodilo_espada_v1.mp4` (66,7 s, 7 capítulos), montado com `review/dois_1512/montar_espada.py`.
+  - **Opinião do Codex sobre o vídeo (1/3):**
+    - "parece bom": itens 1 e 4;
+    - "não dá para ver nos quadros": itens 2, 3, 5, 6 e 6b (escala pequena, sem áudio).
+  - **Consultas ao Codex:** nenhuma.
+  - Place não salvo; sem commit.
+- **15/12 — Correção "voando inclinado ao morder"** (pedido do usuário: "quando fica inclinado assim, fica meio bugado voando") **APROVADA pelo usuário em 15/12 ("Ficou boa").**
+  - **Causa:** na mordida e no Agarrão em terra, o corpo se ajusta para a boca alcançar a presa. Esse ajuste andava até 2,4 studs na horizontal, sem seguir o chão, e girava o corpo até 8° em torno do centro. Ao terminar, só a Emboscada voltava a apoiar as 4 patas.
+  - **Medido antes:** na beira inclinada, as 4 patas ficaram 1,6–2,3 studs acima do chão por cerca de 8 s, com inclinação de −21,8°, enquanto ele repetia as mordidas.
+  - **Mudança** (`PoderesTeste`, hash 533847589 → 778831746; local e Edit iguais):
+    1. o ajuste horizontal em terra acompanha a altura do chão;
+    2. o giro (até 8°) recoloca o corpo de modo que nenhuma pata fique enterrada; o outro par só se ergue;
+    3. o fim de qualquer poder em terra, fora da água funda, apoia as 4 patas (`M.apoiado`).
+  - **Cópias de segurança:** `studio/versao_antes_chao_1512/` e `ServerStorage.Crocodilo_ANTES_Chao_1512`.
+  - **Medido depois** (2 jogadores, 0 erros): 476 amostras em terra, 109 delas atacando, sendo 3 acima de 1,3 stud (até 1,74), numa encosta de cerca de 30–33°.
+  - **Limite que continua:** em encosta muito íngreme (28–35°), a pata de baixo ainda entra no chão em parte das amostras (104 de 476). Isso já acontecia antes, ao andar, e não foi mexido.
+  - **Vídeo:** `review/final_1212/crocodilo_chao_mordida_v1.mp4` (antes de lado; depois visto de trás). Montado com `review/dois_1512/montar_chao.py`.
+  - Place não salvo; sem commit.

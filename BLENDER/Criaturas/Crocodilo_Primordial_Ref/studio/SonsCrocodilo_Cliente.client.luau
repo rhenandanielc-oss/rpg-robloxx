@@ -102,6 +102,14 @@ local function entrar(m)
 			end
 		end
 		CS_L[m] = L
+		do                                                        -- 15/12 lote "Jogador fere o crocodilo": cada acerto tem som de dor, tambem
+			local v0 = m:GetAttribute("VidaTeste")              -- quando a reacao (clipe) nao toca (na agua, andando, atacando). RETORNO: apagar o bloco
+			m:GetAttributeChangedSignal("VidaTeste"):Connect(function()
+				local v = m:GetAttribute("VidaTeste")
+				if v0 and v and v < v0 - 1 and v > 0 and CS_L[m] == L then tocar("golpeado", L.meio); tocar("dor", L.cab) end
+				v0 = v
+			end)
+		end
 	end)
 end
 local function sair(m) local C = CS_L[m]; if C then if C.voz then sumir(C.voz, 0.8) end; CS_L[m] = nil end end
