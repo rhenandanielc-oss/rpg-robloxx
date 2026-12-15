@@ -5,7 +5,7 @@
 local RS = game:GetService("RunService"); local Tw = game:GetService("TweenService"); local Debris = game:GetService("Debris")
 local S = require(game:GetService("ReplicatedStorage"):WaitForChild("CrocodiloSons"):WaitForChild("SonsCrocodilo"))
 if not S.ligado then return end
-local TESTE = workspace:WaitForChild("Teste_Crocodilo")
+local TESTE = workspace:FindFirstChild("Teste_Crocodilo") or workspace:WaitForChild("Teste_Crocodilo", 5)   -- 14/12 lote mapa: no jogo pode nao existir
 local eu = game:GetService("Players").LocalPlayer
 local rng = Random.new()
 local function id(n) return "rbxassetid://" .. n end
@@ -22,7 +22,8 @@ local function submerge(ab)                                  -- entrar e sair da
 end
 
 local linhas, custo, quadros = {}, 0, 0
-local C                                                      -- o crocodilo atual
+local CS_L = {}                                              -- 14/12 lote mapa: todos os crocodilos perto (modelo -> estado)
+local function donoDe(pai) local m = pai:FindFirstAncestorOfClass("Model"); return m and CS_L[m] end
 local function registra(nome, extra)
 	if not workspace:GetAttribute("CrocSonsDebug") then return end
 	table.insert(linhas, string.format("%.3f %s %s", workspace:GetServerTimeNow() % 10000, nome, extra or ""))
@@ -41,6 +42,7 @@ end
 local function tocar(nome, pai, forca)
 	local d = S.som[nome]; local agora = os.clock()
 	if not d or not pai or not pai.Parent then return end
+	local C = d.canal and donoDe(pai) or nil                   -- 14/12 lote mapa: a voz e de cada crocodilo
 	local onde = pai:IsA("Bone") and pai.WorldPosition or pai.Position
 	if (onde - workspace.CurrentCamera.CFrame.Position).Magnitude > d.max then return end
 	if d.cada and agora - (ultimo[nome] or -99) < d.cada then return end
@@ -99,10 +101,10 @@ local function entrar(m)
 				table.insert(L.patas, {b = b, h0 = m:GetPivot():PointToObjectSpace((x.CFrame * cf).Position).Y, no = false})
 			end
 		end
-		C = L
+		CS_L[m] = L
 	end)
 end
-local function sair(m) if C and C.m == m then if C.voz then sumir(C.voz, 0.8) end; C = nil end end
+local function sair(m) local C = CS_L[m]; if C then if C.voz then sumir(C.voz, 0.8) end; CS_L[m] = nil end end
 
 -- som de clipe: "agua:x" / "seco:x" escolhem pelo que ha embaixo
 local DE_ONDE = {esguicho = "meio", caudaTerra = "cauda", pouso = "meio", pousoLeve = "meio", mergulha = "meio", saiAgua = "meio", entraAgua = "meio",
@@ -118,7 +120,9 @@ local function tocarDoClipe(L, nome, clipe)
 	if onda then L.onda = math.max(L.onda or 0, S.agua.onda[onda]); registra("agua", onda); return end
 	if nome == "rosna" then                                  -- so com presa na boca
 		local preso = false
-		for _, a in ipairs(TESTE.Arena:GetChildren()) do if a:GetAttribute("Agarrado") then preso = true end end
+		local ar = L.m.Parent and L.m.Parent:FindFirstChild("Arena")   -- 14/12 lote mapa: bonecos da pasta deste crocodilo ou um jogador preso
+		if ar then for _, a in ipairs(ar:GetChildren()) do if a:GetAttribute("Agarrado") then preso = true end end end
+		for _, j in ipairs(game:GetService("Players"):GetPlayers()) do if j.Character and j.Character:GetAttribute("Agarrado") then preso = true end end
 		if not preso then return end
 	end
 	local alvo = DE_ONDE[nome] or "cab"
@@ -158,11 +162,13 @@ local function clipes(L, agora)
 end
 
 -- solo embaixo da pata (pisada): "agua" ou um dos S.material; ignora o crocodilo, os bonecos e os jogadores
-local chao, chaoT = RaycastParams.new(), 0; chao.FilterType = Enum.RaycastFilterType.Exclude; chao.IgnoreWater = true; chao.RespectCanCollide = true
-local function soloDe(L, b, agora)
-	if agora - chaoT > 1 then
-		chaoT = agora
-		local fora = {L.m, TESTE:FindFirstChild("Arena"), workspace.CurrentCamera}
+local function soloDe(L, b, agora)                         -- 14/12 lote mapa: filtro do chao por crocodilo
+	local chao = L.chao
+	if not chao then chao = RaycastParams.new(); chao.FilterType = Enum.RaycastFilterType.Exclude; chao.IgnoreWater = true; chao.RespectCanCollide = true; L.chao = chao; L.chaoT = -99 end
+	if agora - L.chaoT > 1 then
+		L.chaoT = agora
+		local fora = {L.m, workspace.CurrentCamera}
+		local ar = L.m.Parent and L.m.Parent:FindFirstChild("Arena"); if ar then table.insert(fora, ar) end
 		for _, j in ipairs(game:GetService("Players"):GetPlayers()) do if j.Character then table.insert(fora, j.Character) end end
 		chao.FilterDescendantsInstances = fora
 	end
@@ -242,28 +248,39 @@ local function corpo(L, agora, dt)
 end
 
 -- ---- acertou: o boneco perdeu vida (o golpe que erra so tem o estalo)
-local function boneco(a)
+local function boneco(a, jogador)
 	local h = a:FindFirstChildOfClass("Humanoid") or a:WaitForChild("Humanoid", 5); if not h then return end
 	local antes = h.Health
 	h.HealthChanged:Connect(function(v)
 		local perdeu = antes - v; antes = v
-		if perdeu < 3 or not C then return end
+		if perdeu < 3 or not next(CS_L) then return end
 		local r = a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart or a:FindFirstChildWhichIsA("BasePart")
-		if not r or (r.Position - C.m:GetPivot().Position).Magnitude > 45 then return end
+		if not r then return end
+		local perto = false; for _, L in pairs(CS_L) do if L.m.Parent and (r.Position - L.m:GetPivot().Position).Magnitude <= 45 then perto = true end end
+		if not perto or (jogador and not a:GetAttribute("UltimoDanoPoder")) then return end   -- 14/12 lote mapa: jogador so com golpe do crocodilo
 		task.defer(function()
 			local p = a:GetAttribute("UltimoDanoPoder") or ""
 			tocar(p:find("Cauda") and "baque" or "carne", r)
 		end)
 	end)
 end
-task.spawn(function()
+-- 14/12 lote mapa: no mapa quem leva a mordida e o jogador
+local function personagem(c) task.spawn(boneco, c, true) end
+for _, j in ipairs(game:GetService("Players"):GetPlayers()) do if j.Character then personagem(j.Character) end; j.CharacterAdded:Connect(personagem) end
+game:GetService("Players").PlayerAdded:Connect(function(j) j.CharacterAdded:Connect(personagem) end)
+if TESTE then task.spawn(function()
 	local arena = TESTE:WaitForChild("Arena")
 	for _, a in ipairs(arena:GetChildren()) do if a:IsA("Model") then task.spawn(boneco, a) end end
 	arena.ChildAdded:Connect(function(a) if a:IsA("Model") then boneco(a) end end)
-end)
+end) end
 
-for _, m in ipairs(TESTE:GetChildren()) do entrar(m) end
-TESTE.ChildAdded:Connect(entrar); TESTE.ChildRemoved:Connect(sair)
+if TESTE then for _, m in ipairs(TESTE:GetChildren()) do entrar(m) end; TESTE.ChildAdded:Connect(entrar); TESTE.ChildRemoved:Connect(sair) end
+do                                                           -- 14/12 lote mapa: crocodilos do mapa (etiqueta)
+	local CS_ = game:GetService("CollectionService")
+	local function mapa(m) if m:IsA("Model") and not CS_L[m] then entrar(m); m.AncestryChanged:Connect(function() if not m:IsDescendantOf(game) then sair(m) end end) end end
+	for _, m in ipairs(CS_:GetTagged("CrocodiloPrimordial")) do mapa(m) end
+	CS_:GetInstanceAddedSignal("CrocodiloPrimordial"):Connect(mapa); CS_:GetInstanceRemovedSignal("CrocodiloPrimordial"):Connect(sair)
+end
 task.spawn(function()
 	local lista = {}
 	for _, t in ipairs({S.som, {S.agua}}) do for _, d in pairs(t) do for _, n in ipairs(d.ids) do local s = Instance.new("Sound"); s.SoundId = id(n[1]); table.insert(lista, s) end end end
@@ -275,14 +292,24 @@ task.spawn(function()
 end)
 
 local camT, camAgua = 0, false
+local ouvidos = {}                                           -- 14/12 lote mapa: crocodilos ao alcance neste quadro
 RS.Heartbeat:Connect(function(dt)
-	local L = C; if not L or not L.m.Parent or not L.cab.Parent then return end
+	if not next(CS_L) then return end
 	local c0 = os.clock()
-	local d = (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude
-	if d <= S.som.bramido.max then
+	local camP = workspace.CurrentCamera.CFrame.Position
+	table.clear(ouvidos); local perto, dPerto = nil, math.huge
+	for _, L in pairs(CS_L) do
+		if L.m.Parent and L.cab.Parent then
+			local d = (L.m:GetPivot().Position - camP).Magnitude
+			if d <= S.som.bramido.max then ouvidos[L] = d; if d < dPerto then perto, dPerto = L, d end end
+		end
+	end
+	if perto then                                            -- o abafado debaixo d'agua segue o crocodilo mais perto
 		if c0 >= camT then camT = c0 + 0.2; camAgua = cameraNaAgua() end
-		local ab = camAgua or L.m:GetAttribute("Submerso") == true
+		local ab = camAgua or perto.m:GetAttribute("Submerso") == true
 		if ab ~= abafado then abafado = ab; submerge(ab) end
+	end
+	for L, d in pairs(ouvidos) do
 		clipes(L, c0)
 		if d <= S.alcancePassos then corpo(L, c0, dt); aguaSom(L, dt) else L.pAnt = nil; soltaAgua(L) end
 	end

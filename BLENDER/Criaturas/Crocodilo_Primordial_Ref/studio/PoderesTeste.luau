@@ -5,7 +5,12 @@
 -- Saida limpa em: fim normal, cancelar(), alvo removido/morto, crocodilo removido. M.log guarda os eventos (evidencia).
 local RS = game:GetService("RunService")
 local PASTA = game.ServerStorage.Crocodilo_Piloto
-local CFG = require(PASTA.ConfigPoderes_Teste)
+-- 14/12 lote "Crocodilo no mapa": cada crocodilo do mapa usa a PROPRIA copia destes modulos (pasta com ObjectValue "Raiz" =
+-- pasta do crocodilo no workspace, com Crocodilo_Primordial e Arena). Sem "Raiz" = o crocodilo de teste (Teste_Crocodilo), como antes.
+-- Os dados (Animacoes, Adaptador) continuam em Crocodilo_Piloto. RETORNO: studio/versao_antes_mapa_1412/.
+local MODS = script.Parent:FindFirstChild("Raiz") and script.Parent or PASTA
+local RAIZ = MODS ~= PASTA and MODS.Raiz.Value or workspace.Teste_Crocodilo
+local CFG = require(MODS.ConfigPoderes_Teste)
 -- 20/11 KIT OFICIAL (usuario): elemento unico AGUA. Dano das 4 ativas = dano de Agua (marcado no alvo para o sistema de
 -- vantagem/fraqueza elemental, que ainda nao existe: so registra). Finalizacao e ataques basicos continuam fisicos.
 local function ferir(alvo, valor, poder)
@@ -13,14 +18,26 @@ local function ferir(alvo, valor, poder)
 	alvo:SetAttribute("UltimoDanoElemento", CFG.Elemento or "Fisico"); alvo:SetAttribute("UltimoDanoPoder", poder)
 	h:TakeDamage(valor)
 end
-local T = require(PASTA.TestePlayCrocodilo)
+local T = require(MODS.TestePlayCrocodilo)
 local M = {log = {}}
-local modelo = workspace.Teste_Crocodilo.Crocodilo_Primordial
+local modelo = RAIZ.Crocodilo_Primordial
+-- 14/12 lote mapa: alvos = os da Arena; com o atributo AlvoJogadores na raiz, tambem os jogadores (selvagem no mapa)
+local Players_A = game:GetService("Players")
+local function alvosDe()
+	local l = RAIZ.Arena:GetChildren()
+	if RAIZ:GetAttribute("AlvoJogadores") then
+		for _, p in ipairs(Players_A:GetPlayers()) do local c = p.Character; if c and c.Parent then table.insert(l, c) end end
+	end
+	return l
+end
+M.alvos = alvosDe
+M.raiz = RAIZ
 local PIVO0 = modelo:GetPivot()
 local BASE = PIVO0                     -- P4: posicao/altura de repouso atual (M.posicionar e o fim da Submersao mudam)
 local RepS = game:GetService("ReplicatedStorage")
-local FX = RepS:FindFirstChild("Crocodilo_FX") or Instance.new("RemoteEvent")      -- efeitos SO visuais no cliente
-FX.Name = "Crocodilo_FX"; FX.Parent = RepS
+local PAI_FX = MODS ~= PASTA and RAIZ or RepS             -- 14/12 lote mapa: crocodilo do mapa tem o seu Crocodilo_FX na propria pasta (o cliente sabe de quem e)
+local FX = PAI_FX:FindFirstChild("Crocodilo_FX") or Instance.new("RemoteEvent")      -- efeitos SO visuais no cliente
+FX.Name = "Crocodilo_FX"; FX.Parent = PAI_FX
 local AVISO = RepS:FindFirstChild("Crocodilo_SoltarAliado") or Instance.new("RemoteEvent")   -- 19/11: opcao "Soltar aliado" (cliente mostra o botao)
 AVISO.Name = "Crocodilo_SoltarAliado"; AVISO.Parent = RepS
 local function fx(tipo, ...) FX:FireAllClients(tipo, ...) end
@@ -59,8 +76,17 @@ end
 -- 26/11: medicoes de agua/chao ignoram o proprio crocodilo, as presas de teste, a SELA e TODOS os personagens de jogador
 -- (o raio da agua batia no chapeu do cavaleiro, 4-5 studs a frente do pivo: Emboscada recusada como "margem ingreme" e
 -- Submersao montada parando cedo por "fundo acaba a frente")
+-- 14/12 usuario: "um crocodilo nao deve subir em cima do outro": os raios de chao/agua acertavam as costas do VIZINHO (outro
+-- crocodilo) e ele virava "chao". Agora as medicoes ignoram todos os outros crocodilos (etiqueta + o de teste).
+local CS_COL = game:GetService("CollectionService")
+local function outrosCrocs(l)
+	for _, x in ipairs(CS_COL:GetTagged("CrocodiloPrimordial")) do if x ~= modelo then table.insert(l, x) end end
+	local t = workspace:FindFirstChild("Teste_Crocodilo"); local tm = t and t:FindFirstChild("Crocodilo_Primordial")
+	if tm and tm ~= modelo then table.insert(l, tm) end
+	return l
+end
 local function ignorarMedicao(...)
-	local l = {modelo, workspace.Teste_Crocodilo:FindFirstChild("Arena"), workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela"), workspace.Teste_Crocodilo:FindFirstChild("Cavaleiro_Teste")}
+	local l = outrosCrocs({modelo, RAIZ:FindFirstChild("Arena"), RAIZ:FindFirstChild("Crocodilo_Sela"), RAIZ:FindFirstChild("Cavaleiro_Teste")})
 	for _, pl in ipairs(game:GetService("Players"):GetPlayers()) do if pl.Character then table.insert(l, pl.Character) end end
 	for _, x in ipairs({...}) do table.insert(l, x) end
 	return l
@@ -115,7 +141,7 @@ local function presaAFrente(cf)
 	if est.semBote then return nil, CFG.Submersao.deteccao end    -- 10/12 IA: fugindo para a agua nao da o bote
 	local cab = cf.Position + cf.LookVector * C_.cabeca
 	local melhor, dm = nil, CFG.Submersao.deteccao
-	for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+	for _, a in ipairs(alvosDe()) do
 		if a:GetAttribute("BonecoTeste") and a.Parent and a:FindFirstChildOfClass("Humanoid") and a:FindFirstChildOfClass("Humanoid").Health > 0 and (not est.iaFiltro or est.iaFiltro(a)) then
 			local c = (a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart); local v = c and (c.Position - cab)
 			if v then
@@ -372,7 +398,7 @@ end
 -- CENTRO do vao ficar na regiao (lateral = plano mediano); 4) mede de novo no referencial real; 5) cabe -> fecha ate a
 -- espessura (pesos do par _Boca0/_Boca1) e prende a presa ao referencial da boca; nao cabe -> so mordida; fora -> erra.
 -- Enquanto segura, revalida (espessura x vao) e registra penetracao (espessura - vao na abertura medida) e deriva.
-local E = require(PASTA.EncaixeBoca)
+local E = require(MODS.EncaixeBoca)
 local vigiaAlvo                                            -- (definida logo abaixo)
 local OFS_ALFA = 8.01                                      -- calibrado no Studio: par em _Boca0 = -8,01 graus mandibula/cranio
 local function alfaAtual()
@@ -1256,7 +1282,7 @@ local function anelAgua(pos, cor)
 	local p = Instance.new("Part"); p.Name = "Efeito_Teste_Croc"; p.Anchored = true; p.CanCollide = false; p.CanQuery = false
 	p.Shape = Enum.PartType.Cylinder; p.Material = Enum.Material.Neon; p.Color = cor or Color3.fromRGB(150, 210, 230)
 	p.Transparency = 0.35; p.Size = Vector3.new(0.2, 3, 3)
-	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)); p.Parent = workspace.Teste_Crocodilo
+	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)); p.Parent = RAIZ
 	local ts = game:GetService("TweenService")
 	ts:Create(p, TweenInfo.new(0.8), {Size = Vector3.new(0.2, 16, 16), Transparency = 1}):Play()
 	game:GetService("Debris"):AddItem(p, 0.9)
@@ -1487,7 +1513,7 @@ function M.giroEmboscada(opts)
 	local frente = Vector3.new(cf0.LookVector.X, 0, cf0.LookVector.Z).Unit
 	local bb = E.boca(modelo); local ponta = bb.O + bb.F * E.PONTA_D
 	local alvoE, dAlvo
-	for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+	for _, a in ipairs(alvosDe()) do
 		if alvoValido(a) and not a:GetAttribute("Agarrado") then
 			local c = centro(a); local v = (c - ponta) * Vector3.new(1, 0, 1)
 			local ang = v.Magnitude > 0.1 and math.deg(math.acos(math.clamp(v.Unit:Dot(frente), -1, 1))) or 0
@@ -1622,7 +1648,7 @@ function M.giroEmboscada(opts)
 			if dd > G.contato_boca and dd <= G.contato_boca + 0.3 then local d2 = encostarBoca(g, alvoE, est.naAgua, 0.4); log("EMBOSCADA: encostou a boca (%.2f -> %.2f)", dd, d2) end end
 		if est.gen ~= g then return end
 		local acertos, derrubados = 0, {}
-		for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+		for _, a in ipairs(alvosDe()) do
 			if alvoValido(a) and not a:GetAttribute("Agarrado") then
 				local d = bocaNoCorpo(a)                               -- 26/11: DENTES no corpo (ossos da boca no estalo)
 				if d <= G.contato_boca then
@@ -1694,7 +1720,7 @@ local function ondaReal(c0, naAgua, jaAtingidos, dirOnda)
 	local con; con = RS.Heartbeat:Connect(function(dt)
 		if dono ~= modelo or not dono:IsDescendantOf(workspace) then con:Disconnect(); log("ONDA interrompida: crocodilo removido (%d atingido(s) antes)", n); return end
 		t += dt; local u = math.min(1, t / dur); local r = R * (1 - (1 - u) * (1 - u))   -- rapida no inicio, perde forca
-		for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+		for _, a in ipairs(alvosDe()) do
 			if not jaAtingidos[a] and alvoValido(a) and not a:GetAttribute("Agarrado") then
 				local ca = centro(a)
 				local noSetor = true
@@ -1773,7 +1799,7 @@ function M.caudaDeMare()
 		table.insert(angs, math.deg(math.atan2(l.X, l.Z)))                   -- 0 = cauda reta para tras
 		local dirV = antPonta and (ponta - antPonta) * Vector3.new(1, 0, 1) or Vector3.zero; antPonta = ponta
 		if dirV.Magnitude > 0.05 then dirOnda = dirV.Unit end
-		for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+		for _, a in ipairs(alvosDe()) do
 			if not atingidos[a] and alvoValido(a) and not a:GetAttribute("Agarrado") then
 				local c = centro(a); local c2 = Vector3.new(c.X, 0, c.Z); local d = math.huge
 				for i = 1, #pts - 1 do                              -- 20/11: a cauda precisa TOCAR a superficie do corpo
@@ -1956,7 +1982,7 @@ task.spawn(function()
 		local cab = (osso("Cabeca") and osso("Cabeca").TransformedWorldCFrame.Position) or modelo:GetPivot().Position
 		local achados, nomes = {}, {}
 		local cands = {}
-		for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do if a:IsA("Model") then table.insert(cands, a) end end
+		for _, a in ipairs(alvosDe()) do if a:IsA("Model") then table.insert(cands, a) end end
 		for _, pl in ipairs(game.Players:GetPlayers()) do if pl.Character and pl.UserId ~= modelo:GetAttribute("CavaleiroUserId") then table.insert(cands, pl.Character) end end   -- 20/11: o proprio cavaleiro nao conta
 		local vistos = {}
 		for _, m in ipairs(cands) do
@@ -2091,7 +2117,7 @@ function M.decidirQueda(a)
 	elseif vidaCroc < F.vidaPropriaMin then dec, motivo = "POUPAR", string.format("propria vida baixa (%.0f%%)", vidaCroc * 100)
 	elseif (centro(a) - modelo:GetPivot().Position).Magnitude > F.abordarAte + C_.cabeca then dec, motivo = "POUPAR", "alvo longe demais"
 	else
-		for _, o in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+		for _, o in ipairs(alvosDe()) do
 			if o ~= a and o:GetAttribute("Inimigo") and alvoValido(o) and not o:GetAttribute("Caido") and (centro(o) - modelo:GetPivot().Position).Magnitude < F.ameacaRaio then
 				dec, motivo = "POUPAR", "outro inimigo a menos de " .. F.ameacaRaio .. " studs (" .. o.Name .. ")"; break
 			end
@@ -2249,7 +2275,7 @@ local function faseMont(f)
 end
 local function chaoMont(pos)
 	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.IgnoreWater = true
-	local ign = {modelo, workspace.Teste_Crocodilo:FindFirstChild("Arena"), workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela")}
+	local ign = outrosCrocs({modelo, RAIZ:FindFirstChild("Arena"), RAIZ:FindFirstChild("Crocodilo_Sela")})   -- 14/12: + outros crocodilos
 	for _, pl in ipairs(Players_:GetPlayers()) do if pl.Character then table.insert(ign, pl.Character) end end
 	p.FilterDescendantsInstances = ign
 	local r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 12, pos.Z), Vector3.new(0, -80, 0), p)
@@ -2331,7 +2357,7 @@ local CHAO_Y = -2.89
 -- aleatorio: o cavaleiro subia 2,9 no meio da subida pela esquerda). Ignora modelos com Humanoid e pecas sem colisao.
 local function chaoFirme(pos)
 	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.IgnoreWater = true
-	local ign = {modelo, workspace.Teste_Crocodilo:FindFirstChild("Arena"), workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela")}
+	local ign = outrosCrocs({modelo, RAIZ:FindFirstChild("Arena"), RAIZ:FindFirstChild("Crocodilo_Sela")})   -- 14/12: + outros crocodilos
 	for _, pl in ipairs(Players_:GetPlayers()) do if pl.Character then table.insert(ign, pl.Character) end end
 	for _ = 1, 8 do
 		p.FilterDescendantsInstances = ign
@@ -2864,7 +2890,7 @@ local function presaNoCone()
 	local cf = modelo:GetPivot(); local cab = cf.Position + cf.LookVector * C_.cabeca
 	local frente = (cf.LookVector * Vector3.new(1, 0, 1)).Unit; local melhor, dm = nil, nil
 	local ori = cab - frente * MC.poder_recuo                          -- vertice do cone um pouco atras da cabeca (presa colada na boca conta)
-	for _, a in ipairs(workspace.Teste_Crocodilo.Arena:GetChildren()) do
+	for _, a in ipairs(alvosDe()) do
 		local c = alvoValido(a) and centro(a)
 		if c then
 			local v = (c - ori) * Vector3.new(1, 0, 1); local d = math.max(0, v.Magnitude - MC.poder_recuo)   -- d = da cabeca
@@ -3042,6 +3068,7 @@ local vida = {gen = 0, desde = 0, prox = 8, vez = 0, ultReacao = -99, ultAlerta 
 M.vidaEstado = function() return vida end
 local function vidaLivre()                                      -- ninguem montado, sem poder, sem andar/virar
 	return modelo and modelo:IsDescendantOf(workspace) and not est.caido and not est.poder and not est.montadoFase and not modelo:GetAttribute("Virando") and not est.iaAnda
+		and not modelo:GetAttribute("NoFundo")                     -- 14/12: deitado no fundo nao faz gesto de parado
 end
 function M.pararVida(fade, motivo)
 	vida.gen += 1; vida.desde = os.clock(); vida.prox = math.random(VIDA.espera_min * 10, VIDA.espera_max * 10) / 10
@@ -3142,7 +3169,7 @@ M.MORTE = MORTE
 local function aguaFunda(pos) local s, f = medirAgua(pos); return s ~= nil and (s - f) >= C_.olhos, s, f end
 local function partesVisiveis()
 	local t = {}
-	local sela = workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela")
+	local sela = RAIZ:FindFirstChild("Crocodilo_Sela")
 	for _, raiz in ipairs({modelo, sela}) do
 		if raiz then for _, d in ipairs(raiz:GetDescendants()) do if d:IsA("BasePart") and d.Transparency < 1 then t[d] = d.Transparency end end end
 	end
@@ -3274,11 +3301,11 @@ end
 
 -- 10/12 lote "Mordida justa e crocodilo vivo": IA do crocodilo sem cavaleiro (modulo IACrocodilo). RETORNO: apagar este bloco.
 function M.ligarIA()
-	local mod = PASTA:FindFirstChild("IACrocodilo"); if not mod or M.IA then return end
+	local mod = MODS:FindFirstChild("IACrocodilo"); if not mod or M.IA then return end
 	local ok, e = pcall(function()
 		require(mod)(M, {CFG = CFG, T = T, C_ = C_, E = E, est = est, log = log, fx = fx, medirAgua = medirAgua, yEspreita = yEspreita, ySubmerso = ySubmerso,
 			profMinSub = profMinSub, naAltura = naAltura, centro = centro, alvoValido = alvoValido, olharPara = olharPara, apoioTerreno = apoioTerreno,
-			alturaPivo = alturaPivo, iniciar = iniciar, tocarPar = tocarPar, moverPivo = function(cf, d) BASE = cf; moverPivo(cf, d) end,
+			alturaPivo = alturaPivo, iniciar = iniciar, tocarPar = tocarPar, raiz = RAIZ, moverPivo = function(cf, d) BASE = cf; moverPivo(cf, d) end,
 			mover = function(cf) BASE = cf; modelo:PivotTo(cf) end, modelo = function() return modelo end,
 			-- 11/12 lote "Depois do agarrao": montado, comer trava a locomocao como um poder de corpo (volta sozinha no fim)
 			mont = function() return mont end, travarMont = function() T.pararLoco(0.35); mont.corpo = true; T.parcial = false; mont.v = 0; mont.anim = nil; BASE = modelo:GetPivot() end})

@@ -6,7 +6,9 @@ local ACP = game:GetService("AnimationClipProvider")
 local M = {}
 local PASTA = game.ServerStorage.Crocodilo_Piloto
 local AD = require(PASTA.AdaptadorCrocodilo)
-local modelo = workspace:WaitForChild("Teste_Crocodilo"):WaitForChild("Crocodilo_Primordial")
+-- 14/12 lote mapa: copia por crocodilo (ObjectValue "Raiz" na pasta da copia); sem ela = crocodilo de teste. RETORNO: versao_antes_mapa_1412/
+local RAIZ = script.Parent:FindFirstChild("Raiz") and script.Parent.Raiz.Value or workspace:WaitForChild("Teste_Crocodilo")
+local modelo = RAIZ:WaitForChild("Crocodilo_Primordial")
 local estado = {ids = {}, faixas = {}, atual = nil}
 
 -- 29/11 PILOTO DE REPLICACAO: clipes PUBLICADOS (asset de animacao fixo, toca em clientes reais). So o Repouso foi

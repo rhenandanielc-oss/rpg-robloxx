@@ -5,13 +5,20 @@
 -- temporario, limpo ao fim/cancelamento. Orcamento (ref. 5.10): so ate 150 studs; poucas pecas; metade no celular.
 local RS = game:GetService("RunService"); local TS = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService"); local Debris = game:GetService("Debris")
-local T = workspace:WaitForChild("Teste_Crocodilo"); local croc = T:WaitForChild("Crocodilo_Primordial")
-local ev = game:GetService("ReplicatedStorage"):WaitForChild("Crocodilo_FX")
+local T = workspace:FindFirstChild("Teste_Crocodilo") or workspace:WaitForChild("Teste_Crocodilo", 5)   -- 14/12 lote mapa: no jogo pode nao existir
+local evTeste = T and game:GetService("ReplicatedStorage"):WaitForChild("Crocodilo_FX", 10)
 local CELULAR = UIS.TouchEnabled and not UIS.KeyboardEnabled
 local ESCALA = CELULAR and 0.5 or 1
 local pasta = Instance.new("Folder"); pasta.Name = "FX_Cliente_Crocodilo"; pasta.Parent = workspace
 local cam = workspace.CurrentCamera
 local function perto(pos) return (cam.CFrame.Position - pos).Magnitude <= 150 end
+local function ligar(croc, ev)                             -- 14/12 lote mapa: tudo abaixo vale para UM crocodilo
+	-- 14/12 lote mapa: as ligacoes deste crocodilo caem quando ele sai do jogo (morte some no servidor, streaming)
+	local _cons = {}
+	local function _liga(sinal, f) local c = sinal:Connect(f); table.insert(_cons, c); return c end
+	local function _fim() for _, c in ipairs(_cons) do c:Disconnect() end; table.clear(_cons) end
+	croc.Destroying:Once(_fim)
+	_liga(croc.AncestryChanged, function() if not croc:IsDescendantOf(game) then _fim() end end)
 local function osso(n) return croc:FindFirstChild(n, true) end
 
 -- anel fino na superficie (SurfaceGui com UIStroke = traco constante enquanto cresce)
@@ -113,7 +120,7 @@ local function esteiraV(cabeca, frente, sup, fade)
 end
 local function esperaBolha() return 3 + math.random() * 3 end   -- 12/12: 1 bolha a cada 3-6 s parado submerso [PROVISORIO]
 local accB, accE, proxBolha = 0, 0, esperaBolha()
-RS.Heartbeat:Connect(function(dt)
+_liga(RS.Heartbeat, function(dt)
 	if not croc:GetAttribute("Submerso") then proxBolha = esperaBolha(); return end
 	local sup = croc:GetAttribute("Superficie"); if not sup then return end
 	local cab = osso("Cabeca"); local cauda = osso("Cauda5"); if not cab then return end
@@ -339,3 +346,28 @@ ev.OnClientEvent:Connect(function(tipo, a, b, c, d, e, f)
 	elseif tipo == "limpar" then pasta:ClearAllChildren()
 	end
 end)
+end
+
+-- 14/12/2026 lote "Crocodilo no mapa do jogo": um por crocodilo - o de teste (Teste_Crocodilo) e os do mapa
+-- (etiqueta CrocodiloPrimordial, criados pelo CrocodiloMapa_Servidor). RETORNO: versao_antes_mapa_1412/.
+local CS_ = game:GetService("CollectionService")
+local ligados_ = {}
+local function ligarSe_(m, ...)
+	if ligados_[m] or not m:IsA("Model") or not m:IsDescendantOf(workspace) then return end
+	ligados_[m] = true
+	local function solta() ligados_[m] = nil end
+	m.Destroying:Once(solta)
+	local con; con = m.AncestryChanged:Connect(function() if not m:IsDescendantOf(game) then solta(); con:Disconnect() end end)
+	task.spawn(ligar, m, ...)
+end
+if T and evTeste then
+	local function teste(m) if m.Name == "Crocodilo_Primordial" then ligarSe_(m, evTeste) end end
+	for _, m in ipairs(T:GetChildren()) do teste(m) end
+	T.ChildAdded:Connect(teste)
+end
+local function doMapa(m)
+	local ev = m.Parent and m.Parent:WaitForChild("Crocodilo_FX", 30)
+	if ev and m.Parent then ligarSe_(m, ev) end
+end
+for _, m in ipairs(CS_:GetTagged("CrocodiloPrimordial")) do task.spawn(doMapa, m) end
+CS_:GetInstanceAddedSignal("CrocodiloPrimordial"):Connect(function(m) task.spawn(doMapa, m) end)

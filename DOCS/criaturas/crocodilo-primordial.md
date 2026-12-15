@@ -2297,3 +2297,86 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
 - **14/12 — "Achei alto" (usuário sobre o v6).** O som `arrasta` foi para vol 0,15, abafa −20 e medio −4. Na gravação fica em cerca de −30 dB, entre o original (−40) e o v6 (−23), nos dois casos (selvagem e montado). O Edit está igual ao arquivo. Vídeo `review/final_1212/crocodilo_sons_v7.mp4`. Aguarda o usuário.
 - **14/12 — Som do arrasto v7 APROVADO pelo usuário** ("Aprovado"). Os sons da sela já estavam no capítulo 1 do v5/v6. Place salvo e commit feitos com autorização do usuário ("Sim, os dois").
   - Place salvo: o Studio respondeu **v196**. Antes havia só as v195 e v196, automáticas do Team Create desta sessão. Para voltar, use a **v194**.
+
+**14/12/2026 — Lote "Crocodilo no mapa do jogo": decisões do usuário.**
+- O selvagem trata o jogador igual aos bonecos. Em terra, ameaça e só morde quem insiste. Na água, embosca sem avisar.
+- Brigas com outras espécies (regra 19) ficam para um lote depois, comum a todos os animais.
+- Lista do lote aprovada pelo usuário ("Pode seguir"). Itens: (1) crocodilo independente; (2) territórios; (3) jogadores como alvo; (4) desempenho; (5) pacote pronto; (6) vídeo com capítulos e relatório.
+- **14/12 — Lote ENTREGUE, aguarda o usuário item por item.** Vídeo: `review/final_1212/crocodilo_mapa_v2.mp4` (155 s). O título de cada item aparece numa cartela preta de 2 s antes do capítulo (regra 17), e a imagem do jogo fica sem texto (decisão de 11/12). Os capítulos também estão nos metadados. O v1 não tinha cartelas; a revisão do Codex apontou a falta.
+  - **O que mudou:**
+    - `CrocodiloMapa_Servidor` (novo, em ServerScriptService):
+      - procura os marcadores e cria 2 crocodilos por marcador em `workspace.Fauna_CrocodiloPrimordial`;
+      - cada crocodilo tem a sua cópia dos módulos em `ServerStorage.CrocodiloMapa_Mods`;
+      - quem cai volta em 180 s;
+      - o crocodilo dorme a mais de 220 studs do jogador mais perto e acorda a menos de 180;
+      - o evento `ReceberGolpe`, só no servidor, recebe dano vindo de outros scripts.
+    - Modelo `ServerStorage.CrocodiloPrimordial_Modelo`: o crocodilo de teste sem assento.
+    - `PoderesTeste`, `TestePlayCrocodilo` e `IACrocodilo`: com o ObjectValue `Raiz`, usam a pasta do próprio crocodilo. O atributo `AlvoJogadores` põe os jogadores como alvo, e um jogador nunca vira comida. O crocodilo do mapa manda os efeitos pelo `Crocodilo_FX` da própria pasta.
+    - Clientes de efeitos, olhos, patas e sons: agora acompanham cada crocodilo (o de teste e os da etiqueta `CrocodiloPrimordial`). As ligações caem quando o crocodilo sai do jogo. Os olhos só são calculados até 120 studs.
+    - O crocodilo de teste continua igual.
+  - **Testes (place do Crocodilo, 1 jogador):**
+    - 4 crocodilos em 2 territórios agiram cada um por si.
+    - Em terra, avisaram, o jogador recuou e não houve mordida (vida 100).
+    - Na água, emboscaram sem aviso: pegada pelo braço e mordida (100 → 82). Em outra tomada, 2 mordidas de 10 e uma pegada da qual o jogador escapou.
+    - Morte por `ReceberGolpe`: o crocodilo caiu, o corpo sumiu aos ~20–23 s e ele voltou curado 179,5 s depois, a 2–11 studs do centro do território.
+    - 22 crocodilos no servidor: 0,8–0,96 ms por quadro dormindo e 2,5 ms com 21 acordados, a 60 quadros/s. No jogador: CPU de render 4,5 ms (contra 4,2 longe) e sons 0,35 ms por quadro.
+    - Cópia limpa simulada (sem `Teste_Crocodilo` e com 8 scripts de fora desligados): sem erro, sons 36/36.
+  - **Pacote:** `ServerStorage.PACOTE_CrocodiloPrimordial` e `studio/pacote_mapa/LEIA-ME.md`. O `Crocodilo_Piloto` (162 mil objetos) não foi copiado; o LEIA-ME manda trazê-lo inteiro.
+  - **Números PROVISÓRIOS:** corpo 20 s; volta 180 s; dorme a mais de 220 studs e acorda a menos de 180; raio padrão 46 studs.
+  - **Volta:**
+    - arquivos em `studio/versao_antes_mapa_1412/`;
+    - no Studio, `ServerStorage.Crocodilo_ANTES_Mapa_1412`;
+    - para desligar, `CrocodiloMapa_Servidor.Enabled = false`.
+  - **Pendente:**
+    - importar para o rpg_roblox (exige autorização; o Studio é do chat do Lobo);
+    - salvar o place (não salvo) e fazer o commit;
+    - testar com 2 clientes reais;
+    - armas do jogo (hoje o jogador não fere o selvagem);
+    - brigas entre espécies (lote futuro).
+
+**14/12/2026 — Selvagem discreto: fundo e boiando (pedido e decisões do usuário).**
+- Pedido do usuário: "quero que os crocodilos fiquem alternando entre ficar no fundo e boiando, predominando ficar no fundo da agua, para ser discreto."
+- **Proporção:** cerca de 75% no fundo. Fica 25–45 s no fundo, depois boia 8–15 s e volta [PROVISÓRIO].
+- **Ao nadar:** se estava no fundo, atravessa submerso; se estava boiando, nada na superfície.
+- **Ataque:** se um jogador entra na água perto, o crocodilo percebe, sobe e embosca sem aviso (mesmas regras de hoje).
+- **Quem:** só o selvagem. O crocodilo com dono continua como hoje.
+- "Pode seguir" do usuário em 14/12/2026.
+- **Implementado (14/12, sem salvar o place):** IACrocodilo, tabela `FUNDO` (`ligado`, tempos, descida 1,6 s, subida 0,8 s).
+  - Parado na água funda (profundidade ≥ mínimo da Submersão), ele mergulha (clipe Mergulho) e deita no fundo: pivô 1,0 acima do fundo, clipe Repouso, atributos NoFundo + Submerso.
+  - Acabado o tempo, sobe (Emersão) e boia (Espreita). Acabado o tempo de boiar, até no meio da patrulha, ele para e desce.
+  - No fundo, a patrulha só escolhe pontos na água e anda pelo fundo (clipe AproximacaoSubmersa). Se a água ficar rasa no caminho, sobe e boia.
+  - Ameaça (jogador ou presa que se mexe na água perto): sobe em 0,5 s e marca a emersão, para a Emboscada de hoje valer. Alcance, dano e regras não mudaram.
+  - Com dono, montado, caído ou fora da água: sai do fundo. PoderesTeste: deitado no fundo não faz gesto de parado.
+  - A prainha fixa da patrulha (-300,-264) só vale no lago de teste; nos territórios do mapa, o ponto de terra é sorteado.
+  - RETORNO: `FUNDO.ligado = false`, ou `studio/versao_antes_fundo_1412/` (local) e `ServerStorage.Crocodilo_ANTES_Fundo_1412` (Edit).
+  - Ajustes do teste: acabado o tempo de boiar no meio da patrulha, ele para e desce. No fundo, só escolhe ponto de patrulha fundo; se o caminho à frente (6 studs) fica raso, para e continua deitado.
+- **Testes (Play no place do Crocodilo, 4 selvagens em 2 territórios, sem salvar):**
+  - 5 min: 72% do tempo na água no fundo (70% do tempo total), 0 erros. Esperado pelos tempos provisórios, com subidas e descidas: cerca de 72%.
+  - Das 22 idas ao fundo, 19 duraram 25–47 s; 3 foram curtas (10–16 s), saindo por raso no caminho (fica como limitação).
+  - Emboscada a partir do fundo: jogador entra na água a 13 studs; o crocodilo sobe em 0,4–0,9 s ("subiu do fundo (ameaca: alvo)") e ataca sem aviso. Vida do jogador 100 → 80 numa tomada, 100 → 90 (mordida de 10) em outra. Alguns botes erram por alcance, como antes, porque o jogador simulado nada em círculo.
+  - Arquivo local = Edit (hashes IACrocodilo 839581024, PoderesTeste 278373716); selene 0 erros.
+- **Vídeo:** `review/final_1212/crocodilo_fundo_v1.mp4` (63 s; capítulos 0:00 e 0:38,7, com cartelas). Tomadas em `review/fundo_1412/`.
+- **Opinião do Codex sobre o vídeo (2/3 do lote):**
+  - Item 1 "ajustar": as placas douradas ainda aparecem sob a água, e boiando expõe bastante do dorso.
+  - Item 2 "problema": aos 57 s os dois crocodilos se sobrepõem; aos 61 s parecem saltar juntos acima da água (conferir lançamento por colisão).
+  - Não é aprovação; nada foi corrigido por causa dela.
+- **Consultas ao Codex (0/5):** nenhuma no meio do lote. O registro do lote tem só as 2 opiniões sobre vídeo, que não contam como consulta.
+- **15/12: usuário APROVOU os 2 itens** (fundo/boiando e emboscada a partir do fundo). Pediu: "so arrume essa colisao, um crocodilo nao deve subir em cima do outro".
+
+**15/12/2026 — Um crocodilo não sobe no outro; ataque "um de cada vez" (decisão do usuário).**
+- **Causa:** os raios que medem o chão e a água sob as patas ignoravam o próprio crocodilo, os bonecos e os jogadores, mas não os outros crocodilos. As costas do vizinho viravam "chão".
+- **Correção 1 (PoderesTeste):** `outrosCrocs()` (etiqueta CrocodiloPrimordial + o de teste) entra em `ignorarMedicao`, `chaoMont` e `chaoFirme`.
+- **Correção 2 (IACrocodilo):** andando ou nadando pela IA, os corpos não se sobrepõem. São 2 círculos por corpo, de raio 3,5 [PROVISÓRIO]; ao encostar, ele desliza para longe. RETORNO: `SEP.r = 0`.
+- **Pergunta ao usuário:** no bote os dois ainda se atravessavam. Escolha do usuário em 15/12: "Um de cada vez".
+- **Correção 3 (IACrocodilo):** no mesmo alvo, ataca quem começou primeiro (atributos IAAlvo/IAAlvoDesde). O outro espera a 12 studs, de frente, e ataca quando o primeiro termina, desiste ou cai. Defesa do dono e disputa de comida ficam como antes. RETORNO: `VEZ.ligado = false`.
+- **Cópias de antes:** `studio/versao_antes_colisao_1412/` e `ServerStorage.Crocodilo_ANTES_Colisao_1412`.
+- **Testes (Play, place do Crocodilo):**
+  - 3 rodadas com o jogador na água: antes da correção 3, os corpos não chegaram a menos de 6,2 studs nas rodadas, mas numa tomada passaram um por baixo do outro (0 a 1,5 stud por 1,5 s).
+  - Depois da correção 3, "espera a vez" apareceu em todas as rodadas; os corpos ficaram a no mínimo 7 e 8 studs. Repetição com monitor: 0 amostras encostados.
+  - Tomada do vídeo: 0 amostras encostados; vida do jogador 100 → 90.
+  - Colocados encostados de propósito, em terra e na água, eles se afastaram (9,8 a 19,5 studs). Em terra, o pivô ficou a 2,9–3,5 do chão (altura normal); nenhum subiu no outro.
+  - 0 erros. Local = Edit: IACrocodilo 431963647, PoderesTeste 270310273.
+- **Studio:** o Studio de 14/12 foi fechado; o place foi reaberto em 15/12 e o Team Create tinha guardado tudo. A versão na nuvem agora é 206 (não fui eu que salvei).
+- **Vídeo:** `review/final_1212/crocodilo_vez_v1.mp4` (28 s, 1 capítulo com cartela).
+- **Opinião do Codex sobre o vídeo (3/3):** "não dá para ver nos quadros". Não há sobreposição evidente, mas não dá para confirmar a espera nem a distância pela prancha; ele pede conferir no vídeo contínuo.
+- **15/12: APROVADO pelo usuário** ("Aprovo"). Interruptores: `SEP.r = 0` e `VEZ.ligado = false`. O filtro dos raios (`outrosCrocs`) não tem interruptor; volta só pelas cópias de antes. Place não salvo; sem commit.

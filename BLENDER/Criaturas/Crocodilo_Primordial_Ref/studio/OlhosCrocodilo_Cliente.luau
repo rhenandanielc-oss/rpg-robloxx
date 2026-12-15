@@ -8,12 +8,20 @@
 -- Ossos do rig O1 (34): OlhoE/D, PalpebraSupE/D, PalpebraInfE/D. Convencao giro180y: frente do olho = +Y do osso;
 -- fechar = Sup +22 graus e Inf -17 graus no X do osso (no Blender, -22 / +17). Os clipes de corpo nao gravam estes ossos.
 local RS = game:GetService("RunService")
-local T = workspace:WaitForChild("Teste_Crocodilo")
+local T = workspace:FindFirstChild("Teste_Crocodilo") or workspace:WaitForChild("Teste_Crocodilo", 5)   -- 14/12 lote mapa: no jogo pode nao existir
+local LONGE = 120                      -- 14/12 lote mapa: alem disto o olho nao aparece (nao calcula)
 local FECHA_SUP, FECHA_INF = math.rad(22), math.rad(-17)
 local OLHAR_MAX = math.rad(22)         -- giro maximo do globo (a borda do globo nao aparece ate ~25 graus)
 local ALCANCE, CONE = 45, math.rad(110)   -- olhos laterais: alvo bem a frente fica a ~76 graus do eixo de cada olho
                                           -- (com 75 o olho alternava 0/22 graus); ate 110 os dois convergem para a frente
 
+local function ligar(croc)                                 -- 14/12 lote mapa: tudo abaixo vale para UM crocodilo
+	-- 14/12 lote mapa: as ligacoes deste crocodilo caem quando ele sai do jogo (morte some no servidor, streaming)
+	local _cons = {}
+	local function _liga(sinal, f) local c = sinal:Connect(f); table.insert(_cons, c); return c end
+	local function _fim() for _, c in ipairs(_cons) do c:Disconnect() end; table.clear(_cons) end
+	croc.Destroying:Once(_fim)
+	_liga(croc.AncestryChanged, function() if not croc:IsDescendantOf(game) then _fim() end end)
 local estado = nil
 local function preparar(croc)
 	local function b(n) return croc:FindFirstChild(n, true) end
@@ -45,7 +53,7 @@ local function alvo(e)
 	local cabCF = e.cab.TransformedWorldCFrame
 	local melhor, dm = nil, ALCANCE
 	local cands = {}
-	local arena = T:FindFirstChild("Arena")
+	local arena = e.croc.Parent and e.croc.Parent:FindFirstChild("Arena")   -- 14/12 lote mapa: a Arena da pasta deste crocodilo
 	if arena then for _, m in ipairs(arena:GetChildren()) do if m:IsA("Model") then table.insert(cands, m) end end end
 	for _, p in ipairs(game.Players:GetPlayers()) do if p.Character then table.insert(cands, p.Character) end end
 	for _, m in ipairs(cands) do
@@ -73,9 +81,9 @@ end
 
 -- PreSimulation (depois do passo do Animator): o Animator devolve ao repouso, a cada quadro, os ossos que nenhum
 -- clipe grava; ajustar aqui faz o valor valer ate o render (no RenderStepped ele era zerado antes de valer).
-RS.PreSimulation:Connect(function(dt)
-	local croc = T:FindFirstChild("Crocodilo_Primordial")
-	if not croc then estado = nil; return end
+_liga(RS.PreSimulation, function(dt)
+	if not croc.Parent then estado = nil; return end
+	if (workspace.CurrentCamera.CFrame.Position - croc:GetPivot().Position).Magnitude > LONGE then return end
 	if not estado or estado.croc ~= croc then estado = preparar(croc); if not estado then return end end
 	local e, agora = estado, os.clock()
 	-- piscada irregular
@@ -118,3 +126,27 @@ RS.PreSimulation:Connect(function(dt)
 		e.inf[i].Transform = CFrame.Angles(sx * FECHA_INF * f, 0, 0)
 	end
 end)
+end
+
+-- 14/12/2026 lote "Crocodilo no mapa do jogo": um por crocodilo - o de teste (Teste_Crocodilo) e os do mapa
+-- (etiqueta CrocodiloPrimordial, criados pelo CrocodiloMapa_Servidor). RETORNO: versao_antes_mapa_1412/.
+local CS_ = game:GetService("CollectionService")
+local ligados_ = {}
+local function ligarSe_(m, ...)
+	if ligados_[m] or not m:IsA("Model") or not m:IsDescendantOf(workspace) then return end
+	ligados_[m] = true
+	local function solta() ligados_[m] = nil end
+	m.Destroying:Once(solta)
+	local con; con = m.AncestryChanged:Connect(function() if not m:IsDescendantOf(game) then solta(); con:Disconnect() end end)
+	task.spawn(ligar, m, ...)
+end
+if T then
+	local function teste(m) if m.Name == "Crocodilo_Primordial" then ligarSe_(m) end end
+	for _, m in ipairs(T:GetChildren()) do teste(m) end
+	T.ChildAdded:Connect(teste)
+end
+local function doMapa(m)
+	ligarSe_(m)
+end
+for _, m in ipairs(CS_:GetTagged("CrocodiloPrimordial")) do task.spawn(doMapa, m) end
+CS_:GetInstanceAddedSignal("CrocodiloPrimordial"):Connect(function(m) task.spawn(doMapa, m) end)

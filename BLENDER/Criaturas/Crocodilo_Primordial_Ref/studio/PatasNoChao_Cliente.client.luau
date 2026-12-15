@@ -5,7 +5,14 @@
 -- o chao REAL sob a pata e o chao que o corpo rigido supoe ali. O ciclo da passada (pata levantada) e preservado porque
 -- a correcao vem do TERRENO, nao da altura atual do pe. Limite +-1,6 stud por perna; so perto da camera (custo baixo).
 local RS, Players = game:GetService("RunService"), game:GetService("Players")
-local croc = workspace:WaitForChild("Teste_Crocodilo"):WaitForChild("Crocodilo_Primordial")
+local T = workspace:FindFirstChild("Teste_Crocodilo") or workspace:WaitForChild("Teste_Crocodilo", 5)   -- 14/12 lote mapa: no jogo pode nao existir
+local function ligar(croc)                                 -- 14/12 lote mapa: tudo abaixo vale para UM crocodilo
+	-- 14/12 lote mapa: as ligacoes deste crocodilo caem quando ele sai do jogo (morte some no servidor, streaming)
+	local _cons = {}
+	local function _liga(sinal, f) local c = sinal:Connect(f); table.insert(_cons, c); return c end
+	local function _fim() for _, c in ipairs(_cons) do c:Disconnect() end; table.clear(_cons) end
+	croc.Destroying:Once(_fim)
+	_liga(croc.AncestryChanged, function() if not croc:IsDescendantOf(game) then _fim() end end)
 local PERNAS = {                                             -- osso que desloca a perna, osso do pe, altura do pe em repouso no pivo
 	{"BracoD", "MaoD", -2.085}, {"BracoE", "MaoE", -2.090}, {"CoxaD", "PeD", -2.100}, {"CoxaE", "PeE", -2.120},   -- 07/12 P1 (Repouso P1 medido)
 }
@@ -18,7 +25,9 @@ local function achar()
 end
 local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.IgnoreWater = true
 local function ignorar()
-	local l = {croc, workspace.Teste_Crocodilo:FindFirstChild("Arena"), workspace.Teste_Crocodilo:FindFirstChild("Crocodilo_Sela")}
+	local pai = croc.Parent                                  -- 14/12 lote mapa: a pasta deste crocodilo (Teste_Crocodilo ou a do mapa)
+	local l = {croc}
+	for _, n in ipairs({"Arena", "Crocodilo_Sela"}) do local x = pai and pai:FindFirstChild(n); if x then table.insert(l, x) end end
 	for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(l, pl.Character) end end
 	return l
 end
@@ -41,7 +50,7 @@ local function restaurar()
 	end
 end
 local quadro = 0
-RS.PreSimulation:Connect(function(dt)
+_liga(RS.PreSimulation, function(dt)
 	if not croc.Parent then return end
 	if not ossos[1] or not ossos[1].Parent then if not achar() then return end end
 	local cam = workspace.CurrentCamera; local cf = croc:GetPivot()
@@ -67,3 +76,27 @@ RS.PreSimulation:Connect(function(dt)
 		b.Transform = novo; escrito[i] = novo; anim0[i] = baseT; offW[i] = Vector3.new(0, suav[i], 0)
 	end
 end)
+end
+
+-- 14/12/2026 lote "Crocodilo no mapa do jogo": um por crocodilo - o de teste (Teste_Crocodilo) e os do mapa
+-- (etiqueta CrocodiloPrimordial, criados pelo CrocodiloMapa_Servidor). RETORNO: versao_antes_mapa_1412/.
+local CS_ = game:GetService("CollectionService")
+local ligados_ = {}
+local function ligarSe_(m, ...)
+	if ligados_[m] or not m:IsA("Model") or not m:IsDescendantOf(workspace) then return end
+	ligados_[m] = true
+	local function solta() ligados_[m] = nil end
+	m.Destroying:Once(solta)
+	local con; con = m.AncestryChanged:Connect(function() if not m:IsDescendantOf(game) then solta(); con:Disconnect() end end)
+	task.spawn(ligar, m, ...)
+end
+if T then
+	local function teste(m) if m.Name == "Crocodilo_Primordial" then ligarSe_(m) end end
+	for _, m in ipairs(T:GetChildren()) do teste(m) end
+	T.ChildAdded:Connect(teste)
+end
+local function doMapa(m)
+	ligarSe_(m)
+end
+for _, m in ipairs(CS_:GetTagged("CrocodiloPrimordial")) do task.spawn(doMapa, m) end
+CS_:GetInstanceAddedSignal("CrocodiloPrimordial"):Connect(function(m) task.spawn(doMapa, m) end)
