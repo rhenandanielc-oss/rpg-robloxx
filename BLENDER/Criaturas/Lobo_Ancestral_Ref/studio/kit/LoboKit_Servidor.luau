@@ -1864,12 +1864,14 @@ function K.chamar(L, jogador)
 	local piv = L.modelo:GetPivot()
 	local yAnt = chaoY(L, piv.Position); local offY = yAnt and (piv.Position.Y - yAnt) or 0
 	local fr = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z); fr = fr.Magnitude > 0.01 and fr.Unit or Vector3.zAxis
+	if L.vidaRefugio and K.IA2 and K.IA2.vidaRefugio then K.IA2.vidaRefugio(L, nil) end   -- 14/12: vivia no Refugio: para antes de sair
 	local p = hrp.Position + hrp.CFrame.RightVector * 6 - fr * 2
 	local y = chaoY(L, p) or (hrp.Position.Y - 3)
 	mostrarLobo(L, true)
 	L.modelo:PivotTo(CFrame.lookAt(Vector3.new(p.X, y + offY, p.Z), Vector3.new(p.X, y + offY, p.Z) + fr))
-	L.vida = math.floor(CFG.Vida * RF.vidaVolta); L.estado = "Livre"; L.recuperando = true; L.poseServidor = nil; L.atacadoPor = nil
-	L.energia = CFG.Energia.max * RF.vidaVolta
+	local fr2 = L.refugioCheio and 1 or RF.vidaVolta; L.refugioCheio = nil    -- 14/12: guardado saudavel (nasceu/entrou no jogo) volta cheio
+	L.vida = math.floor(CFG.Vida * fr2); L.estado = "Livre"; L.recuperando = fr2 < 1 or nil; L.poseServidor = nil; L.atacadoPor = nil
+	L.energia = CFG.Energia.max * fr2
 	K.refugioAte[L.donoUid or 0] = nil
 	local m = L.modelo
 	for _, k in ipairs({"Incapacitado", "RetiradaDeCombate", "Estado", "NoRefugio", "RefugioAte", "CaidoLado", "CaidoAte", "UltimoCombate"}) do m:SetAttribute(k, nil) end
@@ -2405,6 +2407,31 @@ local function filtroMov(L, extra)
 	p.FilterDescendantsInstances = lista; return p
 end
 local IA2 = nil
+-- 14/12 lote "Lobos vivos na floresta e ovo": pontos do passeio = partes/modelos de lobo do mapa (CFG.Passeio.nomes).
+-- Lidos uma vez (o mapa e grande); sem nenhum ponto, tenta de novo depois de 60 s.
+local rotaCache, rotaT = nil, -math.huge
+local function pontosRota()
+	if rotaCache and (#rotaCache > 0 or os.clock() - rotaT < 60) then return rotaCache end
+	local nomes = (CFG.Passeio and CFG.Passeio.nomes) or {}; local r = {}
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if (d:IsA("BasePart") or d:IsA("Model")) and not K.lobos[d] then
+			for _, n in ipairs(nomes) do
+				if d.Name:sub(1, #n) == n then
+					local ok, cf = pcall(d.GetPivot, d)
+					if ok then
+						local perto = false
+						for _, q in ipairs(r) do if (Vector3.new(q.X, 0, q.Z) - Vector3.new(cf.X, 0, cf.Z)).Magnitude < 15 then perto = true; break end end
+						if not perto then table.insert(r, cf.Position) end
+					end
+					break
+				end
+			end
+		end
+	end
+	rotaCache, rotaT = r, os.clock(); log(string.format("[PASSEIO] %d pontos de lobo no mapa", #r))
+	return r
+end
+K.pontosRota = pontosRota
 do
 	local mod = script:FindFirstChild("LoboIA")
 	if mod then
@@ -2421,6 +2448,7 @@ do
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
 				duracao = function(n) local c = LA.clipe(n); return c.quadros / c.fps end,
 				ehLobo = ehLobo, candidatos = candidatos, assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
+				pontosRota = pontosRota,                                                                                                              -- 14/12: passeio
 				-- 01/12: ordem do dono (aviso ao dono e resultado da ultima finalizacao)
 				avisar = function(L, acao, ok, por) if L.dono then EVENTO:FireClient(L.dono, "Resposta", L.modelo, acao, ok, por) end end,
 				ultimaFinalizacao = function() return K.ultimaFinalizacao end})
@@ -2466,6 +2494,8 @@ function K.novoSelvagem(cf, nome)
 	if not IA2 then return nil end
 	local m, alt = novoLobo(nome or "Lobo_Selvagem", cf); if not m then return nil end
 	m:SetAttribute("Criatura", true)
+	local st = m:FindFirstChild("Assento_Sela", true); local pp = st and st:FindFirstChildOfClass("ProximityPrompt")
+	if pp then pp.Enabled = false end                                    -- 14/12: selvagem nao mostra "Montar" (o modelo-base traz o botao)
 	local L = registrar(m, nil)
 	local f = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z); f = f.Magnitude > 0.01 and f.Unit or Vector3.zAxis
 	noChao(L, cf.Position, f, alt)
@@ -2498,13 +2528,22 @@ local function darLobo(jogador, hrp)
 	end
 	logc("CONTROLE", L, "lobo do jogador criado para " .. jogador.Name)
 end
+K.chocado = K.chocado or {}                                             -- 14/12: uid -> nasceu do ovo (so nesta sessao do servidor)
 local function iniciar(jogador)
 	if modeloBase() then
 		local function comPersonagem(ch)
 			local hrp = ch:WaitForChild("HumanoidRootPart", 15)
 			if not hrp then return end
 			task.wait(1)
-			if jogador.Parent == Players and jogador.Character == ch and hrp.Parent then darLobo(jogador, hrp) end   -- saiu na espera: nada
+			-- 14/12 (regra do usuario: jogador sem animal inicial): o lobo vem so do ovo; quem chocou o ovo recebe o seu de volta
+			if CFG.LoboInicial == false and not K.chocado[jogador.UserId] then
+				local R = K.refugio                                             -- 14/12 Refugio: o lobo chocado vem dos dados salvos
+				if not (R and R.temLobo(jogador, 20)) then return end
+			end
+			if jogador.Parent == Players and jogador.Character == ch and hrp.Parent then
+				darLobo(jogador, hrp)                                            -- saiu na espera: nada
+				if K.refugio then K.refugio.aoCriarLobo(jogador) end            -- 1o lobo da sessao vindo dos dados: guardado no Refugio
+			end
 		end
 		jogador.CharacterAdded:Connect(comPersonagem)
 		if jogador.Character then task.spawn(comPersonagem, jogador.Character) end
@@ -2574,6 +2613,152 @@ do
 			task.wait(n > 0 and 2 or 5)
 		end
 	end)
+		-- 14/12 lote "Lobos vivos na floresta e ovo" [PROVISORIO]: NINHO guardado pela alcateia. Fica na parte "NinhoLobo" ou, sem
+		-- ela, ao lado da primeira toca de alcateia. Cada jogador pega 1 ovo; o ninho volta para ele em CFG.Ninho.voltaSeg (oficial
+		-- 30-60 min). Com lobo selvagem vivo perto, nao deixa pegar. O ovo choca (RemoteEvent LoboOvo "chocar") e nasce o lobo adulto.
+		local NI = CFG.Ninho
+		if NI and NI.ligado then
+			local RE = Rep:FindFirstChild("LoboOvo") or Instance.new("RemoteEvent"); RE.Name = "LoboOvo"; RE.Parent = Rep
+			local voltaAte, chocando = {}, {}
+			local MARROM, OSSO = Color3.fromRGB(92, 70, 48), Color3.fromRGB(214, 206, 188)
+			local function parte(pai, nome, tam, cf, cor, mat)
+				local q = Instance.new("Part"); q.Name = nome; q.Size = tam; q.CFrame = cf; q.Color = cor; q.Material = mat or Enum.Material.Wood
+				q.Anchored = true; q.CanCollide = false; q.CanQuery = false; q.CanTouch = false; q.CastShadow = true; q.Parent = pai; return q
+			end
+			local function ovoParte(pai, cf, k)
+				k = k or 1
+				local o = parte(pai, "Ovo", Vector3.new(1.5, 2, 1.5) * k, cf, OSSO, Enum.Material.Marble)
+				local me = Instance.new("SpecialMesh"); me.MeshType = Enum.MeshType.Sphere; me.Parent = o
+				for i = 1, 5 do                                                   -- pintas escuras
+					local a = i * 1.26
+					local pt = parte(o, "Pinta", Vector3.new(0.32, 0.32, 0.12) * k, cf * CFrame.Angles(0, a, 0) * CFrame.new(0, (i % 3 - 1) * 0.45 * k, -0.72 * k), Color3.fromRGB(70, 66, 62), Enum.Material.SmoothPlastic)
+					local mp = Instance.new("SpecialMesh"); mp.MeshType = Enum.MeshType.Sphere; mp.Parent = pt
+				end
+				return o
+			end
+			local function chao(pos)
+				local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+				local ex = {AREA}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
+				rp.FilterDescendantsInstances = ex
+				local r = workspace:Raycast(pos + Vector3.new(0, 30, 0), Vector3.new(0, -90, 0), rp)
+				return r and r.Position.Y or pos.Y
+			end
+			local function lugar()
+				for _, d in ipairs(workspace:GetDescendants()) do if d.Name == NI.marcador and d:IsA("BasePart") then d.Transparency = 1; d.CanCollide = false; return d.Position end end
+				for p, Mk in pairs(marcas) do if Mk.tipo == "alcateia" then return (p.CFrame * CFrame.new(0, 0, -10)).Position end end
+			end
+			task.spawn(function()
+				local pos; for _ = 1, 30 do pos = lugar(); if pos then break end; task.wait(2) end
+				if not pos then log("[NINHO] sem toca de alcateia nem parte NinhoLobo: sem ninho"); return end
+				local y = chao(pos); local base = CFrame.new(pos.X, y, pos.Z)
+				local m = Instance.new("Model"); m.Name = "Ninho_LoboAncestral"
+				local fundo = parte(m, "Fundo", Vector3.new(0.6, 6, 6), base * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, math.rad(90)), MARROM, Enum.Material.Grass)
+				fundo.Shape = Enum.PartType.Cylinder; fundo.Color = Color3.fromRGB(78, 74, 46)
+				for i = 1, 14 do                                                  -- galhos em roda
+					local a = i / 14 * math.pi * 2
+					parte(m, "Galho", Vector3.new(0.35, 0.35, 3.4), base * CFrame.Angles(0, a, 0) * CFrame.new(2.6, 0.55 + (i % 2) * 0.3, 0) * CFrame.Angles(math.rad(8), math.rad(14), 0), MARROM)
+				end
+				local ovo = ovoParte(m, base * CFrame.new(0, 1.3, 0) * CFrame.Angles(math.rad(-10), 0, math.rad(8)))
+				local pr = Instance.new("ProximityPrompt"); pr.ActionText = "Pegar ovo"; pr.ObjectText = "Ovo de Lobo Ancestral"
+				pr.HoldDuration = 1.5; pr.MaxActivationDistance = NI.pegarDist; pr.RequiresLineOfSight = false; pr.Parent = ovo
+				m.PrimaryPart = fundo; m.Parent = workspace
+				K.ninho = m
+				log(string.format("[NINHO] criado em %.0f, %.0f, %.0f", pos.X, y, pos.Z))
+				local function guardado()
+					for _, L in pairs(K.lobos) do
+						if not L.dono and vivo(L) and (L.modelo:GetPivot().Position - ovo.Position).Magnitude <= NI.guardaRaio then return L end
+					end
+				end
+				task.spawn(function()
+					while m.Parent do
+						local g = guardado() ~= nil
+						if m:GetAttribute("Guardado") ~= g then m:SetAttribute("Guardado", g); pr.ActionText = g and "Os lobos protegem o ovo" or "Pegar ovo" end
+						task.wait(1)
+					end
+				end)
+				pr.Triggered:Connect(function(plr)
+					local uid = plr.UserId; local agora = agoraS()
+					local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+					local por = nil
+					if (voltaAte[uid] or 0) > agora then por = "ja pegou (volta em " .. math.floor(voltaAte[uid] - agora) .. " s)"
+					elseif guardado() then por = "guardado por " .. guardado().modelo.Name
+					elseif not hrp or (hrp.Position - ovo.Position).Magnitude > NI.pegarDist + 3 then por = "longe"
+					elseif plr:GetAttribute("OvoLobo") or chocando[uid] then por = "ja tem um ovo"
+					elseif loboDe(uid) then por = "ja tem lobo"
+					elseif K.refugio then por = K.refugio.bloqueioOvo(plr) end      -- 14/12 Refugio: dados carregados, sem ovo nem lobo guardado
+					if por then log("[NINHO] " .. plr.Name .. " nao pegou: " .. por); return end
+					voltaAte[uid] = agora + NI.voltaSeg[1] + math.random() * (NI.voltaSeg[2] - NI.voltaSeg[1])
+					plr:SetAttribute("NinhoLoboVolta", voltaAte[uid])
+					if K.refugio then K.refugio.receberOvo(plr, voltaAte[uid]) else plr:SetAttribute("OvoLobo", 1) end   -- 14/12: o ovo vai ao Refugio
+					log(string.format("[NINHO] %s pegou o ovo (ninho volta para ele em %.0f min)", plr.Name, (voltaAte[uid] - agora) / 60))
+				end)
+			end)
+			Players.PlayerAdded:Connect(function(plr) local v = voltaAte[plr.UserId]; if v then plr:SetAttribute("NinhoLoboVolta", v) end end)
+			K.ninhoVoltaDe = function(uid, v) voltaAte[uid] = v; local pl = Players:GetPlayerByUserId(uid); if pl then pl:SetAttribute("NinhoLoboVolta", v) end end   -- 14/12: vem dos dados salvos
+			K.ninhoReset = function(uid) voltaAte[uid] = nil; for _, pl in ipairs(Players:GetPlayers()) do if pl.UserId == uid then pl:SetAttribute("NinhoLoboVolta", nil) end end end
+			-- chocar: o ovo aparece ao lado do jogador, treme chocarSeg e racha; nasce o lobo adulto dele
+			RE.OnServerEvent:Connect(function(plr, acao)
+				if acao ~= "chocar" then return end
+				local uid = plr.UserId
+				local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+				local hum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+				if not plr:GetAttribute("OvoLobo") or chocando[uid] or loboDe(uid) or not hrp or not hum or hum.Health <= 0 then return end
+				chocando[uid] = true; plr:SetAttribute("OvoLobo", nil); plr:SetAttribute("OvoChocaAte", agoraS() + NI.chocarSeg)
+				local fr = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z); fr = fr.Magnitude > 0.01 and fr.Unit or Vector3.zAxis
+				local p = hrp.Position + fr * 5
+				local cf = CFrame.lookAt(Vector3.new(p.X, chao(p) + 1.6, p.Z), Vector3.new(hrp.Position.X, chao(p) + 1.6, hrp.Position.Z))
+				local m = Instance.new("Model"); m.Name = "OvoChocando_" .. uid
+				local o = ovoParte(m, cf, 1.6); m.PrimaryPart = o; m.Parent = workspace
+				log("[OVO] " .. plr.Name .. " choca o ovo")
+				task.spawn(function()
+					local t0 = os.clock(); local ok = true
+					while os.clock() - t0 < NI.chocarSeg do
+						if plr.Parent ~= Players then ok = false; break end
+						local k = (os.clock() - t0) / NI.chocarSeg                    -- treme mais perto de nascer
+						local ang = math.sin(os.clock() * (10 + 20 * k)) * math.rad(4 + 14 * k)
+						m:PivotTo(cf * CFrame.Angles(0, 0, ang))
+						task.wait(0.05)
+					end
+					if ok then                                                    -- casca racha: pedacos caem e somem
+						for i = 1, 7 do
+							local a = i / 7 * math.pi * 2
+							local q = Instance.new("Part"); q.Name = "Casca"; q.Size = Vector3.new(0.7, 0.5, 0.15); q.Color = OSSO; q.Material = Enum.Material.Marble
+							q.CFrame = cf * CFrame.Angles(0, a, 0) * CFrame.new(0, (i % 3) * 0.5, -0.9); q.CanCollide = true; q.CanQuery = false; q.CanTouch = false
+							q.AssemblyLinearVelocity = (cf * CFrame.Angles(0, a, 0)).LookVector * -9 + Vector3.new(0, 12, 0); q.Parent = workspace
+							game:GetService("Debris"):AddItem(q, 3)
+						end
+					end
+					m:Destroy(); chocando[uid] = nil; plr:SetAttribute("OvoChocaAte", nil)
+					if not ok then return end
+					local h2 = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+					if not h2 then plr:SetAttribute("OvoLobo", 1); log("[OVO] " .. plr.Name .. " sem personagem: ovo volta"); return end
+					K.chocado[uid] = true
+					darLobo(plr, h2)
+					local L = loboDe(uid)
+					if L then                                                     -- nasce onde estava o ovo, olhando o dono
+						local pv = L.modelo:GetPivot().Position; local alt = pv.Y - chao(pv)
+						local q = Vector3.new(cf.X, chao(cf.Position) + alt, cf.Z)
+						L.modelo:PivotTo(CFrame.lookAt(q, Vector3.new(h2.Position.X, q.Y, h2.Position.Z)))
+					end
+					log("[OVO] nasceu o lobo de " .. plr.Name)
+				end)
+			end)
+		end
+end
+
+-- 14/12 lote "Refugio com portal" [PROVISORIO]: arvore-portal, clareira de cada jogador, ovo chocando la, pedra de chamado e
+-- dados salvos (DataStore). Modulo proprio do Lobo (o modulo comum da mochila nao foi tocado).
+do
+	local RP = CFG.RefugioPortal
+	local mod = script:FindFirstChild("LoboRefugio")
+	if RP and RP.ligado and mod then
+		local okR, R = pcall(require, mod)
+		if okR then
+			K.refugio = R
+			local okI, e = pcall(R.iniciar, {K = K, CFG = CFG, log = log, darLobo = darLobo, loboDe = loboDe, noChao = noChao})
+			if not okI then log("[REFUGIO] iniciar falhou: " .. tostring(e)); K.refugio = nil end
+		else log("[REFUGIO] modulo falhou: " .. tostring(R)) end
+	end
 end
 
 -- ------------------------------------------------------------------ gancho de TESTE (so Studio; ServerStorage nao replica)
@@ -2626,6 +2811,29 @@ if RS:IsStudio() then
 				local m2 = bf:Invoke("clonarIA2", a * o, (b or "Lobo_Alcateia") .. k); table.insert(ms, m2); table.insert(Ls, K.lobos[m2])
 			end
 			IA2.alcateia(Ls, a); return ms
+		elseif cmd == "ref" then                                                  -- 14/12 teste do Refugio: a = subcomando
+			local R = K.refugio; if not R then return "sem refugio" end
+			local pl = c or jogador
+			if a == "pedra" then return R.darPedra(pl)
+			elseif a == "ovo" then if R.bloqueioOvo(pl) then return false, R.bloqueioOvo(pl) end; R.receberOvo(pl); return true   -- como pegar no ninho
+			elseif a == "falhar" then R.falhar = b or 0; return R.falhar
+			elseif a == "atraso" then R.atraso = b or 0; return R.atraso
+			elseif a == "pendente" then local p = R.pendentes[pl.UserId]; return p and {v = p.d.v, lobo = p.d.lobo, ovo = p.d.ovo ~= nil, pedra = p.d.pedra, sujo = p.sujo} or false
+			elseif a == "fimOvo" then local reg = R.dados[pl.UserId]; if reg and reg.d.ovo then reg.d.ovo.fim = workspace:GetServerTimeNow() + (b or 0) end; return reg and reg.d.ovo ~= nil
+			elseif a == "dados" then local reg = R.dados[pl.UserId]; return reg and {carregado = reg.carregado, v = reg.d.v, ovo = reg.d.ovo and reg.d.ovo.fim, lobo = reg.d.lobo, pedra = reg.d.pedra, ninho = reg.d.ninhoVolta, sujo = reg.sujo, dentro = R.dentro[pl.UserId] ~= nil, memoria = R.memoria ~= nil}
+			elseif a == "memoria" then return R.memoria and R.memoria["u_" .. pl.UserId]
+			elseif a == "limpar" then if R.memoria then R.memoria["u_" .. pl.UserId] = nil end; return true
+			elseif a == "salvar" then return R.salvar(pl.UserId, "teste")
+			elseif a == "recarregar" then R.carregar(pl); return R.dados[pl.UserId] and R.dados[pl.UserId].carregado
+			elseif a == "sair" then return R.sair(pl, "teste")
+			elseif a == "pedraReset" then R.pedraAte[pl.UserId] = nil; pl:SetAttribute("PedraRecargaAte", nil); return true
+			elseif a == "saiuDoJogo" then R.saiu(pl); return true                 -- simula sair (salva e solta os dados)
+			elseif a == "memoriaSet" then local t = R.memoria and R.memoria["u_" .. pl.UserId]; if t then t[b] = d end; return t ~= nil   -- c = jogador (nil), d = valor
+			elseif a == "versaoMemoria" then if R.memoria and R.memoria["u_" .. pl.UserId] then R.memoria["u_" .. pl.UserId].v = b end; return true end
+			return "?"
+		elseif cmd == "darLobo" then local pl = a or jogador; K.chocado[pl.UserId] = true; darLobo(pl, pl.Character.HumanoidRootPart); return loboDe(pl.UserId) ~= nil   -- 14/12 teste: sem lobo de graca
+		elseif cmd == "ninhoReset" then if K.ninhoReset then K.ninhoReset((a or jogador).UserId) end; return true
+		elseif cmd == "rota" then return #pontosRota()
 		elseif cmd == "fome" then return IA2 and IA2.fome(umLobo(a))
 		elseif cmd == "bando" then return IA2 and IA2.bando(umLobo(a))
 		elseif cmd == "esquiva" then local L = umLobo(a); return K.esquivaDesloc(L, b, c or "teste")       -- 19/11: dispara a esquiva visivel (teste)

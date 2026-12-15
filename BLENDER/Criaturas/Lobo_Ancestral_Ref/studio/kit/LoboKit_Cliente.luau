@@ -1333,3 +1333,32 @@ EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c, d)
 	elseif tipo == "Esquiva" then fxEsquiva(m, a, b, c, d)
 	elseif tipo == "Noite" then ultima = a and "Cacador Noturno ativo (noite)" or "Cacador Noturno inativo (dia)" end
 end)
+
+-- ------------------------------------------------------------------ 14/12 lote "Lobos vivos na floresta e ovo" [PROVISORIO]
+-- Ninho: quem ja pegou o ovo nao ve o ovo nem o botao de pegar ate o ninho voltar para ele (NinhoLoboVolta).
+-- Ovo na mao (OvoLobo): botao "Chocar ovo de lobo"; chocando (OvoChocaAte): mostra os segundos ate nascer.
+task.spawn(function()
+	local RE = Rep:WaitForChild("LoboOvo", 60); if not RE then return end
+	local g = Instance.new("ScreenGui"); g.Name = "OvoLoboGui"; g.ResetOnSpawn = false; g.Parent = eu:WaitForChild("PlayerGui")
+	local b = Instance.new("TextButton"); b.Name = "Chocar"; b.AnchorPoint = Vector2.new(0.5, 0); b.Position = UDim2.new(0.5, 0, 0, 14)   -- no alto: o ovo fica livre na tela
+	b.Size = UDim2.new(0, 230, 0, 48); b.BackgroundColor3 = Color3.fromRGB(28, 26, 22); b.BackgroundTransparency = 0.2
+	b.TextColor3 = Color3.fromRGB(236, 228, 210); b.Font = Enum.Font.GothamBold; b.TextSize = 18; b.AutoButtonColor = true
+	b.Text = "Chocar ovo de lobo"; b.Visible = false; b.Parent = g
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
+	local st = Instance.new("UIStroke", b); st.Color = Color3.fromRGB(214, 206, 188); st.Thickness = 1.5; st.Transparency = 0.3
+	b.Activated:Connect(function() if eu:GetAttribute("OvoLobo") then RE:FireServer("chocar") end end)
+	while true do
+		local agora = workspace:GetServerTimeNow()
+		local ate = eu:GetAttribute("OvoChocaAte")
+		if ate and ate > agora then b.Visible = true; b.Active = false; b.Text = string.format("Chocando... %d", math.ceil(ate - agora))
+		else b.Active = true; b.Visible = eu:GetAttribute("OvoLobo") ~= nil; b.Text = "Chocar ovo de lobo" end
+		local n = workspace:FindFirstChild("Ninho_LoboAncestral")
+		local ovo = n and n:FindFirstChild("Ovo")
+		if ovo then
+			local pegou = (eu:GetAttribute("NinhoLoboVolta") or 0) > agora
+			for _, x in ipairs({ovo, table.unpack(ovo:GetChildren())}) do if x:IsA("BasePart") then x.LocalTransparencyModifier = pegou and 1 or 0 end end
+			local pr = ovo:FindFirstChildOfClass("ProximityPrompt"); if pr then pr.Enabled = not pegou end
+		end
+		task.wait(0.4)
+	end
+end)

@@ -23,7 +23,10 @@ local M = {}
 local A, CFG, P, G               -- api do kit, config, IA_Lobo, IA_Guardiao (gatilhos/coleira ja documentados)
 local V                          -- 10/12: VidaSelvagem
 local AL                         -- 11/12: Alcateia
-local function vivoIA(L) return A.vivo(L) and L.estado == "Livre" end
+local SV, DF, PS                 -- 14/12: Selvagem, Defesa, Passeio (lote "Lobos vivos na floresta e ovo")
+local RV                          -- 14/12: vida no Refugio (lote "Refugio da Floresta r160")
+local function livreMov(L) return L.estado == "Livre" or (L.estado == "Refugio" and L.vidaRefugio ~= nil) end   -- guardado e vivo no Refugio
+local function vivoIA(L) return A.vivo(L) and livreMov(L) end
 local VIDACLIPE = {Beber = true, UivoEmPe = true, Comer = true, Observar = true, OlharTras = true}
 local O_CURVA = CFrame.new(0, 0, -2.196)   -- gira em volta do meio do corpo (mesmo centro das curvas do Blender)
 
@@ -65,11 +68,13 @@ local function ameacaDe(L, I, a, agora, piv)
 	if ehPresa(a) and not L.dono and not atacou then return nil end              -- 11/12
 	if not A.visao(L, a) then return nil end
 	local _, dPosto = A.pontoProximo(a, I.posto)
-	if dPosto > G.coleira + G.raioAmeaca then return nil end          -- fora do territorio: nao vira ameaca (nem pisca no log)
+	if dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then return nil end          -- fora do territorio: nao vira ameaca (nem pisca no log)
 	local c, dist = A.pontoProximo(a, piv)
 	local aprox = dist > 0.1 and A.velAlvo(a):Dot(flat(piv - c).Unit) or 0
 	if atacou then return 3, "atacou o lobo", c, dist, true end
 	if pessoal then return 3, "rival em luta", c, dist, true end
+	-- 14/12 (decisao do usuario): selvagem ve um JOGADOR ate ataqueRaio -> corre e morde, sem aviso
+	if SV and SV.ligado and not L.dono and dist <= SV.ataqueRaio and Players:GetPlayerFromCharacter(a) then return 2, string.format("viu jogador a %.1f", dist), c, dist end
 	if dist <= G.raioAmeaca then return 2, string.format("perto %.1f", dist), c, dist end
 	if dist <= G.raioAlerta and aprox >= G.aproximacao then return 2, string.format("aproximando %.1f studs/s a %.1f", aprox, dist), c, dist end
 	if dist <= G.raioAlerta then return 1, string.format("observado a %.1f", dist), c, dist end
@@ -106,7 +111,7 @@ local function atualizarAmeacas(L, I, agora, piv)
 		else
 			local pr = A.protegido(L, a); if pr then motivo = "protegido (" .. pr .. ")" end
 			local _, dPosto = A.pontoProximo(a, I.posto)                 -- coleira medida ate a SUPERFICIE (alvo grande)
-			if not motivo and dPosto > G.coleira + G.raioAmeaca then motivo = "saiu da coleira" end
+			if not motivo and dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then motivo = "saiu da coleira" end
 			if not motivo and agora - (e.t or 0) > P.lembrarSeg then motivo = "sumiu (sem ver ha " .. P.lembrarSeg .. " s)" end
 		end
 		if motivo then
@@ -207,8 +212,8 @@ end
 M.pararMov = pararMov
 local function passoMov(L, I, dt)
 	local mov = I.mov
-	if not mov or L.estado ~= "Livre" or L.virando or L.dashando or (L.sacodeAte and os.clock() < L.sacodeAte) then
-		if I.andando and L.estado ~= "Livre" then I.andando = false end
+	if not mov or not livreMov(L) or L.virando or L.dashando or (L.sacodeAte and os.clock() < L.sacodeAte) then
+		if I.andando and not livreMov(L) then I.andando = false end
 		return
 	end
 	local piv = L.modelo:GetPivot(); local pos = piv.Position
@@ -356,7 +361,7 @@ local function irPara(L, I, ponto, marcha, parar, base, combate)
 end
 -- ponto limitado ao territorio (coleira + raioAmeaca em volta do posto): o lobo nunca sai dele
 local function noTerritorio(I, p)
-	local d = flat(p - I.posto); local lim = G.coleira + G.raioAmeaca - 2
+	local d = flat(p - I.posto); local lim = (I.lim or (G.coleira + G.raioAmeaca)) - 2
 	if d.Magnitude > lim then p = I.posto + d.Unit * lim end
 	return Vector3.new(p.X, p.Y, p.Z)
 end
@@ -408,9 +413,11 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 	local visto = A.linhaDeVisao(L, a)
 	-- Mordida / Garra (andando quando em movimento: r7)
 	local exigeAndar = (I.plano == "Pressionar" or I.plano == "Flanquear" or I.plano == "Perseguir") and not I.andando and not (ehPresa(a) and not L.dono)
+		and not I.mordeParado                                   -- 14/12: selvagem contra jogador morde parado
 	for _, n in ipairs({"Mordida", "Garra"}) do
 		local b = CFG.Basico[n]; local ok, r = livre(n)
 		if exigeAndar then desc[n] = "parado: golpe basico so andando na pressao"
+		elseif I.mordeParado and I.andando then desc[n] = "morde parado: ainda andando"        -- 14/12 conferencia do Codex
 		elseif dist > b.alcance + (I.andando and P.pressao.antecipa or 0) then desc[n] = string.format("alcance %.1f > %.1f", dist, b.alcance)
 		elseif math.deg(math.abs(angAlvo)) > b.cone / 2 then desc[n] = string.format("fora do cone %.0f", math.deg(math.abs(angAlvo)))
 		elseif A.contato and (function()
@@ -750,6 +757,9 @@ local function decidirCombate(L, I, a, agora, piv)
 			novo, motivo = "Flanquear", string.format("encarado apos %d golpes", I.golpesTrocados)
 		else novo, motivo = "Pressionar", string.format("alvo a %.1f", dist) end
 	end
+	-- 14/12 (decisao do usuario): selvagem contra JOGADOR corre ate ele e morde PARADO (sem rodear nem flanquear)
+	I.mordeParado = SV and SV.ligado and SV.mordeParado and not L.dono and Players:GetPlayerFromCharacter(a) ~= nil or nil
+	if I.mordeParado and novo == "Flanquear" then novo, motivo = "Pressionar", "morde parado" end
 	local presa = ehPresa(a) and not L.dono                          -- 11/12: presa so foge: corre atras sem rodear
 	if presa and (dist > 7 or A.velAlvo(a).Magnitude > 3) and novo ~= "Desistir" then novo, motivo = "Perseguir", "presa fugindo" end
 	I.cacando = presa
@@ -766,6 +776,18 @@ local function decidirCombate(L, I, a, agora, piv)
 		local pred = c + vA * t
 		if presa and vA.Magnitude > 3 then pred += (flat(vA).Unit + fr.Unit).Unit * 10 end      -- nao freia antes de alcancar
 		irPara(L, I, noTerritorio(I, pred), (dist > P.corridaDesde or presa and (dist > 9 or vA.Magnitude > 7)) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or P.distMin, nil, true)
+	elseif plano == "Pressionar" and I.mordeParado then
+		-- 14/12: chega de frente e PARA; vira no lugar para alinhar a boca e morde (escolherGolpe abaixo)
+		local radial = flat(piv.Position - alvoCf.Position); if radial.Magnitude < 0.1 then radial = -fr end; radial = radial.Unit
+		I.fase = nil; I.abrir = nil
+		if dist > P.distMin + 0.9 then
+			irPara(L, I, noTerritorio(I, c + radial * (P.distMin + 0.3) + vA * 0.3), dist > P.pressao.andarAte and "Trote" or "Andar", 0.5, nil, true)
+		else
+			if I.mov then pararMov(L, I, "Repouso") end
+			if math.abs(angAlvo) > math.rad(CFG.Basico.Mordida.cone / 2 - 5) and L.estado == "Livre" and not L.virando and not (L.basicoAte and agora < L.basicoAte) then
+				A.virarNoLugar(L, angAlvo > 0 and 1 or -1)
+			end
+		end
 	elseif plano == "Pressionar" then
 		-- 19/11 (duelo "parado"): pressao em CICLOS de entrar e abrir, sem estacionar na faixa de alcance.
 		--   ENTRAR: arco curto ate a distancia de contato, de um lado (P.pressao.arco), mordendo/arranhando ANDANDO (r7).
@@ -1000,6 +1022,47 @@ function ROTINA.patrulha(L, I)
 	return s
 end
 function ROTINA.olhar(L, I) return {passoOlhar(L, I)} end
+-- 14/12 lote "Lobos vivos na floresta e ovo" (decisao do usuario): PASSEIO entre os pontos de lobo do mapa. So o lider da
+-- alcateia (o grupo acompanha) ou o solitario. Anda em pernas de PS.perna studs; chegando, o ponto vira o posto (base) dele e
+-- do grupo. Dormir longe da toca vira "voltar" (casa). Travou no caminho: desiste e fica onde esta.
+local function pernas(L, I, dest, fim)
+	local s = {}
+	local de = L.modelo:GetPivot().Position
+	local d = flat(dest - de); local n = math.max(1, math.ceil(d.Magnitude / PS.perna))
+	for k = 1, n do
+		local p = de + d * (k / n)
+		table.insert(s, function() local y = A.chaoY(L, p); if y then p = Vector3.new(p.X, y, p.Z) end
+			I.rot.precisaChegar = true; return andarAte(L, I, p, flat(p - L.modelo:GetPivot().Position).Magnitude > 25 and "Trote" or "Andar", 4) end)
+	end
+	table.insert(s, function() fim(); return 0.5 end)
+	table.insert(s, passoOlhar(L, I))
+	return s
+end
+local function novaBase(L, I, p)
+	local B = I.bando
+	for _, x in ipairs(B and B.m or {L}) do
+		if x.ia then x.ia.base = p; x.ia.posto = p end
+	end
+end
+function ROTINA.viajar(L, I)
+	if not (PS and PS.ligado and A.pontosRota) or (I.bando and I.bando.lider ~= L) then return nil end
+	local pos = L.modelo:GetPivot().Position
+	local cand = {}
+	for _, p in ipairs(A.pontosRota()) do
+		local d = flat(p - pos).Magnitude
+		if d >= PS.distMin and d <= PS.distMax and not (I.bando and flat(p - I.casa).Magnitude > PS.alcateiaMax) and not A.agua.superficie(p) then table.insert(cand, p) end
+	end
+	if #cand == 0 then return nil end
+	local dest = cand[math.random(#cand)]
+	logIA(L, string.format("passeio: vai para %.0f,%.0f (%.0f studs)", dest.X, dest.Z, flat(dest - pos).Magnitude))
+	return pernas(L, I, dest, function() novaBase(L, I, dest); logIA(L, "passeio: chegou") end)
+end
+function ROTINA.voltar(L, I)
+	if I.bando and I.bando.lider ~= L then return nil end
+	logIA(L, "passeio: volta para a toca")
+	return pernas(L, I, I.casa, function() novaBase(L, I, nil); for _, x in ipairs(I.bando and I.bando.m or {L}) do if x.ia then x.ia.posto = x.ia.casa end end
+		I.forcaRot = "dormir"; I.proxRot = 0; I.forcaAte = os.clock() + 20 end)    -- chegou: dorme (conferencia do Codex 14/12)
+end
 function ROTINA.uivo(L, I) return {function() return tocarVida(L, "UivoEmPe") end} end
 function ROTINA.beber(L, I)
 	local q, u = margem(L, I); if not q then return nil end
@@ -1090,12 +1153,17 @@ local function cairNoChao(L, I)                          -- derrubado/morto no m
 	if DEITADO[L.C.baseNome] then L.C.base("Repouso", 0.3) end
 end
 local function comecarVida(L, I, nome, agora)
+	-- 14/12: dormir longe da toca -> primeiro volta (lider/solitario; o grupo acompanha)
+	if nome == "dormir" and PS and PS.ligado and I.casa and not (I.bando and I.bando.lider ~= L) and flat(L.modelo:GetPivot().Position - I.casa).Magnitude > PS.voltarDist then nome = "voltar" end
 	local s = ROTINA[nome](L, I)
 	I.rotFeita = I.rotFeita or {}; I.rotFeita[nome] = agora
 	if not s then logIA(L, "vida: sem lugar para " .. nome); return false end
 	I.rot = {nome = nome, passos = s, i = 0, ate = 0}; I.ultimaRot = nome
 	L.modelo:SetAttribute("Vida_Atividade", nome); logIA(L, "vida: " .. nome)
 	local B = I.bando                                              -- 11/12: o grupo acompanha o lider
+	if B and B.lider == L and (nome == "viajar" or nome == "voltar") then          -- 14/12: o grupo levanta e acompanha o lider
+		for _, x in ipairs(B.m) do if x ~= L and x.ia and x.ia.rot then largarVida(x, x.ia, "interrompida (lider viaja)") end end
+	end
 	if B and B.lider == L and (nome == "beber" or nome == "dormir" or nome == "uivo") then
 		for _, x in ipairs(B.m) do if x ~= L and x.ia then if x.ia.rot and not x.dormindo and nome ~= "dormir" then largarVida(x, x.ia, "interrompida (lider)") end; x.ia.forcaRot = nome; x.ia.forcaAte = agora + 20; x.ia.proxRot = agora + entre({1, 3}) end end
 	end
@@ -1105,7 +1173,7 @@ local function escolherVida(L, I, agora)
 	if I.forcaRot == "dormir" and A.agua.superficie(L.modelo:GetPivot().Position) then I.forcaRot = nil end
 	if I.forcaRot then local n = I.forcaRot; I.forcaRot = nil; return comecarVida(L, I, n, agora) end
 	local Bl = I.bando and I.bando.lider; local rl = Bl and Bl ~= L and Bl.ia and Bl.ia.rot
-	if rl and rl.nome == "patrulha" then return end               -- 11/12: o lider esta andando: acompanha, nao deita
+	if rl and (rl.nome == "patrulha" or rl.nome == "viajar" or rl.nome == "voltar") then return end   -- 11/12: o lider esta andando: acompanha, nao deita
 	local pesos, soma = {}, 0
 	local molhado = A.agua.superficie(L.modelo:GetPivot().Position) ~= nil            -- 11/12: nao deita dentro d'agua
 	for n, w in pairs(A.noite() and V.noite or V.dia) do
@@ -1331,7 +1399,7 @@ local function alcateiaPasso(L, I, agora, piv)
 			else
 				for _, x in ipairs(B.m) do if A.vivo(x) then local _, dx = A.pontoProximo(a, x.modelo:GetPivot().Position); d = math.min(d, dx) end end
 			end
-			if B.caca and C.fase == "perseguir" and (agora - C.t > AL.perseguirSeg or d > AL.perdeDist or flat(c - I.casa).Magnitude > AL.longe) then fimCaca(B, "a presa escapou", agora) end
+			if B.caca and C.fase == "perseguir" and (agora - C.t > AL.perseguirSeg or d > AL.perdeDist or flat(c - (I.base or I.casa)).Magnitude > AL.longe) then fimCaca(B, "a presa escapou", agora) end
 		end
 	elseif not C and B.lider == L and AL.ligado and not B.comida and agora >= B.fomeEm and agora >= (B.proxBusca or 0) and I.plano == "Calmo" and not L.deitado and not L.nadando and L.estado == "Livre" then
 		B.proxBusca = agora + 2
@@ -1358,8 +1426,9 @@ local function alcateiaPasso(L, I, agora, piv)
 			comecarVida(L, I, "comer", agora)
 		end
 	end
-	if I.posto ~= I.casa and not inimigo and not (C and C.fase == "perseguir") and not I.vaiComer and not (I.rot and I.rot.nome == "comer") then
-		I.posto = I.casa
+	local base = I.base or I.casa                                -- 14/12: ponto atual do passeio
+	if I.posto ~= base and not inimigo and not (C and C.fase == "perseguir") and not I.vaiComer and not (I.rot and I.rot.nome == "comer") then
+		I.posto = base
 		if I.plano == "Calmo" and not inimigo then mudarPlano(L, I, "Desistir", "volta para casa", agora) end
 	end
 end
@@ -1529,9 +1598,16 @@ local function defesaPasso(L, I, agora)
 	if L.montada then return M.encerrarDefesa(L, "montado") end
 	if L.estado == "Caido" or L.estado == "Levantando" or L.estado == "Finalizando" or L.estado == "Retirado" then I.mov = nil; return end
 	local piv = L.modelo:GetPivot(); local algum = false
+	-- 14/12 (regra 19; bug do video 14/12: perseguia ate 1600 studs): luta so perto do dono; longe dele, esquece o inimigo
+	local ch = L.dono and L.dono.Character; local hD = ch and ch:FindFirstChildOfClass("Humanoid")
+	local rDono = ch and ch.Parent and hD and hD.Health > 0 and ch.PrimaryPart   -- fora do mundo, morto ou renascendo = sem dono
+	local raio = DF and DF.raio or 35
+	if not rDono then return M.encerrarDefesa(L, "dono sem personagem") end   -- conferencia do Codex 14/12: nunca persegue sem o dono
 	for a in pairs(L.inimigos or {}) do
+		local dDono = select(2, A.pontoProximo(a, rDono.Position))
 		if not a.Parent or not A.alvoValido(a) then L.inimigos[a] = nil; I.ameacas[a] = nil
 		elseif A.protegido(L, a) then I.ameacas[a] = nil
+		elseif dDono > raio then L.inimigos[a] = nil; I.ameacas[a] = nil; logIA(L, string.format("DEFESA: %s longe do dono (%.0f): volta", a.Name, dDono))
 		else
 			local c, dist = A.pontoProximo(a, piv.Position)
 			local e = I.ameacas[a] or {inicio = agora}; I.ameacas[a] = e; algum = true
@@ -1541,7 +1617,9 @@ local function defesaPasso(L, I, agora)
 	if I.alvo and not I.ameacas[I.alvo] then I.alvo = nil end
 	if not algum then return M.encerrarDefesa(L, "inimigos fora de combate") end
 	local a = escolherAlvo(L, I)
-	I.posto = a:GetPivot().Position                          -- sem territorio: a "coleira" anda com o inimigo
+	if not a then return end
+	I.posto = rDono.Position                                     -- 14/12: a "coleira" e o dono (antes andava com o inimigo)
+	I.lim = raio
 	decidirCombate(L, I, a, agora, piv)
 end
 local function novaIA(L, campo)
@@ -1578,6 +1656,109 @@ local function descansoPasso(L, I, agora)
 	if I.levanta and agora >= I.deitouEm - 0.5 and not levantar(L, I, agora, I.pressa) then logIA(L, "DESCANSO: de pe"); soltarIA(L) end
 end
 
+-- ------------------------------------------------------------------ 14/12 VIDA NO REFUGIO (lote "Refugio da Floresta r160")
+-- Decisao do usuario: os animais guardados vivem no Refugio como na floresta. Lobo guardado e visivel ao dono (L.vidaRefugio =
+-- area): a mesma vida calma do selvagem (anda pelo campo, bebe no rio, fareja, deita, lambe a pata, dorme) dentro do campo da
+-- clareira; quando o dono entra, vem ao encontro dele. Sem combate nem ameacas. Numeros em ConfigKitLobo.RefugioPortal.vida.
+local function pontoCampo(L, I)
+	local ar = L.vidaRefugio; local pos = L.modelo:GetPivot().Position
+	for _ = 1, 12 do
+		local a = math.random() * 2 * math.pi
+		local p = pos + Vector3.new(math.cos(a), 0, math.sin(a)) * entre(RV.passo)
+		if flat(p - ar.centro).Magnitude <= ar.raioCampo and not A.agua.superficie(p) and caminhoLivre(L, pos, p) then return p end
+	end
+	local p = ar.centro + flat(pos - ar.centro) * 0.4                          -- longe do meio: volta para dentro do campo
+	return caminhoLivre(L, pos, p) and p or nil
+end
+function ROTINA.passear(L, I)
+	local s = {}
+	for _ = 1, math.random(RV.pontos[1], RV.pontos[2]) do
+		table.insert(s, function() local p = pontoCampo(L, I); if not p then return false end
+			local x = math.random(); local d = flat(p - L.modelo:GetPivot().Position).Magnitude
+			return andarAte(L, I, p, x < 0.25 and "FarejarAndando" or (x > 0.7 and d > 20) and "Trote" or "Andar", 2) end)
+		table.insert(s, passoOlhar(L, I))
+		table.insert(s, function() if L.C.baseNome == "Farejar" then L.C.base("Repouso", 0.5) end; return 0.6 end)
+	end
+	return s
+end
+local function margemPerto(L)                                              -- ponto da margem do rio mais perto (o beber procura a agua em volta)
+	local pos, m, md = L.modelo:GetPivot().Position, nil, math.huge
+	for _, p in ipairs(L.vidaRefugio.margens or {}) do local d = flat(p - pos).Magnitude; if d < md then m, md = p, d end end
+	return m
+end
+local function comecarRefugio(L, I, nome, agora)
+	local s
+	if nome == "beber" then
+		local p0 = I.posto; I.posto = margemPerto(L); s = I.posto and ROTINA.beber(L, I); I.posto = p0
+		if s then table.insert(s, 1, function() local q = I.bebeP; local p = q and q + flat(L.vidaRefugio.centro - q).Unit * 14
+			if p and flat(p - L.modelo:GetPivot().Position).Magnitude > 16 then return andarAte(L, I, p, "Andar", 3) end; return 0 end) end
+	else
+		s = ROTINA[nome](L, I)
+		local RI = CFG.RefugioPortal.rio; local ar = L.vidaRefugio
+		if s and RI and (nome == "dormir" or nome == "lamber") then              -- deitar longe da beira: primeiro se afasta do rio
+			local pos = L.modelo:GetPivot().Position
+			local zr = ar.centro.Z + RI.desvio + RI.amplitude * math.sin((pos.X - ar.centro.X) / RI.onda + RI.fase)
+			local dz = pos.Z - zr
+			if math.abs(dz) < RI.fundoMeia + 10 then
+				local p = Vector3.new(pos.X, pos.Y, zr + (dz >= 0 and 1 or -1) * (RI.fundoMeia + 16))
+				table.insert(s, 1, function() return andarAte(L, I, p, "Andar", 3) end)
+			end
+		end
+	end
+	I.rotFeita = I.rotFeita or {}; I.rotFeita[nome] = agora
+	if not s then logIA(L, "refugio: sem lugar para " .. nome); I.proxRot = agora + 2; return end
+	I.rot = {nome = nome, passos = s, i = 0, ate = 0}; I.ultimaRot = nome
+	L.modelo:SetAttribute("Vida_Atividade", nome); logIA(L, "refugio: " .. nome)
+end
+local function refugioPasso(L, I, agora)
+	local ar = L.vidaRefugio
+	if L.estado ~= "Refugio" or not ar or not ar.modelo.Parent then return M.vidaRefugio(L, nil) end
+	local r = L.dono and L.dono.Character and L.dono.Character.PrimaryPart
+	local pos = L.modelo:GetPivot().Position
+	if I.receber and agora >= I.receber then                                 -- o dono entrou: vem ao encontro dele
+		if not r then I.receber = nil
+		else
+			if I.rot then largarVida(L, I, "interrompida (dono chegou)") end
+			if levantar(L, I, agora, false) then return end
+			local d = flat(r.Position - pos)
+			if d.Magnitude <= RV.junto + 2.5 or agora > I.receber + 25 then
+				I.receber = nil; if I.mov then pararMov(L, I, "Repouso") end
+				logIA(L, string.format("refugio: veio ao dono (%.1f)", d.Magnitude)); I.proxRot = agora + entre(RV.juntoSeg)
+				if d.Magnitude > 0.5 and math.abs(angAssinado(flat(L.modelo:GetPivot().LookVector).Unit, d.Unit)) > math.rad(50) then
+					A.virarNoLugar(L, angAssinado(flat(L.modelo:GetPivot().LookVector).Unit, d.Unit) > 0 and 1 or -1) end
+				return
+			end
+			irPara(L, I, r.Position - d.Unit * RV.junto, d.Magnitude > 22 and "Trote" or "Andar", 1.5, "Repouso"); return
+		end
+	end
+	if I.forcaRot and RV.pesos[I.forcaRot] and not L.deitado then local n = I.forcaRot; I.forcaRot = nil; return comecarRefugio(L, I, n, agora) end   -- teste: vida <nome>
+	if vidaCalma(L, I, agora) then return end
+	if agora < (I.proxRot or 0) then return end
+	local pesos, soma = {}, 0
+	for n, w in pairs(RV.pesos) do
+		local ult = I.rotFeita and I.rotFeita[n]
+		if not (ult and agora - ult < (RV.espera[n] or 0)) and not (n == I.ultimaRot and n ~= "passear") then pesos[n] = w; soma += w end
+	end
+	local x = math.random() * soma
+	for n, w in pairs(pesos) do x -= w; if x <= 0 then return comecarRefugio(L, I, n, agora) end end
+end
+function M.vidaRefugio(L, area)                                            -- area = vive no Refugio; nil = para (sai, chamado, escondido)
+	local I = L.ia
+	if I and I.refugio then
+		cairNoChao(L, I)
+		if (L.baixou or 0) ~= 0 then L.modelo:PivotTo(L.modelo:GetPivot() + Vector3.new(0, L.baixou, 0)); L.baixou = 0 end
+		L.modelo:SetAttribute("Vida_Atividade", nil); soltarIA(L)
+	end
+	L.vidaRefugio = nil
+	if not area or not RV then return end
+	if L.ia then return end                                                  -- outra ordem em curso (nao deveria, guardado)
+	L.vidaRefugio = area
+	I = novaIA(L, "refugio"); I.posto = area.centro; I.casa = nil
+	I.receber = os.clock() + RV.receberApos; I.proxRot = os.clock() + entre(RV.juntoSeg)
+	logIA(L, "refugio: vive na clareira")
+	return I
+end
+
 -- ------------------------------------------------------------------ ciclo
 function M.ligar(L, posto)
 	L.ia = {v2 = true, posto = posto, plano = nil, ameacas = {}, historico = {}, bloqueios = {}, contagem = {}, contPlanos = {},
@@ -1588,6 +1769,8 @@ function M.ligar(L, posto)
 	L.ia.estilo = {arco = var(PP.arco), abrirAng = var(PP.abrirAng), abrirRaio = var(PP.abrirRaio),
 		golpesPorEntrada = math.random() < 0.5 and PP.golpesPorEntrada or math.max(1, PP.golpesPorEntrada - 1)}
 	L.ia.ladoFlanco = math.random() < 0.5 and 1 or -1
+	L.ia.casa = posto                                                          -- 14/12: toca (o passeio volta para dormir)
+	if SV and SV.ligado and not L.dono then L.ia.lim = G.coleira + SV.ataqueRaio end   -- 14/12: persegue o jogador mais longe
 	L.modelo:SetAttribute("PlanoIA", "Calmo")
 	local e = L.ia.estilo
 	logIA(L, "IA estrategica ligada (posto " .. string.format("%.0f,%.0f", posto.X, posto.Z) .. string.format(") estilo: arco %.0f, saida %.0f graus/%.1f, %d golpes por entrada, lado %s",
@@ -1663,6 +1846,8 @@ end
 M.pausado = function(L) return L and L.ia and L.ia.pausado == true end
 function M.iniciar(api)
 	A = api; CFG = api.CFG; P = CFG.IA_Lobo; G = CFG.IA_Guardiao; V = CFG.VidaSelvagem; AL = CFG.Alcateia
+	SV = CFG.Selvagem; DF = CFG.Defesa; PS = CFG.Passeio
+	RV = CFG.RefugioPortal and CFG.RefugioPortal.vida
 	local custo, quadros = 0, 0                      -- 11/12 lote desempenho: ms por quadro da IA (locomocao + decisoes) em ServerStorage.LoboIAMs
 	RS.Heartbeat:Connect(function(dt)
 		local c0 = os.clock()
@@ -1698,7 +1883,7 @@ function M.iniciar(api)
 					local ok, sim = pcall(podePausar, L, I); pausar(L, I, ok and sim)
 				end
 				if I and I.v2 and A.vivo(L) and not I.pausado and agora >= I.proxima then
-					local ok, err = pcall(I.ordem and ordemPasso or I.defesa and defesaPasso or I.descanso and descansoPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
+					local ok, err = pcall(I.ordem and ordemPasso or I.defesa and defesaPasso or I.descanso and descansoPasso or I.refugio and refugioPasso or decidir, L, I, agora)   -- 01/12: ordem do dono
 					if not ok then A.logc("IA_ERRO", L, "decisao: " .. tostring(err)) end
 					-- frequencia: combate/alerta 0,2 s; calmo 0,5 s; calmo sem jogador perto 1,5 s (varias copias, celular)
 					local emAcao = (I.plano and I.plano ~= "Calmo") or I.rot or L.deitado

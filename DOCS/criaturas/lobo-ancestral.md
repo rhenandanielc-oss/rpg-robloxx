@@ -3773,3 +3773,198 @@ Decisões do usuário (10/12): regra 19; H (PC) ou botão DESCANSAR (celular) de
 - **Clipes:** 58 publicados. Os 13 não publicados não são usados pelo código.
 - **Vídeo:** `review/lobo_no_mapa_12-12.mp4`. **Evidências:** `review/lobo_mapa_evidencias_12-12.txt`.
 - **Fechamento (12/12):** o usuário aprovou e pediu para terminar tudo sem perguntar ("nao quero que me pergunte se aprova"). Reabri o rpg_roblox e conferi: o Lobo está lá (servidor com hash 502320699, 1 TerritorioLobo e 5 LoboSolitario, modelo-base presente) e o ensaio do Ártico está desligado. Salvei a **v672**. Para voltar: v669. O teste com 2 jogadores no rpg_roblox não foi feito: o place usa 9,6 GB e o PC tinha cerca de 8,7 GB livres. O teste com 2 jogadores foi no place de testes.
+
+### Vídeo da vivência na floresta (14/12/2026, só leitura no rpg_roblox v672)
+- Vídeo `BLENDER/Criaturas/Lobo_Ancestral_Ref/review/lobo_vivencia_floresta_14-12.mp4` (8 capítulos) e mapas `review/lobo_mapa_territorios_14-12.png` e `review/lobo_mapa_trilhas_14-12.png` (trilhas reais, 1 posição por segundo). Nada foi alterado nem salvo.
+- Visto funcionando: lobo do jogador acompanha; alcateia calma na toca quando o jogador fica a ~120 studs (passeia, deita); alcateia avisa/cerca/pressiona quando o jogador chega perto; solitários patrulham, lambem e dormem (o Solitário 5 dorme na beira da água); lobos a mais de 300 studs de qualquer jogador ficam parados (pausa de desempenho).
+- **Achado (a corrigir, não corrigido):** o lobo do jogador guarda "atacou o dono" sem limite de tempo/distância. Depois que um solitário atacou o jogador, o lobo do jogador saiu de perto do dono e foi atrás de lobos selvagens a 124 e até 1600 studs ("alvo -> Lobo_Solitario (atacou o dono)", "Perseguir (alvo a 1600.4)"), e puxou briga com a alcateia. Contraria a regra 19 (animal de jogador não começa briga; defende o dono). Os teleportes do teste exageram a distância, mas a falta de limite existe.
+- Sem presas (cervo, lebre, Javali Silvestre) a menos de 250 studs de nenhum território: a caça da alcateia não tem o que caçar no mapa atual. Só o Solitário 5 tem água por perto (beber).
+- Há 47 pontos antigos de lobo no mapa (Territorio_Lobos_1-16, Toca_Lobo_2-10, Ninho_Elevado_1-18) sem lobo; só 6 estão em uso.
+
+### Decisões do usuário (14/12/2026) — lote "Lobos vivos na floresta e ovo"
+- **Selvagens mordem parados:** o lobo selvagem para e morde o jogador, em vez de só rodear/cercar.
+- **Passeio:** rotas entre pontos de lobo do mapa (os 47 pontos antigos); a alcateia anda junta; voltam à toca para dormir.
+- **Agressão:** ao ver um jogador a até ~45 studs, corre e morde, sem rosnar antes [números PROVISÓRIOS].
+- **Ovo:** ninho na Toca_Lobo_1, guardado pela alcateia; cada jogador pega 1 ovo; para ele, o ninho volta em 30–60 min (regra oficial).
+- **Depois do ovo:** vai para a mochila; ao usar, choca em pouco tempo e nasce o Lobo Ancestral adulto do jogador (filhote/estágios ficam para outro lote).
+- **Lobo inicial:** ninguém ganha lobo ao entrar; só pelo ovo (regra de 14/12).
+- Também neste lote (correção da regra 19): o lobo do jogador não persegue longe quem atacou o dono.
+
+## Lote "Lobos vivos na floresta e ovo" (14/12/2026) — modo automático: itens 1–5 APROVADOS PELO CODEX (delegado); aguarda o usuário
+- **1. Seu lobo fica perto (aprovado pelo Codex, delegado, rodada 2).**
+  - Na defesa, a "coleira" passa a ser o DONO: o lobo esquece o inimigo que está a mais de 35 studs do dono e volta (`ConfigKitLobo.Defesa.raio` [PROVISÓRIO]).
+  - Se o dono está fora do mundo, morto ou renascendo, a defesa termina na hora.
+  - Corrige o bug do vídeo de 14/12, em que o lobo perseguia o inimigo até 1600 studs.
+- **2. Selvagens agressivos (aprovado pelo Codex, delegado, rodada 2).**
+  - O selvagem que vê um jogador a até 45 studs (`Selvagem.ataqueRaio` [PROVISÓRIO]) corre até ele, sem rosnar antes (`VidaSelvagem.aviso=false`), e morde PARADO.
+  - Contra jogador, Mordida e Garra ficam bloqueadas enquanto o lobo anda; ele não rodeia nem flanqueia.
+  - Persegue até 70 studs do posto.
+  - Lobo dormindo só acorda a 24 studs (regra de 10/12, mantida).
+- **3. Passeio (aprovado pelo Codex, delegado, rodada 2).**
+  - Nova atividade "viajar" (peso: dia 4, noite 5). O líder ou o solitário vai a um ponto de lobo do mapa entre 60 e 320 studs; a alcateia vai a no máximo 350 studs da toca.
+  - Pontos: `Territorio_Lobos_*`, `Toca_Lobo_*`, `Ninho_Elevado_*`, `TerritorioLobo` e `LoboSolitario`.
+  - O grupo acompanha o líder.
+  - "Dormir" longe da toca vira "voltar". Ao chegar à toca, os lobos dormem sozinhos.
+- **4. Ninho (aprovado pelo Codex, delegado, rodada 1).**
+  - O servidor cria o `Ninho_LoboAncestral` na peça `NinhoLobo`, ou ao lado do 1º `TerritorioLobo`.
+  - Com um selvagem vivo a até 40 studs, aparece "Os lobos protegem o ovo".
+  - Pegar o ovo leva 1,5 s. Cada jogador pega 1 ovo; para ele, o ninho volta em 30–60 min.
+  - O servidor recusa quem já tem ovo ou lobo, ou está longe.
+- **5. Ovo choca (aprovado pelo Codex, delegado, rodada 1).**
+  - `LoboInicial=false`: ninguém ganha lobo ao entrar.
+  - Botão "Chocar ovo de lobo" no alto da tela. O ovo treme por 10 s (`Ninho.chocarSeg` [PROVISÓRIO]), a casca racha e nasce o Lobo Ancestral adulto do jogador. O servidor valida tudo.
+- **Extra:** os lobos selvagens não mostram mais o botão "Montar". O modelo-base trazia o botão; o servidor já recusava.
+- **6. Place.**
+  - Testes-loboancestral salvo na **v275**. Para voltar: **v270**. As v271–v274 são salvamentos automáticos de hoje.
+  - Hashes: Servidor 185038/973443262; LoboIA 115041/260663189; Config 27418/1188707368; Cliente 89325/2025178558.
+  - **rpg_roblox NÃO alterado** (pendente com o usuário): precisa de nova autorização. Tirar o lobo grátis muda o jogo principal.
+- **Pendências:**
+  - o ovo e o lobo chocado só duram a sessão do servidor (falta salvar com DataStore, sistema novo);
+  - o ovo tem botão próprio, fora da mochila comum (`_Comum` é compartilhado);
+  - falta testar com 2 jogadores;
+  - o place de testes só tem 3 pontos de rota; o rpg_roblox tem cerca de 53.
+- **Vídeos:** `review/lobo_lote_vivos_ovo_14-12.mp4` (5 capítulos) e `review/lobo_lote_vivos_ovo_correcoes_14-12.mp4` (itens 2 e 3 refeitos).
+
+### Decisões do usuário (14/12/2026) — Refúgio com portal
+- "no caso ele vai para o refugio, que é acessivel ao jogador por um portal".
+- O ovo pego no ninho vai direto ao Refúgio e choca lá; o lobo nasce no Refúgio e é chamado pela mochila.
+- Refúgio = área própria de cada jogador (só ele entra), separada do mapa, no mesmo servidor.
+- Salvar entre sessões (DataStore, com teste de falha): ovos e animais do Refúgio.
+- Portais: o usuário pediu outras ideias (em aberto).
+- Portais (decisão do usuário, 14/12): árvore-portal ancestral na Floresta Ancestral (ideia 1) + item portátil (pedra de chamado) que "so pode ser pego com missoes e materiais". Missões (M5) e crafting (M4.1) ainda não existem no jogo: a forma de conseguir o item fica para esses marcos.
+
+### Lote "Refúgio com portal" (14/12/2026) — modo automático (regra 18)
+Lista aprovada pelo usuário ("Aprovo"). Feito só no place `Testes-loboancestral`. Módulo novo `studio/kit/LoboRefugio.luau` (filho do `LoboKit_Servidor`) e `LoboRefugio_Cliente.luau` (StarterPlayerScripts); config `RefugioPortal` no `ConfigKitLobo` [números PROVISÓRIOS].
+- **1. Árvore-portal ancestral.** Árvore de peças (tronco com musgo, raízes, copa, oco escuro com véu brilhante, luz, vagalumes). Fica no marcador `PortalRefugio`; sem ele, perto do SpawnLocation. Segurar 0,6 s entra. O servidor recusa: já dentro, dados não carregados, montado, em combate (8 s).
+- **2. Refúgio de cada jogador.** Clareira própria longe do mapa (vaga por jogador; raio 70), cercada de árvores, com ninho e árvore de saída "Voltar à floresta". Lobo solto entra junto; lobo guardado aparece descansando. Chamar (mochila) dentro devolve o lobo com vida cheia. Saindo, o lobo vem junto e o jogador sai de costas para a árvore. Morrer dentro: renasce fora. Intruso é mandado ao início (código pronto, sem teste com 2 jogadores).
+- **3. Ovo choca no Refúgio.** Pegar o ovo no ninho não dá mais o botão "Chocar" no mapa: o ovo vai ao Refúgio e choca em 180 s [PROVISÓRIO], com contagem. Ao nascer, troca ovo→lobo nos dados, o lobo nasce ao lado do ninho e fica guardado (Chamar liberado na hora).
+- **4. Pedra de chamado.** Só pelo comando de teste `ref pedra` (missões/materiais não existem). Botão de pedra na tela; abre um arco de pedras com véu por 12 s, só o dono entra; recarga 180 s; recusa em combate, montado, no ar ou dentro do Refúgio.
+- **5. Salvar entre sessões.** DataStore `LoboRefugio_v1`, chave `u_<userId>` = {ovo, lobo, pedra, ninhoVolta, v}. Leitura: 4 tentativas; se falhar, não salva nem recebe nada e tenta ler de novo a cada 60 s. Gravação: UpdateAsync, 3 tentativas, depois fica pendente (30 s); salva ao sair e no fechamento do servidor. Conflito de sessões: mescla (não perde lobo, pedra nem ovo). No Studio o DataStore é recusado (erro 7): o mesmo código usa uma memória. Testes T1–T7 passaram (sair no meio da chocagem, leitura falhando, gravação falhando, conflito, entrar com lobo salvo, releitura automática).
+- **5 (correções do Codex).** Gravações em fila por jogador, com revisão local: uma gravação lenta não desfaz o que mudou durante ela (teste A: o lobo nasce no meio de uma gravação atrasada e fica). Se a gravação falha ao sair, os dados ficam pendentes no servidor (nova tentativa a cada 30 s e ao fechar); quem volta, mesmo durante as tentativas, recebe esses dados, e a saída antiga não apaga nada da sessão nova (testes B1, B2 e C).
+- **Aprovação:** itens 1–6 **aprovados pelo Codex (delegado)**, não pelo usuário (item 5 na rodada 3; item 6 na rodada 2).
+- **Place:** Testes-loboancestral salvo na **v282** (para voltar: **v275**; v276–v281 são salvamentos automáticos da mesma sessão). Hashes: LoboRefugio 34913/2101219816; LoboKit_Servidor 188608/843467566; LoboRefugio_Cliente 3773/1220601921; ConfigKitLobo 27943/73586194; LoboIA e LoboKit_Cliente sem mudança. rpg_roblox não foi tocado.
+- **Comandos de teste** (`LoboKitTeste:Invoke("ref", ...)`): pedra, pedraReset, falhar n, atraso s, pendente, fimOvo s, dados, memoria, memoriaSet, versaoMemoria, limpar, salvar, recarregar, saiuDoJogo, sair.
+- **Vídeo:** `review/lobo_refugio_portal_14-12.mp4` (5 capítulos).
+- **Pendências com o usuário:** teste com DataStore real (ligar "Studio Access to API Services" é configuração de segurança) e de fechar o servidor; ovo e pedra fora da mochila comum (`_Comum` é compartilhado); conseguir a pedra por missões/materiais (M4.1/M5); marcador `PortalRefugio` e importação no rpg_roblox; teste com 2 jogadores; vento nas folhas (regra 11); visual das árvores em peças simples.
+
+
+### Decisões do usuário (14/12/2026) — Refúgio no rpg_roblox
+- O visual do place de testes era só demonstração; vale o funcionamento.
+- Sem lobo grátis: "O jogador so tem o ninho no começo, e depois precisa colocar o ovo que conseguiu". O Refúgio começa com o ninho vazio; o ovo pego no ninho selvagem fica com o jogador até ele colocá-lo no ninho; só então choca.
+- Portal: véu de luz no oco da Árvore Ancestral que já existe (`Floresta_Blender.Arvore_Ancestral`, `Oco_LOD0` em 1447, 68, −6), com vagalumes e o botão ao pé da árvore.
+- Refúgio por dentro: montado com peças do próprio mapa (árvores, pedras e plantas de `Floresta_Blender`).
+- Salvar o rpg_roblox no fim do lote: permitido pelo usuário (anotar a versão anterior; M0 viu v673).
+- M0 (só leitura): o rpg_roblox tem o kit do Lobo de 12/12 (servidor 174263 bytes, sem ninho/ovo/Refúgio) e nenhum marcador `PortalRefugio`.
+
+## Lote "Refúgio no rpg_roblox" (14/12/2026): modo automático (regra 18), itens 1–6 aprovados pelo Codex (delegado), aguarda o usuário
+- Onde: rpg_roblox (place 114230639394991), Team Create. Salvo na **v681**; para voltar, use a **v673** (17:52, antes do lote). As v674–v680 são autosaves desta sessão, feitos pela mesma conta, que era a única no place.
+- Backup das versões antigas: os 6 scripts do Lobo de 12/12 (commit 554772f) estão desligados em `ServerStorage.LoboAncestral_Backup_1412`.
+- Scripts trocados pelos do repositório, com hash conferido no Studio:
+  - LoboRefugio 50785/1177893449 (novo, ModuleScript em LoboKit_Servidor);
+  - LoboRefugio_Cliente 4932/1660776906 (novo, StarterPlayerScripts);
+  - LoboKit_Servidor 188752/1040071714;
+  - ConfigKitLobo 29197/238229151;
+  - LoboKit_Cliente 89325/2025178558;
+  - LoboIA 115041/260663189.
+- O que mudou:
+  1. **Sem lobo grátis** (`LoboInicial=false`).
+     - O marcador do ninho passou de `NinhoLobo` para `NinhoLoboAncestral`, porque o nome antigo já existe em `Montanhas_Altas.Territorios_Lobos.*` (outro sistema). Com o nome antigo, o ninho caía a 4100 studs da alcateia, sem guarda.
+     - O ninho agora fica ao lado da toca da alcateia (1039, 35, −520), guardado pelos 3 lobos.
+  2. **Ovo carregado.**
+     - Quem pega o ovo sai com ele (ícone na tela, salvo como `ovo={carregando=true}`) e só ele aciona "Colocar ovo" no ninho do próprio Refúgio.
+     - Depois de colocado, choca em 180 s (provisório) e o lobo nasce no ninho.
+     - Ovo carregado não choca sozinho.
+  3. **Portal na Árvore Ancestral** do mapa.
+     - Véu verde-água no oco (centro 1450,8, 85, 11,3; virado a 62°; 24×36).
+     - O botão "Entrar no Refúgio" fica no pé da árvore (≈1461, 19, 31), com luz e vagalumes que sobem.
+     - **Limitação medida:** o oco fica ~65 studs acima do chão e nenhum ponto do chão o enxerga, porque raízes, tronco e árvores próximas tapam. A foto do véu no vídeo foi feita com as árvores escondidas só no cliente de teste. A entrada é marcada pela luz no pé.
+  4. **Refúgio com peças do mapa.**
+     - É uma clareira por jogador, acima da Floresta (origem 300, 900, −1200; grade de 6 colunas a cada 450 studs).
+     - Chão de Terrain Grass. Árvores, arbustos, samambaias e capim vêm do `Floresta_Blender`, com as tags do vento. Flores e cogumelos vêm de `ServerStorage.Vegetacao`. Pedras, tronco e toco vêm da Biblioteca.
+     - A saída é a `Raiz_Arco_A`, com véu e o botão "Voltar à floresta". O ninho é o `Ninho_Elevado_B`, sem os ovos que vinham na malha.
+     - A clareira é montada ao entrar e apagada 20 s depois de o dono sair.
+  5. **Pedra de chamado** igual ao lote anterior (dada só pelo comando de teste).
+  6. **Salvamento entre sessões no DataStore real** (`LoboRefugio_v1`; o Studio do rpg_roblox tem acesso à API).
+     - Correção pedida na conferência do Codex: quando uma gravação é refeita por mudança local, o ovo já colocado por outra sessão vence o ovo carregado local, e os atributos do jogador acompanham.
+- Testes em Play, com o DataStore real e a chave da conta do usuário:
+  - entrar sem lobo;
+  - guardas recusam o ovo; derrotados pelo comando de teste `morrer`, o ovo pode ser pego;
+  - entrar pelo pé da árvore;
+  - colocar o ovo; nascimento com o comando de teste `fimOvo`;
+  - Chamar, sair com o lobo, a pedra e o portal;
+  - fechar e reabrir o Play mantém lobo, pedra e ovo carregado;
+  - mescla concorrente (gravação lenta, outra sessão colocando o ovo e mudança local): fica o ovo colocado e a pedra.
+  - O registro de teste foi zerado no fim (v38: sem lobo, sem pedra, sem ovo).
+- Vídeo: `review/lobo_refugio_rpg_14-12.mp4` (124,7 s, 6 capítulos).
+- Opinião do Codex sobre o vídeo: pede para conferir guardas ainda de pé na coleta (foi o comando de teste), a câmera tapada pelas raízes no pé da árvore e a falta de prova visual da reconexão.
+- Pendente com o usuário: aprovar item por item; teste com 2 jogadores; ovo e pedra na mochila comum (`_Comum`); commit.
+
+### Decisões do usuário (14/12/2026) — Refúgio com progressão (ideia nova)
+- Pedido do usuário:
+  - Refúgio maior, com menos árvores, mais espaço limpo e rios.
+  - Os animais guardados vivem lá como na floresta.
+  - Progressão por regiões. No nível 1 só existe a Floresta Ancestral. Para ter um animal da Montanha, a Montanha precisa estar liberada no Refúgio, por missões.
+  - A Floresta também exige missões (exemplo dele: "mate N lobos e faça tal armadura").
+- Decidido:
+  - **Como liberar:** missão + moedas do jogo. A missão libera e as moedas pagam a obra. Isso concilia com o OFICIAL do RPG_01, "Refúgio privado... ampliações compráveis". Robux nunca libera região (regra 13).
+  - **Antes da 1ª missão:** uma pequena clareira com o ninho (rio pequeno e saída). Dá para chocar o primeiro ovo. A missão amplia para a Floresta.
+  - **Ovo de região não liberada:** espera no inventário e só choca depois de liberar a região. Nunca se perde.
+  - **Tamanho da Floresta do Refúgio:** raio de 160 studs (hoje são 70).
+  - **Regiões futuras:** ficam no mesmo Refúgio, ao lado. A Floresta fica no centro, e cada região nova abre na borda, com passagem natural. Os animais de cada região vivem nela.
+  - **Primeira entrega:** o lote 1 é o Refúgio novo da Floresta (maior, campo aberto, rio, árvores nas bordas) com o lobo vivendo lá. Missões e desbloqueios ficam no lote 2.
+- Atenção:
+  - O OFICIAL "Nenhum bioma exige nível de desbloqueio" (RPG_01) vale para o MUNDO aberto. A trava é só da região dentro do Refúgio.
+  - Sistema de missões e criação de armaduras ainda não existem (armaduras com estilos/peças OFICIAIS, receitas PENDENTES). A missão da Floresta (N lobos + armadura) depende deles. Os números são [A TESTAR].
+
+## Lote 1 "Refúgio da Floresta r160" (14/12/2026): modo automático (regra 18). Itens 1, 2, 3, 4 e 6 aprovados pelo Codex (delegado); item 5 ACEITO PELO USUÁRIO como está (14/12)
+
+Aprovação do lote pelo usuário: "Aprovo o lote 1". Clipes publicados: nenhum. O rpg_roblox foi salvo na **v692**. Para voltar, use a **v681**, o último save antes do lote; as versões 682 a 692 são autosaves do Team Create desta sessão. Vídeo: `review/lobo_refugio_r160_14-12.mp4` (2:19,7, 8 capítulos).
+
+O que mudou nos scripts do kit:
+- **ConfigKitLobo**: `RefugioPortal.raio = 160`, origem y 901,5, `rio` (rasos com meia largura 11 e fundura 4,5; trecho fundo com meia largura 14 e fundura 8,5 em x 20..70; beira 4), `passagens = 3`, `vida` (pesos passear 5, olhar 3, beber 2, lamber 2, dormir 1; passo 12..32; receber depois de 1,2 s; junto 7).
+- **LoboRefugio.construirComMapa** foi reescrito.
+  - Terreno: grama até R−14 e chão de mata, sem capim, de R−14 a R+30.
+  - Barranco atrás da parede. Morro de grama em R+34 só atrás das 3 passagens.
+  - Rio de água de verdade, cheio por voxels, com beira de lama.
+  - 8 grupos de 3 árvores na borda, 10 árvores no fundo, 2 bosquetes na margem e 5 árvores atrás de cada passagem: 45 árvores no total.
+  - Mata, flores e pedras do mapa.
+  - Ninho perto do rio, a 26 studs do eixo.
+  - Saída: arco de raízes com véu em (0, −130).
+  - Passagens `Passagem_Regiao1..3` (L, S e O), com o atributo `RegiaoFutura`, fechadas por pedras e mata.
+  - O lobo guardado vive na clareira.
+  - `apagarArea` agora limpa até R+56.
+- **LoboIA**: novo modo `refugio`.
+  - Quando o dono entra, o lobo vai até ele.
+  - Depois escolhe sozinho entre passear, olhar, beber na margem mais perto, lamber e dormir.
+  - Para lamber ou dormir, primeiro se afasta da beira do rio.
+  - O gancho de teste é `I.forcaRot`.
+- **LoboKit_Servidor**: o Chamar tira o lobo do modo do Refúgio antes de mostrá-lo.
+
+Testes no Play (rpg_roblox, emulador iPhone):
+- Água do rio: 31 de 31 pontos. Fundura de 2 nos rasos e 6 no trecho fundo; o lobo nada a partir de 5,2.
+- Log da vida do lobo, na ordem: vive na clareira → veio ao dono (8,5) → lamber → olhar → passear → beber (50 s) → dormir.
+- Entrar funciona. Sair funciona com e sem Chamar; com Chamar, o lobo sai junto e fica a 6 studs.
+- Os dados (lobo e pedra) continuam depois de reiniciar o Play.
+- O prompt da saída some quando a câmera fica presa nas raízes do arco e não enxerga o véu. Isso só aconteceu no teletransporte do teste.
+
+Desempenho (item 5, PENDENTE). Triângulos e draw calls com o mesmo método nos dois casos; o FPS do Studio em segundo plano fica preso em cerca de 14 e não serve para comparar:
+
+| Refúgio | Triângulos (média) | Draw calls |
+|---|---|---|
+| Antigo (r70) | ~187 mil | ~101 |
+| Novo (r160) | ~219–255 mil | ~138–157 |
+| Floresta do mapa (referência) | 162–223 mil | 231–259 |
+
+- O capim decorativo do terreno pesa cerca de 80 mil triângulos. As árvores pesam cerca de 80 mil.
+- Para chegar ao critério "igual ou melhor que antes", seria preciso cortar o campo de grama ou a mata. Essa decisão fica com o usuário.
+
+Opinião do Codex sobre o vídeo (não é aprovação):
+- Pediu mais identidade visual para o ninho.
+- Não deu para ver nos quadros a fundura do rio, as passagens nem o lobo deitado.
+
+Decisão do usuário (14/12/2026) sobre o item 5: "Aceitar como está". O peso maior que o do Refúgio antigo fica aceito; não cortar o campo de grama nem a mata.
+
+Pendentes com o usuário:
+- Aprovar os itens 1–4 e 6 um por um.
+- Teste com 2 jogadores.
+- Commit.

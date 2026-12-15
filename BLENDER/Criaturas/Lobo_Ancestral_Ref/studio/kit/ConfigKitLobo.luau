@@ -194,12 +194,12 @@ return {
 	-- 10/12 [PROVISORIO] lote "Lobo selvagem vivo" (decisoes do usuario): so o lobo SEM dono. Dorme de dia; de noite patrulha mais e
 	-- uiva; avisa ~3 s antes de atacar (golpe = reage na hora; quem recua e deixado em paz). ligado/aviso = false: como antes.
 	VidaSelvagem = {
-		ligado = true, aviso = true,
+		ligado = true, aviso = false,                      -- 14/12: sem rosnar antes de atacar (decisao do usuario)
 		pausa = {3, 8}, patrulhaRaio = {9, 20}, patrulhaPontos = {2, 3}, andarMax = 30,   -- s entre atividades; studs em volta do posto
 		dormirSeg = {40, 80}, acordaRaio = 24, aguaRaio = 24, focinho = 6.2, beberDesnivel = 0.6, deitaBaixa = 0.35,              -- focinho: pivo ate a boca bebendo
-		dia = {patrulha = 4, dormir = 4, beber = 2, lamber = 2, olhar = 3},               -- peso de cada atividade
-		noite = {patrulha = 6, uivo = 3, beber = 2, lamber = 1, olhar = 2},
-		espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40},                       -- s ate poder repetir
+		dia = {patrulha = 4, dormir = 4, beber = 2, lamber = 2, olhar = 3, viajar = 4},   -- 14/12: viajar = passeio entre tocas               -- peso de cada atividade
+		noite = {patrulha = 6, uivo = 3, beber = 2, lamber = 1, olhar = 2, viajar = 5},
+		espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40, viajar = 40},                       -- s ate poder repetir
 		avisoSeg = 3, avisoMax = 6, avisoAvanca = 10, avisoPerto = 9, avisoFolga = 2,
 	},
 	-- 11/12 [PROVISORIO] lote "Alcateia e caca" (decisoes do usuario): 3 lobos sem dono; na briga cercam e so maxMordendo mordem por vez;
@@ -223,6 +223,44 @@ return {
 	-- 10/12 [PROVISORIO] lote "Lobo defende o dono" (decisoes do usuario): H / botao DESCANSAR deita o lobo do dono e recupera energia mais
 	-- rapido; em combate ele larga a briga e volta ao dono. regen = vezes a recuperacao normal; dist = dono longe: levanta e segue.
 	Descanso = {regen = 2, dist = 30, pausaDefesa = 3, combateSeg = 6},
+	-- 14/12 [PROVISORIO] lote "Lobos vivos na floresta e ovo" (decisoes do usuario 14/12):
+	-- Defesa: o lobo do dono so luta com quem esta ate raio studs do dono (nao persegue longe; regra 19).
+	Defesa = {raio = 35},
+	-- Selvagem: ao ver um JOGADOR ate ataqueRaio, corre e morde, sem rosnar antes; morde PARADO (sem rodear). ligado = false: como antes.
+	Selvagem = {ligado = true, ataqueRaio = 45, mordeParado = true},
+	-- Passeio: lider da alcateia e solitarios viajam entre pontos de lobo do mapa (nomes abaixo) e voltam a toca para dormir.
+	Passeio = {ligado = true, nomes = {"Territorio_Lobos_", "Toca_Lobo_", "Ninho_Elevado_", "TerritorioLobo", "LoboSolitario"},
+		distMin = 60, distMax = 320, perna = 80, alcateiaMax = 350, voltarDist = 30},
+	-- Ninho: na toca da alcateia (ou na parte "NinhoLoboAncestral"; "NinhoLobo" ja e de outro sistema no rpg_roblox); cada jogador pega 1 ovo e o ninho volta para ele em voltaSeg (oficial 30-60 min).
+	-- Guardado: com lobo selvagem vivo ate guardaRaio do ninho, nao deixa pegar. O ovo choca em chocarSeg e nasce o lobo adulto do jogador.
+	Ninho = {ligado = true, marcador = "NinhoLoboAncestral", voltaSeg = {1800, 3600}, guardaRaio = 40, chocarSeg = 10, pegarDist = 10},
+	-- 14/12 lote "Refugio com portal" [PROVISORIO]: o ovo vai ao Refugio e choca la; arvore-portal na parte "PortalRefugio"
+	-- (sem ela, semMarcador a partir do SpawnLocation); clareiras de cada jogador a partir de origem, uma a cada passo studs.
+	RefugioPortal = {ligado = true, marcador = "PortalRefugio", semMarcador = Vector3.new(-30, 0, -20),
+		origem = Vector3.new(300, 901.5, -1200), passo = 450, colunas = 6, raio = 160, chocarSeg = 180,
+		pedraRecargaSeg = 180, pedraPortalSeg = 12, semCombateSeg = 8, dataStore = "LoboRefugio_v1",
+		-- 14/12 lote "Refugio no rpg_roblox" (decisoes do usuario): as clareiras ficam no alto, ACIMA da Floresta (a luz do mapa e
+		-- escolhida por X/Z), em grade de colunas x linhas; a area so existe com o dono dentro (apagarSeg depois de sair).
+		apagarSeg = 20,
+		-- portal no oco da arvore que ja existe no mapa (sem ela: arvore de pecas no marcador ou perto do SpawnLocation)
+		arvoreMapa = {"Floresta_Blender", "Arvore_Ancestral"}, ocoParte = "Oco_LOD0", troncoParte = "Colisor_Tronco",
+		-- veu: posicao medida no oco da Arvore_Ancestral do rpg_roblox (a abertura fica ~65 studs acima do chao, virada a 62 graus);
+		-- o botao fica no pe da arvore, no primeiro chao de terreno fora do colisor do tronco, nessa direcao (+peMargem)
+		veu = {centro = Vector3.new(1450.8, 85, 11.3), olharGraus = 62, largura = 24, altura = 36, transparencia = 0.6}, peDist = {0, 70}, peMargem = 4,
+		-- o jogador comeca so com o ninho vazio; o ovo pego no ninho selvagem fica com ele ate colocar no ninho do Refugio
+		colocarOvo = true,
+		-- clareira montada com pecas do proprio mapa (arvores e plantas de Floresta_Blender, pedras da Biblioteca); sem elas: demonstracao
+		pecasMapa = true,
+		-- 14/12 lote "Refugio da Floresta r160" (decisoes do usuario: maior, campo aberto, rio, arvores nas bordas) [PROVISORIO]:
+		-- raio 160 (acima); o chao fica 1,5 acima da agua do rio (origem.Y = 901,5; a agua do terreno so assenta em multiplos de 4)
+		-- rio: a agua do terreno so existe em blocos de 4 studs; raso = calha de 4,5 (agua ~3, o lobo atravessa: calado 5,2), fundo = 8,5 (nada)
+		rio = {amplitude = 22, onda = 48, fase = 0.6, desvio = 18, rasoMeia = 11, rasoFundo = 4.5, fundoMeia = 14, fundoFundo = 8.5, fundoX = {20, 70}, beira = 4},   -- beira: terra sem capim alto
+		passagens = 3,                          -- espaco reservado na borda para as regioes futuras (fechado por pedras e mata)
+		-- vida do lobo guardado no Refugio: mesma vida calma do selvagem, no campo (raioCampo do centro); vem ao dono quando ele entra
+		vida = {pesos = {passear = 5, beber = 2, lamber = 2, dormir = 1, olhar = 3}, espera = {beber = 45, dormir = 70, lamber = 40},
+			passo = {12, 32}, pontos = {2, 3}, receberApos = 1.2, junto = 7, juntoSeg = {4, 8}}},
+	-- lobo de graca ao entrar: false = so pelo ovo (regra de 14/12: jogador sem animal inicial)
+	LoboInicial = false,
 	IA_Lobo = {
 		tickCombate = 0.2, tickCalmo = 0.5, tickLonge = 1.5, raioJogadorPerto = 200,   -- decisao mais rara sem jogador por perto
 		velocidades = {Espreita = 0.86, FarejarAndando = 1.61, Andar = 3.02, Trote = 7.67, Corrida = 21.43},   -- = clipes (sem patinar)
