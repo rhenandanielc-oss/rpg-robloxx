@@ -615,6 +615,7 @@ local function acharFontes()
 	local bib = SS:FindFirstChild("Biblioteca")
 	if not fl or not bib then fontes = false; return false end
 	local f = {arvores = {}, mata = {}, chao = {}, flores = {}}
+	f.arvoreMae = acharCaminho(RP.arvoreMapa)                             -- 15/12: a mesma Arvore Ancestral do mundo vira a saida
 	local quer = {                                                           -- copias do mapa (ja na escala do mapa e com as tags do vento)
 		arvores = {"Carvalho_A", "Carvalho_B", "Carvalho_C", "Freixo_A", "Freixo_B", "Freixo_C"},
 		mata = {"Arbusto_Largo_A", "Arbusto_Largo_B", "Samambaia_R_A", "Samambaia_R_B", "Capim_Alto_A", "Capim_Alto_B", "Samambaia_B"},
@@ -712,7 +713,35 @@ function M.construirComMapa(uid, slot, base)
 		local h = workspace:Raycast(p + Vector3.new(0, 40, 0), Vector3.new(0, -80, 0), rp)
 		return h and Vector3.new(p.X, h.Position.Y, p.Z) or p
 	end
-	local function por(fonte, x, z, escala, afundar, giro) return colocar(m, fonte, chao(L(x, z)), giro or rnd:NextNumber(0, 6.28), escala, afundar) end
+	-- 15/12 (conferencia dos 10 agentes): assentar pela altura do centro deixava a peca flutuando no lado baixo do barranco
+	-- e da beira do rio; agora desce ate o chao mais baixo sob o contorno (limite de 25% da altura)
+	local function por(fonte, x, z, escala, afundar, giro, contorno)
+		local g0 = chao(L(x, z))
+		local c = colocar(m, fonte, g0, giro or rnd:NextNumber(0, 6.28), escala, afundar)
+		local cf, tam = c:GetBoundingBox(); local r = math.min(tam.X, tam.Z) * (contorno or 0.3)
+		local menor = g0.Y
+		for k = 1, 8 do
+			local a = k * math.pi / 4
+			menor = math.min(menor, chao(Vector3.new(cf.Position.X + math.cos(a) * r, g0.Y, cf.Position.Z + math.sin(a) * r)).Y)
+		end
+		local desce = math.min(g0.Y - menor, tam.Y * 0.25)
+		if desce > 0.05 then c:PivotTo(c:GetPivot() - Vector3.new(0, desce, 0)) end
+		return c
+	end
+	local arvoresPostas, pedrasPostas = {}, {}
+	local function arvore(x, z, esc)                                       -- sem tronco dentro de tronco (distancia minima)
+		for _, q in ipairs(arvoresPostas) do if (Vector2.new(x, z) - q).Magnitude < (RP.arvoreDistMin or 17) then return nil end end
+		table.insert(arvoresPostas, Vector2.new(x, z))
+		return por(f.arvores[rnd:NextInteger(1, #f.arvores)], x, z, esc, 1.5, nil, 0.12)
+	end
+	local function pedra(fonte, x, z, esc, afundar)
+		if RP.semPedras and fonte.Name:find("^Pedra") then return nil end   -- 15/12 (pedido do usuario): o Refugio fica sem pedras
+		local c = por(fonte, x, z, esc, afundar, nil, 0.4)
+		local cf, tam = c:GetBoundingBox()
+		c:PivotTo(c:GetPivot() - Vector3.new(0, tam.Y * (RP.pedraAfundar or 0.15), 0))   -- o fundo e arredondado: sem isso a pedra parece solta
+		table.insert(pedrasPostas, {Vector2.new(cf.Position.X, cf.Position.Z), math.max(tam.X, tam.Z) * 0.45 + 1})
+		return c
+	end
 	-- lugares fixos: saida (borda -Z), ninho perto do rio, passagens fechadas (regioes futuras)
 	local saidaZ = -(R - 30)
 	local ninhoX, ninhoZ = -28, zRio(-28) - 26
@@ -721,9 +750,57 @@ function M.construirComMapa(uid, slot, base)
 		local a = math.pi / 2 + (i - 1) * math.pi / 2
 		table.insert(passagens, {x = math.sin(a) * (R - 6), z = -math.cos(a) * (R - 6), a = a})
 	end
+	-- 15/12 (pedido do usuario): a saida e a mesma Arvore Ancestral do mundo, menor, com o oco virado para o centro
+	local mae, maeVeu, maePe, maeX, maeZ, maeRaio
+	if f.arvoreMae then
+		local A = RP.arvoreRefugio or {}
+		mae = f.arvoreMae:Clone(); mae.Name = "ArvoreAncestral_Saida"
+		for _, d in ipairs(mae:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true end end
+		pcall(mae.ScaleTo, mae, mae:GetScale() * (A.escala or 0.3))
+		if RP.semPedras then for _, d in ipairs(mae:GetDescendants()) do if d.Name:find("^Pedras") then d:Destroy() end end end   -- sem as pedras do pe da arvore
+		local tr = mae:FindFirstChild(RP.troncoParte or "", true); local oco = mae:FindFirstChild(RP.ocoParte or "", true)
+		if tr and oco then
+			local v = (oco.Position - tr.Position) * Vector3.new(1, 0, 1)
+			local pe = chao(L(0, saidaZ)); local centro = L(0, 0)
+			local d = ((centro - pe) * Vector3.new(1, 0, 1)).Unit
+			local afast = v.Magnitude + math.max(oco.Size.X, oco.Size.Z) / 2 + (A.peFolga or 3)
+			local alvo = pe - d * afast
+			maeX, maeZ = 0, saidaZ - afast; maeRaio = A.raioLivre or 72
+			-- so tira o barranco colado ao tronco (o resto do barranco fica e esconde o vazio atras da arvore)
+			local cAlvo = CFrame.new(alvo.X, base.Position.Y, alvo.Z) * (base - base.Position)
+			T:FillCylinder(cAlvo * CFrame.new(0, 16, 0), 28, A.raioTronco or 34, Enum.Material.Air)
+			T:FillCylinder(cAlvo * CFrame.new(0, -5, 0), 10, maeRaio + 8, Enum.Material.Ground)   -- chao sob as raizes de tras (sem ele, pontas sobre o vazio)
+			local g1, g2 = L(-(maeRaio + 8), -(R - 14)), L(maeRaio + 8, maeZ + maeRaio + 8)   -- o campo volta a ter grama ate R-14
+			T:ReplaceMaterial(Region3.new(Vector3.new(math.min(g1.X, g2.X), base.Position.Y - 8, math.min(g1.Z, g2.Z)), Vector3.new(math.max(g1.X, g2.X), base.Position.Y + 4, math.max(g1.Z, g2.Z))):ExpandToGrid(4), 4, Enum.Material.Ground, Enum.Material.Grass)
+			local trP = tr.Position * Vector3.new(1, 0, 1)
+			local agora = CFrame.lookAt(trP, trP + v.Unit)
+			local quer = CFrame.lookAt(Vector3.new(alvo.X, 0, alvo.Z), Vector3.new(alvo.X, 0, alvo.Z) + d)
+			local pv = mae:GetPivot()
+			local novo = quer * agora:Inverse() * pv
+			mae:PivotTo(novo + Vector3.new(0, base.Position.Y - novo.Position.Y - (A.afundar or 0.4), 0))
+			mae.Parent = m
+			-- veu no oco (como no mundo) e o botao no pe, de frente para o centro
+			local op = oco.Position + d * (math.max(oco.Size.X, oco.Size.Z) * 0.35)
+			maeVeu = parte(m, "VeuSaida", Vector3.new(oco.Size.X * 0.75, oco.Size.Y * 0.7, 0.6), CFrame.lookAt(op, op + d), BRILHO, Enum.Material.Neon)
+			maeVeu.Transparency = 0.5; maeVeu.CastShadow = false
+			local mv = Instance.new("SpecialMesh"); mv.MeshType = Enum.MeshType.Sphere; mv.Parent = maeVeu
+			local lz = Instance.new("PointLight"); lz.Color = BRILHO; lz.Range = 22; lz.Brightness = 1.2; lz.Parent = maeVeu
+			vagalumes(maeVeu, BRILHO, 6)
+			maePe = parte(m, "PeSaida", Vector3.new(8, 1, 8), CFrame.lookAt(pe + Vector3.new(0, 1, 0), pe + Vector3.new(0, 1, 0) + d), Color3.new(), Enum.Material.SmoothPlastic)
+			maePe.Transparency = 1; maePe.CanCollide = false
+			local lp = Instance.new("PointLight"); lp.Color = BRILHO; lp.Range = 20; lp.Brightness = 2; lp.Parent = maePe
+			local sobe = vagalumes(maePe, BRILHO, 10); sobe.Name = "VagalumesSubindo"
+			sobe.Lifetime = NumberRange.new(4, 7); sobe.Speed = NumberRange.new(2, 4); sobe.SpreadAngle = Vector2.new(25, 25)
+			sobe.Acceleration = Vector3.new(0, 0.6, 0); sobe.EmissionDirection = Enum.NormalId.Top
+		else
+			mae:Destroy(); mae = nil
+		end
+	end
 	local function livre(x, z, raio)                                        -- longe do rio, da saida, do ninho e das passagens
 		if noRio(x, z, 6) then return false end
-		if math.abs(x) < raio + 22 and math.abs(z - saidaZ) < raio + 30 then return false end
+		if mae then
+			if (Vector2.new(x, z) - Vector2.new(maeX, maeZ)).Magnitude < raio + maeRaio + 6 then return false end
+		elseif math.abs(x) < raio + 22 and math.abs(z - saidaZ) < raio + 30 then return false end
 		if (Vector2.new(x, z) - Vector2.new(ninhoX, ninhoZ)).Magnitude < raio + 18 then return false end
 		for _, p in ipairs(passagens) do if (Vector2.new(x, z) - Vector2.new(p.x, p.z)).Magnitude < raio + 30 then return false end end
 		return true
@@ -738,7 +815,7 @@ function M.construirComMapa(uid, slot, base)
 			grupos += 1
 			for _ = 1, 3 do
 				local x, z = cx + rnd:NextNumber(-11, 11), cz + rnd:NextNumber(-11, 11)
-				if not noRio(x, z, 4) then por(f.arvores[rnd:NextInteger(1, #f.arvores)], x, z, rnd:NextNumber(0.85, 1.15), 1.5) end
+				if not noRio(x, z, 4) then arvore(x, z, rnd:NextNumber(0.85, 1.15)) end
 			end
 			for _ = 1, 4 do
 				local x, z = cx + rnd:NextNumber(-16, 16), cz + rnd:NextNumber(-16, 16)
@@ -751,16 +828,17 @@ function M.construirComMapa(uid, slot, base)
 		local a = (i + rnd:NextNumber(-0.3, 0.3)) / 10 * math.pi * 2; local r = R + rnd:NextNumber(8, 22)
 		local x, z = math.sin(a) * r, -math.cos(a) * r
 		local perto = false; for _, p in ipairs(passagens) do if (Vector2.new(x, z) - Vector2.new(p.x, p.z)).Magnitude < 40 then perto = true end end
-		if not perto and not noRio(x, z, 4) then por(f.arvores[rnd:NextInteger(1, #f.arvores)], x, z, rnd:NextNumber(0.95, 1.2), 1.5) end
+		if mae and (Vector2.new(x, z) - Vector2.new(maeX, maeZ)).Magnitude < maeRaio + 34 then perto = true end   -- a copa da Arvore Ancestral ocupa este lado
+		if not perto and not noRio(x, z, 4) then arvore(x, z, rnd:NextNumber(0.95, 1.2)) end
 	end
 	-- margem do rio: dois bosquetes e capim/samambaia na beira
 	for _, bx in ipairs({-95, 105}) do
-		for k = 1, 2 do local x = bx + k * 9; por(f.arvores[rnd:NextInteger(1, #f.arvores)], x, zRio(x) + (k == 1 and -1 or 1) * (RI.fundoMeia + 9), rnd:NextNumber(0.85, 1), 1.5) end
+		for k = 1, 2 do local x = bx + k * 9; arvore(x, zRio(x) + (k == 1 and -1 or 1) * (RI.fundoMeia + 9), rnd:NextNumber(0.85, 1)) end
 	end
 	for _ = 1, 22 do
 		local x = rnd:NextNumber(-R + 20, R - 20); local lado = rnd:NextNumber() < 0.5 and -1 or 1
 		local z = zRio(x) + lado * rnd:NextNumber(RI.fundoMeia + 2, RI.fundoMeia + 7)
-		por(f.mata[rnd:NextInteger(1, #f.mata)], x, z, rnd:NextNumber(0.6, 0.95), 0.4)
+		if (Vector2.new(x, z) - Vector2.new(ninhoX, ninhoZ)).Magnitude > 16 then por(f.mata[rnd:NextInteger(1, #f.mata)], x, z, rnd:NextNumber(0.6, 0.95), 0.4) end
 	end
 	task.wait()
 	-- campo: folhagem baixa e flores espalhadas (sem bloquear o caminho)
@@ -770,26 +848,48 @@ function M.construirComMapa(uid, slot, base)
 	end
 	for _ = 1, 44 do
 		local a = rnd:NextNumber(0, math.pi * 2); local r = rnd:NextNumber(8, R - 20); local x, z = math.sin(a) * r, -math.cos(a) * r
-		if #f.flores > 0 and not noRio(x, z, 3) then por(f.flores[rnd:NextInteger(1, #f.flores)], x, z, rnd:NextNumber(0.3, 0.45), 0.1) end
+		if #f.flores > 0 and not noRio(x, z, 3) and (Vector2.new(x, z) - Vector2.new(ninhoX, ninhoZ)).Magnitude > 14 then por(f.flores[rnd:NextInteger(1, #f.flores)], x, z, rnd:NextNumber(0.3, 0.45), 0.1) end
 	end
 	-- pedras naturais (beira do rio e borda), tronco caido e toco
-	local pedras = {{f.Pedra_Media_A, 0.7, -60, zRio(-60) + RI.rasoMeia + 3}, {f.Pedra_Grande_A, 0.5, 40, zRio(40) - RI.fundoMeia - 3},
-		{f.Pedra_Media_A, 0.55, 75, zRio(75) + RI.fundoMeia + 4}, {f.Pedra_Grande_B, 0.45, -125, -40}, {f.Pedra_Grande_A, 0.5, 120, -70},
-		{f.Tronco_Caido_A, 0.6, 60, -90}, {f.Toco_A, 0.5, -70, -95}, {f.Pedra_Media_A, 0.6, -40, 120}}
-	for _, p in ipairs(pedras) do if p[1] then por(p[1], p[3], p[4], p[2], 1) end end
+	-- (15/12) as da beira ficam fora da calha e da lama: meia largura + beira + metade da pedra
+	local pedras = {{f.Pedra_Media_A, 0.7, -60, zRio(-60) + RI.rasoMeia + RI.beira + 7}, {f.Pedra_Grande_A, 0.5, 40, zRio(40) - RI.fundoMeia - RI.beira - 9},
+		{f.Pedra_Media_A, 0.55, 75, zRio(75) + RI.fundoMeia + RI.beira + 5}, {f.Pedra_Grande_B, 0.45, -125, -40}, {f.Pedra_Grande_A, 0.5, 120, -70},
+		{f.Tronco_Caido_A, 0.6, 60, -90}, {f.Toco_A, 0.5, -70, -95}, {f.Pedra_Media_A, 0.6, -34, 114}}
+	for _, p in ipairs(pedras) do if p[1] then pedra(p[1], p[3], p[4], p[2], 1) end end
 	-- passagens fechadas: pedras e mata (as paredes invisiveis tambem fecham); o lugar fica marcado para a regiao futura
 	for i, p in ipairs(passagens) do
 		local mk = parte(m, "Passagem_Regiao" .. i, Vector3.new(30, 1, 6), base * CFrame.Angles(0, -p.a, 0) * CFrame.new(0, 0.5, -(R - 6)), Color3.new(), Enum.Material.SmoothPlastic)
 		mk.Transparency = 1; mk:SetAttribute("RegiaoFutura", i)
 		local tx, tz = math.cos(p.a), math.sin(p.a)                             -- tangente da borda
-		for k = -1, 1 do
-			if f.Pedra_Grande_A then por(k == 0 and f.Pedra_Grande_A or f.Pedra_Media_A, p.x + tx * k * 9, p.z + tz * k * 9, k == 0 and 0.75 or 0.8, 1.2) end
-			por(f.mata[rnd:NextInteger(1, #f.mata)], p.x + tx * k * 13 - math.sin(p.a) * 4, p.z + tz * k * 13 + math.cos(p.a) * 4, 1.1, 0.3)
+		if noRio(p.x, p.z, 8) then
+			-- o rio atravessa a passagem: pedras nas duas margens (sem nada sobre a agua), mato so em chao seco
+			local sR = (zRio(p.x) - p.z) / (math.abs(tz) > 0.5 and tz or 1)          -- posicao do rio ao longo da tangente
+			local folga = RI.rasoMeia + RI.beira
+			for _, q in ipairs({{-1, f.Pedra_Grande_A, 0.6, 11}, {1, f.Pedra_Grande_A, 0.55, 10}, {-1, f.Pedra_Media_A, 0.8, 27}, {1, f.Pedra_Media_A, 0.8, 25}}) do
+				local sq = sR + q[1] * (folga + q[4])
+				if q[2] then pedra(q[2], p.x + tx * sq, p.z + tz * sq, q[3], 1.2) end
+			end
+			for _, lado in ipairs({-1, 1}) do
+				local sq = sR + lado * (folga + 4)
+				local x, z = p.x + tx * sq - math.sin(p.a) * 5, p.z + tz * sq + math.cos(p.a) * 5
+				if not noRio(x, z, 2) then por(f.mata[rnd:NextInteger(1, #f.mata)], x, z, 1.0, 0.3) end
+			end
+		else
+			for k = -1, 1 do
+				if f.Pedra_Grande_A then pedra(k == 0 and f.Pedra_Grande_A or f.Pedra_Media_A, p.x + tx * k * 9, p.z + tz * k * 9, k == 0 and 0.75 or 0.8, 1.2) end
+				por(f.mata[rnd:NextInteger(1, #f.mata)], p.x + tx * k * 13 - math.sin(p.a) * 4, p.z + tz * k * 13 + math.cos(p.a) * 4, 1.1, 0.3)
+			end
 		end
 		for k = -2, 2 do                                                    -- mata atras da passagem (a borda nao mostra o vazio)
 			local ak = p.a + k * 0.06; local r = R + rnd:NextNumber(16, 26)
 			local x, z = math.sin(ak) * r, -math.cos(ak) * r
-			if not noRio(x, z, 1) then por(f.arvores[rnd:NextInteger(1, #f.arvores)], x, z, rnd:NextNumber(1, 1.2), 1.5) end
+			if not noRio(x, z, 1) then arvore(x, z, rnd:NextNumber(1, 1.2)) end
+		end
+	end
+	for _, c in ipairs(m:GetChildren()) do                                  -- nenhuma planta pequena dentro de pedra
+		if c:IsA("Model") and (c.Name:find("^Arbusto") or c.Name:find("^Samambaia") or c.Name:find("^Capim") or c.Name:find("^Planta") or c.Name:find("^Flor") or c.Name:find("^Cogumelo")) then
+			local pv = c:GetPivot().Position; local q2 = Vector2.new(pv.X, pv.Z)
+			for _, pd in ipairs(pedrasPostas) do if (q2 - pd[1]).Magnitude < pd[2] then c:Destroy(); break end end
 		end
 	end
 	local nParede = 48
@@ -800,26 +900,35 @@ function M.construirComMapa(uid, slot, base)
 	end
 	local centro = parte(m, "Centro", Vector3.new(1, 1, 1), base * CFrame.new(0, 5, 0), Color3.new(), Enum.Material.SmoothPlastic); centro.Transparency = 1
 	vagalumes(centro, Color3.fromRGB(255, 226, 150), 5).SpreadAngle = Vector2.new(180, 180)
-	-- saida: arco de raizes com veu de luz, virado para o centro
+	-- saida: a Arvore Ancestral (15/12); sem ela, o arco de raizes com veu de luz, virado para o centro
 	local saidaCF = CFrame.new(chao(L(0, saidaZ))) * (base - base.Position) * CFrame.Angles(0, math.pi, 0)
-	local arco = colocar(m, f.Raiz_Arco_A, saidaCF.Position, math.atan2(-saidaCF.LookVector.X, -saidaCF.LookVector.Z) + math.pi / 2, 0.7, 1)
-	local _, tamA = arco:GetBoundingBox()
-	local veu = parte(m, "VeuSaida", Vector3.new(tamA.X * 0.45, tamA.Y * 0.85, 0.6), saidaCF * CFrame.new(0, tamA.Y * 0.42, 0), BRILHO, Enum.Material.Neon)
-	veu.Transparency = 0.5; veu.CastShadow = false
-	local mv = Instance.new("SpecialMesh"); mv.MeshType = Enum.MeshType.Sphere; mv.Parent = veu
-	local lz = Instance.new("PointLight"); lz.Color = BRILHO; lz.Range = 18; lz.Brightness = 1.1; lz.Parent = veu
-	vagalumes(veu, BRILHO, 6)
+	local alvoPr
+	if mae then
+		alvoPr = maePe
+	else
+		local arco = colocar(m, f.Raiz_Arco_A, saidaCF.Position, math.atan2(-saidaCF.LookVector.X, -saidaCF.LookVector.Z) + math.pi / 2, 0.7, 1)
+		local _, tamA = arco:GetBoundingBox()
+		local veu = parte(m, "VeuSaida", Vector3.new(tamA.X * 0.45, tamA.Y * 0.85, 0.6), saidaCF * CFrame.new(0, tamA.Y * 0.42, 0), BRILHO, Enum.Material.Neon)
+		veu.Transparency = 0.5; veu.CastShadow = false
+		local mv = Instance.new("SpecialMesh"); mv.MeshType = Enum.MeshType.Sphere; mv.Parent = veu
+		local lz = Instance.new("PointLight"); lz.Color = BRILHO; lz.Range = 18; lz.Brightness = 1.1; lz.Parent = veu
+		vagalumes(veu, BRILHO, 6)
+		alvoPr = veu
+	end
 	local prSaida = Instance.new("ProximityPrompt"); prSaida.ActionText = "Voltar à floresta"; prSaida.ObjectText = "Árvore Ancestral"; prSaida.HoldDuration = 0.6
-	prSaida.MaxActivationDistance = 12; prSaida.RequiresLineOfSight = false; prSaida.Parent = veu
+	prSaida.MaxActivationDistance = 12; prSaida.RequiresLineOfSight = false; prSaida.Parent = alvoPr
 	prSaida.Triggered:Connect(function(plr) if plr.UserId == uid then M.sair(plr, "arvore de saida") end end)
 	-- ninho (vazio no comeco) perto do rio: o ovo e colocado aqui
 	local ninhoCF = CFrame.new(chao(L(ninhoX, ninhoZ))) * (base - base.Position)
-	T:FillCylinder(ninhoCF * CFrame.new(0, -2.5, 0), 5, 11, Enum.Material.Ground)   -- terra batida: a grama alta nao esconde o ninho
+	do                                                                      -- terra batida sem mudar a altura: a grama alta nao esconde o ninho
+		local np = ninhoCF.Position
+		T:ReplaceMaterial(Region3.new(np - Vector3.new(10, 6, 10), np + Vector3.new(10, 2, 10)):ExpandToGrid(4), 4, Enum.Material.Grass, Enum.Material.Ground)
+	end
 	local ninho = colocar(m, f.Ninho_Elevado_B, ninhoCF.Position, 0, 0.85, 0.2)
 	for _, d in ipairs(ninho:GetDescendants()) do if d.Name:find("Ovos") then d:Destroy() end end   -- a peca da Biblioteca traz ovos: o ninho comeca vazio
 	local pn = ninho:FindFirstChildWhichIsA("BasePart", true)
 	local _, tamN = ninho:GetBoundingBox()
-	local spawn = saidaCF * CFrame.new(0, 3, -22)
+	local spawn = saidaCF * CFrame.new(0, 3, mae and -(RP.arvoreRefugio and RP.arvoreRefugio.spawnDist or 34) or -22)
 	m.PrimaryPart = centro; m.Parent = pasta
 	local a = {modelo = m, slot = slot, base = base, spawn = spawn, terreno = true, centro = base.Position, raioCampo = R - 34, margens = margens,
 		ovoCF = ninhoCF * CFrame.new(0, tamN.Y + 1.2, 0), loboCF = CFrame.new(chao(L(22, saidaZ + 55))) * (base - base.Position)}

@@ -3968,3 +3968,47 @@ Pendentes com o usuário:
 - Aprovar os itens 1–4 e 6 um por um.
 - Teste com 2 jogadores.
 - Commit.
+
+## Lote "Árvore Ancestral no Refúgio e vegetação" (15/12/2026) — modo automático (regra 18). Itens 1–4 aprovados pelo Codex (delegado); item 5 (salvar) feito com autorização do usuário: v698
+
+Pedido do usuário (15/12): "a mesma árvore ancestral que tem no mundo de verdade, deve ter no refúgio" e "vi que tem diversas rochas flutuando. Quero que deixe dez agentes para cuidar das árvores, matinhos, pedras e outras vegetações". Decisões do usuário no início: a árvore **vira a saída** (no lugar do arco de raízes); os **10 agentes só conferem**, e o chat principal corrige.
+
+- **Árvore Ancestral como saída.** O Refúgio clona `Floresta_Blender.Arvore_Ancestral` com escala 0,3 (`RefugioPortal.arvoreRefugio`), com o oco virado para o centro e o tronco na borda norte. O véu `VeuSaida` fica no oco. O botão "Voltar à floresta" fica no pé (`PeSaida`). Sem a árvore no mapa, volta o arco antigo. Junto: chão sob as raízes de trás, barranco cortado só junto ao tronco, grama do campo devolvida e nenhuma árvore da borda sob a copa.
+- **Conferência por 10 agentes** (somente leitura, por setor). Achados:
+  - pedras grandes sobre a calha do rio nas passagens leste e oeste, e uma na beira do trecho fundo;
+  - pedras e árvores do barranco assentadas pela altura do centro;
+  - 7 pares de troncos sobrepostos;
+  - ninho, uma flor e um arbusto enterrados num monte de terra (o `FillCylinder` do ninho);
+  - mato dentro de pedras e dentro da água;
+  - 2 árvores atravessando a Ancestral e raízes sobre o vazio.
+- **Correções em `construirComMapa`:**
+  - `por` desce a peça até o chão mais baixo sob o contorno (8 amostras, limite de 25% da altura);
+  - `arvore()` impõe distância mínima de 17 entre troncos (`arvoreDistMin`);
+  - `pedra()` afunda mais 15% da altura (`pedraAfundar`);
+  - nas passagens com rio, as pedras vão para as duas margens e a calha fica livre;
+  - as pedras da beira saem da calha e da lama;
+  - plantas dentro de pedras são retiradas;
+  - o ninho só troca grama por terra, sem mudar a altura;
+  - flores e mato ficam longe do ninho.
+- **Testes (Play, rpg_roblox):**
+  - entrar e sair pela árvore funciona (o jogador volta a 5,1 studs do portal do mundo);
+  - nenhuma peça tem água embaixo;
+  - nenhum par de troncos fica a menos de 12;
+  - o topo do ninho fica 2,5 acima do chão (antes, 1,5 abaixo);
+  - ficaram 28 árvores (antes, 45).
+- **Peso no centro:** 170–245 mil triângulos (antes, ~219 mil de média) e 136–218 draw calls (antes, 138–157). Os materiais da Árvore Ancestral sobem os draw calls.
+- **Vídeo:** `review/lobo_refugio_arvore_15-12.mp4` (41 s, 11 capítulos). Aviso: `lobo_refugio_arvore_aviso1.mp4`.
+- **Opinião do Codex sobre o vídeo:**
+  - a árvore e as pedras corrigidas parecem boas;
+  - o véu fica meio escondido pelas raízes;
+  - o botão no pé não aparece nos quadros;
+  - não houve quadros para os capítulos de matinhos e ninho.
+- **Salvar:** o Codex barrou, porque a regra 18 só autoriza salvar `Testes-loboancestral`. Os scripts estão aplicados no Studio do rpg_roblox, mas sem `save_place`. Atenção: o Team Create faz autosave. A última versão salva conhecida é a v692, que serve de volta.
+
+Decisão do usuário (15/12/2026), depois do lote acima: "tire todas as pedras, todas". Feito com `RefugioPortal.semPedras = true`:
+- `pedra()` não coloca nenhuma `Pedra_*`, nem as da beira do rio nem as das passagens.
+- A cópia da Árvore Ancestral perde a parte `Pedras_LOD0`.
+- O tronco caído e o toco continuam, porque não são pedras.
+- As passagens ficam fechadas só pelas paredes invisíveis e pelo mato.
+
+Teste no Play: 0 peças "Pedra" no Refúgio, 716 peças no total. Vídeo: `review/lobo_refugio_sem_pedras_15-12.mp4`. Salvar: o usuário autorizou ("Sim, salvar", 15/12). rpg_roblox salvo na **v698** (as versões 693–697 são autosaves do Team Create), volta v692. Scripts conferidos antes de salvar: LoboRefugio 65733/1467218225, ConfigKitLobo 30510/738753871.

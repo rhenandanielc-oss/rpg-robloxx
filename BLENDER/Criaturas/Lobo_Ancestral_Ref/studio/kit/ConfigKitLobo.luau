@@ -244,6 +244,8 @@ return {
 		apagarSeg = 20,
 		-- portal no oco da arvore que ja existe no mapa (sem ela: arvore de pecas no marcador ou perto do SpawnLocation)
 		arvoreMapa = {"Floresta_Blender", "Arvore_Ancestral"}, ocoParte = "Oco_LOD0", troncoParte = "Colisor_Tronco",
+		-- 15/12: copia da Arvore Ancestral como saida do Refugio (escala, folga do pe ao oco, raio de chao plano e livre de mata)
+		arvoreRefugio = {escala = 0.3, peFolga = 11, raioLivre = 72, afundar = 0.4, spawnDist = 34}, arvoreDistMin = 17, semPedras = true,
 		-- veu: posicao medida no oco da Arvore_Ancestral do rpg_roblox (a abertura fica ~65 studs acima do chao, virada a 62 graus);
 		-- o botao fica no pe da arvore, no primeiro chao de terreno fora do colisor do tronco, nessa direcao (+peMargem)
 		veu = {centro = Vector3.new(1450.8, 85, 11.3), olharGraus = 62, largura = 24, altura = 36, transparencia = 0.6}, peDist = {0, 70}, peMargem = 4,
