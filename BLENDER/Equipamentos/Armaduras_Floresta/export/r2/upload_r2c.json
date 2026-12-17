@@ -1,0 +1,6 @@
+{
+ "lobo_r2c": {"operation":"35af89a8-500c-48a3-8dd0-031807e5cadd","done":true,"assetId":"92723377490182","displayName":"Armadura_Lobo_r2c","assetType":"Model","moderationState":"Approved","state":"Active","revisionCreateTime":"2026-12-15T23:31:51.747Z"},
+ "urso_r2c": {"operation":"ea85624e-0902-457e-a232-0747a7f2c17f","done":true,"assetId":"137875351709383","displayName":"Armadura_Urso_r2c","assetType":"Model","moderationState":"Approved","state":"Active","revisionCreateTime":"2026-12-15T23:31:58.105Z"},
+ "substituidas": {"Armadura_Lobo_r2":"87722767552292","Armadura_Urso_r2":"110947443735084","Armadura_Lobo_r2b":"127340900027441"},
+ "studio": "ReplicatedStorage.LoboAncestral.Armaduras: lobo_capuz 14, lobo_peitoral 16, lobo_botas 8, urso_capuz 14, urso_peitoral 16, urso_botas 8 partes (InsertService:LoadAsset das duas r2c)"
+}

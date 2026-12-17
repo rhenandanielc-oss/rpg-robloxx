@@ -1665,9 +1665,10 @@ local function pontoCampo(L, I)
 	for _ = 1, 12 do
 		local a = math.random() * 2 * math.pi
 		local p = pos + Vector3.new(math.cos(a), 0, math.sin(a)) * entre(RV.passo)
-		if flat(p - ar.centro).Magnitude <= ar.raioCampo and not A.agua.superficie(p) and caminhoLivre(L, pos, p) then return p end
+		if flat(p - (ar.campoCentro or ar.centro)).Magnitude <= (ar.campoRaio or ar.raioCampo) and not A.agua.superficie(p) and caminhoLivre(L, pos, p) then return p end
 	end
-	local p = ar.centro + flat(pos - ar.centro) * 0.4                          -- longe do meio: volta para dentro do campo
+	local cc = ar.campoCentro or ar.centro                                  -- 15/12 lote 3: Floresta trancada = so a clareira
+	local p = cc + flat(pos - cc) * 0.4                                      -- longe do meio: volta para dentro do campo
 	return caminhoLivre(L, pos, p) and p or nil
 end
 function ROTINA.passear(L, I)

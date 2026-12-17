@@ -4012,3 +4012,278 @@ Decisão do usuário (15/12/2026), depois do lote acima: "tire todas as pedras, 
 - As passagens ficam fechadas só pelas paredes invisíveis e pelo mato.
 
 Teste no Play: 0 peças "Pedra" no Refúgio, 716 peças no total. Vídeo: `review/lobo_refugio_sem_pedras_15-12.mp4`. Salvar: o usuário autorizou ("Sim, salvar", 15/12). rpg_roblox salvo na **v698** (as versões 693–697 são autosaves do Team Create), volta v692. Scripts conferidos antes de salvar: LoboRefugio 65733/1467218225, ConfigKitLobo 30510/738753871.
+
+## Lote 2 do Refúgio: missões e desbloqueios (15/12/2026) [PROVISÓRIO]
+
+Pedido do usuário: "Faça todos os lotes junto ao Codex, estes 6. Depois me mande" (modo delegado, regra 18).
+
+**Bloqueio e decisão.** No rpg_roblox não existe arma do jogador nem moeda, então "derrotar N lobos + pagar moedas" seria impossível hoje. O usuário escolheu a "missão possível hoje": colocar o primeiro ovo de lobo no ninho do Refúgio abre a Floresta. Moedas e abates já são conferidos, mas valem 0 até existir economia e arma.
+
+**Itens**
+1. **Sem lobo de graça.** Já valia (`LoboInicial = false`, de 14/12). Testado: entra sem lobo.
+2. **Floresta trancada.** O Refúgio r160 continua o mesmo. Enquanto `regioes.floresta` não abre, a pasta `CercaClareira` fecha uma cápsula entre (0,−106) e (−26,−18), com raio 30 (`RefugioPortal.clareira`). A cerca tem paredes invisíveis e árvores e mato da floresta. Dentro ficam a chegada, a Árvore Ancestral e o ninho, que tem uma placa explicando a missão. Quem já tem lobo nos dados recebe a Floresta aberta.
+3. **Primeira missão.** O ovo da Floresta colocado no ninho cumpre a missão. Aí a cerca afunda e some em 2,5 s, aparece um aviso no alto da tela e o ovo choca. O contador `abates.lobo` conta só o lobo selvagem derrubado pelo jogador ou pelo lobo dele.
+4. **Passagens.** Cada passagem tem uma placa com o nome da região e "Trancada: missão da região (em breve)". O mapeamento é provisório, pela geografia: L = Pântano Nebuloso, S = Planícies Douradas, O = Montanhas Altas.
+5. **Ovo guardado.** O ovo de uma região trancada fica em `guardados[região] = {rec, lib}` e aparece na tela como um ovo escuro com cadeado. Quando a região abre, volta para a mão. Só o Lobo choca de verdade; os ovos das outras regiões são só o encaixe.
+6. **Testes de falha.** Foram feitos com os dados só em memória (comando de teste `usarMemoria`), porque o DataStore real do Studio estava ativo:
+   - sair no meio da missão;
+   - abrir com a gravação falhando 3 vezes;
+   - duas sessões gravando (junta sem perder nem duplicar);
+   - sair e voltar com um ovo guardado.
+
+   Todos passaram. **Defeito achado e corrigido:** a regra "se tem lobo, o ovo some" apagava ovos de outras regiões. Agora vale só para o ovo de lobo.
+
+**Desempenho com a Floresta trancada:** de 167 mil a 274 mil triângulos e de 93 a 154 chamadas de desenho. Aberta: de 170 mil a 245 mil triângulos e de 136 a 218 chamadas.
+
+**Limitação:** perto do ninho a cerca tem vãos sobre o rio. As paredes invisíveis fecham, mas por ali se vê o campo.
+
+**Arquivos:** ConfigKitLobo, LoboRefugio, LoboKit_Servidor (contagem de lobos derrotados e comandos de teste) e LoboRefugio_Cliente (aviso e ovo guardado). Os scripts foram aplicados no rpg_roblox sem salvar o place; para voltar, use a v698. Vídeo: `review/lobo_refugio_lote2_15-12.mp4`.
+
+**Conferência do Codex (delegado, 15/12):**
+- Itens 1, 2, 3 e 4 aprovados pelo Codex (delegado) na 1ª rodada.
+- Item 5 aprovado pelo Codex (delegado) na 2ª rodada. Na 1ª ele pediu para trocar o aviso "choca quando…" por "volta para a sua mão quando…", e isso foi feito.
+- Item 6 está PENDENTE com o usuário. As saídas dos testes foram conferidas e estão coerentes, mas o capítulo 6 do vídeo não tem um quadro próprio (são testes de dados).
+
+**Opinião do Codex sobre o vídeo:** os itens 1, 2, 3 e 5 parecem bons. No item 4 ele sugere letras maiores nas frases das placas; o quadro das Planícies é anterior ao aumento. O item 6 não dá para ver em quadros.
+
+Nada do lote foi aprovado pelo usuário ainda. O place não foi salvo.
+
+## 15/12 — Refúgio lote 3: missões da Floresta (modo delegado, rpg_roblox SEM salvar)
+
+**Decisões do usuário (15/12):**
+- Para abrir a Floresta do Refúgio valem todas as missões, em qualquer ordem: explorar, pegar o ovo sem ser pego, coletar ervas e penas, uma armadura de pele completa e o ovo no ninho.
+- A lista fica na placa do ninho.
+- Há duas armaduras, Pele de Lobo e Pele de Urso, com 3 peças cada (capuz, peitoral, botas). Basta uma completa.
+- As peças são fabricadas na bancada do Refúgio. A pele só vem de animal derrotado.
+- A armadura e os itens não mudam nada no combate.
+- Lote aprovado com a missão da armadura **desligada** (`armaduraLigada = false`) até existir arma do jogador.
+
+**O que foi feito** (`LoboRefugio`, `ConfigKitLobo.RefugioPortal.missoesFloresta/armaduras/bancada`, `LoboIA` e comandos de teste no `LoboKit_Servidor`):
+
+- **Explorar:** chegar a 30 studs da Árvore Ancestral, pisar em água do rio e chegar perto de uma toca de lobos. As tocas do mapa são pastas; o ponto usado é o centro das peças de dentro.
+- **Pegar o ovo sem ser pego:** conta quando o jogador pega o ovo no ninho selvagem e nenhum lobo selvagem o tem como alvo ou como ameaça de nível 2 ou mais. Se um lobo persegue, não conta e aparece um aviso.
+- **Coleta:** 12 ervas e 8 penas perto da Árvore Ancestral, com brilho leve, longe da água e nunca embaixo de plantas ou troncos.
+  - Somem ao coletar e voltam em 90 s.
+  - O servidor confere a distância.
+  - A missão conta o que foi recebido: gastar na bancada não desfaz.
+- **Armadura:**
+  - receitas provisórias em `armaduras`;
+  - bancada de tronco no Refúgio: fabrica a primeira peça possível e gasta o material;
+  - lobo selvagem derrotado pelo jogador dá 1 pele de lobo;
+  - `R.darItem(uid, "peleUrso", n)` fica pronta para o chat do Urso.
+- **Placa do ninho:** mostra "Para abrir a Floresta" com [x]/[ ] e o progresso, sobre fundo escuro. A armadura desligada não aparece na lista.
+- **Lobo antes da abertura:** se o ovo for colocado antes das outras missões, a missão do ninho conta, mas a Floresta continua trancada. O lobo nascido vive só na clareira (`campoCentro/campoRaio`).
+- **Dados:**
+  - `tarefas` (lugares explorados por sub-chave), `itens` (recebido/gasto) e `pecas`;
+  - na junção entre sessões, tarefas e peças se somam, e itens ficam com o máximo de recebido e de gasto (nenhum item gasto volta).
+
+**Testes** (Play, dados em memoria):
+
+| Teste | Resultado |
+|---|---|
+| Explorar | toca, rio e árvore marcados; lugar seco não marcou rio |
+| Coleta | 5 ervas e 3 penas pelo botão real |
+| Pegar o ovo sem perseguição | contou (botão real) |
+| Pegar o ovo perseguido | não contou (por comando) |
+| Bancada | 0 → 3 peças, material gasto certo, recusa sem material |
+| Abertura | com tudo feito abriu; com só o ovo, não abriu e o lobo ficou na clareira (máx. 5,6 studs do eixo) |
+| Falha de gravação ×3 | sujo → gravou na volta (v2) |
+| Outra sessão (v50) | junção certa, v51 |
+| Sair e voltar | tudo igual, v52 |
+
+**Limites:**
+- Nos testes, os lobos selvagens ficaram calmos perto do jogador. O caso "perseguido" foi provado por comando de teste.
+- A pele só cai quando houver arma.
+- Os modelos das peças não existem: só os dados.
+
+Vídeo antigo (placa escrita, superado): `review/lobo_refugio_lote3_15-12.mp4`.
+
+### r2 do lote 3 (pedido do usuário no meio do lote, 15/12)
+
+Pedido: "Nao precisa mostrar escrito as coisas [...] pode fazer um placar mesmo, fisico [...] papeiszinhos [...] a bancada [...] pegue o item, e aparece um botao (E) [...] segurar e colocar o item la, juntando tudo ele faz a armadura, que tem uma animacao em cima da bancada de se formando."
+
+- **Quadro de missões** (`M.construirQuadro`/`atualizarQuadro`, posição `RefugioPortal.quadro` = local (−12, −30)), no lugar da placa escrita:
+  - postes, tábua, moldura e telhadinho, com um papel pregado por missão e desenho feito de peças, sem texto;
+  - pontinhos de progresso (explorar 3, coleta 8) e selo vermelho com visto quando a missão está feita;
+  - a armadura desligada não aparece.
+- **Bancada de trabalho** (`M.construirBancada`, `colocarNaBancada`): tampo de tábuas, 4 pernas, prateleira, travessas, morsa, martelo, faca e rolo de couro.
+  - Segurar E (0,9 s, só o dono) põe 1 item da receita na mesa.
+  - Com a receita completa, a peça se forma: os itens sobem, aparece uma bola de luz, a peça cresce e surge o aviso "<Peça> de pele de lobo pronto".
+  - O material só é gasto ao formar. Sair com itens na mesa devolve tudo.
+  - Peças 3D provisórias (feitas de partes).
+- **Correções do Codex:**
+  - o rio só conta com raio para baixo batendo em água ou nadando;
+  - golpe esquivado não credita a pele;
+  - flag `legado`: só perfil antigo (sem `regioes`) com lobo abre a Floresta sozinho.
+- **Testes r2** (Play, memória):
+
+| Teste | Resultado |
+|---|---|
+| Margem seca | nada marcado |
+| Dentro da água | rio marcado |
+| Perfil novo com lobo | trancado |
+| Perfil antigo com lobo | Floresta aberta |
+| Capuz | 3 depósitos pelo botão E real; gasto 2 peles + 1 erva |
+| Peitoral | formado com aviso |
+| Sair com 3 itens na mesa | mesa vazia, itens iguais |
+| Quadro | 2 → 3 → 4 selos; Floresta abriu |
+| Falha de gravação ×3 | salvar → false, v53 mantida; seguinte → true, v54 |
+| Outra sessão v50 | união certa, v52 após sair |
+
+- **Codex (delegado):**
+  - itens 1–5 aprovados pelo Codex (delegado);
+  - item 6 ficou pendente para o usuário: na rodada 3, o teste de falha tinha sido rodado com o argumento errado; repetido certo depois, mas sem rodada restante.
+- Vídeo final: `review/lobo_refugio_lote3_final.mp4` (6 capítulos). Aviso: `review/lobo_refugio_lote3_aviso2.mp4`.
+- **Studio:** rpg_roblox com lotes 2+3 aplicados, **SEM salvar** (volta v698). Sem commit.
+
+
+## 15/12 — Armaduras da Floresta Ancestral: decisões do usuário (lote proposto, aguardando aprovação da lista)
+
+- Os papéis do quadro agora têm a missão escrita (SurfaceGui), com o progresso e "Feito" (pedido do usuário; aplicado no rpg_roblox sem salvar).
+- Pedido: "quero uma armadura se formando aos poucos na bancada [...] armadura de rpg, bonita e chamativa, combinando com a pele de lobo e de urso".
+- **Decisões do usuário (15/12):**
+  - estilo **Caçador da floresta**: couro escuro com costuras, placas de couro endurecido, muita pelagem em ombros e golas, fivelas de bronze com folhas gravadas, pingente de presa ou garra e brilho leve (turquesa no Lobo, âmbar no Urso);
+  - Lobo angular e prateado; Urso volumoso, castanho, com bronze velho;
+  - **capuz = cabeça do animal** estilizada sobre a cabeça, com o rosto livre;
+  - **formação num manequim de madeira** na bancada: cada item acrescenta uma camada da peça;
+  - **depois de pronta, a peça fica num expositor** no Refúgio. Vestir fica para outro lote, mas as malhas já saem no tamanho R15.
+- Consulta ao Codex (plano 1/5): concordou.
+  - Sugeriu um motivo de folhas nas ferragens, botas separadas por pé e capuz como acessório rígido.
+  - Riscos apontados: capuz de Urso com uma só pele (poucas etapas), peso da pelagem no celular, focinho caricato.
+
+## 15/12 — Armaduras da Floresta Ancestral: execução (lista aprovada pelo usuário)
+- **Malhas:** `BLENDER/Equipamentos/Armaduras_Floresta/` (`scripts/construir_armaduras.py`, `scripts/exportar_roblox.py`, `export/Armadura_Lobo.glb` e `Armadura_Urso.glb`).
+  - Cada peça vem em camadas `<cid>_<pid>_E<n>_<camada>`; n é a etapa da formação.
+  - Subidas pela nuvem com autorização do usuário: Lobo 138516843013606, Urso 118725564394093.
+  - No jogo: `ReplicatedStorage.LoboAncestral.Armaduras.<cid>_<pid>`, com PrimaryPart `Origem` nos pés do R15. Os materiais do Roblox são aplicados por camada; os capuzes mantêm a textura das cabeças.
+- **Bancada (`LoboRefugio.luau`):**
+  - um manequim de madeira (escala 0,6) em cima da mesa;
+  - cada item colocado voa até o manequim e revela as camadas até `ceil(i·G/N)`;
+  - a última camada fica para o fechamento (luz e faíscas na cor do conjunto, brilho pulsando), e então a peça passa para o expositor;
+  - o material só é gasto ao completar, e sair no meio devolve tudo;
+  - sem a pasta de malhas, volta ao visual provisório antigo.
+- **Expositor:** dois manequins em tamanho real (Lobo e Urso) no aberto da clareira (`bancada.x − 12, bancada.z + 10`), mostrando `d.pecas`.
+- **Teste:** feito por um script temporário que roda sozinho e encerra o Play com `StudioTestService:EndTest`, porque o plugin do Assistant não carregou no Play. Os dados ficaram só na memória de teste, sem DataStore real. Todos os casos passaram:
+
+  | Caso | Partes visíveis por item colocado | Resultado |
+  |---|---|---|
+  | Capuz de Lobo | 1/10 → 6/10 → 10/10 | foi para o expositor |
+  | Peitoral de Lobo | 1 → 2 → 5 → 8 → 10 → 14 (de 14) | foi para o expositor |
+  | Capuz de Urso | 6/10 → 10/10 | foi para o expositor |
+  | Botas de Lobo, saindo no meio | 3/6 | nada gasto; peça não feita |
+
+- **Vídeo:** `review/armaduras_floresta_lote.mp4`, com 6 capítulos, gravado no emulador de iPhone 16.
+- **Pendências:** nada foi salvo no rpg_roblox (versão de volta: v698); o FPS no celular não foi medido; não houve teste em aparelho real.
+
+## 15/12 — Armaduras r2: elementos e encaixe na cabeça quadrada (lote "Armaduras r2 elementos", lista aprovada pelo usuário)
+Decisões do usuário: Lobo = Ar (vento + penas); Urso = Terra (pedra + veios de âmbar); brilho forte e sempre aceso; jogadores com corpo quadrado (R15 padrão).
+- Corpo quadrado medido: cabeça em cubo de 1,16 com o centro a 4,87 dos pés. A v4 supunha 4,6, e por isso os cantos atravessavam o capuz. Os capuzes foram refeitos com uma casca arredondada em volta do cubo, o rosto livre e a nuca fechada com pelagem. A gola do peitoral cobre o pescoço.
+- Lobo: fitas de vento em Neon azul-claro (no capuz só atrás e dos lados), penas de metal prateado, metal polido e runas acesas.
+- Urso: pedra lascada (Slate) nos ombros, no peito e nas botas, e cristais e veios de âmbar laranja Neon.
+- Manequins da bancada e do expositor com as proporções do jogador quadrado.
+- Em `LoboRefugio.luau` (130904 bytes), as funções `efeitos()`/`ligarEfeitos()` criam partículas por camada (vento, penas, poeira, brasas) e uma luz própria. As partículas acendem quando a peça fica pronta na bancada e ficam sempre acesas no expositor.
+- Malhas: Lobo r2c = 92723377490182, Urso r2c = 137875351709383 (Approved). Prova em `BLENDER/Equipamentos/Armaduras_Floresta/export/r2/upload_r2c.json`. Construtor: `scripts/construir_armaduras_r2.py`.
+- Teste no Play (emulador iPhone 16, dados em memória): as 4 peças se formam camada por camada, cada peça pronta acende 2 emissores e o expositor fica com 8 partículas e 4 luzes. Sair no meio não gasta nada.
+- Vídeo: `review/armaduras_r2_elementos.mp4`. Itens 1 a 6 aprovados pelo Codex (delegado), aguardando o usuário. rpg_roblox SEM salvar (volta v698). A pasta antiga ficou em `ServerStorage.Armaduras_v1_antiga`.
+
+
+## 16/12 — Capacete do urso junto à cabeça + 6 lotes seguidos (modo delegado, sem perguntar ao usuário a pedido dele)
+Pedido do usuário: "Quero a cabeça do urso encostado a cabeça do jogador, não longe, após fazer essa alteração, faça mais 6 lotes seguidamente, sem perguntar minha aprovação".
+- **Capacete do urso:** a cabeça do urso foi baixada e encostada na cabeça do jogador (`construir_armaduras_r2.py`, versão r2d; malhas r3 no jogo: Lobo 109700463458392, Urso 119928438345632). Provas: `BLENDER/Equipamentos/Armaduras_Floresta/review/r2d_urso_frente.jpg` e `r2d_urso_lado.jpg`.
+- **Lote A, vestir a armadura** (6/6 aprovados pelo Codex, delegado). Botão Vestir/Tirar no manequim do expositor (só o dono). As peças vão soldadas ao corpo (desvio 0,000 andando). A armadura continua ao renascer e ao voltar. Testes de falha: sem peça, conjunto errado e gravação falhando (marca "sujo" e grava depois). Vídeo `review/lote_A_vestir.mp4`; saída em `review/lote_A_teste_saida.txt`.
+- **Lote B, manequim vira sombra** (3/3). Com a armadura vestida, o manequim dela fica quase transparente (0,86) e sem partículas; ao tirar ou trocar, volta. Saída em `review/lote_C/saida_teste_B.txt`.
+- **Lote C, cerca sem vãos no rio** (2/2). A cerca da clareira não cruza o rio; os pontos da cerca na beira da água são fechados com árvore, mata e capim alto, a fundoMeia+6 do centro do rio. Sem tronco gigante. Fotos antes/depois em `review/lote_C/`. Vídeo `review/lote_BC.mp4`.
+- **Lote D, placas e quadro legíveis no celular** (3/3). Placa de 440×150; títulos dos papéis maiores; o papel de coleta mostra o progresso em 2 linhas, sem pontinhos; desenhos mais baixos e maiores. Vídeo `review/lote_D.mp4`.
+- **Lote E, desempenho dos efeitos** (2/2). Partículas "Elemento" e luzes "LuzElemento" recebem a etiqueta `EfeitoArmadura` e o atributo `Ligado`. O `LoboRefugio_Cliente` liga cada efeito só se o servidor quer e se está perto da câmera. Limites **[PROVISÓRIOS]**: no celular, 45 studs para partículas e 30 para luzes; no PC, 70 e 45. Medido no emulador: 27/27 efeitos perto, 0/27 a 55 e a 110 studs; com a armadura vestida, 27/40 (a sombra continua apagada). Ganho de FPS não medido. Vídeo `review/lote_E.mp4`; saída `review/lote_C/saida_teste_E.txt`.
+- **Lote F, 2 jogadores** (itens 1–3 aprovados pelo Codex, delegado; item 4, o vídeo, pendente). Rodou com servidor local e 2 clientes. Cada jogador tem o seu Refúgio, a 450 studs um do outro. Quem é levado ao Refúgio alheio volta ao seu em menos de 3 s. O botão do manequim só responde ao dono (verificado no código). A armadura vestida aparece para o outro: 50/50 partes visíveis e soldadas, também depois de renascer; ao tirar, some. A tentativa direta (o 2º jogador segura o botão do 1º) não rodou: a memória do PC caiu para 2,5 GB e o vigia fechou o teste. Saída em `review/lote_C/saida_teste_F.txt`.
+- **Vídeo final:** `review/lotes_AE_final.mp4` (142 s). Capítulos: A 0, B 64, C 78,1, D 99,6, E 115,1. O lote F não tem vídeo.
+- rpg_roblox SEM salvar (volta v698), sem commit. Os scripts de teste foram apagados do Studio.
+- **16/12, depois dos lotes: sem a touca** (pedido do usuário: "Essa touca embaixo da cabeça do animal", que ele não quer na cabeça). Saíram dos capuzes do Lobo e do Urso as peças `E1_couro`, `E2_nuca` e `E2_nucaClaro`. Ficaram a cabeça do animal, a juba de trás, a pelagem e os elementos. A cópia dos capuzes antigos está em `ServerStorage.Armaduras_Touca_Backup_1612`, e o `montar_no_studio.luau` pula essas peças. Teste no Play: 0 peças de touca no corpo com o urso e com o lobo. Aprovado pelo Codex (delegado). Na bancada, a 1ª camada do capuz ficou vazia: o 1º item solta só a faísca. A nuca do lobo fica descoberta. Provas: `review/touca/antes_depois.jpg` e `review/touca/touca_removida.mp4`. rpg_roblox SEM salvar.
+- **16/12, capacete grudado e pescoço com pelo** (pedido do usuário: "cubra o pescoço com o pelo do lobo e do urso, e grude o capacete na cabeça"). A nuca de pelo (`E2_nuca`/`E2_nucaClaro`) voltou; a touca de couro (`E1_couro`) continua fora. A cabeça do animal, a juba de trás e os elementos do capuz desceram 0,35 stud. No Play, a base da cabeça do animal fica 0,53 stud (urso) e 0,50 stud (lobo) abaixo do topo da cabeça do jogador, sem vão, com o rosto livre. A cópia anterior está em `ServerStorage.Armaduras_SemTouca_Backup_1612`, e o `montar_no_studio.luau` faz o mesmo. Aprovado pelo Codex (delegado). Provas: `review/touca/pescoco_antes_depois.jpg` e `review/touca/capacete_pescoco.mp4`. rpg_roblox SEM salvar.
+- **16/12, rosto todo coberto** (pedido do usuário: "Ainda está aparecendo a cabeça careca, tente cobrir o rosto todo"). A cabeça do animal desceu mais 0,7 stud (1,05 no total) e fica no lugar da cabeça do jogador, apoiada na gola de pelo. Com o capuz vestido, o servidor marca o personagem com `CapuzVestido`. O `LoboRefugio_Cliente` esconde só na tela (LocalTransparencyModifier) a cabeça, o rosto, o chapéu e o cabelo, mas só depois que a cabeça do animal chegou naquele cliente. Assim nunca fica sem cabeça nenhuma: esconder pelo servidor deixava ~0,8 s sem cabeça. Ao renascer, a armadura volta sem a espera de 0,5 s. Teste no Play: vestir, trocar, renascer 2 vezes e tirar sem nenhum instante sem cabeça; ao tirar, voltam cabeça, boné e cabelo. Aprovado pelo Codex (delegado, rodada 2). Cópia anterior dos capuzes em `ServerStorage.Armaduras_Pescoco_Backup_1612`. Provas: `review/touca/rosto_coberto_antes_depois.jpg`, `rosto_coberto.mp4` e `rosto_coberto_transicao.mp4`. rpg_roblox SEM salvar.
+  - Correção depois da opinião do vídeo: no primeiro vestir ainda aparecia ~0,4 s sem cabeça (a peça chegava antes da malha). Agora o cliente espera todas as malhas do capuz carregarem e mais 0,35 s, e também esconde mechas de cabelo presas na cabeça. Quadro a quadro: nenhum quadro sem cabeça (`review/touca/primeiro_vestir_quadro_a_quadro.jpg`). No primeiro vestir, a cabeça do jogador aparece ~0,4–0,8 s junto com a armadura antes de sumir.
+- **16/12, a cabeça do animal fica só como enfeite** (pedido do usuário: "Não quero que se transforme em um lobo a cara, mas deixe a estética somente"; das 3 opções mostradas, o usuário escolheu a "B: maior"). A cabeça do animal, a juba e os elementos ficaram 25% maiores e subiram 0,45 stud; o rosto do jogador aparece embaixo. O cliente não esconde mais a cabeça nem o rosto, só o chapéu, o cabelo e o que estiver preso na cabeça; óculos, sobrancelhas e cílios ficam. Isso só acontece depois que as malhas do capuz carregaram. Teste no Play: com o lobo e com o urso, o rosto fica à mostra; ao tirar, tudo volta. Aprovado pelo Codex (delegado). A cópia anterior está em `ServerStorage.Armaduras_RostoCoberto_Backup_1612`. Provas: `review/touca/opcoes_rosto_visivel.jpg`, `rosto_a_mostra_B.jpg` e `rosto_a_mostra_B.mp4`. rpg_roblox SEM salvar.
+- **16/12, máscara no rosto** (pedido do usuário: "Mas quero que cubra o rosto" e "Não quero que a cabeça do animal cubra, mas sim alguma máscara". Escolhas do usuário: máscara do rosto inteiro e olhos com o brilho do elemento). O capuz do Lobo e o do Urso ganharam a camada E3 de máscara, com peças `*_capuz_E3_mascara_*`: placa de couro, bochechas, testa, furos escuros com fenda brilhante nos olhos, nariz de metal, risco de brilho na boca e pelo no queixo. Lobo: brilho azul-claro. Urso: âmbar, com testa de pedra. A cabeça do animal continua como enfeite em cima (tamanho B). O cliente esconde boné, cabelo e óculos. Teste no Play: máscara do lobo com 11 peças, do urso com 12; ao tirar, 0 peças e os 6 acessórios voltam. Aprovado pelo Codex (delegado). A cópia anterior está em `ServerStorage.Armaduras_SemMascara_Backup_1612`. **Pendente:** a máscara existe só nos moldes do Studio, e `montar_no_studio.luau` ainda não a recria. Provas: `review/touca/mascara_rosto.jpg` e `mascara_rosto.mp4`. rpg_roblox SEM salvar.
+- **16/12, armadura nova pela imagem do usuário** (`BLENDER/Equipamentos/Armaduras_Floresta/referencias/ref_lobo_usuario_1612.png`). Decisões do usuário: conjunto inteiro; rosto à mostra na boca do lobo, como na imagem; brilhos do elemento por cima; o urso é a mesma armadura com outra cor e cabeça de urso; usar o gerador grátis do Roblox Studio, não o Meshy.
+  - **Geração:** 3D feito de graça no Studio a partir da imagem, separado em capuz, gola, peito, cinto, ombreiras, braçadeiras, calça e botas, com lados E/D separados. O gerador subiu as malhas sozinho para a conta do usuário (assets 135872472505856 e 129943378066666).
+  - **Moldes novos:** lobo/urso × capuz/peitoral/botas, versão `gerada_1612`. Os antigos estão em `ServerStorage.Armaduras_Antigas_Backup_1612`; a geração original, em `ServerStorage.ArmaduraGerada_Original_1612`.
+  - **Camadas da bancada:** capuz E1 gola, E2 cabeça; peitoral E1 couro, E2 peito, E3 cinto, E4 braçadeiras, E5 ombreiras, E6 brilhos; botas E1 couro, E2 calça, E3 botas, E4 brilhos.
+  - **Couro por baixo:** uma camada de couro escuro fica sob as peças, para a pele não aparecer pelas frestas.
+  - **Urso:** tinta marrom por SurfaceAppearance.Color; cabeça de urso realista do capuz anterior; pedra e âmbar só nos ombros e nas botas; gema âmbar no peito. O capuz de urso que o gerador fez parecia de pelúcia e foi descartado.
+  - **Código:** `LoboRefugio.luau` lê o atributo `Membro` da peça (calça na coxa, braçadeira no antebraço). `LoboRefugio_Cliente.luau` mostra os óculos de novo e esconde só chapéu e cabelo.
+  - **Teste no Play:** lobo com 32 peças e urso com 35, todas soldadas; rosto visível; andando e pulando, as peças acompanham o corpo; ao tirar, tudo volta.
+  - **Aprovação:** os 2 itens foram aprovados pelo Codex (delegado).
+  - **Pendente:** `montar_no_studio.luau` ainda monta a armadura antiga; os moldes novos existem só no Studio.
+  - **Provas:** `review/touca/armadura_gerada_lobo_urso.jpg` e `armadura_gerada.mp4`. rpg_roblox SEM salvar.
+- **16/12, textura nova das armaduras** (pedido do usuário: "parece apagada, e a do urso ficou toda borrada"). O usuário autorizou o retexturizador grátis com IA do Studio, que sobe as texturas para a conta dele.
+  - **O que mudou:** texturas 4K com relevo nas peças do lobo (feitas pela imagem dele) e do urso. A cabeça do lobo foi refeita à parte, porque a primeira saiu com o focinho marrom. O urso saiu amarelado e recebeu tinta marrom (`SurfaceAppearance.Color` 185,120,95). A cabeça de urso realista ficou como estava.
+  - **Cópia anterior:** `ServerStorage.Armaduras_Geradas_TexturaVelha_1612`.
+  - **Peças brancas:** a segunda armadura vestida ficava branca uns 10 s enquanto a textura carregava. Agora cada peça guarda a lista de texturas no atributo `TexIds`, e `LoboRefugio_Cliente.luau` (13154 bytes) carrega tudo ao entrar.
+  - **Teste no Play:** lobo com 32 peças e urso com 35, todas soldadas, rosto visível, nenhum quadro branco. Na primeira vez, o lobo aparece cerca de 1 s com o couro escuro antes do detalhe fino.
+  - **Aprovação:** os 3 itens foram aprovados pelo Codex (delegado).
+  - **Provas:** `review/touca/textura_antes_depois.jpg`, `urso_close_antes_agora.jpg`, `vestir_quadro_a_quadro.jpg` e `textura_nova.mp4`. rpg_roblox SEM salvar.
+- **16/12, enfeites grudados** (pedido do usuário: "cristais fora da armadura, pena flutuando"). Nos moldes, as penas do lobo e o âmbar e as pedras do urso ficavam ~1 bloco fora das ombreiras e das canelas. Agora cada enfeite encosta na peça e ficou um pouco menor (65–90%).
+  - Cópia anterior: `ServerStorage.Armaduras_EnfeitesSoltos_Backup_1612`.
+  - Teste no Play: lobo com 32 peças e urso com 35, todas soldadas, nenhuma longe do membro, parado e andando.
+  - Aprovação: os 2 itens foram aprovados pelo Codex (delegado).
+  - Provas: `review/touca/enfeites_grudados.jpg`, `penas_bota_lado.jpg` e `enfeites_grudados.mp4`. rpg_roblox SEM salvar.
+- **17/12, volta da armadura sem 3D com elmo de máscara.** Pedido do usuário: "preferi a sem 3D, só peço que melhore a máscara, ou encaixe certinho o capacete de animal, sem deixar aparecer os lados e em cima da cabeça". Ele respondeu "Os dois".
+  - **Moldes:** voltaram à armadura antiga. A gerada foi guardada em `ServerStorage.Armaduras_Geradas_Final_1712`.
+  - **Elmo:** a máscara virou um elmo de couro com frente, lados, topo e nuca. Tem aros de bronze, rebites e uma runa do elemento em cada lado. Na frente: sobrancelhas bravas, olhos com o brilho do elemento, focinho com trufa, boca e presas, e na testa a runa (lobo) ou o âmbar (urso).
+  - **Cabeça do animal:** fica apoiada no topo do elmo. Os enfeites de trás do capuz ficaram 30% menores e junto da nuca.
+  - **Cliente:** com o elmo vestido, somem também os óculos e o resto preso na cabeça (`LoboRefugio_Cliente.luau`, 13469 bytes). O elmo é reconhecido pela peça `_capuz_E3_mascara_placa`.
+  - **Enfeites soltos** da armadura antiga foram grudados.
+  - **Teste no Play:** lobo com 82 peças e urso com 83, todas soldadas, nenhuma longe do membro, parado e andando. Acessórios visíveis: 4 de 6, só os do corpo.
+  - **Aprovação:** os 3 itens foram aprovados pelo Codex (delegado).
+  - **Provas:** `review/touca/elmo_antes_agora.jpg`, `elmo_no_jogo.jpg`, `elmo_corpo_andando.jpg` e `elmo_mascara.mp4`. rpg_roblox SEM salvar.
+  - Na reabertura do Studio em 17/12, o trabalho de 16/12 continuava no Team Create.
+- **17/12, elmo arredondado e máscara nova.** O usuário reprovou o elmo de placas ("parece uma caixa", "máscara feia") e escolheu "Elmo arredondado".
+  - **Casco:** oval, de couro, com proteções de bochecha ovais e rebites de bronze. As peças usam SpecialMesh do tipo esfera e cunha, sem malha nova enviada.
+  - **Cabeça do jogador:** some dentro do casco, só na tela, com `LocalTransparencyModifier`.
+  - **Cabeça do animal:** desceu 0,22 e abraça o casco. A máscara fica sob o queixo de cima.
+  - **Máscara:** placa curva (lobo prata, urso castanho) com olhos em lágrima, brilho do elemento, sobrancelhas, pintura de guerra, focinho oval com trufa, boca e presas, faixa de bronze e runa ou âmbar na testa.
+  - **Cliente:** `LoboRefugio_Cliente.luau` (13727 bytes) devolve tudo ao tirar, mesmo se a armadura sumiu antes do quadro. Isso corrige o achado da revisão automática sobre os óculos.
+  - **Cópia da versão de placas:** `ServerStorage.Armaduras_ElmoCaixa_1712`.
+  - **Teste no Play:** lobo com 70 peças e urso com 71, todas soldadas, cabeça do jogador escondida. Ao tirar, os 6 acessórios e a cabeça voltam em 0,3 s.
+  - **Aprovação:** os 3 itens foram aprovados pelo Codex (delegado).
+  - **Provas:** `review/touca/elmo_redondo_no_jogo.jpg` e `elmo_redondo.mp4`. rpg_roblox SEM salvar.
+- **17/12, só a cabeça do animal, bem encaixada.** Pedido do usuário: o elmo arredondado "parece com cara de triste"; "deixe sem capacete só a cabeça, mas encaixe muito bem na cabeça do personagem, sem deixar aparecer o lado da cabeça e em cima".
+  - **Elmo e máscara:** saíram. A versão anterior está em `ServerStorage.Armaduras_ElmoRedondo_1712`.
+  - **Cabeça do animal:** subiu e recuou (lobo +0,16/+0,16; urso +0,26/+0,22 em relação ao elmo), para o focinho ficar acima das sobrancelhas e o crânio cobrir o topo.
+  - **Lados:** pelo do próprio animal (malha e textura da nuca, giradas de lado: peças `_E2_ladoE/D` e `Claro`) desce pelos dois lados da cabeça até a gola.
+  - **Rosto:** fica à mostra. Os óculos aparecem; chapéu e cabelo somem. O cliente não mudou.
+  - **Teste no Play:** lobo com 52 peças e urso com 53, todas soldadas, nenhuma longe do membro, rosto à mostra. Ao tirar, os 6 acessórios voltam.
+  - **Aprovação:** os 3 itens foram aprovados pelo Codex (delegado).
+  - **Provas:** `review/touca/so_cabeca_no_jogo.jpg` e `so_cabeca.mp4`. rpg_roblox SEM salvar.
+
+
+### 17/12 — Lote "Armadura como a imagem (Lobo e Urso)" (Codex delegado, SEM salvar)
+- Pedido do usuário: "Tente fazxer assim." com imagem de referência (BLENDER/Equipamentos/Armaduras_Floresta/referencias/ref_lobo_usuario_1712.png). Lista do lote aprovada pelo usuário.
+- Capuz: malhas geradas grátis no Studio (lobo pela imagem, asset 75028123490184; urso por texto, asset 125512383295475, retexturizado marrom). Encaixadas na cabeça (Membro Head) com marcador invisível `<cid>_capuz_E3_mascara_placa`: o cliente esconde a cabeça quadrada e os acessórios do rosto. Também subiram para a conta, sem uso: 73239034264839 (urso de brinquedo) e 104953953666394 (repetiu a malha do lobo). Originais em ServerStorage.CapuzesGerados_1712.
+- Peitoral (com braçadeiras) e botas refeitos em peças: couro, ombreiras com aro/rebites de ferro e garras de osso, alça cruzada com fivela, cinto, bolsa, cordão com presa, losango claro no peito, saia de pelo; braçadeiras com 2 faixas de ferro e garras; calça, joelheira de osso em losango, pelo na canela, bota com sola/bico/aro de ferro. Pelos de ombro, gola e canela vêm do conjunto antigo. Brilho do elemento provisório (vento/âmbar).
+- Cópia anterior: ServerStorage.Armaduras_SoCabeca_1712.
+- Teste Play G10: lobo 87 peças, urso 84; sem solda 0; longe 0; cabeça escondida vestida, visível e 6/6 acessórios ao tirar.
+- Codex (delegado): 5/5 itens aprovados (item 4 na rodada 2). Prova: review/touca/armadura_imagem.mp4, armadura_imagem_no_jogo.jpg, armadura_imagem_pernas.jpg.
+- rpg_roblox NÃO salvo (volta v698). Aguarda o usuário.
+- Vídeo final com um capítulo por item (correção pedida pela revisão automática): review/touca/armadura_imagem_5itens.mp4 (0:00 Capuz, 0:13.6 Peitoral, 0:24.4 Braçadeiras, 0:32.3 Pernas e botas, 0:38.8 Urso).
+
+
+### 17/12 — Lote "Armadura robusta do Lobo" (Codex delegado, SEM salvar)
+- O usuário reprovou a armadura "como a imagem" ("Ficou horrivel") e pediu outro tipo: sem cabeça de animal, bonita, robusta, com cara de qualidade e um aspecto de lobo. Decisões dele: elmo de metal (frente aberta, orelhas pequenas, pelo na nuca); couro com placas de ferro, pele de lobo e insígnia; modelar no Blender; urso com as mesmas peças em cores de urso. Lista do lote aprovada (inclui subir as malhas).
+- Blender: `BLENDER/Equipamentos/Armaduras_Floresta/scripts/construir_armadura_robusta.py` (r4) e `exportar_robusta.py`; blend `armadura_robusta_r4.blend`; prévias `review/robusta/previa_*.png`; GLB `export/robusta_r4/`. Cada objeto `<cj>_<peca>_E<n>_<camada>__<Membro R15>`; cerca de 35 mil tris por conjunto (maior malha 2.220).
+- Assets (conta do usuário, Model, Approved): ArmaduraRobusta_Lobo = 123438958000609, ArmaduraRobusta_Urso = 103984707230435; revisão 2 (mesmo id) = elmo com orelhas mais altas e crista rente (pedido do Codex). Prova: `export/robusta_r3/upload_r3.json`.
+- Studio: `ReplicatedStorage.LoboAncestral.Armaduras` remontado das malhas (capuz 9, peitoral 39, botas 22 por conjunto), atributo Membro pelo nome, cor do Blender em sRGB, ferro como aço escuro (lobo 84,88,96; urso 88,78,70) Metal, prata/bronze Metal, resto SmoothPlastic, brilho Neon mais baixo. A versão reprovada ficou em `ServerStorage.Armaduras_ImagemReprovada_1712`.
+- O cliente não mudou: o elmo se chama `_E2_cabeca`, então chapéu e cabelo somem e o rosto fica à mostra.
+- Teste Play G11: lobo e urso 70 peças, sem solda 0, longe 0, rosto à mostra; tirou = 6/6 acessórios.
+- rpg_roblox NÃO salvo (volta v698). Aguarda o usuário.
+- Codex (delegado): 6/6 itens aprovados (elmo na rodada 2). Vídeo com 6 capítulos: review/armadura_robusta/armadura_robusta.mp4 (0:00 Elmo, 0:08 Peitoral, 0:18 Ombreiras, 0:28 Braçadeiras e luvas, 0:38 Pernas e botas, 0:42 Urso). Opinião do Codex sobre o vídeo: elmo e pernas "ajustar" (orelhas discretas de frente; joelheira pouco se distingue), demais "parece bom".
+- 17/12 (depois): o usuário reprovou de novo ("Nao quero que o rosto apareca, e nao ficou agressivo, quero algo mais ofensivo"); itens reabertos. Decisões dele: viseira de presas (frente fechada, focinho de lobo rosnando, olhos em fenda acesos, presas de metal), espinhos e garras grandes, bordas serrilhadas, placas angulosas. Durante o trabalho ele pediu mais: "Nao precisa dessa sobrancelha ... mais simplicidade e modernidade, esta com muitos riscos e linhas". Versão final r6: sem sobrancelha, faixas finas, rebites, serrilha, anéis das ombreiras e pelo da canela; elmo fechado com viseira de presas, ombreira facetada maior com 3 espinhos grandes, espinho no joelho, no cotovelo e no bico.
+- Blender `armadura_robusta_r6.blend` (script com o conjunto REMOVER no fim; versão anterior do script em `construir_armadura_robusta_r4.py`); GLB `export/robusta_r6`; mesmos assets, revisão 5 (lobo 123438958000609, urso 103984707230435). ~21 mil tris por conjunto; 56 peças (capuz 10, peitoral 30, botas 16).
+- Studio: viseira renomeada `<cid>_capuz_E3_mascara_placa`, então o cliente (sem mudança de código) esconde a cabeça e os acessórios do rosto. Ferro um pouco mais escuro (lobo 70,73,80; urso 74,65,58). A versão de rosto aberto ficou em `ServerStorage.Armaduras_RostoAberto_1712`.
+- Teste Play G14: lobo e urso vestida/andando 56 peças, sem solda 0, longe 0, rosto escondido; tirou = acessórios 6/6, rosto à mostra.
+- Codex (delegado): 6/6 aprovados (Braçadeiras na rodada 3, com foto do cotovelo). Vídeo `review/armadura_robusta/armadura_simples.mp4` (0:00 Elmo, 0:09 Peitoral, 0:15 Ombreiras, 0:23 Braçadeiras e luvas, 0:31 Pernas e botas, 0:37 Urso). Opinião do Codex: ombreiras "ajustar" (cúpula arredondada demais), braçadeiras "não dá para ver", demais "parece bom".
+- rpg_roblox NÃO salvo (volta v698). Aguarda o usuário item por item.
+- 17/12: **APROVADO PELO USUÁRIO** ("Aprovo") — armadura do jogador fechada/simples r6 (6 itens), depois dos vídeos andando e montado (review/armadura_robusta/andando_lobo_urso.mp4, montado_lobo_urso.mp4; montado no urso foi só montagem de vídeo, sem montaria real no rpg_roblox). Place NÃO salvo (volta v698); sem commit. Próximo lote pedido: armaduras PARA o lobo e o urso (animais).
+- 17/12 decisão do usuário: armadura PARA o lobo e o urso fica para atualização (quando vier: só visual, estilo da armadura do jogador).
+- 17/12 lote "Guardar a armadura" (Codex delegado): (1) `BLENDER/Equipamentos/Armaduras_Floresta/scripts/montar_robusta_no_studio.luau` recria os 6 moldes aprovados a partir dos modelos 123438958000609/103984707230435 (rev 5); rodado no Studio, assinatura das 112 peças igual antes/depois (491835617); aprovado pelo Codex. (2) Chapéu que piscava: `LoboRefugio_Cliente` (repo = Studio, 15.787 bytes; cópia em ServerStorage.LoboRefugio_Cliente_antes_1712b) — com o elmo fechado, a folga de 0,35 s virou 0, basta casco+viseira carregados, e com a viseira na tela some já o chapéu/cabelo; Play G20: 0 quadros de chapéu com a viseira na tela, ao tirar 6/6 acessórios e cabeça à mostra; aprovado pelo Codex na rodada 2. Limitação: na 1ª vez depois de entrar as malhas ainda baixam e a armadura demora a aparecer (já acontecia). (3) Salvar/commit aguardam o OK do usuário. ATENÇÃO: o rpg_roblox na nuvem já está na v769 (outro chat salvou depois da v698).
+- Vídeo do lote "Guardar a armadura": review/armadura_robusta/guardar_armadura.mp4 (0:00 Script, 0:06 Chapéu, 0:20 Salvar/commit aguardando OK). Opinião do Codex: os 3 "parece bom" (não confirma 0 quadros nem a assinatura pelas imagens).

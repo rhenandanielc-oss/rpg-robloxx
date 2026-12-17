@@ -246,6 +246,32 @@ return {
 		arvoreMapa = {"Floresta_Blender", "Arvore_Ancestral"}, ocoParte = "Oco_LOD0", troncoParte = "Colisor_Tronco",
 		-- 15/12: copia da Arvore Ancestral como saida do Refugio (escala, folga do pe ao oco, raio de chao plano e livre de mata)
 		arvoreRefugio = {escala = 0.3, peFolga = 11, raioLivre = 72, afundar = 0.4, spawnDist = 34}, arvoreDistMin = 17, semPedras = true,
+		-- 15/12 lote 2 "missoes e desbloqueios" [PROVISORIO] (decisao do usuario 15/12: missao possivel hoje): a Floresta do Refugio comeca
+		-- trancada (a cerca fecha so a clareira da arvore e do ninho) e abre ao colocar o primeiro ovo de lobo no ninho. Moedas e abates
+		-- ja sao conferidos, mas valem 0 ate existir economia/arma. As outras regioes ficam nas passagens (L=1, S=2, O=3), sem missao ainda.
+		regioes = {
+			-- 15/12 lote 3 (decisao do usuario): todas as missoes, em qualquer ordem; a lista aparece na placa do ninho
+			floresta = {nome = "Floresta Ancestral", missao = {"explorar", "ovoLimpo", "coleta", "armadura", "ovoNoNinho"}, custoMoedas = 0, abatesLobo = 0},
+			pantano = {nome = "Pântano Nebuloso", passagem = 1},
+			planicies = {nome = "Planícies Douradas", passagem = 2},
+			montanhas = {nome = "Montanhas Altas", passagem = 3},
+		},
+		clareira = {de = {0, -106}, ate = {-26, -18}, raio = 30, passo = 12, abrirSeg = 2.5},   -- capsula (x, z do centro) fechada pela cerca
+		-- 15/12 lote 3 "missoes da Floresta" [PROVISORIO]: explorar (perto da Arvore Ancestral, na agua do rio, perto de uma toca de lobos),
+		-- pegar o ovo sem ser pego (chegar ao ovo do ninho selvagem sem lobo guardando nem perseguindo), coletar ervas e penas perto da
+		-- Arvore Ancestral, armadura de pele (a pele so cai de animal derrotado: a missao fica DESLIGADA ate existir arma do jogador)
+		missoesFloresta = {
+			explorar = {raio = 30, lugares = {"arvore", "rio", "toca"}, tocaNomes = {"^Toca_Lobo_", "^Territorio_Lobos_", "^TerritorioLobo$"}},
+			coleta = {erva = 5, pena = 3, nErvas = 12, nPenas = 8, raioMin = 35, raioSpawn = 240, voltaSeg = 90, pegarDist = 9},
+			armaduraLigada = false, peleDoAbate = true,
+		},
+		-- pecas de cada armadura (material provisorio); fabricadas na bancada do Refugio; nada muda no combate por enquanto
+		armaduras = {
+			lobo = {nome = "Pele de Lobo", pecas = {capuz = {peleLobo = 2, erva = 1}, peitoral = {peleLobo = 4, pena = 2}, botas = {peleLobo = 2, erva = 2}}},
+			urso = {nome = "Pele de Urso", pecas = {capuz = {peleUrso = 1, erva = 1}, peitoral = {peleUrso = 3, pena = 2}, botas = {peleUrso = 2, erva = 2}}},
+		},
+		bancada = {x = 16, z = -90},
+		quadro = {x = -12, z = -30},                -- 15/12 lote 3 r2: quadro fisico das missoes (papeis com desenhos, selo quando feito)
 		-- veu: posicao medida no oco da Arvore_Ancestral do rpg_roblox (a abertura fica ~65 studs acima do chao, virada a 62 graus);
 		-- o botao fica no pe da arvore, no primeiro chao de terreno fora do colisor do tronco, nessa direcao (+peMargem)
 		veu = {centro = Vector3.new(1450.8, 85, 11.3), olharGraus = 62, largura = 24, altura = 36, transparencia = 0.6}, peDist = {0, 70}, peMargem = 4,

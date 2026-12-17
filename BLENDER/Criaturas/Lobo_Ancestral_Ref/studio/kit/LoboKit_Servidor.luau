@@ -401,6 +401,7 @@ function K.morrer(L)
 	for _, t in ipairs(L.tarefas) do pcall(task.cancel, t) end; L.tarefas = {}
 	L.C.pararTudo(0.1); L.C.acao("Impacto", 0.05)
 	L.modelo:SetAttribute("Estado", "Morto"); log("lobo morto")
+	if L.ultimoAgressorUid and K.refugio and K.refugio.contarAbate then K.refugio.contarAbate(L.ultimoAgressorUid, "lobo") end   -- 15/12 lote 2
 end
 -- dano recebido (para testar esquiva): rola a chance calculada no servidor
 function K.receberDano(L, dano, origem)
@@ -412,6 +413,12 @@ function K.receberDano(L, dano, origem)
 		log("esquivou"); logc("ESQUIVA", L, "passiva (sorteio) contra " .. (origem and origem.Name or "?"))
 		if K.esquivaDesloc then task.spawn(K.esquivaDesloc, L, origem, "passiva") end   -- 19/11: reacao visivel (sem mudar o resultado)
 		return "esquivou"
+	end
+	if origem and not L.dono and typeof(origem) == "Instance" then              -- 15/12 lote 2/3: quem ACERTOU o selvagem (depois da esquiva)
+		local pl = Players:GetPlayerFromCharacter(origem) or (origem.Parent and Players:GetPlayerFromCharacter(origem.Parent))
+		local Lo = K.lobos[origem]
+		local uidA = pl and pl.UserId or (Lo and Lo.dono and Lo.donoUid)
+		if uidA then L.ultimoAgressorUid = uidA end
 	end
 	L.vida -= dano; L.ultimoDanoS = workspace:GetServerTimeNow(); L.modelo:SetAttribute("Vida", math.max(0, L.vida)); if L.vida <= 0 then K.morrer(L) end
 	logc("HABILIDADE", L, string.format("recebeu %.1f de %s (vida %.0f)", dano, origem and origem.Name or "?", math.max(0, L.vida)))
@@ -2689,6 +2696,7 @@ do
 					if por then log("[NINHO] " .. plr.Name .. " nao pegou: " .. por); return end
 					voltaAte[uid] = agora + NI.voltaSeg[1] + math.random() * (NI.voltaSeg[2] - NI.voltaSeg[1])
 					plr:SetAttribute("NinhoLoboVolta", voltaAte[uid])
+					if K.refugio and K.refugio.ovoPego then K.refugio.ovoPego(plr) end   -- 15/12 lote 3: missao "pegar o ovo sem ser pego" (antes de receber)
 					if K.refugio then K.refugio.receberOvo(plr, voltaAte[uid]) else plr:SetAttribute("OvoLobo", 1) end   -- 14/12: o ovo vai ao Refugio
 					log(string.format("[NINHO] %s pegou o ovo (ninho volta para ele em %.0f min)", plr.Name, (voltaAte[uid] - agora) / 60))
 				end)
@@ -2781,6 +2789,7 @@ if RS:IsStudio() then
 				ultimoDano = K.ultimoDano, ultimaInvestida = K.ultimaInvestida, ultimoSalto = K.ultimoSalto, revelados = K.ultimosRevelados,
 				presa = (L.presa and os.clock() < L.presa.ate) and L.presa.alvo.Name or nil, recargaSalto = L.recargas.SaltoPredatorio and (L.recargas.SaltoPredatorio - os.clock()) or nil,
 				cadeia = L.saltoCadeiaAte and (L.saltoCadeiaAte - os.clock()) or nil, pegadas = K.ultimasPegadas, ninho = K.ultimaPistaNinho, log = lg}
+		elseif cmd == "danoDe" then local L = K.lobos[a]; return L and K.receberDano(L, b, c)   -- 15/12 lote 2: dano com origem (a = modelo, c = quem bateu)
 		elseif cmd == "dano" then
 			local L = umLobo(); local r = {acertou = 0, esquivou = 0, morto = 0}
 			for _ = 1, b or 1 do local x = K.receberDano(L, a); r[x] += 1 end
@@ -2822,6 +2831,21 @@ if RS:IsStudio() then
 			elseif a == "fimOvo" then local reg = R.dados[pl.UserId]; if reg and reg.d.ovo then reg.d.ovo.fim = workspace:GetServerTimeNow() + (b or 0) end; return reg and reg.d.ovo ~= nil
 			elseif a == "dados" then local reg = R.dados[pl.UserId]; return reg and {carregado = reg.carregado, v = reg.d.v, ovo = reg.d.ovo and reg.d.ovo.fim, lobo = reg.d.lobo, pedra = reg.d.pedra, ninho = reg.d.ninhoVolta, sujo = reg.sujo, dentro = R.dentro[pl.UserId] ~= nil, memoria = R.memoria ~= nil}
 			elseif a == "memoria" then return R.memoria and R.memoria["u_" .. pl.UserId]
+			-- 15/12 lote 2 (regioes): prog = progresso; ovoRegiao = ovo carregado de outra regiao (b); missao = cumpre a missao de b
+			elseif a == "prog" then local reg = R.dados[pl.UserId]; return reg and {regioes = reg.d.regioes, missoes = reg.d.missoes, abates = reg.d.abates, guardados = reg.d.guardados, ovo = reg.d.ovo, v = reg.d.v, falta = R.falta(pl.UserId, b or "floresta"), sujo = reg.sujo, tarefas = reg.d.tarefas, itens = reg.d.itens, pecas = reg.d.pecas}
+			elseif a == "ovoRegiao" then local reg = R.dados[pl.UserId]; if not reg or reg.d.ovo then return false end; reg.d.ovo = {carregando = true, regiao = b}; pl:SetAttribute("OvoLoboCarregado", true); R.atualizarOvo(pl.UserId); return true
+			elseif a == "missao" then return R.cumprirMissao(pl, b, "teste")
+			elseif a == "colocar" then return R.colocarOvo(pl)
+			-- 15/12 lote 3: item (b = nome, d = quantidade), tarefa (b, d = lugar), fabricar, checar (mundo agora), perseguir (b = modelo do lobo)
+			elseif a == "item" then return R.darItem(pl.UserId, b, d or 1, "teste")
+			elseif a == "tarefa" then return R.marcarTarefa(pl, b, d)
+			elseif a == "fabricar" then return R.fabricar(pl)
+			elseif a == "colocarBancada" then return R.colocarNaBancada(pl)   -- 15/12 lote 3 r2: o mesmo que segurar E na bancada
+			elseif a == "checar" then return R.checarMundo(pl)
+			elseif a == "perseguir" then local L = K.lobos[b]; if L and L.ia then L.ia.alvo = pl.Character end; return R.perseguido(pl)
+			elseif a == "ovoPegoTeste" then local L = K.lobos[b]; if not (L and L.ia) then return "sem ia" end   -- alvo e checagem no mesmo instante
+				local old = L.ia.alvo; L.ia.alvo = pl.Character; local r = R.ovoPego(pl); L.ia.alvo = old; return r
+			elseif a == "usarMemoria" then if RS:IsStudio() then R.usarMemoria(); return true end; return false
 			elseif a == "limpar" then if R.memoria then R.memoria["u_" .. pl.UserId] = nil end; return true
 			elseif a == "salvar" then return R.salvar(pl.UserId, "teste")
 			elseif a == "recarregar" then R.carregar(pl); return R.dados[pl.UserId] and R.dados[pl.UserId].carregado

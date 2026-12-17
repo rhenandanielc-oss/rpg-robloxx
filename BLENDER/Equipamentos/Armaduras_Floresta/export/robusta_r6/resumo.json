@@ -1,0 +1,450 @@
+{
+ "lobo_botas_E1_bota__LeftLowerLeg": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_botas_E1_bota__RightLowerLeg": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_botas_E1_calca__LeftUpperLeg": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_botas_E1_calca__RightUpperLeg": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_botas_E1_pe__LeftFoot": {
+  "tris": 216,
+  "material": "lobo_Tira"
+ },
+ "lobo_botas_E1_pe__RightFoot": {
+  "tris": 216,
+  "material": "lobo_Tira"
+ },
+ "lobo_botas_E2_bico__LeftFoot": {
+  "tris": 128,
+  "material": "lobo_Ferro"
+ },
+ "lobo_botas_E2_bico__RightFoot": {
+  "tris": 128,
+  "material": "lobo_Ferro"
+ },
+ "lobo_botas_E2_caneleira__LeftLowerLeg": {
+  "tris": 1664,
+  "material": "lobo_Ferro"
+ },
+ "lobo_botas_E2_caneleira__RightLowerLeg": {
+  "tris": 1664,
+  "material": "lobo_Ferro"
+ },
+ "lobo_botas_E2_joelheira__LeftUpperLeg": {
+  "tris": 40,
+  "material": "lobo_Ferro"
+ },
+ "lobo_botas_E2_joelheira__RightUpperLeg": {
+  "tris": 40,
+  "material": "lobo_Ferro"
+ },
+ "lobo_botas_E4_espinhoBota__LeftFoot": {
+  "tris": 8,
+  "material": "lobo_Prata"
+ },
+ "lobo_botas_E4_espinhoBota__RightFoot": {
+  "tris": 8,
+  "material": "lobo_Prata"
+ },
+ "lobo_botas_E4_espinhoJoelho__LeftUpperLeg": {
+  "tris": 10,
+  "material": "lobo_Prata"
+ },
+ "lobo_botas_E4_espinhoJoelho__RightUpperLeg": {
+  "tris": 10,
+  "material": "lobo_Prata"
+ },
+ "lobo_capuz_E1_couro__Head": {
+  "tris": 1232,
+  "material": "lobo_Couro"
+ },
+ "lobo_capuz_E2_cabeca__Head": {
+  "tris": 2784,
+  "material": "lobo_Ferro"
+ },
+ "lobo_capuz_E3_focinho__Head": {
+  "tris": 12,
+  "material": "lobo_Ferro"
+ },
+ "lobo_capuz_E3_mascaraPlaca__Head": {
+  "tris": 360,
+  "material": "lobo_Ferro"
+ },
+ "lobo_capuz_E3_orelhas__Head": {
+  "tris": 12,
+  "material": "lobo_Ferro"
+ },
+ "lobo_capuz_E4_espinhos__Head": {
+  "tris": 30,
+  "material": "lobo_Prata"
+ },
+ "lobo_capuz_E4_orelhasPelo__Head": {
+  "tris": 12,
+  "material": "lobo_Pelo2"
+ },
+ "lobo_capuz_E4_pelo__Head": {
+  "tris": 875,
+  "material": "lobo_Pelo"
+ },
+ "lobo_capuz_E4_presas__Head": {
+  "tris": 64,
+  "material": "lobo_Prata"
+ },
+ "lobo_capuz_E6_brilho__Head": {
+  "tris": 200,
+  "material": "lobo_Brilho"
+ },
+ "lobo_peitoral_E1_couro__UpperTorso": {
+  "tris": 188,
+  "material": "lobo_Couro"
+ },
+ "lobo_peitoral_E1_couroBaixo__LowerTorso": {
+  "tris": 1188,
+  "material": "lobo_Couro"
+ },
+ "lobo_peitoral_E1_manga__LeftUpperArm": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_peitoral_E1_manga__RightUpperArm": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_peitoral_E2_bracadeira__LeftLowerArm": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_peitoral_E2_bracadeira__RightLowerArm": {
+  "tris": 108,
+  "material": "lobo_Couro"
+ },
+ "lobo_peitoral_E2_ferro__UpperTorso": {
+  "tris": 720,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E2_ferroBaixo__LowerTorso": {
+  "tris": 360,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E2_luva__LeftHand": {
+  "tris": 108,
+  "material": "lobo_Tira"
+ },
+ "lobo_peitoral_E2_luva__RightHand": {
+  "tris": 108,
+  "material": "lobo_Tira"
+ },
+ "lobo_peitoral_E2_placaBraco__LeftLowerArm": {
+  "tris": 1664,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E2_placaBraco__RightLowerArm": {
+  "tris": 1664,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E3_cinto__LowerTorso": {
+  "tris": 552,
+  "material": "lobo_Tira"
+ },
+ "lobo_peitoral_E3_ombreira__LeftUpperArm": {
+  "tris": 35,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E3_ombreira__RightUpperArm": {
+  "tris": 35,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E3_placaMao__LeftHand": {
+  "tris": 108,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E3_placaMao__RightHand": {
+  "tris": 108,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E3_prata__UpperTorso": {
+  "tris": 396,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_espinhoCotovelo__LeftLowerArm": {
+  "tris": 10,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_espinhoCotovelo__RightLowerArm": {
+  "tris": 10,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_espinhos__LeftUpperArm": {
+  "tris": 30,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_espinhos__RightUpperArm": {
+  "tris": 30,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_fivela__LowerTorso": {
+  "tris": 120,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_garrasBraco__LeftLowerArm": {
+  "tris": 42,
+  "material": "lobo_Osso"
+ },
+ "lobo_peitoral_E4_garrasBraco__RightLowerArm": {
+  "tris": 42,
+  "material": "lobo_Osso"
+ },
+ "lobo_peitoral_E4_insignia__UpperTorso": {
+  "tris": 194,
+  "material": "lobo_Prata"
+ },
+ "lobo_peitoral_E4_insigniaFundo__UpperTorso": {
+  "tris": 80,
+  "material": "lobo_Ferro"
+ },
+ "lobo_peitoral_E5_gola__UpperTorso": {
+  "tris": 416,
+  "material": "lobo_Pelo"
+ },
+ "lobo_peitoral_E5_golaPelo__UpperTorso": {
+  "tris": 2000,
+  "material": "lobo_Pelo"
+ },
+ "lobo_peitoral_E6_brilho__UpperTorso": {
+  "tris": 72,
+  "material": "lobo_Brilho"
+ },
+ "urso_botas_E1_bota__LeftLowerLeg": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_botas_E1_bota__RightLowerLeg": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_botas_E1_calca__LeftUpperLeg": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_botas_E1_calca__RightUpperLeg": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_botas_E1_pe__LeftFoot": {
+  "tris": 216,
+  "material": "urso_Tira"
+ },
+ "urso_botas_E1_pe__RightFoot": {
+  "tris": 216,
+  "material": "urso_Tira"
+ },
+ "urso_botas_E2_bico__LeftFoot": {
+  "tris": 128,
+  "material": "urso_Ferro"
+ },
+ "urso_botas_E2_bico__RightFoot": {
+  "tris": 128,
+  "material": "urso_Ferro"
+ },
+ "urso_botas_E2_caneleira__LeftLowerLeg": {
+  "tris": 1664,
+  "material": "urso_Ferro"
+ },
+ "urso_botas_E2_caneleira__RightLowerLeg": {
+  "tris": 1664,
+  "material": "urso_Ferro"
+ },
+ "urso_botas_E2_joelheira__LeftUpperLeg": {
+  "tris": 40,
+  "material": "urso_Ferro"
+ },
+ "urso_botas_E2_joelheira__RightUpperLeg": {
+  "tris": 40,
+  "material": "urso_Ferro"
+ },
+ "urso_botas_E4_espinhoBota__LeftFoot": {
+  "tris": 8,
+  "material": "urso_Prata"
+ },
+ "urso_botas_E4_espinhoBota__RightFoot": {
+  "tris": 8,
+  "material": "urso_Prata"
+ },
+ "urso_botas_E4_espinhoJoelho__LeftUpperLeg": {
+  "tris": 10,
+  "material": "urso_Prata"
+ },
+ "urso_botas_E4_espinhoJoelho__RightUpperLeg": {
+  "tris": 10,
+  "material": "urso_Prata"
+ },
+ "urso_capuz_E1_couro__Head": {
+  "tris": 1232,
+  "material": "urso_Couro"
+ },
+ "urso_capuz_E2_cabeca__Head": {
+  "tris": 2784,
+  "material": "urso_Ferro"
+ },
+ "urso_capuz_E3_focinho__Head": {
+  "tris": 12,
+  "material": "urso_Ferro"
+ },
+ "urso_capuz_E3_mascaraPlaca__Head": {
+  "tris": 360,
+  "material": "urso_Ferro"
+ },
+ "urso_capuz_E3_orelhas__Head": {
+  "tris": 200,
+  "material": "urso_Ferro"
+ },
+ "urso_capuz_E4_espinhos__Head": {
+  "tris": 30,
+  "material": "urso_Prata"
+ },
+ "urso_capuz_E4_orelhasPelo__Head": {
+  "tris": 128,
+  "material": "urso_Pelo2"
+ },
+ "urso_capuz_E4_pelo__Head": {
+  "tris": 875,
+  "material": "urso_Pelo"
+ },
+ "urso_capuz_E4_presas__Head": {
+  "tris": 64,
+  "material": "urso_Prata"
+ },
+ "urso_capuz_E6_brilho__Head": {
+  "tris": 200,
+  "material": "urso_Brilho"
+ },
+ "urso_peitoral_E1_couro__UpperTorso": {
+  "tris": 188,
+  "material": "urso_Couro"
+ },
+ "urso_peitoral_E1_couroBaixo__LowerTorso": {
+  "tris": 1188,
+  "material": "urso_Couro"
+ },
+ "urso_peitoral_E1_manga__LeftUpperArm": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_peitoral_E1_manga__RightUpperArm": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_peitoral_E2_bracadeira__LeftLowerArm": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_peitoral_E2_bracadeira__RightLowerArm": {
+  "tris": 108,
+  "material": "urso_Couro"
+ },
+ "urso_peitoral_E2_ferro__UpperTorso": {
+  "tris": 720,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E2_ferroBaixo__LowerTorso": {
+  "tris": 360,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E2_luva__LeftHand": {
+  "tris": 108,
+  "material": "urso_Tira"
+ },
+ "urso_peitoral_E2_luva__RightHand": {
+  "tris": 108,
+  "material": "urso_Tira"
+ },
+ "urso_peitoral_E2_placaBraco__LeftLowerArm": {
+  "tris": 1664,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E2_placaBraco__RightLowerArm": {
+  "tris": 1664,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E3_cinto__LowerTorso": {
+  "tris": 552,
+  "material": "urso_Tira"
+ },
+ "urso_peitoral_E3_ombreira__LeftUpperArm": {
+  "tris": 35,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E3_ombreira__RightUpperArm": {
+  "tris": 35,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E3_placaMao__LeftHand": {
+  "tris": 108,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E3_placaMao__RightHand": {
+  "tris": 108,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E3_prata__UpperTorso": {
+  "tris": 396,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_espinhoCotovelo__LeftLowerArm": {
+  "tris": 10,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_espinhoCotovelo__RightLowerArm": {
+  "tris": 10,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_espinhos__LeftUpperArm": {
+  "tris": 30,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_espinhos__RightUpperArm": {
+  "tris": 30,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_fivela__LowerTorso": {
+  "tris": 120,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_garrasBraco__LeftLowerArm": {
+  "tris": 42,
+  "material": "urso_Osso"
+ },
+ "urso_peitoral_E4_garrasBraco__RightLowerArm": {
+  "tris": 42,
+  "material": "urso_Osso"
+ },
+ "urso_peitoral_E4_insignia__UpperTorso": {
+  "tris": 396,
+  "material": "urso_Prata"
+ },
+ "urso_peitoral_E4_insigniaFundo__UpperTorso": {
+  "tris": 80,
+  "material": "urso_Ferro"
+ },
+ "urso_peitoral_E5_gola__UpperTorso": {
+  "tris": 416,
+  "material": "urso_Pelo"
+ },
+ "urso_peitoral_E5_golaPelo__UpperTorso": {
+  "tris": 2000,
+  "material": "urso_Pelo"
+ },
+ "urso_peitoral_E6_brilho__UpperTorso": {
+  "tris": 72,
+  "material": "urso_Brilho"
+ }
+}

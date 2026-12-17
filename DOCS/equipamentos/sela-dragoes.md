@@ -11,6 +11,7 @@ Legenda: **[OFICIAL]** aprovado pelo usuário · **[DECISÃO 05/11]** decidido p
 | Equipamento de criatura | Só sela e arreio, apropriados à anatomia de cada forma, principalmente para montaria. Nenhuma armadura completa nem vários espaços de equipamento de combate. | [OFICIAL] RPG_01 25.1.8 |
 | Cosméticos | Criaturas podem ter nome próprio, equipamentos cosméticos, sela e adornos. | [OFICIAL] RPG_02 |
 | Armadura e capacete de dragão | **Não entram no lançamento.** Ficam para uma atualização futura. | [DECISÃO 05/11] |
+| Armadura de lobo e urso (animal) | **Fica para atualização futura** (como a de dragão). Quando vier: só visual (sem número) e no estilo da armadura do jogador aprovada em 17/12. | [DECISÃO DO USUÁRIO 17/12] |
 | Primeiro design | Só **sela + arreio** dos três Dragões (Montanhas, Glacial, Sombrio). | [DECISÃO 05/11] |
 | Direção visual | Uma **base comum** aos três (mesmo esqueleto) e **acabamento regional**. Os materiais devem vir das criaturas e dos biomas que os fornecem. | [DECISÃO 05/11] |
 | Montaria | Dragões montam a partir do Adulto. O voo montado depende de uma missão de desbloqueio. | [OFICIAL] RPG_02 |

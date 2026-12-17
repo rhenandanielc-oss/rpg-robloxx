@@ -19,6 +19,7 @@ local slots = {}          -- slot -> uid
 local pedraAte = {}       -- uid -> recarga da pedra (hora do servidor)
 M.falhar = 0              -- TESTE: as proximas N chamadas ao DataStore falham
 M.atraso = 0              -- TESTE: a proxima chamada ao DataStore espera N s (gravacao lenta)
+local placa                -- 15/12 lote 2 (definida no visual)
 local pendentes = {}      -- uid -> reg de quem saiu com a gravacao falhando (tenta de novo neste servidor)
 M.memoria = nil           -- Studio sem acesso a API: guarda em memoria (mesmo caminho de codigo)
 local store
@@ -52,7 +53,38 @@ local function chamarDS(fn)
 	end
 	return ok, r
 end
-local function vazio() return {v = 0, lobo = false, pedra = false, ninhoVolta = 0} end
+function M.usarMemoria() store = lojaMemoria(); log("TESTE: dados so em memoria nesta sessao") end   -- 15/12 lote 2: testes sem tocar o DataStore real
+local function vazio() return {v = 0, lobo = false, pedra = false, ninhoVolta = 0, regioes = {}, missoes = {}, abates = {}, guardados = {}, tarefas = {}, itens = {}, pecas = {}} end
+local function temTarefa(Rg, t) if type(Rg.missao) == "table" then return table.find(Rg.missao, t) ~= nil end return Rg.missao == t end   -- 15/12 lote 3
+-- 15/12 lote 2: progresso so cresce (regioes e missoes abertas, abates, ovos guardados como contadores recebidos/liberados);
+-- duas copias juntam sem perder nem duplicar ovo (o guardado sai quando lib alcanca rec)
+local function juntarProg(d, o)
+	if type(o) ~= "table" then return end
+	local function uniao(x, y) local r = {} for k, v in pairs(x or {}) do if v then r[k] = true end end for k, v in pairs(y or {}) do if v then r[k] = true end end return r end
+	d.regioes = uniao(d.regioes, o.regioes); d.missoes = uniao(d.missoes, o.missoes)
+	local ab = {} for k, v in pairs(d.abates or {}) do ab[k] = v end
+	for k, v in pairs(o.abates or {}) do ab[k] = math.max(ab[k] or 0, v) end
+	d.abates = ab
+	local g = {} for k, v in pairs(d.guardados or {}) do g[k] = {rec = v.rec or 0, lib = v.lib or 0} end
+	for k, v in pairs(o.guardados or {}) do local x = g[k] or {rec = 0, lib = 0}; g[k] = {rec = math.max(x.rec, v.rec or 0), lib = math.max(x.lib, v.lib or 0)} end
+	d.guardados = g
+	-- 15/12 lote 3: tarefas (e lugares explorados) so ganham; itens como recebido/gasto (nunca volta item gasto); pecas fabricadas
+	local tf = {}
+	for _, src in ipairs({d.tarefas or {}, o.tarefas or {}}) do
+		for k, v in pairs(src) do
+			if type(v) == "table" then local s2 = type(tf[k]) == "table" and tf[k] or {}; for k2, v2 in pairs(v) do if v2 then s2[k2] = true end end; tf[k] = s2
+			elseif v and tf[k] == nil then tf[k] = true end
+		end
+	end
+	d.tarefas = tf
+	local it = {}
+	for _, src in ipairs({d.itens or {}, o.itens or {}}) do for k, v in pairs(src) do local x = it[k] or {rec = 0, gasto = 0}; it[k] = {rec = math.max(x.rec, v.rec or 0), gasto = math.max(x.gasto, v.gasto or 0)} end end
+	d.itens = it
+	d.pecas = uniao(d.pecas, o.pecas)
+	if d.vestida == nil then d.vestida = o.vestida end                     -- 16/12 lote A: armadura vestida (so visual)
+end
+local function ovoDeLobo(o) return type(o) == "table" and (o.regiao or "floresta") == "floresta" end   -- so o ovo de lobo vira lobo
+local function contarGuardados(d) local n = 0 for _, g in pairs(d.guardados or {}) do n += math.max(0, (g.rec or 0) - (g.lib or 0)) end return n end
 
 local function atributosOvo(uid)                                          -- o atributo do jogador acompanha o ovo dos dados (inclusive vindo de outra sessao)
 	local reg = dados[uid]; local plr = Players:GetPlayerByUserId(uid)
@@ -60,6 +92,7 @@ local function atributosOvo(uid)                                          -- o a
 	local ovo = reg.d.ovo
 	plr:SetAttribute("OvoLoboCarregado", (ovo and ovo.carregando) and true or nil)
 	plr:SetAttribute("OvoRefugioFim", (ovo and ovo.fim) or nil)
+	local n = contarGuardados(reg.d); plr:SetAttribute("OvosGuardados", n > 0 and n or nil)   -- 15/12 lote 2: ovos esperando a regiao abrir
 end
 local function salvar(uid, motivo, regX)
 	local reg = regX or dados[uid]
@@ -79,7 +112,9 @@ local function salvar(uid, motivo, regX)
 					novo.lobo = novo.lobo == true or velho.lobo == true
 					novo.pedra = novo.pedra == true or velho.pedra == true
 					novo.ninhoVolta = math.max(novo.ninhoVolta or 0, velho.ninhoVolta or 0)
-					if novo.lobo then novo.ovo = nil elseif type(velho.ovo) == "table" and (not novo.ovo or (novo.ovo.carregando and velho.ovo.fim)) then novo.ovo = table.clone(velho.ovo) end
+					juntarProg(novo, velho)                                       -- 15/12 lote 2: regioes, missoes, abates e ovos guardados
+					if novo.lobo and ovoDeLobo(novo.ovo) then novo.ovo = nil elseif novo.lobo then -- 15/12 lote 2: o ovo de outra regiao continua (nao virou lobo)
+					elseif type(velho.ovo) == "table" and (not novo.ovo or (novo.ovo.carregando and velho.ovo.fim)) then novo.ovo = table.clone(velho.ovo) end
 				end
 				novo.v = math.max(base, type(velho) == "table" and velho.v or 0) + 1
 				return novo
@@ -89,13 +124,16 @@ local function salvar(uid, motivo, regX)
 			reg.d.v = r.v
 			if (reg.rev or 0) == rev then
 				reg.d.lobo, reg.d.pedra, reg.d.ovo, reg.d.ninhoVolta = r.lobo, r.pedra, r.ovo, r.ninhoVolta
+				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados
+				reg.d.tarefas, reg.d.itens, reg.d.pecas = r.tarefas, r.itens, r.pecas
 				reg.sujo = false
 				if dados[uid] == reg then atributosOvo(uid) end
 			else                                                                -- mudou durante a gravacao: o local e mais novo; junta e grava de novo
 				reg.d.lobo = reg.d.lobo == true or r.lobo == true
 				reg.d.pedra = reg.d.pedra == true or r.pedra == true
 				reg.d.ninhoVolta = math.max(reg.d.ninhoVolta or 0, r.ninhoVolta or 0)
-				if reg.d.lobo then reg.d.ovo = nil
+				juntarProg(reg.d, r)
+				if reg.d.lobo and ovoDeLobo(reg.d.ovo) then reg.d.ovo = nil
 				elseif type(r.ovo) == "table" and r.ovo.fim and (not reg.d.ovo or reg.d.ovo.carregando) then
 					reg.d.ovo = table.clone(r.ovo)                                  -- conferencia do Codex 14/12: ovo ja colocado (outra sessao) vale mais que o carregado
 				end
@@ -336,6 +374,7 @@ function M.sair(plr, motivo)
 	local uid = plr.UserId; local e = dentro[uid]
 	if not e then return false end
 	dentro[uid] = nil; plr:SetAttribute("NoRefugioPessoal", nil)
+	if M.limparBancada then M.limparBancada(uid) end                        -- 15/12 lote 3 r2: itens postos na mesa voltam (so se gasta ao formar)
 	log(plr.Name .. " saiu (" .. motivo .. ")")
 	local L = C.loboDe(uid)
 	if L then
@@ -361,7 +400,7 @@ function M.receberOvo(plr, ninhoVolta)
 	local uid = plr.UserId; local reg = dados[uid]
 	reg.d.ninhoVolta = ninhoVolta or reg.d.ninhoVolta
 	if RP.colocarOvo then                                                   -- fica com o jogador ate ele colocar no ninho do Refugio
-		reg.d.ovo = {carregando = true}
+		reg.d.ovo = {carregando = true, regiao = "floresta"}                    -- 15/12 lote 2: o ovo de lobo e da Floresta
 		plr:SetAttribute("OvoLoboCarregado", true)
 		log(plr.Name .. ": pegou o ovo (coloque no ninho do Refugio)")
 		mudou(uid, "pegou ovo")
@@ -378,12 +417,953 @@ function M.colocarOvo(plr)
 	local uid = plr.UserId; local reg = dados[uid]
 	if not dentro[uid] or not areas[uid] then return recusar(plr, "fora do refugio") end
 	if not reg or not reg.carregado or not reg.d.ovo or not reg.d.ovo.carregando then return recusar(plr, "sem ovo para colocar") end
+	local rg = reg.d.ovo.regiao or "floresta"; local Rg = RP.regioes and RP.regioes[rg]
+	if Rg and not M.aberta(uid, rg) and not temTarefa(Rg, "ovoNoNinho") then        -- 15/12 lote 2: ovo de regiao trancada espera guardado
+		local gs = table.clone(reg.d.guardados or {}); local g = gs[rg] or {}
+		gs[rg] = {rec = (g.rec or 0) + 1, lib = g.lib or 0}; reg.d.guardados = gs; reg.d.ovo = nil
+		atributosOvo(uid); mudou(uid, "ovo guardado (" .. rg .. " trancada)")
+		log(string.format("%s: ovo de %s guardado (regiao trancada)", plr.Name, Rg.nome))
+		RE:FireClient(plr, "aviso", "Ovo guardado: volta para a sua mão quando " .. Rg.nome .. " abrir")
+		M.atualizarOvo(uid)
+		return false, "regiao trancada"
+	end
 	reg.d.ovo = {fim = agora() + RP.chocarSeg}
 	plr:SetAttribute("OvoLoboCarregado", nil); plr:SetAttribute("OvoRefugioFim", reg.d.ovo.fim)
 	log(string.format("%s colocou o ovo no ninho (choca em %d s)", plr.Name, RP.chocarSeg))
 	mudou(uid, "colocou o ovo")
 	M.atualizarOvo(uid)
+	if Rg and temTarefa(Rg, "ovoNoNinho") and not M.aberta(uid, rg) then M.marcarTarefa(plr, "ovoNoNinho") end   -- 15/12 lote 3: uma das missoes
 	return true
+end
+
+-- ------------------------------------------------------------------ 15/12 lote 2: regioes do Refugio (missao + moedas + abates)
+function M.aberta(uid, id) local reg = dados[uid]; return reg ~= nil and reg.d.regioes ~= nil and reg.d.regioes[id] == true end
+function M.falta(uid, id)                                                 -- o que falta para abrir (lista vazia = pode abrir)
+	local reg = dados[uid]; local Rg = RP.regioes and RP.regioes[id]; local f = {}
+	if not reg or not reg.carregado then return {"dados do refúgio não carregaram"} end
+	if not Rg then return {"região desconhecida"} end
+	if M.aberta(uid, id) then return f end
+	local feita = reg.d.missoes and reg.d.missoes[id]
+	if not feita then
+		if type(Rg.missao) == "table" then                                    -- 15/12 lote 3: lista de missoes
+			for _, t in ipairs(Rg.missao) do local ok, pr = M.tarefaInfo(uid, t); if not ok then table.insert(f, string.lower(M.NOMES_T[t] or t) .. (pr and (" (" .. pr .. ")") or "")) end end
+		elseif Rg.missao == "ovoNoNinho" then table.insert(f, "colocar um ovo de lobo no ninho")
+		else table.insert(f, "missão da região (em breve)") end
+	end
+	local ab = (reg.d.abates and reg.d.abates.lobo) or 0
+	if (Rg.abatesLobo or 0) > ab then table.insert(f, string.format("derrotar lobos selvagens (%d/%d)", ab, Rg.abatesLobo)) end
+	if (Rg.custoMoedas or 0) > 0 then table.insert(f, string.format("%d moedas", Rg.custoMoedas)) end   -- moedas ainda nao existem: nao abre
+	return f
+end
+local function fundoPlaca(bb)                                              -- 15/12 lote 3: fundo escuro para ler sobre o ceu/folhas
+	for _, n in ipairs({"Titulo", "Linha"}) do
+		local t = bb:FindFirstChild(n)
+		if t then t.BackgroundColor3 = Color3.fromRGB(24, 20, 14); t.BackgroundTransparency = 0.35; local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 6); c.Parent = t
+			local pd = Instance.new("UIPadding"); pd.PaddingLeft = UDim.new(0, 8); pd.PaddingRight = UDim.new(0, 8); pd.Parent = t end
+	end
+end
+local function placaRegiao(a, id)                                          -- texto da passagem: nome e o que falta
+	local Rg = RP.regioes[id]; local mk = Rg.passagem and a.modelo:FindFirstChild("Passagem_Regiao" .. Rg.passagem)
+	local bb = mk and mk:FindFirstChild("Placa"); if not bb then return end
+	local uid = a.uid
+	bb.Linha.Text = M.aberta(uid, id) and "Aberta · área ainda não construída" or ("Trancada: " .. table.concat(M.falta(uid, id), ", "))
+end
+local function abrirVisual(uid, id)
+	local a = areas[uid]; if not a then return end
+	if id ~= "floresta" then placaRegiao(a, id); return end
+	a.campoCentro = nil; a.campoRaio = nil                                  -- 15/12 lote 3: o lobo volta a usar o campo todo
+	local cerca = a.modelo:FindFirstChild("CercaClareira"); if not cerca then return end
+	cerca.Name = "CercaClareira_Abrindo"
+	for _, c in ipairs(cerca:GetChildren()) do if not c:IsA("Model") then c:Destroy() end end   -- paredes e placa saem na hora
+	local itens = {}
+	for _, c in ipairs(cerca:GetChildren()) do local _, t = c:GetBoundingBox(); table.insert(itens, {c, c:GetPivot(), t.Y}) end
+	task.spawn(function()                                                   -- as arvores da cerca afundam no chao
+		local D = (RP.clareira and RP.clareira.abrirSeg) or 2.5; local t0 = os.clock()
+		while os.clock() - t0 < D and cerca.Parent do
+			local k = (os.clock() - t0) / D; k = k * k
+			for _, it in ipairs(itens) do if it[1].Parent then it[1]:PivotTo(it[2] - Vector3.new(0, it[3] * 1.1 * k, 0)) end end
+			task.wait(0.05)
+		end
+		cerca:Destroy()
+	end)
+end
+local function liberarGuardado(plr)                                       -- regiao aberta e mao livre: o ovo guardado volta a ser carregado
+	local uid = plr.UserId; local reg = dados[uid]
+	if not reg or not reg.carregado or reg.d.ovo then return end
+	for rg, g in pairs(reg.d.guardados or {}) do
+		if (g.rec or 0) > (g.lib or 0) and M.aberta(uid, rg) then
+			local gs = table.clone(reg.d.guardados); gs[rg] = {rec = g.rec, lib = (g.lib or 0) + 1}; reg.d.guardados = gs
+			reg.d.ovo = {carregando = true, regiao = rg}
+			atributosOvo(uid); mudou(uid, "ovo guardado liberado (" .. rg .. ")")
+			log(string.format("%s: ovo guardado de %s liberado (coloque no ninho)", plr.Name, rg))
+			M.atualizarOvo(uid)
+			return
+		end
+	end
+end
+function M.tentarAbrir(plr, id, motivo)
+	local uid = plr.UserId; local reg = dados[uid]; local Rg = RP.regioes and RP.regioes[id]
+	if not reg or not reg.carregado or not Rg or M.aberta(uid, id) then return false end
+	local f = M.falta(uid, id); if #f > 0 then return false, f end
+	local rgs = table.clone(reg.d.regioes or {}); rgs[id] = true; reg.d.regioes = rgs
+	log(string.format("%s: %s do Refugio ABERTA (%s)", plr.Name, Rg.nome, motivo or "?"))
+	mudou(uid, "abriu " .. id)
+	abrirVisual(uid, id)
+	RE:FireClient(plr, "aviso", Rg.nome .. " do Refúgio se abriu")
+	liberarGuardado(plr)
+	return true
+end
+function M.cumprirMissao(plr, id, motivo)
+	local reg = dados[plr.UserId]; if not reg or not reg.carregado then return false end
+	if not (reg.d.missoes and reg.d.missoes[id]) then
+		local ms = table.clone(reg.d.missoes or {}); ms[id] = true; reg.d.missoes = ms
+		log(string.format("%s: missao de %s cumprida (%s)", plr.Name, id, motivo or "?")); mudou(plr.UserId, "missao " .. id)
+	end
+	return M.tentarAbrir(plr, id, motivo)
+end
+function M.contarAbate(uid, especie)                                       -- lobo selvagem derrotado pelo jogador (ou pelo lobo dele)
+	local reg = dados[uid]; if not reg or not reg.carregado then return end
+	local ab = table.clone(reg.d.abates or {}); ab[especie] = (ab[especie] or 0) + 1; reg.d.abates = ab
+	mudou(uid, "abate " .. especie)
+	if especie == "lobo" and RP.missoesFloresta and RP.missoesFloresta.peleDoAbate then M.darItem(uid, "peleLobo", 1, "pele do lobo derrotado") end   -- 15/12 lote 3
+	local plr = Players:GetPlayerByUserId(uid)
+	if plr then for id in pairs(RP.regioes or {}) do if reg.d.missoes and reg.d.missoes[id] then M.tentarAbrir(plr, id, "abates") end end end
+	local a = areas[uid]; if a then for id in pairs(RP.regioes or {}) do placaRegiao(a, id) end end
+end
+M.liberarGuardado = liberarGuardado
+
+-- ------------------------------------------------------------------ 15/12 lote 3: missoes da Floresta, coleta e armadura
+M.NOMES_T = {explorar = "Explorar a Floresta", ovoLimpo = "Pegar o ovo sem ser pego", coleta = "Coletar ervas e penas", armadura = "Uma armadura de pele completa", ovoNoNinho = "Colocar um ovo de lobo no ninho"}
+local NOME_ITEM = {peleLobo = "pele de lobo", peleUrso = "pele de urso", erva = "erva", pena = "pena"}
+local ORDEM_P = {"capuz", "peitoral", "botas"}
+function M.recebido(d, k) local x = d.itens and d.itens[k]; return x and (x.rec or 0) or 0 end
+function M.tem(d, k) local x = d.itens and d.itens[k]; return x and math.max(0, (x.rec or 0) - (x.gasto or 0)) or 0 end
+function M.tarefaInfo(uid, t)                                              -- feito?, progresso
+	local reg = dados[uid]; local d = reg and reg.d or {}; local tf = d.tarefas or {}; local MF = RP.missoesFloresta or {}
+	if t == "explorar" then
+		local lug = (MF.explorar and MF.explorar.lugares) or {"arvore", "rio", "toca"}; local e = type(tf.explorar) == "table" and tf.explorar or {}; local n = 0
+		for _, l in ipairs(lug) do if e[l] then n += 1 end end
+		return n >= #lug, string.format("%d/%d", n, #lug)
+	elseif t == "coleta" then
+		local c = MF.coleta or {erva = 5, pena = 3}; local ne, np = M.recebido(d, "erva"), M.recebido(d, "pena")
+		return ne >= c.erva and np >= c.pena, string.format("ervas %d/%d, penas %d/%d", math.min(ne, c.erva), c.erva, math.min(np, c.pena), c.pena)
+	elseif t == "armadura" then
+		if not MF.armaduraLigada then return true, "desligada" end
+		for cid, cj in pairs(RP.armaduras or {}) do
+			local ok = true; for pid in pairs(cj.pecas) do if not (d.pecas and d.pecas[cid .. "_" .. pid]) then ok = false end end
+			if ok then return true, cj.nome end
+		end
+		return false, "nenhuma completa"
+	end
+	return tf[t] == true, nil
+end
+function M.textoMissoes(uid)                                               -- placa do ninho: [x] feito / [ ] falta (com o progresso)
+	local Rg = RP.regioes and RP.regioes.floresta; local ls = {}
+	for _, t in ipairs((Rg and type(Rg.missao) == "table") and Rg.missao or {"ovoNoNinho"}) do
+		local ok, pr = M.tarefaInfo(uid, t)
+		if not (t == "armadura" and pr == "desligada") then
+			table.insert(ls, string.format('<font color="%s">%s %s%s</font>', ok and "#9be7b4" or "#f2ead6", ok and "[x]" or "[  ]", M.NOMES_T[t] or t, (pr and not ok) and (" · " .. pr) or ""))
+		end
+	end
+	return table.concat(ls, "\n")
+end
+function M.textoBancada(uid)
+	local d = dados[uid] and dados[uid].d or {}
+	local t = {string.format("Você tem: pele de lobo %d · pele de urso %d · ervas %d · penas %d", M.tem(d, "peleLobo"), M.tem(d, "peleUrso"), M.tem(d, "erva"), M.tem(d, "pena"))}
+	for _, cid in ipairs({"lobo", "urso"}) do
+		local cj = RP.armaduras and RP.armaduras[cid]
+		if cj then local n = 0; for _, pid in ipairs(ORDEM_P) do if d.pecas and d.pecas[cid .. "_" .. pid] then n += 1 end end; table.insert(t, string.format("%s: %d/3 peças", cj.nome, n)) end
+	end
+	return table.concat(t, "\n")
+end
+function M.atualizarPlacas(uid)
+	local a = areas[uid]; if not a then return end
+	M.atualizarQuadro(uid)
+	for id in pairs(RP.regioes or {}) do placaRegiao(a, id) end
+end
+function M.marcarTarefa(plr, t, sub)
+	local uid = plr.UserId; local reg = dados[uid]; if not reg or not reg.carregado then return false end
+	local tf = table.clone(reg.d.tarefas or {})
+	if sub then local s2 = type(tf[t]) == "table" and table.clone(tf[t]) or {}; if s2[sub] then return false end; s2[sub] = true; tf[t] = s2
+	else if tf[t] then return false end; tf[t] = true end
+	reg.d.tarefas = tf
+	mudou(uid, "tarefa " .. t .. (sub and ("/" .. sub) or ""))
+	local ok, pr = M.tarefaInfo(uid, t)
+	log(string.format("%s: tarefa %s%s (%s)", plr.Name, t, sub and ("/" .. sub) or "", ok and "feita" or (pr or "")))
+	if not M.aberta(uid, "floresta") then RE:FireClient(plr, "aviso", (M.NOMES_T[t] or t) .. (ok and ": feito" or (pr and (" " .. pr) or ""))) end
+	M.atualizarPlacas(uid)
+	M.tentarAbrir(plr, "floresta", "missoes")
+	return true
+end
+function M.darItem(uid, k, n, motivo)                                      -- tambem chamado por outros kits (ex.: pele de urso)
+	local reg = dados[uid]; if not reg or not reg.carregado then return false end
+	local it = table.clone(reg.d.itens or {}); local x = it[k] or {rec = 0, gasto = 0}; it[k] = {rec = x.rec + (n or 1), gasto = x.gasto}; reg.d.itens = it
+	mudou(uid, motivo or ("item " .. k))
+	M.atualizarPlacas(uid)
+	if M.atualizarBancada then M.atualizarBancada(uid) end
+	local plr = Players:GetPlayerByUserId(uid); if plr then M.tentarAbrir(plr, "floresta", "missoes") end
+	return true
+end
+function M.fabricar(plr)                                                   -- bancada: faz a primeira peca que der (lobo, depois urso)
+	local uid = plr.UserId; local reg = dados[uid]
+	if not reg or not reg.carregado then return false, "dados do refugio nao carregaram" end
+	if not dentro[uid] then return false, "fora do refugio" end
+	local d = reg.d; local falta1
+	for _, cid in ipairs({"lobo", "urso"}) do
+		local cj = RP.armaduras[cid]
+		for _, pid in ipairs(ORDEM_P) do
+			local chave = cid .. "_" .. pid
+			if not (d.pecas and d.pecas[chave]) then
+				local rec = cj.pecas[pid]; local ok = true
+				for k, n in pairs(rec) do if M.tem(d, k) < n then ok = false end end
+				if ok then
+					local it = table.clone(d.itens or {}); for k, n in pairs(rec) do local x = it[k] or {rec = 0, gasto = 0}; it[k] = {rec = x.rec, gasto = x.gasto + n} end; d.itens = it
+					local pc = table.clone(d.pecas or {}); pc[chave] = true; d.pecas = pc
+					mudou(uid, "fabricou " .. chave)
+					log(string.format("%s fabricou %s (%s)", plr.Name, pid, cj.nome))
+					RE:FireClient(plr, "aviso", string.format("Fabricou: %s (%s)", pid, cj.nome))
+					M.atualizarPlacas(uid); M.tentarAbrir(plr, "floresta", "armadura")
+					return true, chave
+				end
+				falta1 = falta1 or {cj.nome, pid, rec}
+			end
+		end
+	end
+	if falta1 then
+		local ps = {}; for k, n in pairs(falta1[3]) do table.insert(ps, string.format("%d %s", n, NOME_ITEM[k] or k)) end; table.sort(ps)
+		RE:FireClient(plr, "aviso", string.format("Falta material: %s (%s) pede %s", falta1[2], falta1[1], table.concat(ps, ", ")))
+		return false, "falta material"
+	end
+	RE:FireClient(plr, "aviso", "As duas armaduras já estão completas")
+	return false, "completo"
+end
+function M.perseguido(plr)                                                 -- algum lobo selvagem com este jogador como alvo
+	local ch = plr.Character; if not ch then return false end
+	for _, L in pairs(C.K.lobos) do
+		local I = (not L.dono) and L.ia
+		local a = I and I.alvo
+		if a and typeof(a) == "Instance" and (a == ch or a:IsDescendantOf(ch)) then return true, L.modelo.Name end
+		local e = I and I.ameacas and I.ameacas[ch]                         -- o lobo ja quer atacar (nivel 2+), mesmo sem ser o alvo agora
+		if e and (e.nivel or 0) >= 2 then return true, L.modelo.Name end
+	end
+	return false
+end
+local tocas
+local function posTocas()
+	if tocas then return tocas end
+	tocas = {}
+	local nomes = RP.missoesFloresta.explorar.tocaNomes
+	for _, raiz in ipairs({workspace:FindFirstChild("Floresta_Blender"), workspace:FindFirstChild("Fauna_LoboAncestral")}) do
+		for _, d in ipairs(raiz and raiz:GetDescendants() or {}) do
+			if d:IsA("Folder") or d:IsA("Model") then                         -- as tocas do mapa sao pastas: centro das pecas de dentro
+				for _, pad in ipairs(nomes) do if d.Name:find(pad) then
+					local soma, n = Vector3.zero, 0
+					for _, q in ipairs(d:GetDescendants()) do if q:IsA("BasePart") then soma += q.Position; n += 1 end end
+					if n > 0 then table.insert(tocas, soma / n) end
+					break
+				end end
+			end
+		end
+	end
+	log(string.format("missoes: %d tocas de lobo para explorar", #tocas))
+	return tocas
+end
+local function peArvore()
+	local ap = C.K.arvorePortal; if not ap then return nil end
+	local pe = ap:FindFirstChild("Pe", true)
+	return pe and pe.Position or (ap:IsA("Model") and ap:GetPivot().Position or ap.Position)
+end
+function M.checarMundo(plr)                                                -- 1 vez por segundo, fora do Refugio
+	local uid = plr.UserId; local reg = dados[uid]; if not reg or not reg.carregado or dentro[uid] then return nil end
+	local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return nil end
+	local E = RP.missoesFloresta.explorar; local p = hrp.Position; local r = {}
+	local tf = reg.d.tarefas or {}; local e = type(tf.explorar) == "table" and tf.explorar or {}
+	if not e.arvore then local q = peArvore(); if q and (q - p).Magnitude <= E.raio then r.arvore = M.marcarTarefa(plr, "explorar", "arvore") end end
+	if not e.toca then for _, q in ipairs(posTocas()) do if (q - p).Magnitude <= E.raio then r.toca = M.marcarTarefa(plr, "explorar", "toca"); break end end end
+	if not e.rio then                                                       -- agua logo abaixo dos pes (raio para baixo que para na agua)
+		local rpA = RaycastParams.new(); rpA.FilterType = Enum.RaycastFilterType.Include; rpA.FilterDescendantsInstances = {workspace.Terrain}; rpA.IgnoreWater = false
+		local h = workspace:Raycast(p + Vector3.new(0, 1, 0), Vector3.new(0, -7, 0), rpA)
+		local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+		local nadando = hum and hum:GetState() == Enum.HumanoidStateType.Swimming   -- dentro da agua o raio pode nao parar na superficie
+		if nadando or (h and h.Material == Enum.Material.Water) then r.rio = M.marcarTarefa(plr, "explorar", "rio") end
+	end
+	return r
+end
+function M.ovoPego(plr)                                                    -- chamado pelo ninho selvagem quando o jogador pega o ovo
+	local reg = dados[plr.UserId]; if not reg or not reg.carregado or M.aberta(plr.UserId, "floresta") then return nil end
+	if (reg.d.tarefas or {}).ovoLimpo then return true end
+	local p, quem = M.perseguido(plr)
+	if p then
+		log(string.format("%s pegou o ovo perseguido por %s: missao nao conta", plr.Name, tostring(quem)))
+		RE:FireClient(plr, "aviso", "Um lobo te perseguia: pegue o ovo sem ser pego")
+		return false
+	end
+	return M.marcarTarefa(plr, "ovoLimpo")
+end
+local function brilhoColeta(c, cor)                                        -- brilho leve: luz curta + poucas faiscas subindo
+	local l = Instance.new("PointLight"); l.Color = cor; l.Range = 8; l.Brightness = 1.2; l.Parent = c
+	local pe = Instance.new("ParticleEmitter"); pe.Name = "Brilho"; pe.Color = ColorSequence.new(cor); pe.LightEmission = 1
+	pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0)}); pe.Transparency = NumberSequence.new(0.2)
+	pe.Lifetime = NumberRange.new(1.2, 1.8); pe.Rate = 3; pe.Speed = NumberRange.new(0.8, 1.4); pe.SpreadAngle = Vector2.new(25, 25)
+	pe.EmissionDirection = Enum.NormalId.Top; pe.Parent = c
+end
+local function modeloErva(pos)
+	local m = Instance.new("Model"); m.Name = "Erva_Coleta"
+	for i = 1, 7 do                                                           -- tufo de erva acima do capim (~3 studs)
+		local f = Instance.new("Part"); f.Name = "Folha"; f.Size = Vector3.new(0.35, 3, 1); f.Material = Enum.Material.SmoothPlastic
+		f.Color = Color3.fromRGB(120, 196, 96):Lerp(Color3.fromRGB(186, 236, 132), (i % 3) / 2)
+		f.CFrame = CFrame.new(pos) * CFrame.Angles(0, i / 7 * math.pi * 2, 0) * CFrame.new(0, 1.3, -0.5) * CFrame.Angles(math.rad(-24), 0, 0)
+		f.Anchored = true; f.CanCollide = false; f.CanQuery = false; f.CastShadow = false; f.Parent = m
+	end
+	local c = Instance.new("Part"); c.Name = "Centro"; c.Size = Vector3.new(1, 1, 1); c.Transparency = 1; c.CFrame = CFrame.new(pos + Vector3.new(0, 1.8, 0))
+	c.Anchored = true; c.CanCollide = false; c.Parent = m
+	brilhoColeta(c, Color3.fromRGB(190, 255, 170))
+	m.PrimaryPart = c; return m, c
+end
+local function modeloPena(pos)
+	local m = Instance.new("Model"); m.Name = "Pena_Coleta"
+	local base = CFrame.new(pos + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, math.random() * 6.28, 0) * CFrame.Angles(math.rad(-55), 0, math.rad(6))   -- espetada no chao, acima do capim
+	local haste = Instance.new("Part"); haste.Name = "Haste"; haste.Size = Vector3.new(0.16, 0.16, 3.4); haste.Color = Color3.fromRGB(226, 220, 204); haste.Material = Enum.Material.SmoothPlastic
+	haste.CFrame = base; haste.Anchored = true; haste.CanCollide = false; haste.CanQuery = false; haste.Parent = m
+	for _, lado in ipairs({-1, 1}) do
+		local v = Instance.new("Part"); v.Name = "Vexilo"; v.Size = Vector3.new(0.7, 0.06, 2.5); v.Color = Color3.fromRGB(196, 188, 170); v.Material = Enum.Material.Fabric
+		v.CFrame = base * CFrame.new(lado * 0.38, 0, 0.25) * CFrame.Angles(0, lado * math.rad(4), lado * math.rad(10)); v.Anchored = true; v.CanCollide = false; v.CanQuery = false; v.Parent = m
+	end
+	local c = Instance.new("Part"); c.Name = "Centro"; c.Size = Vector3.new(1, 1, 1); c.Transparency = 1; c.CFrame = CFrame.new(pos + Vector3.new(0, 1.6, 0))
+	c.Anchored = true; c.CanCollide = false; c.Parent = m
+	brilhoColeta(c, Color3.fromRGB(255, 244, 210))
+	m.PrimaryPart = c; return m, c
+end
+function M.criarColeta()                                                   -- ervas e penas no chao perto da Arvore Ancestral (voltam depois)
+	local c = RP.missoesFloresta.coleta; local centro = peArvore()
+	if not centro then log("coleta: sem a Arvore Ancestral"); return end
+	local pasta = workspace:FindFirstChild("ColetaFloresta") or Instance.new("Folder"); pasta.Name = "ColetaFloresta"; pasta.Parent = workspace
+	local rnd = Random.new(1512); local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = {workspace.Terrain}
+	local feitos = {erva = 0, pena = 0}; local alvo = {erva = c.nErvas, pena = c.nPenas}
+	local obst = {}                                                         -- plantas, troncos e pedras perto (muitos sem CanQuery): nao nascer embaixo
+	for _, raiz in ipairs({workspace:FindFirstChild("Floresta_Blender"), workspace:FindFirstChild("Proto_FlorestaAncestral")}) do
+		for _, q in ipairs(raiz and raiz:GetDescendants() or {}) do
+			if q:IsA("BasePart") and q.Transparency < 1 then
+				local hz = math.max(q.Size.X, q.Size.Z) * 0.5
+				if hz < 30 and ((q.Position - centro) * Vector3.new(1, 0, 1)).Magnitude < c.raioSpawn + 30 then table.insert(obst, {q.Position, hz, q.Size.Y * 0.5}) end
+			end
+		end
+		task.wait()
+	end
+	local function coberto(g)
+		for _, o in ipairs(obst) do
+			local pos, hz, hy = o[1], o[2], o[3]
+			if pos.Y + hy > g.Y + 0.8 and pos.Y - hy < g.Y + 6 and ((pos - g) * Vector3.new(1, 0, 1)).Magnitude < hz * 0.8 + 1.5 then return true end
+		end
+		return false
+	end
+	for _ = 1, 600 do
+		local k = feitos.erva < alvo.erva and "erva" or (feitos.pena < alvo.pena and "pena" or nil); if not k then break end
+		local a = rnd:NextNumber(0, math.pi * 2); local dd = rnd:NextNumber(c.raioMin, c.raioSpawn)
+		local q = centro + Vector3.new(math.cos(a) * dd, 0, math.sin(a) * dd)
+		local h = workspace:Raycast(q + Vector3.new(0, 250, 0), Vector3.new(0, -500, 0), rp)
+		if h and h.Material ~= Enum.Material.Water and h.Normal.Y > 0.75 and not coberto(h.Position) then
+			local livre = true
+			for _, pp in ipairs(workspace:GetPartBoundsInRadius(h.Position + Vector3.new(0, 1.5, 0), 1.6)) do if pp.CanCollide and pp.Transparency < 1 then livre = false; break end end
+			if livre then
+				local m, pt = (k == "erva" and modeloErva or modeloPena)(h.Position)
+				local pr = Instance.new("ProximityPrompt"); pr.ActionText = "Coletar"; pr.ObjectText = k == "erva" and "Erva" or "Pena"; pr.HoldDuration = 0.4
+				pr.MaxActivationDistance = c.pegarDist; pr.RequiresLineOfSight = false; pr.Parent = pt
+				pr.Triggered:Connect(function(plr)
+					if m.Parent ~= pasta then return end
+					local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+					if not hrp or (hrp.Position - pt.Position).Magnitude > c.pegarDist + 4 then return end
+					local reg = dados[plr.UserId]; if not reg or not reg.carregado then return recusar(plr, "dados do refugio nao carregaram") end
+					m.Parent = nil
+					M.darItem(plr.UserId, k, 1, "coletou " .. k)
+					RE:FireClient(plr, "aviso", string.format("+1 %s (você tem %d)", NOME_ITEM[k], M.tem(reg.d, k)))
+					task.delay(c.voltaSeg, function() m.Parent = pasta end)
+				end)
+				m.Parent = pasta; feitos[k] += 1
+			end
+		end
+	end
+	log(string.format("coleta: %d ervas e %d penas perto da Arvore Ancestral", feitos.erva, feitos.pena))
+end
+-- ------------------------------------------------------------------ 15/12 lote 3 r2 (pedido do usuario): quadro fisico e bancada real
+local TS = game:GetService("TweenService")
+local MADEIRA, MADEIRA2, PAPEL = Color3.fromRGB(122, 88, 56), Color3.fromRGB(92, 64, 40), Color3.fromRGB(232, 220, 188)
+local function pp(pai, nome, tam, cf, cor, mat, forma)                      -- peca decorativa (sem colisao)
+	local q = parte(pai, nome, tam, cf, cor, mat or Enum.Material.SmoothPlastic); q.CastShadow = false
+	if forma == "elipse" then local sm = Instance.new("SpecialMesh"); sm.MeshType = Enum.MeshType.Sphere; sm.Parent = q   -- Ball forca tamanho igual nos 3 eixos
+	elseif forma then q.Shape = forma end
+	return q
+end
+-- desenhos dos papeis (pecas sobre a face do papel; cf = frente do papel, X direita, Y cima)
+local TITULO_PAPEL = {                                                    -- texto escrito em cada papel do quadro
+	explorar = "Explorar a Árvore Ancestral, o rio e a toca",
+	ovoLimpo = "Pegar o ovo sem ser visto pelos lobos",
+	coleta = "Coletar 5 ervas e 3 penas",
+	armadura = "Fazer uma armadura de pele",
+	ovoNoNinho = "Colocar um ovo de lobo no ninho",
+}
+local DESENHO = {
+	explorar = function(f, cf)                                               -- arvore + gota de agua + pegada
+		pp(f, "D", Vector3.new(0.18, 0.55, 0.04), cf * CFrame.new(-0.32, 0.05, 0), Color3.fromRGB(110, 76, 44))
+		pp(f, "D", Vector3.new(0.04, 0.6, 0.6), cf * CFrame.new(-0.32, 0.45, 0), Color3.fromRGB(70, 130, 60), nil, Enum.PartType.Cylinder).CFrame = cf * CFrame.new(-0.32, 0.45, 0) * CFrame.Angles(0, math.pi / 2, 0)
+		pp(f, "D", Vector3.new(0.04, 0.3, 0.3), cf * CFrame.new(0.32, 0.3, 0), Color3.fromRGB(70, 140, 210), nil, Enum.PartType.Cylinder).CFrame = cf * CFrame.new(0.32, 0.3, 0) * CFrame.Angles(0, math.pi / 2, 0)
+		for k, o in ipairs({{0, 0}, {-0.12, 0.14}, {0, 0.18}, {0.12, 0.14}}) do
+			local d = k == 1 and 0.18 or 0.08
+			pp(f, "D", Vector3.new(0.04, d, d), cf * CFrame.new(0.3 + o[1], -0.25 + o[2], 0), Color3.fromRGB(90, 66, 44), nil, Enum.PartType.Cylinder).CFrame = cf * CFrame.new(0.3 + o[1], -0.25 + o[2], 0) * CFrame.Angles(0, math.pi / 2, 0)
+		end
+	end,
+	ovoLimpo = function(f, cf)                                               -- ovo + olho de lobo fechado (sem ser visto)
+		pp(f, "D", Vector3.new(0.5, 0.7, 0.06), cf * CFrame.new(0, 0.15, 0), Color3.fromRGB(240, 236, 220), nil, "elipse")
+		pp(f, "D", Vector3.new(0.12, 0.12, 0.08), cf * CFrame.new(0.1, 0.25, 0.02), Color3.fromRGB(150, 130, 100), nil, "elipse")
+		pp(f, "D", Vector3.new(0.6, 0.06, 0.04), cf * CFrame.new(0, -0.42, 0) * CFrame.Angles(0, 0, math.rad(8)), Color3.fromRGB(60, 50, 40))
+		pp(f, "D", Vector3.new(0.6, 0.06, 0.04), cf * CFrame.new(0, -0.42, 0) * CFrame.Angles(0, 0, math.rad(-8)), Color3.fromRGB(60, 50, 40))
+	end,
+	coleta = function(f, cf)                                                 -- erva + pena
+		for k = -1, 1 do pp(f, "D", Vector3.new(0.1, 0.6, 0.04), cf * CFrame.new(-0.3, 0.05, 0) * CFrame.Angles(0, 0, math.rad(k * 25)) * CFrame.new(0, 0.25, 0), Color3.fromRGB(90, 170, 80)) end
+		pp(f, "D", Vector3.new(0.05, 0.8, 0.04), cf * CFrame.new(0.3, 0.1, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(200, 190, 170))
+		pp(f, "D", Vector3.new(0.22, 0.6, 0.03), cf * CFrame.new(0.33, 0.18, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(180, 170, 150))
+	end,
+	armadura = function(f, cf)                                               -- capuz de pele
+		pp(f, "D", Vector3.new(0.7, 0.6, 0.05), cf * CFrame.new(0, 0.1, 0), Color3.fromRGB(130, 112, 96), nil, "elipse")
+		for _, x in ipairs({-0.22, 0.22}) do pp(f, "D", Vector3.new(0.14, 0.24, 0.05), cf * CFrame.new(x, 0.42, 0), Color3.fromRGB(110, 94, 80)) end
+	end,
+	ovoNoNinho = function(f, cf)                                             -- ninho com ovo
+		pp(f, "D", Vector3.new(0.8, 0.3, 0.05), cf * CFrame.new(0, -0.15, 0), Color3.fromRGB(120, 90, 56), nil, "elipse")
+		pp(f, "D", Vector3.new(0.32, 0.42, 0.06), cf * CFrame.new(0, 0.12, 0), Color3.fromRGB(240, 236, 220), nil, "elipse")
+	end,
+}
+function M.construirQuadro(a, m, base, olharPara)
+	local olha = (olharPara - base) * Vector3.new(1, 0, 1)
+	local cf = CFrame.lookAt(base, base + (olha.Magnitude > 0.1 and olha.Unit or Vector3.zAxis))
+	local q = Instance.new("Model"); q.Name = "QuadroMissoes"
+	for _, x in ipairs({-3.4, 3.4}) do parte(q, "Poste", Vector3.new(0.5, 6.4, 0.5), cf * CFrame.new(x, 3.1, 0), MADEIRA2, Enum.Material.Wood, true) end
+	local tab = parte(q, "Tabua", Vector3.new(6.4, 3.6, 0.3), cf * CFrame.new(0, 4.3, 0), MADEIRA, Enum.Material.WoodPlanks, true)
+	pp(q, "Moldura", Vector3.new(6.8, 0.25, 0.4), cf * CFrame.new(0, 6.2, 0), MADEIRA2, Enum.Material.Wood)
+	pp(q, "Moldura", Vector3.new(6.8, 0.25, 0.4), cf * CFrame.new(0, 2.4, 0), MADEIRA2, Enum.Material.Wood)
+	pp(q, "Telhado", Vector3.new(7.4, 0.25, 1.2), cf * CFrame.new(0, 6.7, -0.1) * CFrame.Angles(math.rad(-12), 0, 0), MADEIRA2, Enum.Material.WoodPlanks)
+	local Rg = RP.regioes.floresta; local lista = {}
+	for _, t in ipairs(type(Rg.missao) == "table" and Rg.missao or {"ovoNoNinho"}) do
+		if not (t == "armadura" and not (RP.missoesFloresta and RP.missoesFloresta.armaduraLigada)) then table.insert(lista, t) end
+	end
+	local frente = tab.CFrame * CFrame.new(0, 0, -0.16) * CFrame.Angles(0, math.pi, 0)   -- face voltada ao jogador (lookAt usa -Z)
+	local n = #lista; local passo = 6 / math.max(n, 1)
+	a.papeis = {}
+	for k, t in ipairs(lista) do
+		local x = -3 + passo * (k - 0.5)
+		local pcf = frente * CFrame.new(x, 0, 0) * CFrame.Angles(0, 0, math.rad(((k % 2) * 2 - 1) * 3))
+		local f = Instance.new("Model"); f.Name = "Papel_" .. t
+		local papel = pp(f, "Papel", Vector3.new(1.3, 2, 0.04), pcf * CFrame.new(0, 0, 0.02), PAPEL, Enum.Material.SmoothPlastic)
+		local sg = Instance.new("SurfaceGui"); sg.Face = Enum.NormalId.Back; sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; sg.PixelsPerStud = 120; sg.LightInfluence = 1; sg.Parent = papel   -- 15/12 r3: missao escrita no papel (pedido do usuario)
+		local function escrita(nome, y, h, tam)
+			local tl = Instance.new("TextLabel"); tl.Name = nome; tl.BackgroundTransparency = 1; tl.Size = UDim2.new(0.86, 0, h, 0); tl.Position = UDim2.new(0.07, 0, y, 0)
+			tl.FontFace = Font.new("rbxasset://fonts/families/Fondamento.json", Enum.FontWeight.Bold); tl.TextColor3 = Color3.fromRGB(58, 38, 22); tl.TextScaled = true; tl.TextWrapped = true
+			local lim = Instance.new("UITextSizeConstraint"); lim.MaxTextSize = tam; lim.Parent = tl
+			tl.Parent = sg; return tl
+		end
+		escrita("Titulo", 0.04, 0.21, 48).Text = TITULO_PAPEL[t] or M.NOMES_T[t] or t   -- 16/12 lote D: letras maiores (celular)
+		local txtProg = escrita("Progresso", 0.79, 0.19, 42); txtProg.Text = ""   -- r2: 2 linhas, maior
+		pp(f, "Prego", Vector3.new(0.14, 0.14, 0.14), pcf * CFrame.new(0, 0.9, 0.08), Color3.fromRGB(150, 40, 36), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		if DESENHO[t] then DESENHO[t](f, pcf * CFrame.new(0, -0.25, 0.06)) end   -- r3: desenho um pouco mais baixo (titulo nao cobre)
+		local pts = {}
+		local nPts = 0                                                         -- 16/12 lote D r2: sem pontinhos (repetiam o texto e apertavam a linha de baixo)
+		for i2 = 1, nPts do                                                    -- pontinhos de progresso (sem texto)
+			local px = (i2 - (nPts + 1) / 2) * math.min(0.14, 1 / nPts)
+			local d = pp(f, "Ponto", Vector3.new(0.03, 0.09, 0.09), pcf * CFrame.new(px, -0.66, 0.06) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(70, 50, 34), nil, Enum.PartType.Cylinder)
+			d.Transparency = 0.75; table.insert(pts, d)
+		end
+		local selo = pp(f, "Selo", Vector3.new(0.12, 0.42, 0.42), pcf * CFrame.new(0.42, -0.62, 0.08) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(170, 30, 30), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+		selo.Transparency = 1
+		local v1 = pp(f, "Visto", Vector3.new(0.07, 0.22, 0.03), pcf * CFrame.new(0.38, -0.64, 0.15) * CFrame.Angles(0, 0, math.rad(40)), Color3.fromRGB(250, 220, 200)); v1.Transparency = 1
+		local v2 = pp(f, "Visto", Vector3.new(0.07, 0.36, 0.03), pcf * CFrame.new(0.47, -0.6, 0.15) * CFrame.Angles(0, 0, math.rad(-35)), Color3.fromRGB(250, 220, 200)); v2.Transparency = 1
+		f.Parent = q
+		a.papeis[t] = {selo = selo, visto = {v1, v2}, pontos = pts, papel = papel, prog = txtProg}
+	end
+	q.WorldPivot = cf; pcall(q.ScaleTo, q, 1.4)                              -- 16/12 lote D: quadro 40% maior (letras legiveis no celular), base no chao
+	q.Parent = m
+end
+function M.atualizarQuadro(uid)
+	local a = areas[uid]; if not (a and a.papeis) then return end
+	local reg = dados[uid]; local d = reg and reg.d or {}
+	for t, P in pairs(a.papeis) do
+		local ok = M.tarefaInfo(uid, t)
+		P.selo.Transparency = ok and 0 or 1; for _, v in ipairs(P.visto) do v.Transparency = ok and 0 or 1 end
+		P.papel.Color = ok and Color3.fromRGB(214, 226, 190) or PAPEL
+		local cheios = 0
+		if t == "explorar" then local e = type((d.tarefas or {}).explorar) == "table" and d.tarefas.explorar or {}; for _, l in ipairs(RP.missoesFloresta.explorar.lugares) do if e[l] then cheios += 1 end end
+		elseif t == "coleta" then local c = RP.missoesFloresta.coleta; cheios = math.min(M.recebido(d, "erva"), c.erva) + math.min(M.recebido(d, "pena"), c.pena) end
+		for i2, pt in ipairs(P.pontos) do pt.Transparency = (i2 <= cheios) and 0 or 0.75 end
+		local _, txt = M.tarefaInfo(uid, t)
+		P.prog.Text = ok and "Feito" or ((t == "explorar" or t == "coleta") and (txt or ""):gsub(", ", "\n") or "")
+	end
+end
+-- bancada: o jogador segura E e poe 1 item por vez; com a receita completa, a peca se forma em cima da mesa
+local VISUAL_ITEM = {
+	peleLobo = function(pai, cf) local p = pp(pai, "Item", Vector3.new(1.1, 0.25, 0.8), cf, Color3.fromRGB(128, 116, 104), Enum.Material.Fabric); return p end,
+	peleUrso = function(pai, cf) local p = pp(pai, "Item", Vector3.new(1.2, 0.3, 0.9), cf, Color3.fromRGB(88, 62, 42), Enum.Material.Fabric); return p end,
+	erva = function(pai, cf) local p = pp(pai, "Item", Vector3.new(0.5, 0.15, 0.5), cf, Color3.fromRGB(110, 180, 90), Enum.Material.Grass); return p end,
+	pena = function(pai, cf) local p = pp(pai, "Item", Vector3.new(0.2, 0.06, 1), cf, Color3.fromRGB(214, 206, 190), Enum.Material.Fabric); return p end,
+}
+local function modeloPeca(cid, pid, cf)                                    -- [PROVISORIO] peca feita de partes (modelo de verdade depois)
+	local cor = cid == "urso" and Color3.fromRGB(96, 68, 44) or Color3.fromRGB(132, 120, 108)
+	local f = Instance.new("Model"); f.Name = "Peca_" .. cid .. "_" .. pid
+	if pid == "capuz" then
+		local c = pp(f, "Capuz", Vector3.new(1.6, 1.3, 1.7), cf * CFrame.new(0, 0.65, 0), cor, Enum.Material.Fabric, "elipse")
+		for _, x in ipairs({-0.45, 0.45}) do pp(f, "Orelha", Vector3.new(0.3, 0.5, 0.2), cf * CFrame.new(x, 1.35, -0.1) * CFrame.Angles(0, 0, x > 0 and -0.3 or 0.3), cor:Lerp(Color3.new(0, 0, 0), 0.15), Enum.Material.Fabric) end
+		pp(f, "Borda", Vector3.new(1.5, 0.25, 0.3), cf * CFrame.new(0, 0.35, -0.75), cor:Lerp(Color3.new(1, 1, 1), 0.15), Enum.Material.Fabric)
+		f.PrimaryPart = c
+	elseif pid == "peitoral" then
+		local c = pp(f, "Peito", Vector3.new(2, 1.5, 0.8), cf * CFrame.new(0, 0.75, 0), cor, Enum.Material.Fabric)
+		for _, x in ipairs({-0.65, 0.65}) do pp(f, "Ombro", Vector3.new(0.7, 0.4, 0.9), cf * CFrame.new(x, 1.5, 0), cor:Lerp(Color3.new(0, 0, 0), 0.12), Enum.Material.Fabric) end
+		pp(f, "Tira", Vector3.new(2.05, 0.2, 0.85), cf * CFrame.new(0, 0.5, 0), Color3.fromRGB(70, 48, 30), Enum.Material.Leather)
+		f.PrimaryPart = c
+	else
+		local c
+		for _, x in ipairs({-0.45, 0.45}) do
+			local cano = pp(f, "Cano", Vector3.new(0.55, 0.9, 0.55), cf * CFrame.new(x, 0.65, 0.1), cor, Enum.Material.Fabric)
+			pp(f, "Pe", Vector3.new(0.6, 0.3, 0.95), cf * CFrame.new(x, 0.15, -0.1), Color3.fromRGB(70, 48, 30), Enum.Material.Leather)
+			c = c or cano
+		end
+		f.PrimaryPart = c
+	end
+	return f
+end
+-- 15/12 lote "Armaduras da Floresta Ancestral": pecas de verdade (ReplicatedStorage.LoboAncestral.Armaduras.<cid>_<pid>,
+-- PrimaryPart "Origem" nos pes do R15, frente -Z; MeshParts "<cid>_<pid>_E<n>_<camada>", n = etapa de formacao)
+local function moldePeca(cid, pid)
+	local LA = Rep:FindFirstChild("LoboAncestral"); local f = LA and LA:FindFirstChild("Armaduras")
+	return f and f:FindFirstChild(cid .. "_" .. pid)
+end
+local function vestirPeca(cid, pid, cfPes, esc, pai)                       -- copia da peca sobre um manequim (base 0,25 de altura)
+	local mo = moldePeca(cid, pid); if not (mo and mo.PrimaryPart) then return nil end
+	local c = mo:Clone()
+	c:ScaleTo(esc); c:PivotTo(cfPes * CFrame.new(0, 0.25 * esc, 0))
+	for _, q in ipairs(c:GetDescendants()) do if q:IsA("BasePart") then q.Anchored = true; q.CanCollide = false; q.CanQuery = false; q.CanTouch = false end end
+	c.PrimaryPart.Transparency = 1
+	c.Parent = pai; return c
+end
+local function manequim(pai, cfPes, esc, nome)                             -- manequim de madeira no tamanho R15 (pes em y=0,25)
+	local mq = Instance.new("Model"); mq.Name = nome
+	local cor, cor2 = Color3.fromRGB(176, 136, 92), Color3.fromRGB(122, 88, 56)
+	local function bl(n, tam, pos, c, forma) return pp(mq, n, tam * esc, cfPes * CFrame.new(pos * esc), c or cor, Enum.Material.Wood, forma) end
+	-- r2: proporcoes do corpo quadrado padrao do Roblox (cabeca cubica 1,16 centrada a 4,87 dos pes), as mesmas dos jogadores
+	bl("Base", Vector3.new(2.6, 0.25, 1.9), Vector3.new(0, 0.125, 0), cor2)
+	for _, x in ipairs({-0.5, 0.5}) do bl("Perna", Vector3.new(0.92, 2.3, 0.92), Vector3.new(x, 0.25 + 1.15, 0)) end
+	bl("Tronco", Vector3.new(1.9, 2.0, 0.96), Vector3.new(0, 0.25 + 3.29, 0))
+	for _, x in ipairs({-1.47, 1.47}) do bl("Braco", Vector3.new(0.94, 2.2, 0.94), Vector3.new(x, 0.25 + 3.3, 0)) end
+	bl("Cabeca", Vector3.new(1.12, 1.14, 1.12), Vector3.new(0, 0.25 + 4.87, 0))
+	mq.Parent = pai; return mq
+end
+local function faisca(pai, cf, cor, n)                                     -- estouro curto de faiscas
+	local a0 = Instance.new("Part"); a0.Anchored = true; a0.CanCollide = false; a0.CanQuery = false; a0.Transparency = 1; a0.Size = Vector3.new(0.2, 0.2, 0.2); a0.CFrame = cf; a0.Parent = pai
+	local pe = Instance.new("ParticleEmitter"); pe.Color = ColorSequence.new(cor); pe.LightEmission = 1; pe.Rate = 0
+	pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0)}); pe.Lifetime = NumberRange.new(0.4, 0.8); pe.Speed = NumberRange.new(1.5, 3.5); pe.SpreadAngle = Vector2.new(180, 180); pe.Parent = a0
+	pe:Emit(n or 20); task.delay(1.2, function() a0:Destroy() end)
+end
+local COR_TEMA = {lobo = Color3.fromRGB(120, 230, 255), urso = Color3.fromRGB(255, 160, 50)}
+local TEX_FUMACA, TEX_BRILHO = "rbxasset://textures/particles/smoke_main.dds", "rbxasset://textures/particles/sparkles_main.dds"
+local function efeitos(c, cid, esc, ligado)                               -- r2: luz propria + particulas do elemento (Lobo = Ar, Urso = Terra)
+	local luz = false
+	for _, q in ipairs(c:GetDescendants()) do
+		if q:IsA("BasePart") then
+			local cam = q.Name:match("_E%d+_(%a+)$") or ""
+			local pe
+			if cam == "vento" then                                            -- correntes de vento: rajadas claras saindo da fita
+				pe = Instance.new("ParticleEmitter"); pe.Texture = TEX_FUMACA; pe.Color = ColorSequence.new(Color3.fromRGB(190, 245, 255))
+				pe.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(1, 1)})
+				pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.25 * esc), NumberSequenceKeypoint.new(1, 0.7 * esc)})
+				pe.Speed = NumberRange.new(2 * esc, 4 * esc); pe.Drag = 3; pe.Rate = 5; pe.Lifetime = NumberRange.new(0.6, 1.1); pe.SpreadAngle = Vector2.new(180, 180)
+				pe.RotSpeed = NumberRange.new(-120, 120); pe.LightEmission = 0.8
+			elseif cam == "pedra" then                                        -- poeira de terra subindo devagar
+				pe = Instance.new("ParticleEmitter"); pe.Texture = TEX_FUMACA; pe.Color = ColorSequence.new(Color3.fromRGB(140, 112, 82))
+				pe.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 1)})
+				pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.2 * esc), NumberSequenceKeypoint.new(1, 0.6 * esc)})
+				pe.Speed = NumberRange.new(0.3 * esc, 0.8 * esc); pe.Acceleration = Vector3.new(0, 0.8 * esc, 0); pe.Rate = 3; pe.Lifetime = NumberRange.new(1.2, 2)
+				pe.SpreadAngle = Vector2.new(60, 60)
+			elseif cam == "ambar" then                                        -- brasas de ambar subindo
+				pe = Instance.new("ParticleEmitter"); pe.Texture = TEX_BRILHO; pe.Color = ColorSequence.new(Color3.fromRGB(255, 170, 60)); pe.LightEmission = 1
+				pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.18 * esc), NumberSequenceKeypoint.new(1, 0)})
+				pe.Speed = NumberRange.new(0.4 * esc, 1 * esc); pe.Acceleration = Vector3.new(0, 1.5 * esc, 0); pe.Rate = 4; pe.Lifetime = NumberRange.new(0.8, 1.4)
+				pe.SpreadAngle = Vector2.new(40, 40)
+			elseif cam == "penas" then                                        -- brilho de ar nas penas
+				pe = Instance.new("ParticleEmitter"); pe.Texture = TEX_BRILHO; pe.Color = ColorSequence.new(Color3.fromRGB(200, 250, 255)); pe.LightEmission = 1
+				pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.14 * esc), NumberSequenceKeypoint.new(1, 0)})
+				pe.Speed = NumberRange.new(1 * esc, 2 * esc); pe.Rate = 3; pe.Lifetime = NumberRange.new(0.5, 0.9); pe.SpreadAngle = Vector2.new(180, 180)
+			end
+			if pe then pe.Name = "Elemento"; pe.Enabled = ligado; pe:SetAttribute("Ligado", ligado); pe:AddTag("EfeitoArmadura"); pe.Parent = q end   -- 16/12 lote E: LOD por distancia no cliente
+			if not luz and (cam == "runas" or cam == "gema") then
+				local L = Instance.new("PointLight"); L.Name = "LuzElemento"; L.Color = COR_TEMA[cid]; L.Brightness = 1.6; L.Range = 7 * esc; L.Shadows = false
+				L.Enabled = ligado; L:SetAttribute("Ligado", ligado); L:AddTag("EfeitoArmadura"); L.Parent = q; luz = true
+			end
+		end
+	end
+end
+local function ligarEfeitos(c, ligado)
+	for _, x in ipairs(c:GetDescendants()) do if x.Name == "Elemento" or x.Name == "LuzElemento" then x.Enabled = ligado; x:SetAttribute("Ligado", ligado) end end   -- Ligado: o cliente (LOD) nunca religa o que o servidor desligou
+end
+local expositores = {}                                                     -- uid -> {modelo, cfs = {cid = cf}, vestidas = {k = modelo}}
+local bancadas = {}                                                        -- uid -> {modelo, tampo, prompt, alvo = {cid, pid}, postos = {k = n}, visuais = {}, forma}
+local function proximaPeca(d)                                              -- primeira peca que o material dele permite
+	local falta1
+	for _, cid in ipairs({"lobo", "urso"}) do
+		for _, pid in ipairs(ORDEM_P) do
+			if not (d.pecas and d.pecas[cid .. "_" .. pid]) then
+				local rec = RP.armaduras[cid].pecas[pid]; local ok = true
+				for k, n in pairs(rec) do if M.tem(d, k) < n then ok = false end end
+				if ok then return cid, pid end
+				falta1 = falta1 or {cid, pid}
+			end
+		end
+	end
+	return nil, nil, falta1
+end
+local function textoPrompt(uid)
+	local B = bancadas[uid]; local reg = dados[uid]; if not (B and reg) then return end
+	local cid, pid = B.alvo and B.alvo[1], B.alvo and B.alvo[2]
+	if not cid then cid, pid = proximaPeca(reg.d) end
+	if not cid then B.prompt.ActionText = "Sem material"; B.prompt.Enabled = true; return end
+	local rec = RP.armaduras[cid].pecas[pid]
+	for _, k in ipairs({"peleLobo", "peleUrso", "pena", "erva"}) do
+		if rec[k] and (B.postos[k] or 0) < rec[k] then B.prompt.ActionText = "Colocar " .. (NOME_ITEM[k] or k); return end
+	end
+end
+function M.atualizarBancada(uid) textoPrompt(uid); if M.atualizarExpositor then M.atualizarExpositor(uid) end end
+function M.limparBancada(uid)
+	local B = bancadas[uid]; if not B then return end
+	for _, v in ipairs(B.visuais) do v:Destroy() end
+	if B.forma then B.forma.modelo:Destroy(); B.forma = nil end
+	B.visuais = {}; B.postos = {}; B.alvo = nil; B.formando = nil
+	textoPrompt(uid)
+end
+local function criarForma(B, cid, pid)                                     -- peca invisivel no manequim da bancada; aparece por etapas
+	local c = vestirPeca(cid, pid, B.mqCF, B.mqEsc, B.modelo); if not c then return end
+	local partes, G = {}, 1
+	for _, q in ipairs(c:GetDescendants()) do
+		if q:IsA("BasePart") and q ~= c.PrimaryPart then
+			local e = tonumber(q.Name:match("_E(%d+)_")) or 1; G = math.max(G, e)
+			table.insert(partes, {q = q, e = e, t = q.Transparency, s = q.Size, cf = q.CFrame}); q.Transparency = 1
+		end
+	end
+	efeitos(c, cid, B.mqEsc, false)
+	B.forma = {modelo = c, partes = partes, G = G, mostrada = 0, cid = cid}
+end
+local function revelar(B, ate)                                             -- mostra as camadas ate a etapa 'ate' (crescem no lugar)
+	local F = B.forma; if not F or ate <= F.mostrada then return end
+	for _, P in ipairs(F.partes) do
+		if P.e > F.mostrada and P.e <= ate then
+			local q = P.q; q.Size = P.s * 0.4; q.CFrame = P.cf * CFrame.new(0, 0.5 * B.mqEsc, 0); q.Transparency = 1
+			TS:Create(q, TweenInfo.new(0.75, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = P.s, CFrame = P.cf}):Play()
+			TS:Create(q, TweenInfo.new(0.45), {Transparency = P.t}):Play()
+		end
+	end
+	faisca(B.modelo, B.mqCF * CFrame.new(0, 3.2 * B.mqEsc, 0), COR_TEMA[F.cid], 18)
+	F.mostrada = ate
+end
+local function formar(plr, B)                                              -- gasta o material (atomico) e anima a peca se formando
+	local uid = plr.UserId; local reg = dados[uid]; local cid, pid = B.alvo[1], B.alvo[2]
+	local d = reg.d; local rec = RP.armaduras[cid].pecas[pid]
+	for k, n in pairs(rec) do if M.tem(d, k) < n then M.limparBancada(uid); return false end end   -- mudou no meio (outra sessao): nao forma
+	local it = table.clone(d.itens or {}); for k, n in pairs(rec) do local x = it[k] or {rec = 0, gasto = 0}; it[k] = {rec = x.rec, gasto = x.gasto + n} end; d.itens = it
+	local pc = table.clone(d.pecas or {}); pc[cid .. "_" .. pid] = true; d.pecas = pc
+	mudou(uid, "formou " .. cid .. "_" .. pid)
+	log(string.format("%s formou %s (%s) na bancada", plr.Name, pid, RP.armaduras[cid].nome))
+	B.formando = true; B.prompt.Enabled = false
+	if B.forma then                                                     -- peca de verdade: ja se formou camada por camada no manequim
+		local F = B.forma; task.wait(0.9); revelar(B, F.G)
+		local luz = Instance.new("PointLight"); luz.Color = COR_TEMA[cid]; luz.Range = 0; luz.Brightness = 2.5; luz.Parent = B.tampo
+		TS:Create(luz, TweenInfo.new(0.6), {Range = 16}):Play()
+		for _, P in ipairs(F.partes) do                                 -- o brilho (runas/gema) pulsa ao terminar
+			if P.q.Material == Enum.Material.Neon then TS:Create(P.q, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true), {Size = P.s * 1.25}):Play() end
+		end
+		faisca(B.modelo, B.mqCF * CFrame.new(0, 3 * B.mqEsc, 0), COR_TEMA[cid], 45); ligarEfeitos(F.modelo, true)
+		RE:FireClient(plr, "aviso", string.format("%s de %s %s", pid == "capuz" and "Capuz" or (pid == "peitoral" and "Peitoral" or "Botas"), RP.armaduras[cid].nome:lower(), pid == "botas" and "prontas" or "pronto"))
+		M.atualizarPlacas(uid); M.tentarAbrir(plr, "floresta", "armadura")
+		task.wait(2.6)
+		ligarEfeitos(F.modelo, false); for _, P in ipairs(F.partes) do TS:Create(P.q, TweenInfo.new(0.6), {Transparency = 1}):Play() end
+		TS:Create(luz, TweenInfo.new(0.6), {Range = 0}):Play()
+		task.wait(0.4); M.atualizarExpositor(uid, cid .. "_" .. pid)           -- a peca passa para o expositor
+		task.wait(0.3); F.modelo:Destroy(); luz:Destroy(); B.forma = nil
+		for _, v in ipairs(B.visuais) do v:Destroy() end; B.visuais = {}; B.postos = {}; B.alvo = nil
+		B.formando = nil; B.prompt.Enabled = true; textoPrompt(uid)
+		return true
+	end
+	local centro = B.tampo.CFrame * CFrame.new(0, B.tampo.Size.Y / 2, 0)
+	local luz = Instance.new("PointLight"); luz.Color = Color3.fromRGB(255, 214, 150); luz.Range = 0; luz.Brightness = 2; luz.Parent = B.tampo
+	TS:Create(luz, TweenInfo.new(1.2), {Range = 14}):Play()
+	for _, v in ipairs(B.visuais) do                                       -- os itens sobem girando ate o meio e somem
+		TS:Create(v, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = centro * CFrame.new(0, 1.6, 0) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), Size = v.Size * 0.2, Transparency = 0.6}):Play()
+	end
+	task.wait(1.25)
+	for _, v in ipairs(B.visuais) do v:Destroy() end; B.visuais = {}; B.postos = {}; B.alvo = nil
+	local brilho = Instance.new("Part"); brilho.Name = "Brilho"; brilho.Shape = Enum.PartType.Ball; brilho.Material = Enum.Material.Neon; brilho.Color = Color3.fromRGB(255, 226, 170)
+	brilho.Anchored = true; brilho.CanCollide = false; brilho.CanQuery = false; brilho.Size = Vector3.new(0.3, 0.3, 0.3); brilho.CFrame = centro * CFrame.new(0, 1.6, 0); brilho.Parent = B.modelo
+	local pe = Instance.new("ParticleEmitter"); pe.Color = ColorSequence.new(Color3.fromRGB(255, 226, 170)); pe.LightEmission = 1; pe.Rate = 40
+	pe.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0)}); pe.Lifetime = NumberRange.new(0.6, 1); pe.Speed = NumberRange.new(2, 4); pe.SpreadAngle = Vector2.new(180, 180); pe.Parent = brilho
+	TS:Create(brilho, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = Vector3.new(2.6, 2.6, 2.6), Transparency = 0.3}):Play()
+	task.wait(0.6)
+	local peca = modeloPeca(cid, pid, centro * CFrame.new(0, 0.05, 0))
+	local alvos = {}
+	for _, q in ipairs(peca:GetDescendants()) do if q:IsA("BasePart") then alvos[q] = {q.Size, q.CFrame}; q.Size = q.Size * 0.05; q.CFrame = brilho.CFrame end end
+	peca.Parent = B.modelo
+	for q, v in pairs(alvos) do TS:Create(q, TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = v[1], CFrame = v[2]}):Play() end
+	TS:Create(brilho, TweenInfo.new(0.9), {Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1}):Play()
+	pe.Rate = 0
+	task.wait(1)
+	brilho:Destroy()
+	RE:FireClient(plr, "aviso", string.format("%s de %s %s", pid == "capuz" and "Capuz" or (pid == "peitoral" and "Peitoral" or "Botas"), RP.armaduras[cid].nome:lower(), pid == "botas" and "prontas" or "pronto"))
+	M.atualizarPlacas(uid); M.tentarAbrir(plr, "floresta", "armadura")
+	task.wait(3)
+	for q in pairs(alvos) do TS:Create(q, TweenInfo.new(0.8), {Transparency = 1}):Play() end
+	TS:Create(luz, TweenInfo.new(0.8), {Range = 0}):Play()
+	task.wait(0.85); peca:Destroy(); luz:Destroy()
+	B.formando = nil; B.prompt.Enabled = true; textoPrompt(uid)
+	return true
+end
+function M.colocarNaBancada(plr)                                           -- 1 item por vez (segurar E)
+	local uid = plr.UserId; local reg = dados[uid]; local B = bancadas[uid]
+	if not (reg and reg.carregado and B) then return false, "sem dados" end
+	if not dentro[uid] then return false, "fora do refugio" end
+	if B.formando then return false, "formando" end
+	local d = reg.d
+	if not B.alvo then
+		local cid, pid, falta1 = proximaPeca(d)
+		if not cid then
+			if falta1 then
+				local ps = {}; for k, n in pairs(RP.armaduras[falta1[1]].pecas[falta1[2]]) do table.insert(ps, string.format("%d %s", n, NOME_ITEM[k] or k)) end; table.sort(ps)
+				RE:FireClient(plr, "aviso", "Falta: " .. table.concat(ps, ", "))
+			end
+			return false, "falta material"
+		end
+		B.alvo = {cid, pid}
+		criarForma(B, cid, pid)
+	end
+	local rec = RP.armaduras[B.alvo[1]].pecas[B.alvo[2]]
+	local item
+	for _, k in ipairs({"peleLobo", "peleUrso", "pena", "erva"}) do if rec[k] and (B.postos[k] or 0) < rec[k] then item = k; break end end
+	if not item then return false, "ja completo" end
+	if M.tem(d, item) < rec[item] then M.limparBancada(uid); return false, "material mudou" end
+	B.postos[item] = (B.postos[item] or 0) + 1
+	local nPost = #B.visuais
+	local slot = B.tampo.CFrame * CFrame.new(-3.1 + (nPost % 3) * 0.95, B.tampo.Size.Y / 2 + 0.15 + math.floor(nPost / 6) * 0.3, (math.floor(nPost / 3) % 2 == 0) and -0.6 or 0.6) * CFrame.Angles(0, math.rad(math.random(-25, 25)), 0)
+	local v = VISUAL_ITEM[item](B.modelo, slot * CFrame.new(0, 1.2, 0))
+	TS:Create(v, TweenInfo.new(0.35, Enum.EasingStyle.Bounce), {CFrame = slot}):Play()
+	table.insert(B.visuais, v)
+	local completo = true
+	for k, n in pairs(rec) do if (B.postos[k] or 0) < n then completo = false end end
+	if B.forma then                                                     -- o item vai da mesa para o manequim e vira a proxima camada
+		local N, i = 0, 0; for k, n in pairs(rec) do N += n; i += math.min(B.postos[k] or 0, n) end
+		local ate = math.max(1, math.ceil(i * B.forma.G / N))
+		if completo then ate = B.forma.G - 1 end                        -- a ultima camada fica para o fechamento
+		local F = B.forma
+		task.delay(0.45, function()
+			if B.forma ~= F or not v.Parent then return end
+			TS:Create(v, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = B.mqCF * CFrame.new(0, 3 * B.mqEsc, 0), Size = v.Size * 0.2, Transparency = 0.5}):Play()
+			task.wait(0.45); if B.forma ~= F then return end
+			v.Transparency = 1; revelar(B, math.max(ate, F.mostrada))
+		end)
+	end
+	if completo then task.spawn(formar, plr, B) else textoPrompt(uid) end
+	return true, item
+end
+function M.construirBancada(a, m, base, olharPara)
+	local uid = a.uid
+	local olha = (olharPara - base) * Vector3.new(1, 0, 1)
+	local cf = CFrame.lookAt(base, base + (olha.Magnitude > 0.1 and olha.Unit or Vector3.zAxis))
+	local bm = Instance.new("Model"); bm.Name = "Bancada"
+	local tampo = parte(bm, "Tampo", Vector3.new(7.6, 0.7, 3.4), cf * CFrame.new(0, 3.65, 0), Color3.fromRGB(150, 110, 70), Enum.Material.WoodPlanks, true)
+	for _, x in ipairs({-3.3, 3.3}) do for _, z in ipairs({-1.3, 1.3}) do parte(bm, "Perna", Vector3.new(0.6, 3.3, 0.6), cf * CFrame.new(x, 1.65, z), MADEIRA2, Enum.Material.Wood, true) end end
+	parte(bm, "Prateleira", Vector3.new(7, 0.3, 2.8), cf * CFrame.new(0, 0.9, 0), MADEIRA, Enum.Material.WoodPlanks, true)
+	for _, z in ipairs({-1.3, 1.3}) do pp(bm, "Travessa", Vector3.new(6.6, 0.35, 0.35), cf * CFrame.new(0, 2.6, z), MADEIRA2, Enum.Material.Wood) end
+	-- morsa (prensa) na ponta e ferramentas
+	local mx = cf * CFrame.new(3.3, 4.15, -1.2)
+	pp(bm, "Morsa", Vector3.new(0.7, 0.5, 0.6), mx, Color3.fromRGB(80, 80, 84), Enum.Material.Metal)
+	pp(bm, "Morsa", Vector3.new(0.7, 0.5, 0.25), mx * CFrame.new(0, 0, -0.55), Color3.fromRGB(80, 80, 84), Enum.Material.Metal)
+	pp(bm, "Rosca", Vector3.new(1.1, 0.12, 0.12), mx * CFrame.new(0, 0, -0.95) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(60, 60, 64), Enum.Material.Metal, Enum.PartType.Cylinder)
+	local mt = cf * CFrame.new(-2.9, 4.05, -1.25) * CFrame.Angles(0, math.rad(20), 0)
+	pp(bm, "Cabo", Vector3.new(0.16, 0.16, 1.2), mt, Color3.fromRGB(120, 86, 52), Enum.Material.Wood)
+	pp(bm, "Martelo", Vector3.new(0.5, 0.24, 0.24), mt * CFrame.new(0, 0, -0.6), Color3.fromRGB(90, 90, 96), Enum.Material.Metal)
+	local fc = cf * CFrame.new(-1.6, 4.03, -1.35) * CFrame.Angles(0, math.rad(-70), 0)
+	pp(bm, "Faca", Vector3.new(0.12, 0.05, 0.9), fc, Color3.fromRGB(190, 190, 196), Enum.Material.Metal)
+	pp(bm, "CaboFaca", Vector3.new(0.14, 0.12, 0.45), fc * CFrame.new(0, 0, 0.65), Color3.fromRGB(70, 48, 30), Enum.Material.Leather)
+	local rolo = pp(bm, "Rolo", Vector3.new(1.4, 0.45, 0.45), cf * CFrame.new(0, 1.3, 0.4) * CFrame.Angles(0, 0, 0), Color3.fromRGB(110, 82, 56), Enum.Material.Leather, Enum.PartType.Cylinder)
+	rolo.CFrame = cf * CFrame.new(1.2, 1.28, 0.4)
+	local pr = Instance.new("ProximityPrompt"); pr.ObjectText = "Bancada"; pr.ActionText = "Colocar"; pr.HoldDuration = 0.9; pr.KeyboardKeyCode = Enum.KeyCode.E
+	pr.MaxActivationDistance = 9; pr.RequiresLineOfSight = false; pr.Parent = tampo
+	pr.Triggered:Connect(function(plr) if plr.UserId == uid then M.colocarNaBancada(plr) end end)
+	local mqEsc = 0.6
+	local mqCF = tampo.CFrame * CFrame.new(1.7, tampo.Size.Y / 2, 0)            -- manequim de madeira em cima da mesa (frente para o jogador)
+	manequim(bm, mqCF, mqEsc, "Manequim")
+	bm.Parent = m
+	bancadas[uid] = {modelo = bm, tampo = tampo, prompt = pr, postos = {}, visuais = {}, mqCF = mqCF, mqEsc = mqEsc}
+	textoPrompt(uid)
+end
+
+function M.construirExpositor(a, m, base, olharPara)                      -- dois manequins (Lobo e Urso) com as pecas ja feitas
+	local olha = (olharPara - base) * Vector3.new(1, 0, 1)
+	local cf = CFrame.lookAt(base, base + (olha.Magnitude > 0.1 and olha.Unit or Vector3.zAxis))
+	local ex = Instance.new("Model"); ex.Name = "Expositor"
+	local E = {modelo = ex, cfs = {}, vestidas = {}}
+	for k, cid in ipairs({"lobo", "urso"}) do
+		local c = cf * CFrame.new((k - 1.5) * 4.2, 0, 0)
+		local mq = manequim(ex, c, 1, "Manequim_" .. cid); E.cfs[cid] = c
+		local tronco = mq and mq:FindFirstChild("Tronco")
+		if tronco then                                                     -- 16/12 lote A: vestir/tirar o conjunto deste manequim
+			local pr = Instance.new("ProximityPrompt"); pr.Name = "Vestir"; pr.ObjectText = RP.armaduras[cid].nome; pr.ActionText = "Vestir"
+			pr.HoldDuration = 0.5; pr.MaxActivationDistance = 9; pr.RequiresLineOfSight = false; pr.Enabled = false; pr.Parent = tronco
+			pr.Triggered:Connect(function(plr)
+				if plr.UserId ~= a.uid then return end
+				local reg = dados[a.uid]; if not (reg and reg.carregado) then return end
+				if reg.d.vestida == cid then M.vestir(plr, false) else M.vestir(plr, cid) end
+			end)
+			E.prompts = E.prompts or {}; E.prompts[cid] = pr
+		end
+	end
+	ex.Parent = m; expositores[a.uid] = E
+	M.atualizarExpositor(a.uid)
+end
+function M.atualizarExpositor(uid, nova)
+	local E = expositores[uid]; local reg = dados[uid]; if not (E and reg and E.modelo.Parent) then return end
+	for _, cid in ipairs({"lobo", "urso"}) do
+		for _, pid in ipairs(ORDEM_P) do
+			local k = cid .. "_" .. pid
+			if reg.d.pecas and reg.d.pecas[k] and not E.vestidas[k] then
+				local c = vestirPeca(cid, pid, E.cfs[cid], 1, E.modelo); E.vestidas[k] = c or true
+				if c then efeitos(c, cid, 1, true) end
+				if c and nova == k then                                -- aparece crescendo no expositor
+					for _, q in ipairs(c:GetDescendants()) do
+						if q:IsA("BasePart") and q ~= c.PrimaryPart then
+							local s, t = q.Size, q.Transparency; q.Size = s * 0.5; q.Transparency = 1
+							TS:Create(q, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = s, Transparency = t}):Play()
+						end
+					end
+					faisca(E.modelo, E.cfs[cid] * CFrame.new(0, 3, 0), COR_TEMA[cid], 30)
+				end
+			end
+		end
+		local pr = E.prompts and E.prompts[cid]
+		if pr then
+			local tem = false; for _, pid in ipairs(ORDEM_P) do if reg.d.pecas and reg.d.pecas[cid .. "_" .. pid] then tem = true end end
+			pr.Enabled = tem; pr.ActionText = reg.d.vestida == cid and "Tirar" or "Vestir"
+		end
+		local vest = reg.d.vestida == cid                                  -- 16/12 lote B: vestida no jogador = so a sombra no manequim
+		for _, pid in ipairs(ORDEM_P) do
+			local c = E.vestidas[cid .. "_" .. pid]
+			if typeof(c) == "Instance" and (c:GetAttribute("Sombra") or false) ~= vest then
+				c:SetAttribute("Sombra", vest)
+				for _, q in ipairs(c:GetDescendants()) do
+					if q:IsA("BasePart") and q ~= c.PrimaryPart then
+						local mo = moldePeca(cid, pid); local orig = mo and mo:FindFirstChild(q.Name)   -- transparencia original vem do molde
+						TS:Create(q, TweenInfo.new(0.5), {Transparency = vest and 0.86 or (orig and orig.Transparency or 0)}):Play()
+					end
+				end
+				ligarEfeitos(c, not vest)
+			end
+		end
+	end
+	if nova and reg.d.vestida and string.sub(nova, 1, #reg.d.vestida + 1) == reg.d.vestida .. "_" then   -- peca nova do conjunto que esta vestido
+		local plr = Players:GetPlayerByUserId(uid); if plr then task.defer(M.vestir, plr, reg.d.vestida) end
+	end
+end
+
+-- ------------------------------------------------------------------ 16/12 lote A: vestir a armadura (so visual; nao muda o combate)
+-- As pecas sao soldadas ao corpo quadrado R15 padrao (o mesmo dos manequins): cabeca, tronco, bracos (ombreiras) e canelas (botas).
+local repouso                                                              -- [membro] = CFrame relativo aos pes, medido num R15 padrao
+local function medirRepouso()
+	if repouso then return repouso end
+	local ok, rig = pcall(function() return Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15) end)
+	if not ok or not rig or not rig:FindFirstChild("HumanoidRootPart") then log("vestir: nao deu para medir o corpo padrao"); return nil end
+	rig.HumanoidRootPart.Anchored = true; rig:PivotTo(CFrame.new(0, 4000, 0)); rig.Parent = workspace; task.wait()
+	local hrp = rig.HumanoidRootPart; local minY = math.huge
+	for _, p in ipairs(rig:GetChildren()) do if p:IsA("BasePart") and p ~= hrp then minY = math.min(minY, p.Position.Y - p.Size.Y / 2) end end
+	local pes = CFrame.new(hrp.Position.X, minY, hrp.Position.Z) * (hrp.CFrame - hrp.Position)
+	local r = {}
+	for _, p in ipairs(rig:GetChildren()) do if p:IsA("BasePart") then r[p.Name] = pes:ToObjectSpace(p.CFrame) end end
+	rig:Destroy(); repouso = r; return r
+end
+local function membro(pid, p, R0)
+	if pid == "capuz" then return "Head" end
+	local cand
+	if pid == "botas" then cand = {"LeftLowerLeg", "RightLowerLeg"}
+	elseif math.abs(p.X) > 1.0 then cand = {"LeftUpperArm", "RightUpperArm"}
+	else return p.Y < 2.6 and "LowerTorso" or "UpperTorso" end
+	local best, bd = nil, math.huge
+	for _, n in ipairs(cand) do local r = R0[n]; if r then local d2 = (r.Position - p).Magnitude; if d2 < bd then best, bd = n, d2 end end end
+	return best
+end
+local function ocultar(x, esconder)                                         -- guarda a transparencia original para devolver ao tirar
+	if esconder then if x:GetAttribute("TranspAntesArmadura") == nil then x:SetAttribute("TranspAntesArmadura", x.Transparency) end; x.Transparency = 1
+	elseif x:GetAttribute("TranspAntesArmadura") ~= nil then x.Transparency = x:GetAttribute("TranspAntesArmadura"); x:SetAttribute("TranspAntesArmadura", nil) end
+end
+local function acessorios(ch, esconder)                                    -- com o capuz, a cabeca do animal e a cabeca do jogador
+	-- 16/12: quem esconde a cabeca, o rosto, o chapeu e o cabelo e o cliente (LoboRefugio_Cliente), so quando a cabeca do animal
+	-- ja chegou nele; esconder no servidor deixava ~0,8 s sem cabeca nenhuma enquanto as pecas replicavam.
+	ch:SetAttribute("CapuzVestido", esconder and true or nil)
+	if not esconder then                                                   -- devolve o que uma versao anterior tenha escondido no servidor
+		for _, x in ipairs(ch:GetDescendants()) do if (x:IsA("BasePart") or x:IsA("Decal")) and x:GetAttribute("TranspAntesArmadura") ~= nil then ocultar(x, false) end end
+	end
+end
+function M.tirarDoCorpo(plr)
+	local ch = plr.Character; if not ch then return end
+	local v = ch:FindFirstChild("ArmaduraVestida"); if v then v:Destroy() end
+	acessorios(ch, false); plr:SetAttribute("ArmaduraVestida", nil)
+end
+function M.aplicarVestida(plr)                                             -- poe no corpo o que esta nos dados (entrar, renascer, peca nova)
+	local reg = dados[plr.UserId]; local ch = plr.Character
+	if not (reg and reg.carregado and ch) then return false, "sem dados ou corpo" end
+	M.tirarDoCorpo(plr)
+	local cid = reg.d.vestida; if not cid or not RP.armaduras[cid] then return true, 0 end
+	local hum = ch:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.RigType ~= Enum.HumanoidRigType.R15 then return false, "corpo nao e R15" end
+	local R0 = medirRepouso(); if not R0 then return false, "sem medida" end
+	local pasta = Instance.new("Folder"); pasta.Name = "ArmaduraVestida"
+	local n, capuz = 0, false
+	for _, pid in ipairs(ORDEM_P) do
+		local mo = reg.d.pecas and reg.d.pecas[cid .. "_" .. pid] and moldePeca(cid, pid)
+		if mo and mo.PrimaryPart then
+			local c = mo:Clone(); c:PivotTo(CFrame.identity)
+			local origem = c.PrimaryPart; c.PrimaryPart = nil; origem:Destroy()
+			for _, q in ipairs(c:GetChildren()) do
+				if q:IsA("BasePart") then
+					local bp = q:GetAttribute("Membro") or membro(pid, q.Position, R0); local alvo = bp and ch:FindFirstChild(bp)   -- 16/12: a peca pode dizer o membro (calca na coxa, bracadeira no antebraco)
+					if alvo and alvo:IsA("BasePart") and R0[bp] then
+						local rel = q.CFrame
+						q.Anchored = false; q.CanCollide = false; q.CanQuery = false; q.CanTouch = false; q.Massless = true
+						q.CFrame = alvo.CFrame * R0[bp]:Inverse() * rel
+						local w = Instance.new("Weld"); w.Part0 = alvo; w.Part1 = q; w.C0 = R0[bp]:Inverse() * rel; w.Parent = q
+					else q:Destroy() end
+				end
+			end
+			efeitos(c, cid, 1, true)
+			c.Parent = pasta; n += 1; if pid == "capuz" then capuz = true end
+		end
+	end
+	if n == 0 then pasta:Destroy(); return true, 0 end
+	if capuz then acessorios(ch, true) end
+	pasta.Parent = ch; plr:SetAttribute("ArmaduraVestida", cid)
+	return true, n
+end
+function M.vestir(plr, cid)                                                -- false = tirar
+	local reg = dados[plr.UserId]; if not (reg and reg.carregado) then return false, "sem dados" end
+	if cid and not RP.armaduras[cid] then return false, "conjunto invalido" end
+	if cid then
+		local tem = false; for _, pid in ipairs(ORDEM_P) do if reg.d.pecas and reg.d.pecas[cid .. "_" .. pid] then tem = true end end
+		if not tem then return false, "nenhuma peca feita" end
+	end
+	if (reg.d.vestida or false) ~= (cid or false) then reg.d.vestida = cid or false; mudou(plr.UserId, cid and ("vestiu " .. cid) or "tirou a armadura") end
+	local ok, r = M.aplicarVestida(plr)
+	M.atualizarExpositor(plr.UserId)
+	return ok, r
+end
+
+function M.iniciarMissoes()
+	if not RP.missoesFloresta then return end
+	task.spawn(function()
+		local t0 = os.clock(); while not C.K.arvorePortal and os.clock() - t0 < 60 do task.wait(1) end
+		posTocas(); M.criarColeta()
+		while true do
+			for _, plr in ipairs(Players:GetPlayers()) do local ok, e = pcall(M.checarMundo, plr); if not ok then log("checarMundo: " .. tostring(e)) end end
+			task.wait(1)
+		end
+	end)
 end
 function M.promptNinho(a, parteNinho, uid)                                 -- "Colocar ovo": so aparece com o dono carregando um ovo
 	local pr = Instance.new("ProximityPrompt"); pr.Name = "ColocarOvo"; pr.ActionText = "Colocar ovo"; pr.ObjectText = "Ninho"
@@ -443,6 +1423,7 @@ local function nascer(plr, reg)
 	end
 	reg.nascendo = nil
 	log("nasceu o lobo de " .. plr.Name .. " no refugio")
+	liberarGuardado(plr)                                                   -- 15/12 lote 2
 end
 
 -- ------------------------------------------------------------------ pedra de chamado
@@ -521,10 +1502,11 @@ local function carregar(plr)
 		task.spawn(salvar, uid, "pendente (voltou)", reg)
 	end
 	dados[uid] = reg
+	local legado = false                                                    -- 15/12 lote 3: perfil gravado antes do lote 2 (sem "regioes")
 	for tent = 1, (pend and 0 or 4) do
 		local ok, r = chamarDS(function() return store:GetAsync("u_" .. uid) end)
 		if ok then
-			if type(r) == "table" then for k, v in pairs(r) do reg.d[k] = v end end
+			if type(r) == "table" then for k, v in pairs(r) do reg.d[k] = v end; legado = r.regioes == nil end
 			reg.carregado = true; break
 		end
 		log(string.format("%s: leitura falhou (%d/4): %s", plr.Name, tent, tostring(r)))
@@ -540,6 +1522,11 @@ local function carregar(plr)
 	elseif reg.d.ovo then plr:SetAttribute("OvoRefugioFim", reg.d.ovo.fim) end
 	if (reg.d.ninhoVolta or 0) > agora() and C.K.ninhoVoltaDe then C.K.ninhoVoltaDe(uid, reg.d.ninhoVolta) end
 	if reg.d.lobo then C.K.chocado[uid] = true end
+	if reg.d.lobo and legado and not (reg.d.regioes and reg.d.regioes.floresta) then   -- 15/12 lote 2/3: so perfil antigo com lobo ja cumpriu a Floresta (lobo nascido com a Floresta trancada nao abre)
+		local rgs = table.clone(reg.d.regioes or {}); rgs.floresta = true; reg.d.regioes = rgs; mudou(uid, "floresta aberta (ja tinha lobo)")
+	end
+	atributosOvo(uid); liberarGuardado(plr)
+	if reg.d.vestida and M.aplicarVestida then task.spawn(M.aplicarVestida, plr) end   -- 16/12 lote A
 	log(string.format("%s: dados carregados v%d (ovo=%s lobo=%s pedra=%s)", plr.Name, reg.d.v or 0, tostring(reg.d.ovo ~= nil), tostring(reg.d.lobo), tostring(reg.d.pedra)))
 end
 local function saiu(plr)
@@ -557,6 +1544,17 @@ local function saiu(plr)
 	if dados[uid] then return end                                           -- ja voltou (sessao nova): nao limpa nada dela
 	C.K.chocado[uid] = nil                                                -- volta dos dados na proxima entrada
 	apagarArea(uid); pedraAte[uid] = nil
+end
+
+-- 15/12 lote 2: placa no mundo (so aparece de perto): nome em cima, o que falta embaixo
+placa = function(pai, titulo, linha, dist)
+	local bb = Instance.new("BillboardGui"); bb.Name = "Placa"; bb.Size = UDim2.fromOffset(440, 150); bb.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
+	bb.MaxDistance = dist or 50; bb.LightInfluence = 0; bb.Parent = pai
+	local t1 = Instance.new("TextLabel"); t1.Name = "Titulo"; t1.Size = UDim2.fromScale(1, 0.4); t1.BackgroundTransparency = 1; t1.Font = Enum.Font.GothamBold   -- 16/12 lote D: placa maior (celular)
+	t1.TextScaled = true; t1.TextColor3 = Color3.fromRGB(238, 232, 210); t1.TextStrokeTransparency = 0.35; t1.Text = titulo; t1.Parent = bb
+	local t2 = t1:Clone(); t2.Name = "Linha"; t2.Position = UDim2.fromScale(0, 0.42); t2.Size = UDim2.fromScale(1, 0.58); t2.Font = Enum.Font.GothamMedium; t2.TextWrapped = true
+	t2.TextColor3 = Color3.fromRGB(176, 232, 204); t2.Text = linha; t2.Parent = bb
+	return bb
 end
 
 -- ------------------------------------------------------------------ 14/12 rpg_roblox: portal no oco da arvore do mapa
@@ -860,6 +1858,7 @@ function M.construirComMapa(uid, slot, base)
 	for i, p in ipairs(passagens) do
 		local mk = parte(m, "Passagem_Regiao" .. i, Vector3.new(30, 1, 6), base * CFrame.Angles(0, -p.a, 0) * CFrame.new(0, 0.5, -(R - 6)), Color3.new(), Enum.Material.SmoothPlastic)
 		mk.Transparency = 1; mk:SetAttribute("RegiaoFutura", i)
+		for id, Rg in pairs(RP.regioes or {}) do if Rg.passagem == i then mk:SetAttribute("Regiao", id); placa(mk, Rg.nome, "", 70) end end   -- 15/12 lote 2
 		local tx, tz = math.cos(p.a), math.sin(p.a)                             -- tangente da borda
 		if noRio(p.x, p.z, 8) then
 			-- o rio atravessa a passagem: pedras nas duas margens (sem nada sobre a agua), mato so em chao seco
@@ -933,7 +1932,98 @@ function M.construirComMapa(uid, slot, base)
 	local a = {modelo = m, slot = slot, base = base, spawn = spawn, terreno = true, centro = base.Position, raioCampo = R - 34, margens = margens,
 		ovoCF = ninhoCF * CFrame.new(0, tamN.Y + 1.2, 0), loboCF = CFrame.new(chao(L(22, saidaZ + 55))) * (base - base.Position)}
 	M.promptNinho(a, pn, uid)
+	a.uid = uid
+	-- 15/12 lote 2: Floresta trancada = cerca de arvores, mato e parede invisivel em volta da clareira da arvore e do ninho
+	if RP.clareira and RP.regioes and RP.regioes.floresta and not M.aberta(uid, "floresta") then
+		local KC = RP.clareira
+		local cerca = Instance.new("Folder"); cerca.Name = "CercaClareira"; cerca.Parent = m
+		local p1, p2 = Vector2.new(KC.de[1], KC.de[2]), Vector2.new(KC.ate[1], KC.ate[2])
+		local u = (p2 - p1).Unit; local len = (p2 - p1).Magnitude; local nr = Vector2.new(-u.Y, u.X); local r = KC.raio; local ps = KC.passo or 12
+		local an = math.atan2(nr.Y, nr.X); local pts = {}
+		local function lado(o, d, s) local n = math.max(1, math.floor(len / ps)) for k = 0, n - 1 do table.insert(pts, o + d * (len * k / n) + s) end end
+		local function arco(c, a0) local n = math.max(2, math.floor(math.pi * r / ps)) for k = 0, n - 1 do local q = a0 - math.pi * k / n; table.insert(pts, c + Vector2.new(math.cos(q), math.sin(q)) * r) end end
+		lado(p1, u, nr * r); arco(p2, an); lado(p2, -u, -nr * r); arco(p1, an - math.pi)
+		local tronco = maeX and Vector2.new(maeX, maeZ)
+		for k, q in ipairs(pts) do
+			local q2 = pts[k % #pts + 1]
+			local a3, b3 = L(q.X, q.Y), L(q2.X, q2.Y); local meio = (a3 + b3) / 2; local comp = (b3 - a3).Magnitude
+			local w = parte(cerca, "LimiteClareira", Vector3.new(comp + 2, 60, 2), CFrame.lookAt(meio, meio + (b3 - a3).Unit) * CFrame.Angles(0, math.pi / 2, 0) + Vector3.new(0, chao(meio).Y - meio.Y + 26, 0), Color3.new(), Enum.Material.SmoothPlastic, true)
+			w.Transparency = 1
+			local fora = (q - (p1 + u * math.clamp((q - p1):Dot(u), 0, len))).Unit   -- para fora da capsula
+			local perto = tronco and (q - tronco).Magnitude < 30
+			if not perto and not noRio(q.X, q.Y, 3) then
+				local t = por(f.arvores[rnd:NextInteger(1, #f.arvores)], q.X + fora.X * 3, q.Y + fora.Y * 3, rnd:NextNumber(0.85, 1.1), 1.5, nil, 0.12); t.Parent = cerca
+			end
+			local mq = (q + q2) / 2 + fora * 2
+			if not (tronco and (mq - tronco).Magnitude < 26) and not noRio(mq.X, mq.Y, 2) then
+				local mt = por(f.mata[rnd:NextInteger(1, #f.mata)], mq.X, mq.Y, rnd:NextNumber(1.1, 1.4), 0.3); mt.Parent = cerca
+			end
+		end
+		-- 16/12 lote C (r3): onde a cerca cruza o rio ficava um vao (via-se o campo trancado). Agora, no ponto em que a linha
+		-- da cerca cruza o meio do rio: tronco caido de margem a margem (escala 0,6, a mesma ja usada no Refugio), uma arvore
+		-- em cada margem e capim alto na beira. Na faixa seca da margem (pulada antes pela folga), arbustos. Sem pedras (15/12).
+		local capins = {}; for _, x in ipairs(f.mata) do if x.Name:find("Capim_Alto", 1, true) then table.insert(capins, x) end end
+		local nP, nTravessias = #pts, 0
+		local function mundoDir(c, d) return L(c.X + d.X, c.Y + d.Y) - L(c.X, c.Y) end
+		for k = 1, nP do
+			local q, q2 = pts[k], pts[k % nP + 1]
+			if noRio(q.X, q.Y, 3) and not (tronco and (q - tronco).Magnitude < 30) then   -- r4: a cerca corre pela margem e as arvores eram puladas.
+				local sg = (q.Y - zRio(q.X)) >= 0 and 1 or -1                    -- recua o ponto para a terra firme do mesmo lado do rio
+				local fora2 = (q - (p1 + u * math.clamp((q - p1):Dot(u), 0, len))).Unit
+				local qa2 = Vector2.new(q.X, zRio(q.X) + sg * (RI.fundoMeia + 6)) + fora2 * 1.5
+				local t = por(f.arvores[rnd:NextInteger(1, #f.arvores)], qa2.X, qa2.Y, rnd:NextNumber(0.85, 1.05), 1.5, nil, 0.12); t.Parent = cerca
+				local qm = (qa2 + Vector2.new(q2.X, zRio(q2.X) + sg * (RI.fundoMeia + 6))) / 2
+				if noRio(q2.X, q2.Y, 3) then local mt = por(f.mata[rnd:NextInteger(1, #f.mata)], qm.X, qm.Y, rnd:NextNumber(1.1, 1.4), 0.3); mt.Parent = cerca end
+				for c2 = 1, 2 do                                                  -- capim alto na beira da agua
+					if #capins > 0 then
+						local xc = q.X + rnd:NextNumber(-4, 4)
+						local cp = por(capins[rnd:NextInteger(1, #capins)], xc, zRio(xc) + sg * (RI.fundoMeia + rnd:NextNumber(1, 3)), rnd:NextNumber(1.4, 1.8), 0.4); cp.Parent = cerca
+					end
+				end
+				nTravessias += 1
+			end
+			local s1, s2 = q.Y - zRio(q.X), q2.Y - zRio(q2.X)
+			if s1 * s2 < 0 and math.abs(s1 - s2) < RI.fundoMeia * 6 then      -- este trecho da cerca cruza o meio do rio
+				local c = q + (q2 - q) * (s1 / (s1 - s2))
+				local tg = Vector2.new(1, zRio(c.X + 1) - zRio(c.X)).Unit; local nm = Vector2.new(-tg.Y, tg.X)   -- tangente e normal do rio
+				local meiaL = (RI.fundoMeia + 4) / math.max(math.abs(nm.Y), 0.4)   -- meia largura medida ao longo da normal
+				local bA, bB = c + nm * meiaL, c - nm * meiaL
+				local gA, gB = chao(L(bA.X, bA.Y)), chao(L(bB.X, bB.Y)); local gy = math.min(gA.Y, gB.Y)
+				if f.Tronco_Caido_A then
+					local tc = f.Tronco_Caido_A:Clone()
+					for _, d in ipairs(tc:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true end end
+					pcall(tc.ScaleTo, tc, 0.6)
+					tc:PivotTo(CFrame.new()); local _, tm = tc:GetBoundingBox()
+					local wc, dw = L(c.X, c.Y), mundoDir(c, nm)
+					local giro = math.atan2(-dw.Z, dw.X) + 0.12 + (tm.Z > tm.X and math.pi / 2 or 0)
+					tc:PivotTo(CFrame.new(wc.X, gy, wc.Z) * CFrame.Angles(0, giro, 0))
+					local cf2, tam2 = tc:GetBoundingBox()
+					tc:PivotTo(tc:GetPivot() + Vector3.new(0, gy - (cf2.Position.Y - tam2.Y / 2) - tam2.Y * 0.45, 0))   -- quase metade dentro da agua
+					tc.Name = "TroncoTravessia"; tc.Parent = cerca
+				end
+				for _, e in ipairs({{bA, 1}, {bB, -1}}) do
+					local b, sg = e[1], e[2]
+					local fora2 = (b - (p1 + u * math.clamp((b - p1):Dot(u), 0, len))).Unit
+					local pa = b + nm * sg * 3 + fora2 * 2
+					local t = por(f.arvores[rnd:NextInteger(1, #f.arvores)], pa.X, pa.Y, rnd:NextNumber(0.9, 1.05), 1.5, nil, 0.12); t.Parent = cerca
+					for c2 = -2, 2 do                                         -- capim alto na beira, dos dois lados do tronco
+						if #capins > 0 and c2 ~= 0 then
+							local pc = b - nm * sg * rnd:NextNumber(2, 4.5) + tg * (c2 * 3.2)
+							local cp = por(capins[rnd:NextInteger(1, #capins)], pc.X, pc.Y, rnd:NextNumber(1.4, 1.8), 0.4); cp.Parent = cerca
+						end
+					end
+				end
+				nTravessias += 1
+			end
+		end
+		local mc = (p1 + p2) / 2; a.campoCentro = L(mc.X, mc.Y); a.campoRaio = r - 4   -- o lobo que nascer aqui vive so na clareira
+		log(string.format("Floresta trancada: cerca da clareira com %d pontos, %d ponto(s) na beira do rio fechado(s)", #pts, nTravessias))
+	end
+	if RP.armaduras and RP.bancada then M.construirBancada(a, m, chao(L(RP.bancada.x, RP.bancada.z)), spawn.Position) end   -- 15/12 lote 3 r2
+	if RP.armaduras and RP.bancada then M.construirExpositor(a, m, chao(L(RP.bancada.x - 12, RP.bancada.z + 10)), spawn.Position) end   -- 15/12 armaduras: expositor no aberto da clareira
+	if RP.quadro then M.construirQuadro(a, m, chao(L(RP.quadro.x, RP.quadro.z)), spawn.Position) end
 	areas[uid] = a
+	M.atualizarPlacas(uid)
 	log(string.format("area do %d criada (r%d, rio, %d grupos de arvores, %d margens; vaga %d, %d pecas)", uid, R, grupos, #margens, slot, #m:GetDescendants()))
 	return a
 end
@@ -981,6 +2071,14 @@ function M.iniciar(ctx)
 		K.arvorePortal = pr.Parent.Parent
 		log(string.format("arvore-portal em %.0f, %.0f, %.0f", cf.X, cf.Y, cf.Z))
 	end)
+	M.iniciarMissoes()                                                      -- 15/12 lote 3
+	local function vestirAoNascer(plr)                                      -- 16/12 lote A: renasceu com a armadura que estava vestida
+		plr.CharacterAdded:Connect(function(ch)
+			if ch:WaitForChild("UpperTorso", 10) and ch:WaitForChild("Head", 10) then local reg = dados[plr.UserId]; if reg and reg.carregado and reg.d.vestida then M.aplicarVestida(plr) end end
+		end)
+	end
+	Players.PlayerAdded:Connect(vestirAoNascer)
+	for _, plr in ipairs(Players:GetPlayers()) do vestirAoNascer(plr) end
 	Players.PlayerAdded:Connect(function(plr)
 		task.spawn(carregar, plr)
 		plr.CharacterAdded:Connect(function()                               -- morreu/renasceu: nao esta mais no Refugio

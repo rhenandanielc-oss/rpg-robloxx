@@ -1,0 +1,30 @@
+{
+ "lobo_r3": {
+  "assetId": "123438958000609",
+  "displayName": "ArmaduraRobusta_Lobo_r3",
+  "assetType": "Model",
+  "moderationState": "Approved",
+  "revisionCreateTime": "2026-12-17T20:56:23.986Z"
+ },
+ "urso_r3": {
+  "assetId": "103984707230435",
+  "displayName": "ArmaduraRobusta_Urso_r3",
+  "assetType": "Model",
+  "moderationState": "Approved",
+  "revisionCreateTime": "2026-12-17T20:56:30.252Z"
+ },
+ "autorizacao": "usuario no chat em 17/12/2026: lista do lote 'Armadura robusta do Lobo' aprovada ('Modelado no Blender, com as malhas subindo para a sua conta Roblox')",
+ "revisao_2": {
+  "motivo": "Codex: orelhas e crista do elmo enterradas no casco; orelhas mais altas e crista rente",
+  "arquivos": "export/robusta_r4",
+  "lobo_revisionId": "2",
+  "urso_revisionId": "2",
+  "data": "2026-12-17T21:05Z"
+ },
+ "revisoes_3a5": {
+  "3": "r5 agressiva (viseira de presas, espinhos)",
+  "4": "r5b serrilha do peito maior",
+  "5": "r6 simples (sem sobrancelha/faixas/rebites/serrilha) — atual",
+  "data": "2026-12-17"
+ }
+}
