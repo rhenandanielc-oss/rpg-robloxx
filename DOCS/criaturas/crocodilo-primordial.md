@@ -2739,3 +2739,41 @@ Usuário: "de costas fica um buraco entre a cabeça e a cabeça do crocodilo".
 - Blender `blend/armaduras_pantano_r7.blend`, `export/r7`. Asset do Crocodilo **revisão 6** (Approved), montado no Edit; a anterior está em `ServerStorage.Armaduras_anterior`.
 - Teste com 2 jogadores e 0 erros, de costas e de trás em diagonal (`review/peles_r2/costas_jogo_r7.jpg`). Place NÃO salvo; sem commit.
 - **17/12/2026: APROVADO pelo usuário ("Ficou boa").** Vale para o capuz do Crocodilo como está agora: cabeça centrada, mais alta, tingida e sem vão (asset rev 6). Place ainda NÃO salvo; sem commit.
+
+## 17/12/2026 — Armadura do Basilisco sem peças atravessando umas nas outras
+Usuário: "tem algumas coisas que estao entrando em colisao, e fica feio, parece que ta em cima um do outro porem sai de dentro. Portanto arrume as colisoes e deixe tudo alinhado, junto ao codex".
+- Mudei só o ramo do Basilisco em `construir_armaduras_pantano.py`. O Crocodilo aprovado ficou idêntico: a impressão de vértices dos 40 objetos é igual (`review/hash_croc_r7.txt` x r8, `scripts/hash_conjunto.py`).
+- **Peito:** as escamas viraram telhas. Passo 0,44 para largura 0,4; a fileira de cima fica mais para fora, e a borda de baixo de cada escama inclina para fora. Nas costas há um canal fino para a crista.
+  A corrente da frente passa por fora das escamas; a de trás saiu, porque cruzava a crista dorsal.
+- **Capuz:** a casca de escamas virou um superelipsoide (p=3) que envolve a caixa de couro. O manto e as franjas saíram, porque atravessavam as ombreiras.
+  O couro termina em cima da gola, a máscara e as presas ficam acima dela, e a presa pendurada fica na frente da gola. O musgo fica só por fora.
+- **Gola:** mais larga, para o capuz assentar. **Botas:** os canos param no meio (antes se cruzavam), as escamas são 2x2 entre as tiras, as tiras não se tocam e o musgo fica fora da frente.
+- **Medição** (`scripts/medir_cruzamentos.py`, triângulos que se atravessam com o conjunto vestido): de 4078 para 1522 visíveis.
+  O que sobra é cinto, tiras e gola abraçando o corpo, mais bases de espinhos encravadas de propósito.
+- Blender `blend/armaduras_pantano_r8.blend`, `export/r8`. Asset do Basilisco **revisão 3** (Approved), montado no Edit; a anterior está em `ServerStorage.Armaduras_anterior`.
+- Teste com 2 jogadores e 0 erros. Vídeo `review/final_1212/basilisco_colisoes_r8.mp4` (51 s, 4 capítulos).
+- Codex: plano (1/5) concordou em parte; conferência (2/5) em parte, alertando sobre as remoções; vídeo (1/3): itens 1–3 "parece bom", 4 (andando) "não dá para ver nos quadros". Place NÃO salvo; sem commit.
+
+### 17/12 — Espinhos presos na armadura do Basilisco (r9, asset rev 4)
+Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a armadura" (entendido como: presos, acompanhando a armadura).
+- Causa: a base dos espinhos/lâminas/presas ficava encostada ou afastada da peça (de 1 a 18 cm no modelo); várias peças foram reposicionadas no lote das colisões e os espinhos não acompanharam. No jogo cada espinho já ia soldado no mesmo osso da sua peça (o servidor solda por nome: capuz→Head, ombreiras _E/_D→braço, tronco→UpperTorso/LowerTorso, botas→perna), então o problema era só a malha.
+- Correção (só Basilisco; `scripts/pontas_assentar.py`, chamado no fim do `construir_armaduras_pantano.py`): cada canto solto da base cresce na própria aresta até passar 2,5 cm para dentro da peça (raiz escondida). A parte visível não muda de tamanho nem de ângulo. Ajustes à mão: presas laterais do pingente nascem dentro do disco de ferro (estavam fora dele) e o disco ficou mais grosso (0,05→0,13); cristas e presas da máscara com base dentro da máscara; crista da frente do capuz afundada na casca.
+- Medida (`scripts/medir_espinhos.py`, aresta da ponta até a base atravessa a peça): 36 espinhos com canto solto → 0 (1 canto encosta exato na casca). Cruzamentos visíveis entre peças iguais (1175 → 1175, `medir_cruzamentos.py` corrigido para nomes com _E/_D). Crocodilo com impressão digital igual.
+- Asset Basilisco rev 4 (operação 545de202…), Approved; montado no Edit; teste com 2 jogadores, 0 erros, 38 peças no jogador. Vídeo `review/final_1212/basilisco_espinhos_r9.mp4` (83 s, 6 capítulos). Place NÃO salvo; sem commit; aguarda usuário item por item.
+- O Crocodilo tem folgas parecidas (presas das botas, ombreiras, dentes da máscara); não mexido por estar aprovado.
+- Revisão automática do Codex: a medida aceitava outro espinho como apoio. Com a régua estrita (só peças de armadura apoiam; `review/espinhos_bas_r9_estrito.txt`), a r9 tem **2 lâminas da crista do alto do capuz (#1 e #2) com canto a ~8 cm da casca**, apoiadas só nas lâminas vizinhas. Corrigir exige nova malha + envio + Studio: aguarda decisão do usuário. `pontas_assentar.py` já usa a régua estrita para a próxima versão.
+
+### 17/12 — Decisão do usuário: armaduras do Pântano no estilo medieval, simples e agressivo
+- Muda só Crocodilo e Basilisco (Lobo e Urso ficam como estão, aprovadas no chat do Lobo).
+- Medieval = placas de metal escuro sobrepostas, ombreiras em lâmina, elmo fechado com viseira; couro só nas juntas.
+- Criatura só no elmo (mandíbula do Crocodilo / crista do Basilisco) e num emblema no peito, como Lobo/Urso.
+- Ofensivo = poucas pontas grandes (ombreiras, joelheiras, elmo), viseira com presas e olhos acesos; sem musgo, franjas, correntes e penduricalhos.
+- "Pode seguir" dado em 17/12 (lista do lote aprovada).
+
+### 17/12 — Lote "Pântano medieval" APROVADO pelo usuário (todos os 4 itens; r10; Crocodilo rev 7, Basilisco rev 5)
+- Script novo `BLENDER/Equipamentos/Armaduras_Pantano/scripts/construir_pantano_medieval.py` (o antigo `construir_armaduras_pantano.py` fica como r9). Saída `blend/armaduras_pantano_r10.blend`, `export/r10/`.
+- Elmo fechado de ferro + viseira (Crocodilo: focinho largo com narinas, 6 presas, 2 chifres de osso; Basilisco: bico, crista alta roxa + 2 lâminas, 2 presas), olhos acesos; peitoral = couro + placa de peito/costas + faldas + friso + emblema da criatura + 1 ponta grande por ombreira + pontas nas costas; botas = couro + caneleira + biqueira + joelheira com ponta. Sem musgo, franjas, correntes, caveira, escamas redondas, cabeça do crocodilo (substitui o capuz aprovado em 17/12, por decisão do usuário).
+- Medidas: pontas soltas 0/0 (regra estrita); cruzamentos visíveis 64 (Croc) / 68 (Basilisco), contra 1175 no r9; restam friso/emblema montados na placa, borda da joelheira e ombreira no canto do tronco. Normais 0. Tris: Croc 8,5k, Basilisco 8,7k.
+- Studio (Edit, place do Crocodilo): `ReplicatedStorage.PelesArmaduras.Armaduras` remontado (croc capuz 4, peitoral 14, botas 8; basilisco 5/14/8); o r9 está em `ServerStorage.Armaduras_anterior`. Place NÃO salvo (último v237).
+- Teste com 2 jogadores: Player1 vestido de Crocodilo (26 peças), Player2 de Basilisco (27), voltas e caminhada. Vídeo `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/final_1212/pantano_medieval_r10.mp4` (117 s, 4 capítulos).
+- Place do Crocodilo SALVO na v240 por pedido do usuário ("Salvar e commit", 17/12); volta = v237 (antes deste lote e dos ajustes do Basilisco r8/r9).

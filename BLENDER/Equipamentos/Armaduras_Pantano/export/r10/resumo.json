@@ -1,0 +1,214 @@
+{
+ "crocodilo_botas_E1_couro_D": {
+  "tris": 216,
+  "material": "crocodilo_Couro"
+ },
+ "crocodilo_botas_E1_couro_E": {
+  "tris": 216,
+  "material": "crocodilo_Couro"
+ },
+ "crocodilo_botas_E2_ferro_D": {
+  "tris": 612,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_botas_E2_ferro_E": {
+  "tris": 612,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_botas_E3_joelheira_D": {
+  "tris": 40,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_botas_E3_joelheira_E": {
+  "tris": 40,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_botas_E4_osso_D": {
+  "tris": 10,
+  "material": "crocodilo_Osso"
+ },
+ "crocodilo_botas_E4_osso_E": {
+  "tris": 10,
+  "material": "crocodilo_Osso"
+ },
+ "crocodilo_capuz_E1_ferro": {
+  "tris": 2832,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_capuz_E2_viseira": {
+  "tris": 500,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_capuz_E3_osso": {
+  "tris": 68,
+  "material": "crocodilo_Osso"
+ },
+ "crocodilo_capuz_E4_brilho": {
+  "tris": 200,
+  "material": "crocodilo_Brilho"
+ },
+ "crocodilo_peitoral_E1_cinto": {
+  "tris": 336,
+  "material": "crocodilo_Couro"
+ },
+ "crocodilo_peitoral_E1_couro": {
+  "tris": 188,
+  "material": "crocodilo_Couro"
+ },
+ "crocodilo_peitoral_E2_faldas": {
+  "tris": 320,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_peitoral_E2_ferro": {
+  "tris": 720,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_peitoral_E3_friso": {
+  "tris": 200,
+  "material": "crocodilo_Acento"
+ },
+ "crocodilo_peitoral_E3_ombreira_E": {
+  "tris": 35,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_peitoral_E3_osso_E": {
+  "tris": 10,
+  "material": "crocodilo_Osso"
+ },
+ "crocodilo_peitoral_E4_ombreira_D": {
+  "tris": 35,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_peitoral_E4_osso": {
+  "tris": 20,
+  "material": "crocodilo_Osso"
+ },
+ "crocodilo_peitoral_E4_osso_D": {
+  "tris": 10,
+  "material": "crocodilo_Osso"
+ },
+ "crocodilo_peitoral_E5_emblema": {
+  "tris": 84,
+  "material": "crocodilo_Acento"
+ },
+ "crocodilo_peitoral_E5_emblemaFundo": {
+  "tris": 20,
+  "material": "crocodilo_Ferro"
+ },
+ "crocodilo_peitoral_E5_fivela": {
+  "tris": 108,
+  "material": "crocodilo_Acento"
+ },
+ "crocodilo_peitoral_E6_brilho": {
+  "tris": 72,
+  "material": "crocodilo_Brilho"
+ },
+ "basilisco_botas_E1_couro_D": {
+  "tris": 216,
+  "material": "basilisco_Couro"
+ },
+ "basilisco_botas_E1_couro_E": {
+  "tris": 216,
+  "material": "basilisco_Couro"
+ },
+ "basilisco_botas_E2_ferro_D": {
+  "tris": 612,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_botas_E2_ferro_E": {
+  "tris": 612,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_botas_E3_joelheira_D": {
+  "tris": 40,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_botas_E3_joelheira_E": {
+  "tris": 40,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_botas_E4_crista_D": {
+  "tris": 10,
+  "material": "basilisco_Crista"
+ },
+ "basilisco_botas_E4_crista_E": {
+  "tris": 10,
+  "material": "basilisco_Crista"
+ },
+ "basilisco_capuz_E1_ferro": {
+  "tris": 2832,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_capuz_E2_viseira": {
+  "tris": 372,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_capuz_E3_crista": {
+  "tris": 156,
+  "material": "basilisco_Crista"
+ },
+ "basilisco_capuz_E3_osso": {
+  "tris": 16,
+  "material": "basilisco_Osso"
+ },
+ "basilisco_capuz_E4_brilho": {
+  "tris": 200,
+  "material": "basilisco_Brilho"
+ },
+ "basilisco_peitoral_E1_cinto": {
+  "tris": 336,
+  "material": "basilisco_Couro"
+ },
+ "basilisco_peitoral_E1_couro": {
+  "tris": 188,
+  "material": "basilisco_Couro"
+ },
+ "basilisco_peitoral_E2_faldas": {
+  "tris": 320,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_peitoral_E2_ferro": {
+  "tris": 720,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_peitoral_E3_crista_E": {
+  "tris": 52,
+  "material": "basilisco_Crista"
+ },
+ "basilisco_peitoral_E3_friso": {
+  "tris": 200,
+  "material": "basilisco_Acento"
+ },
+ "basilisco_peitoral_E3_ombreira_E": {
+  "tris": 35,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_peitoral_E4_crista": {
+  "tris": 156,
+  "material": "basilisco_Crista"
+ },
+ "basilisco_peitoral_E4_crista_D": {
+  "tris": 52,
+  "material": "basilisco_Crista"
+ },
+ "basilisco_peitoral_E4_ombreira_D": {
+  "tris": 35,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_peitoral_E5_emblema": {
+  "tris": 30,
+  "material": "basilisco_Acento"
+ },
+ "basilisco_peitoral_E5_emblemaFundo": {
+  "tris": 20,
+  "material": "basilisco_Ferro"
+ },
+ "basilisco_peitoral_E5_fivela": {
+  "tris": 108,
+  "material": "basilisco_Acento"
+ },
+ "basilisco_peitoral_E6_brilho": {
+  "tris": 72,
+  "material": "basilisco_Brilho"
+ }
+}

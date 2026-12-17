@@ -2,23 +2,23 @@
 -- Um Model por peca (<arm>_<peca>) com PrimaryPart "Origem" nos pes do R15 (frente -Z). Cor = cor do Blender convertida
 -- de linear para sRGB; materiais lisos (SmoothPlastic/Metal/Neon) para ficar igual ao Blender (17/12: o usuario reprovou a
 -- versao de blocos com materiais de textura do Roblox). A cabeca do crocodilo mantem a textura que veio no asset.
-local IDS = {crocodilo = 134045886984141, basilisco = 88734288060613}   -- r3 (16/12, upload autorizado; rev 2 = export/r3b normais; croc rev 3 = export/r4 cabeca centrada + pescoco; croc rev 4 = export/r5 cabeca +0,45 acima da touca)
+local IDS = {crocodilo = 134045886984141, basilisco = 88734288060613}   -- r3 (16/12, upload autorizado; rev 2 = export/r3b normais; croc rev 3 = export/r4 cabeca centrada + pescoco; croc rev 4 = export/r5 cabeca +0,45 acima da touca; basilisco rev 4 = export/r9 espinhos presos; r10 medieval: croc rev 7 + basilisco rev 5 = export/r10)
 local IS = game:GetService("InsertService")
 local RS = game.ReplicatedStorage
 local C = function(r, g, b) return Color3.fromRGB(r, g, b) end
-local TEMA = {
-	crocodilo = {couro = C(48, 52, 43), duro = C(69, 73, 56), escama = C(60, 66, 50), escama2 = C(93, 89, 63), osso = C(188, 179, 149), ferro = C(124, 97, 69), musgo = C(75, 97, 53), brilho = C(45, 150, 115), crista = C(80, 75, 56), pescoco = C(62, 66, 50)},
-	basilisco = {couro = C(43, 47, 48), duro = C(56, 69, 58), escama = C(48, 75, 56), escama2 = C(75, 97, 69), osso = C(173, 170, 149), ferro = C(108, 89, 69), musgo = C(69, 89, 56), brilho = C(150, 170, 40), crista = C(111, 53, 124)},
+local TEMA = {   -- r10 medieval (17/12): placas de metal escuro, couro nas juntas, pontas de osso (Crocodilo) / roxas (Basilisco)
+	crocodilo = {ferro = C(63, 70, 55), couro = C(69, 59, 45), osso = C(188, 179, 149), acento = C(149, 134, 97), brilho = C(45, 150, 115)},
+	basilisco = {ferro = C(50, 63, 63), couro = C(58, 52, 56), osso = C(177, 173, 153), crista = C(111, 53, 124), acento = C(111, 53, 124), brilho = C(150, 170, 40)},
 }
 -- brilho mais baixo que a cor do Blender: o place tem Bloom (Intensity 1, Size 24) e o Neon forte vira uma nevoa azul por cima
 -- da mascara; com este tom o brilho fica fino como no render do Blender (conferido 16/12 no teste com 2 jogadores)
 local function estilo(q, arm)
 	local T = TEMA[arm]; local c = q.Name:match("_E%d+_([%a%d]+)") or ""
 	if c == "cabeca" then return end
-	local chave = ({cano = "couro", ombreira = "duro", placas = "escama", escamas = "escama", escamas2 = "escama", nuca = "pescoco", gola = "escama2", mascara = (arm == "crocodilo" and "duro" or "escama")})[c] or c
+	local chave = ({viseira = "ferro", faldas = "ferro", ombreira = "ferro", joelheira = "ferro", emblemaFundo = "ferro", cinto = "couro", friso = "acento", emblema = "acento", fivela = "acento"})[c] or c
 	local cor = T[chave] or T.couro
 	local mat, refl = Enum.Material.SmoothPlastic, 0
-	if chave == "ferro" then mat, refl = Enum.Material.Metal, 0.05 elseif chave == "brilho" then mat = Enum.Material.Neon end
+	if chave == "ferro" or chave == "acento" then mat, refl = Enum.Material.Metal, 0.05 elseif chave == "brilho" then mat = Enum.Material.Neon end
 	q.Material = mat; q.Color = cor; q.Reflectance = refl; q.Transparency = 0
 	for _, sa in ipairs(q:GetChildren()) do if sa:IsA("SurfaceAppearance") then sa:Destroy() end end
 	q.TextureID = ""

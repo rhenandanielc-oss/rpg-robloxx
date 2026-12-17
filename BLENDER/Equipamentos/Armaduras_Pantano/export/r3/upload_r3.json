@@ -61,5 +61,34 @@
   "operation": "67f9733c-93f2-4206-91cb-2406977929e9",
   "revisionId": "6",
   "moderationState": "Approved"
+ },
+ "basilisco_revisao_3": {
+  "motivo": "colisoes corrigidas (escamas em telhas, corrente por fora, cupula cobre o couro, sem manto/franjas, botas sem cruzar)",
+  "arquivo": "export/r8/Armadura_Basilisco.glb",
+  "operation": "a129878d-29f8-4b9a-875d-c6eb38e8500e",
+  "revisionId": "3",
+  "moderationState": "Approved"
+ },
+ "basilisco_revisao_4": {
+  "motivo": "espinhos soltos presos na armadura (raiz de cada espinho/lamina/presa entra na peca; presas do pingente dentro do disco; crista da frente afundada na casca)",
+  "arquivo": "export/r9/Armadura_Basilisco.glb",
+  "operation": "545de202-0708-4325-a7d8-982bdbf2c09f",
+  "revisionId": "4",
+  "moderationState": "Approved"
+ },
+ "r10_medieval": {
+  "motivo": "usuario 17/12: armadura medieval, simples e agressiva (placas de metal escuro, criatura so no elmo/emblema, poucas pontas grandes)",
+  "arquivos": "export/r10",
+  "crocodilo": {
+   "operation": "46de2190-b66c-422b-ba46-50cb1e53dc38",
+   "revisionId": "7",
+   "moderationState": "Approved"
+  },
+  "basilisco": {
+   "operation": "cc2c65a7-3e96-41db-95ac-3dda9c2156e2",
+   "revisionId": "5",
+   "moderationState": "Approved"
+  },
+  "autorizacao": "usuario 17/12: 'Pode seguir' na lista do lote 'Pantano medieval' (item 4 inclui enviar as revisoes)"
  }
 }
