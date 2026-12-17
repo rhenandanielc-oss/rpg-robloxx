@@ -1,0 +1,65 @@
+{
+ "crocodilo_r3": {
+  "operation": "830df2b3-f7f0-47ee-8bdd-64feb25bd4f9",
+  "done": true,
+  "assetId": "134045886984141",
+  "displayName": "Armadura_Crocodilo_r3",
+  "assetType": "Model",
+  "moderationState": "Approved",
+  "state": "Active",
+  "revisionCreateTime": "2026-12-16T20:52:07.912Z"
+ },
+ "basilisco_r3": {
+  "operation": "bc0b7b31-f19a-4121-b6b1-8901bcbf0552",
+  "done": true,
+  "assetId": "88734288060613",
+  "displayName": "Armadura_Basilisco_r3",
+  "assetType": "Model",
+  "moderationState": "Approved",
+  "state": "Active",
+  "revisionCreateTime": "2026-12-16T20:52:04.058Z"
+ },
+ "autorizacao": "usuario no chat em 16/12/2026: 'Sim' (enviar as 2 malhas) e liberou a pasta export",
+ "revisao_2": {
+  "motivo": "normais para fora (faces viradas apareciam escuras no Roblox)",
+  "arquivos": "export/r3b",
+  "crocodilo": {
+   "operation": "c1d765ea-576b-4e8f-85b1-56898545440a",
+   "revisionId": "2",
+   "moderationState": "Approved"
+  },
+  "basilisco": {
+   "operation": "c7901a15-9e15-4c7b-9bf2-0145759f1cba",
+   "revisionId": "2",
+   "moderationState": "Approved"
+  }
+ },
+ "crocodilo_revisao_3": {
+  "motivo": "cabeca centrada (estava 0,14 para o lado) + pescoco de couro com osteodermos atras do corte",
+  "arquivo": "export/r4/Armadura_Crocodilo.glb",
+  "operation": "fd578fd3-15c6-448f-94fb-7a3bd412dc01",
+  "revisionId": "3",
+  "moderationState": "Approved"
+ },
+ "crocodilo_revisao_4": {
+  "motivo": "cabeca +0,45 para nao colidir com a touca (entrava 0,40); pescoco subiu junto",
+  "arquivo": "export/r5/Armadura_Crocodilo.glb",
+  "operation": "e8466575-14c3-4714-ac4f-f14442b22bf8",
+  "revisionId": "4",
+  "moderationState": "Approved"
+ },
+ "crocodilo_revisao_5": {
+  "motivo": "textura do cranio tingida com as cores da armadura (tex/CR_Croc_cor_armadura.png)",
+  "arquivo": "export/r6/Armadura_Crocodilo.glb",
+  "operation": "96a934da-0082-4739-a429-f1fe498f18e8",
+  "revisionId": "5",
+  "moderationState": "Approved"
+ },
+ "crocodilo_revisao_6": {
+  "motivo": "pescoco desce ate a touca (sem vao de costas)",
+  "arquivo": "export/r7/Armadura_Crocodilo.glb",
+  "operation": "67f9733c-93f2-4206-91cb-2406977929e9",
+  "revisionId": "6",
+  "moderationState": "Approved"
+ }
+}

@@ -1,6 +1,7 @@
 # Pacote do Crocodilo Primordial selvagem (mapa do jogo)
 
 Lote "Crocodilo no mapa do jogo", 14/12/2026. A lista do lote foi aprovada pelo usuário ("Pode seguir").
+Atualizado em 16/12/2026 com o que foi feito depois: selvagem discreto (fundo/boiando), "um de cada vez", mais agressivo, morde mais e agarra o jogador, apoio no chão ao morder em encosta, som de dor e barra de vida em luta. Os módulos dessas mudanças estão em `Crocodilo_Piloto`; o pacote ganhou `BarraVidaCrocodilo_Cliente` e o `SonsCrocodilo_Cliente` novo.
 No place do Crocodilo (132737040932713), a pasta `ServerStorage.PACOTE_CrocodiloPrimordial` tem uma cópia de cada peça abaixo.
 
 ## O que faz
@@ -25,7 +26,7 @@ Números provisórios: corpo 20 s, volta 180 s, sono 220/180 studs, raio padrão
    - `Crocodilo_Piloto`: a pasta inteira, com `Animacoes` (cerca de 162 mil objetos). Ela não vai dentro do pacote para o place não dobrar de tamanho; traga do place do Crocodilo como está.
    - `CrocodiloPrimordial_Modelo`, que está no pacote. É o crocodilo sem sela nem assento.
 2. **ServerScriptService:** `CrocodiloMapa_Servidor`, que está no pacote.
-3. **StarterPlayer.StarterPlayerScripts:** `CrocodiloFX_Cliente`, `OlhosCrocodilo_Cliente`, `PatasNoChao_Cliente`, `SonsCrocodilo_Cliente`, `PreCargaAnimCrocodilo_Cliente`.
+3. **StarterPlayer.StarterPlayerScripts:** `CrocodiloFX_Cliente`, `OlhosCrocodilo_Cliente`, `PatasNoChao_Cliente`, `SonsCrocodilo_Cliente`, `PreCargaAnimCrocodilo_Cliente`, `BarraVidaCrocodilo_Cliente` (barra só durante a luta; some 8 s depois do último golpe [PROVISÓRIO]).
 4. **ReplicatedStorage:** `CrocodiloSons`, a pasta com o módulo `SonsCrocodilo`.
 5. **Marcadores de território**, de um destes dois jeitos:
    - peças ou modelos chamados `TerritorioCrocodilo`, em qualquer lugar do workspace;
@@ -34,7 +35,8 @@ Números provisórios: corpo 20 s, volta 180 s, sono 220/180 studs, raio padrão
 
 **Não instale** o crocodilo de teste nem as peças dele:
 - `Teste_Crocodilo`;
-- os scripts de montaria, painel, roda, religar, soltar aliado e vibração.
+- os scripts de montaria, painel, roda, religar, soltar aliado e vibração;
+- `EspadaTeste_Servidor` (arma provisória só para testar o dano no place do Crocodilo).
 
 Esses scripts são do crocodilo de jogador, e o jogador não ganha crocodilo neste lote.
 
@@ -43,7 +45,7 @@ Para causar dano, outro script do servidor usa:
 ```lua
 ServerStorage.CrocodiloMapa_Mods["<nome do crocodilo>"].ReceberGolpe:Fire(dano, ponto, passiva, opcoes)
 ```
-É a mesma conta de dano e morte do crocodilo (`receberGolpe`). O cliente não alcança esse evento. As armas do jogo ainda não existem, então hoje o jogador não consegue ferir o crocodilo selvagem.
+É a mesma conta de dano e morte do crocodilo (`receberGolpe`). O cliente não alcança esse evento. Passe `opcoes = {de = jogador.Name, agressor = personagem}` para o crocodilo revidar em quem bateu. As armas do jogo ainda não existem; no place do Crocodilo a `EspadaTeste_Servidor` mostra como chamar (servidor confere alcance e intervalo).
 
 ## Testes feitos (place do Crocodilo, 14/12)
 | Teste | Resultado |

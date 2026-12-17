@@ -5,6 +5,7 @@
 -- (CrocodiloMapa_Mods.<nome>.ReceberGolpe:Fire(dano, ponto, passiva, opcoes)). As armas oficiais usam a mesma entrada.
 -- Numeros PROVISORIOS: dano 75 (com Escamas -15% = ~64 de 950 = 15 golpes), alcance 8, intervalo 0,8 s.
 -- RETORNO: apagar este script (a espada some dos jogadores no proximo nascimento).
+-- 16/12: tambem acerta alvos de teste com a etiqueta AlvoEspadaTeste (Basilisco_Teste do lote "Peles e armaduras").
 
 local Players = game:GetService("Players")
 local SS = game:GetService("ServerStorage")
@@ -34,6 +35,12 @@ local function crocodilos()                                     -- {modelo, past
 		local m = raiz and raiz.Value and raiz.Value:FindFirstChild("Crocodilo_Primordial")
 		if m and ev and m:IsDescendantOf(workspace) and not m:GetAttribute("Incapacitado") then table.insert(l, {m = m, ev = ev}) end
 	end
+	-- 16/12 lote "Peles e armaduras": outros alvos de teste (ex.: Basilisco_Teste) com a etiqueta AlvoEspadaTeste e um
+	-- BindableEvent ReceberGolpe proprio. RETORNO: apagar este laco.
+	for _, m in ipairs(game:GetService("CollectionService"):GetTagged("AlvoEspadaTeste")) do
+		local ev = m:FindFirstChild("ReceberGolpe")
+		if ev and m:IsDescendantOf(workspace) and not m:GetAttribute("Incapacitado") then table.insert(l, {m = m, ev = ev}) end
+	end
 	return l
 end
 
@@ -58,7 +65,8 @@ local function golpe(pl, ch)
 		pl:SetAttribute("EspadaErros", (pl:GetAttribute("EspadaErros") or 0) + 1)
 		return
 	end
-	local m = melhor.Instance:FindFirstAncestor("Crocodilo_Primordial"); local c = m and de[m]
+	local m, c
+	for mm, cc in pairs(de) do if melhor.Instance:IsDescendantOf(mm) then m, c = mm, cc end end   -- 16/12: qualquer alvo da lista
 	if not c then return end
 	local v0 = m:GetAttribute("VidaTeste")
 	c.ev:Fire(C.dano, melhor.Position, true, {de = pl.Name, agressor = ch})

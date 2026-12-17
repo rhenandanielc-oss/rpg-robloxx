@@ -2529,3 +2529,213 @@ Lista e publicação de 13 clipes aprovadas pelo usuário ("Aprovo o lote"). Pla
   - **Limite que continua:** em encosta muito íngreme (28–35°), a pata de baixo ainda entra no chão em parte das amostras (104 de 476). Isso já acontecia antes, ao andar, e não foi mexido.
   - **Vídeo:** `review/final_1212/crocodilo_chao_mordida_v1.mp4` (antes de lado; depois visto de trás). Montado com `review/dois_1512/montar_chao.py`.
   - Place não salvo; sem commit.
+
+**16/12/2026 — "Finalize o que puder do crocodilo neste place" (pedido do usuário, sem perguntas nem aprovação no meio).** Antes, o usuário escolheu o lote "Levar ao pacote do jogo", com a barra de vida indo junto ("Sim, vai junto") e só preparar e testar aqui ("Só preparar e testar aqui").
+- **Pacote atualizado** (`ServerStorage.PACOTE_CrocodiloPrimordial`):
+  - `SonsCrocodilo_Cliente` trocado pelo atual (hash 150607130 → 110764676, com o som de dor);
+  - `BarraVidaCrocodilo_Cliente` adicionado (319299771);
+  - nenhuma espada no pacote;
+  - LEIA-ME do pacote e `studio/pacote_mapa/LEIA-ME.md` atualizados: 6 clientes, não instalar a `EspadaTeste_Servidor`, `opcoes.agressor` para revidar.
+  - Os módulos (IA, poderes) vão pela pasta `Crocodilo_Piloto`, que já está atualizada.
+  - Cópia de segurança: `ServerStorage.Crocodilo_ANTES_Pacote_1612`.
+- **Teste da cópia limpa** (servidor local + 2 jogadores): ficaram desligados só durante o teste, e foram religados ao final, a montaria, o painel, a espada, os clientes do crocodilo de jogador e o `Teste_Crocodilo`. Resultados:
+  - 0 erros no servidor;
+  - no cliente, 1 aviso de um asset que não é do Crocodilo (`203785492`, "Asset type does not match");
+  - 4 crocodilos vivos;
+  - os golpes por `ReceberGolpe` com `agressor` fizeram a vida cair de 64 em 64 (886, 822, 758, 695, 631, 567);
+  - a barra ligou na cabeça e sumiu depois;
+  - o log do cliente registrou "golpeado" e "dor" em cada golpe.
+- **Tentativa descartada:** amostrar de novo o chão sob as patas em encostas acima de 12° (para a pata não entrar no chão). Na mesma descida de encosta, 3 rodadas com e 3 sem a mudança:
+  - com: 6 de 71 amostras com pata abaixo de 0,6 stud, a pior em −0,86;
+  - sem: 6 de 64, a pior em −0,77.
+  - Não houve ganho, então a mudança foi desfeita no local e no Edit (`PoderesTeste` voltou a 778831746). As entradas de pata maiores (até −2,8) aparecem na passagem terra/água, não na encosta.
+- **Vídeo:** `review/final_1212/crocodilo_pacote_v2.mp4` (42,8 s, 2 capítulos), montado com `review/dois_1512/montar_pacote.py`.
+- **Opinião do Codex (1/3):** "parece bom" nos 2 capítulos. Ele pede para conferir o apoio das patas na encosta; o som não dá para avaliar sem áudio.
+- **O que não dá para fechar neste place sem o usuário:**
+  - ouvir os sons calmos (item 6 do "Finalizar");
+  - ícones Comer/Levar/Soltar (adiados pelo usuário);
+  - brigas entre espécies (lote comum a todos os animais);
+  - instalar no rpg_roblox (Studio do chat do Lobo);
+  - salvar o place e fazer o commit.
+- Place não salvo desde a v218; sem commit.
+
+## 16/12/2026 — Lote "Peles e armaduras do Pântano" (place do Crocodilo, sem salvar)
+
+**Pedido do usuário:** "Poderia fazer a armadura do crocodilo e do basilico, do pantano. Crie uma mecanica de pegar itens e matar o crocodilo e o basilico para conseguir suas peles, crie tudo e depois eu vejo." Sem perguntas no meio; a entrega é revisada item por item.
+
+**Regras já decididas que foram seguidas** (Refúgio do Lobo, 15/12):
+- a pele só vem de animal derrotado pelo jogador;
+- 3 peças por armadura (capuz, peitoral, botas), feitas numa bancada;
+- armadura e itens não mudam nada no combate.
+
+O formato da receita é o mesmo de `ConfigKitLobo.RefugioPortal.armaduras`, para o chat do Lobo poder copiar.
+
+**O que foi feito** (todos [PROVISÓRIOS]), em `studio/peles/`:
+- `PelesArmaduras_Config` em `ReplicatedStorage.PelesArmaduras`.
+- `PelesArmaduras_Servidor` em `ServerScriptService`.
+- `PelesArmaduras_Cliente` em `StarterPlayerScripts`.
+- **Pele ao derrotar:**
+  - vale para o crocodilo do mapa (escuta o `ReceberGolpe` oficial e o atributo `Incapacitado`) e para o Basilisco de teste;
+  - leva a pele quem bateu nos últimos 10 s; morte sem golpe de jogador não dá pele;
+  - 2 peles por animal; rolo de pele no chão com brilho leve, que some em 3 min.
+- **Pegar:** segurar E por 0,5 s. O servidor confere a distância (10) e o dono. Só o dono pega nos primeiros 60 s; depois, qualquer jogador.
+- **Bancada** de tábuas em (−246, −282), perto do lago T01:
+  - um lado da mesa para cada armadura, marcado por um rolo da cor do animal;
+  - segurar E (0,9 s) faz a primeira peça que falta e que dá para pagar;
+  - os rolos vão para a mesa, sobem para uma luz e a peça cresce girando;
+  - o material só é gasto quando a peça se forma, com nova conferência antes;
+  - sem material, aparece "Capuz: faltam N Pele de …".
+- **Receitas:** capuz 1, botas 2, peitoral 3 peles. São 3 animais por armadura.
+- **Vestir:** as peças aparecem no personagem (capuz na cabeça, peitoral no tronco, botas nos pés), feitas de partes.
+  - Uma peça por parte do corpo: a última feita.
+  - Ao completar uma armadura, o jogador veste o conjunto.
+  - Com a armadura completa, o lado dela na bancada veste o conjunto (troca).
+  - Chapéu e cabelo do avatar ficam invisíveis sob o capuz.
+  - A armadura volta ao renascer.
+- **Visual:**
+  - Crocodilo: verde-escuro com escamas douradas e focinho no capuz.
+  - Basilisco: verde com crista roxa em lâmina e arcadas sobre os olhos.
+- **Basilisco_Teste:** o Basilisco ainda não tem modelo nem IA, então este é um boneco de partes perto do lago, em (−232, −330):
+  - lagarto baixo, cauda longa e crista;
+  - vida 600;
+  - revida quem bateu com mordida de 8, vira para o agressor e tomba ao cair;
+  - volta 60 s depois.
+- **Interface:** aviso curto no alto e um contador pequeno no canto (peles e "Armadura de X: n/3"), visível só quando há algo.
+- **Espada de teste e barra de vida:** também atingem e mostram alvos de teste (etiquetas `AlvoEspadaTeste` e `BarraVidaAlvo`, vida máxima `VidaMax`).
+- **Teste do servidor:** `ServerStorage.PelesArmaduras_Teste:Invoke("dar", nome, item, n)` / `("dados", nome)`.
+- **Dados:** só em memória (place de testes). A gravação fica para quando entrar no Refúgio do jogo.
+
+**Problemas achados e corrigidos no teste:**
+- O Roblox escolhe o aviso E também pela direção da câmera, e o lado errado da bancada ganhava. Agora o cliente deixa ativo só o lado da mesa mais perto do jogador; o servidor continua conferindo.
+- Dois capuzes ficavam vestidos ao mesmo tempo. Agora cada parte do corpo tem uma peça só.
+- Ao completar uma armadura, sobrava uma peça da outra. Agora ao completar o jogador veste o conjunto inteiro.
+- O chapéu e o cabelo cobriam o capuz.
+- A concordância de "Botas … prontas" estava errada.
+
+**Testes** (servidor local + 2 jogadores reais):
+
+| Teste | Resultado |
+|---|---|
+| Crocodilo, golpes pela entrada oficial | vida 886 → 0, pele do Player1 |
+| Crocodilo pela espada real | vida caiu de 64 em 64 até 0, pele caiu |
+| Player2 tenta pegar antes de 60 s | "Esta pele é de Player1 por enquanto", a pele fica |
+| Player1 pega | +2, contador certo |
+| Player2 pega depois de 101 s | +2 |
+| Crocodilo morto sem jogador | nenhuma pele |
+| Basilisco pela espada real | 8 golpes, revidou (vida do jogador caiu), pele do Player1 |
+| Bancada sem material | "Capuz: faltam 1 Pele de Crocodilo" |
+| Bancada, 6 + 6 peles | 6 peças, peles 0/0, gasto certo |
+| Troca de conjunto | certa |
+| Renascer | armadura continua |
+| Velocidade ao andar | 16 → 16 |
+| Erros | 0 no servidor; nos clientes, só o aviso antigo `203785492`, que não é do Crocodilo |
+
+- **Vídeo:** `review/final_1212/crocodilo_peles_armaduras_v1.mp4` (144 s, 5 capítulos), montado com `review/peles_1612/montar_peles.py`.
+- **Cópias de segurança:**
+  - `ServerStorage.Crocodilo_ANTES_Peles_1612`, com a espada e a barra antigas;
+  - `studio/versao_antes_peles_1612/`.
+- **Hashes:** servidor 371661698, cliente 870918229, Config 963009044, espada 917086843, barra 904337935.
+
+**Limites e pendências:**
+- Peças e Basilisco feitos de partes, não de malhas.
+- Um acessório de costas do avatar ainda atravessa o peitoral.
+- Dados sem gravação.
+- O pacote do mapa não leva esse sistema; ele é só deste place.
+- No vídeo, o crocodilo do capítulo 1 estava com a IA desligada e foi posto na margem seca para o golpe ficar visível. Na água, à deriva, a espada errou golpes.
+- Place não salvo; sem commit.
+
+
+## 16/12/2026 — Correção r2 de "Peles e armaduras do Pântano" (place do Crocodilo, sem salvar)
+Pedido do usuário: "a pele deve aparecer quando o crocodilo sumir"; seguir o sistema de craftar armaduras do Lobo Ancestral e do Urso,
+"porem [...] estetica mais dark e que combine mais com o pantano, nao precisa ser necessariamente naquele formato".
+- **Pele no sumiço do corpo.** O crédito (golpe de jogador nos 10 s antes da queda) é decidido na queda; a pele só aparece quando o
+  corpo some: crocodilo selvagem = quando ganha `Morto` (corpo 20 s + 3 s sumindo; pele no último lugar do corpo antes de ir ao refúgio);
+  Basilisco_Teste = quando termina de sumir (8 s). Crocodilo que não é selvagem (ex.: IA desligada vira "do jogador") volta ao refúgio sem pele.
+- **Bancada no sentido do Lobo.** Um aviso "Colocar <pele>"; cada segurar E coloca UMA pele que voa até o manequim de madeira da mesa
+  (escala 0,6) e a peça aparece em camadas E1..En; com a última ela se forma (luz, faíscas e névoa na cor do conjunto), o material é gasto
+  só nessa hora (conferido de novo) e a peça vai para o **expositor**: 2 manequins em tamanho real (Crocodilo, Basilisco) a 10 studs da
+  bancada; cada jogador vê as SUAS peças neles (montadas no cliente); "Vestir/Tirar" veste o conjunto inteiro (como o Lobo), o manequim
+  fica só com a sombra. Sair de perto ou parar 60 s cancela sem gastar nada. Uma bancada no mundo: um jogador por vez ("Em uso por X").
+- **Armaduras escuras do Pântano.** Malhas em `BLENDER/Equipamentos/Armaduras_Pantano/` (bmesh, mesmo referencial R15 e nomes
+  `<cj>_<peca>_E<n>_<camada>[_E|_D]` do Lobo): couro quase preto, osteodermos/escamas, ossos e dentes, ferro enferrujado, musgo pendurado,
+  brilho verde-água (Crocodilo, capuz = crânio e maxila do próprio Crocodilo Primordial) e veneno amarelo com crista roxa (Basilisco).
+  GLB em `export/r1/` (68 objetos, maior 4.740 tris). **NÃO subidas** (upload precisa de autorização). Até lá o jogo usa uma versão
+  PROVISÓRIA de partes com as mesmas camadas e cores (`construirMolde`); quando a pasta `ReplicatedStorage.PelesArmaduras.Armaduras` tiver as malhas,
+  o servidor usa as malhas sem mudar código.
+- Vestir como o Lobo: cada parte soldada ao osso R15 (Head/UpperTorso/LowerTorso/braços/canelas) medido num boneco padrão; chapéu e cabelo somem sob o capuz.
+- Testes (servidor local + 2 jogadores): crocodilo pele 22,4–23,3 s, junto com `Morto`, no mesmo lugar (distância 0,0); Basilisco 8,6–8,9 s
+  com o corpo 100% invisível; bancada capuz 1/botas 2/peitoral 3 peles, camadas 1-2 de 5 visíveis depois da 1ª pele das botas; sair no meio
+  cancela sem gastar; Player2 não vê as peças do Player1 no expositor; vestir = 215 partes soldadas nos ossos certos; troca para Basilisco;
+  renascer mantém a armadura; WalkSpeed 16 → 16; 0 erros no servidor. Corrigido nos testes: aviso do expositor disputava com o da bancada
+  (expositores de 6,5 para 10 studs); "Em uso por" para os outros jogadores; texto "Formando a peça..."; laço que repetia a queda do croc depois de sumir.
+- Vídeo `review/final_1212/crocodilo_peles_armaduras_r2.mp4` (157 s, 6 capítulos). Opinião do Codex (1/3): itens 2, 4, 5, 6 "parece bom";
+  1 e 3 "não dá para ver nos quadros" (pele pequena na água; avisos encobrem o manequim).
+- Retorno: cópias v1 em `studio/versao_antes_peles_1612/` e `ServerStorage.Crocodilo_ANTES_Peles_1612` (`*_v1`, desativadas).
+
+## 16/12/2026 — Máscara no capuz (r3)
+Pedido do usuário: "tente cubrir a cara, de uma maneira que nao estrague a armadura e eleve-a de beleza". Nova última camada do capuz (E5),
+fechando o rosto: Crocodilo = placa de couro duro com crista do nariz, osteodermos nas bochechas, sobrancelhas de escama, dentes fechando
+a boca e presas nos cantos; Basilisco = escamas sobrepostas como pele de serpente, cristas roxas nas sobrancelhas e duas presas de veneno.
+Olhos em fenda que brilham na cor do conjunto (os olhos antigos do Basilisco na testa saíram para não ficar com 4). Blender:
+`blend/armaduras_pantano_r3.blend`, `export/r3/` (76 objetos; capuz croc 8.394 e basilisco 6.442 tris; NÃO subido). Jogo (versão de partes):
++28 partes no croc, +24 no basilisco, conferido no expositor do teste com 2 jogadores, 0 erros. Cópia anterior: `ServerStorage.Crocodilo_ANTES_Peles_1612.PelesArmaduras_Servidor_r2`. Place NÃO salvo.
+
+## 16/12/2026 — Malhas do Blender no jogo (armaduras do Pântano)
+Usuário reprovou a máscara na versão de blocos: "no blender ficou bom, mas no roblox ficou outra textura, mudou muita coisa".
+Autorizou ("Sim") enviar as 2 malhas e liberou a pasta `Armaduras_Pantano/export` nas permissões do Studio.
+- **Assets (conta do usuário, Model, Approved):** Armadura_Crocodilo_r3 = 134045886984141, Armadura_Basilisco_r3 = 88734288060613.
+  Revisão 2 de cada um (mesmo id) = `export/r3b`, com as normais corrigidas. Prova: `export/r3/upload_r3.json`.
+- **Normais:** o Blender desenha os dois lados da face e o Roblox só um. 1.375 faces viradas (cristas do Basilisco, parte das
+  máscaras, uma bota) apareciam escuras/vazadas no jogo. Agora `novo_obj` recalcula as normais para fora (menos a cabeça importada
+  do crocodilo); conferido com `scripts/checar_normais.py` (sobram só as 301 da cabeça, de propósito).
+- **Montagem:** `scripts/montar_no_studio.luau` monta `ReplicatedStorage.PelesArmaduras.Armaduras` (6 modelos, 76 malhas, Origem nos pés).
+  Usa a cor do Blender convertida de linear para sRGB, com materiais lisos (SmoothPlastic, ferro Metal, brilho Neon) e sem as texturas
+  de pedra/grama do Roblox. O crânio do crocodilo fica com a textura. **Brilho mais baixo** (croc 45,150,115; basilisco 150,170,40):
+  o place tem Bloom (Intensity 1, Size 24) e o Neon na cor cheia virava névoa azul sobre a máscara.
+  O servidor usa as malhas sem mudar código; os blocos só voltam se a pasta faltar.
+- Teste local com 2 jogadores e 0 erros: vestir (38 malhas por conjunto), volta completa, bancada (capuz 5 camadas, botas, peitoral 7 camadas,
+  "Todas as peças prontas") e Vestir no expositor. Atalho de teste novo, só pelo ServerStorage: `("vestirTeste", nome, arm)`.
+- Vídeo `review/final_1212/crocodilo_armaduras_malhas_r3.mp4` (85 s, 5 capítulos); comparativo `review/peles_r2/comparativo_blender_jogo.jpg`.
+  Opinião do Codex: os 5 itens "parece bom". Os capítulos 4 e 5 foram gravados com a revisão 1 (antes das normais), os demais com a 2.
+- Edit: malhas novas em RS; a revisão 1 ficou em `ServerStorage.Armaduras_r3_rev1` (para voltar). Place NÃO salvo; sem commit.
+
+## 16/12/2026 — Cabeça do capuz do Crocodilo endireitada e apoiada
+Usuário: "a cabeça do crocodilo esta torta, fora que parece que esta flutuando, por nao ter apoio atras da cabeça e ter cortado".
+- **Torta:** o crânio estava 0,14 deslocado para um lado, porque o modelo do Crocodilo não é centrado em x=0. A inclinação e o giro eram ~0.
+  Agora `cabeca_croc` centraliza o crânio pela largura medida, e os olhos acesos seguem o mesmo deslocamento.
+- **Flutuando/cortado:** entrou `_E2_nuca`, um pescoço de couro (tubo elíptico pela curva `curva_pescoco`) que sai do corte do crânio
+  e desce pelas costas do capuz. Junto vai `_E2_escamas2`, com 8 fileiras de osteodermos. As fileiras antigas da nuca saíram.
+- Blender `blend/armaduras_pantano_r4.blend`, `export/r4`; antes/depois em `review/cabcroc_antes_depois.jpg`. Normais conferidas
+  (só a cabeça importada, de propósito). Asset do Crocodilo **revisão 3** (mesmo id 134045886984141, Approved). Montagem: `nuca` = cor pescoco
+  (77,74,52) e `escamas2` = escama. A cópia anterior do Edit ficou em `ServerStorage.Armaduras_r3_rev2`.
+- Teste com 2 jogadores e 0 erros: frente, lado, costas, de cima e volta completa. Vídeo `review/final_1212/crocodilo_cabeca_capuz_r4.mp4` (38 s).
+  Opinião do Codex (2/3): itens 1 e 3 "parece bom"; no 2, os quadros eram pequenos demais. Place NÃO salvo; sem commit.
+
+## 17/12/2026 — Cabeça do capuz do Crocodilo acima da touca
+Usuário: "arrume a cabeça do crocodilo, para nao colidir com a touca, deixe mais acima".
+- O crânio entrava até 0,40 na touca (68 pontos; `scripts/medir_colisao_touca.py`). Subiu 0,45 (`q0` z 5,78 → 6,23) e agora tem 0 pontos dentro.
+  O pescoço de couro subiu junto (curva de 6,07 a 4,5) e continua apoiando por trás. Os dentes não cobrem mais a máscara.
+- Blender `blend/armaduras_pantano_r5.blend`, `export/r5`; antes/depois em `review/cabcroc_r4_r5.jpg`. Asset do Crocodilo **revisão 4**
+  (mesmo id, Approved). No Edit, a cabeça foi de 5,51 para 5,96 acima dos pés; a versão anterior ficou em `ServerStorage.Armaduras_anterior`.
+- Teste com 2 jogadores e 0 erros: frente, lado, costas e de cima (`review/peles_r2/cabeca_croc_jogo_r5.jpg`). Place NÃO salvo; sem commit.
+- O Studio fechou sozinho durante o envio (as duas janelas); ao reabrir, o Edit do Crocodilo voltou inteiro (Team Create).
+  Depois de reabrir, o HttpService do Assistant passou a recusar 127.0.0.1, então o script de montagem foi colado direto.
+
+## 17/12/2026 — Cabeça do capuz na cor da armadura
+Usuário: "O que esta me incomodando é a cabeça estar de uma cor diferente da armadura".
+- O crânio usava a textura do Crocodilo, marrom-dourada (média sRGB 52,44,28), enquanto a armadura é verde-oliva escura.
+  `scripts/tingir_cabeca_croc.py` refaz a textura com um gradiente pelo brilho, nas cores do TEMA: sombra (20,23,18), escama (60,66,50),
+  escama2 (93,89,63) e osso (196,188,158) nos dentes, com 12% do original. Resultado em `tex/CR_Croc_cor_armadura.png` (média 49,50,37).
+  `cabeca_croc` troca a imagem de cor por essa ao montar.
+- Blender `blend/armaduras_pantano_r6.blend`, `export/r6`; antes/depois em `review/cabcroc_r5_r6.jpg`. Asset do Crocodilo **revisão 5** (Approved).
+  No Edit, o ColorMap passou a 118894193101633; a anterior ficou em `ServerStorage.Armaduras_anterior`.
+- Teste com 2 jogadores e 0 erros (`review/peles_r2/cabeca_croc_jogo_r6.jpg`). Place NÃO salvo; sem commit.
+
+## 17/12/2026 — Sem vão de costas entre a touca e a cabeça do crocodilo
+Usuário: "de costas fica um buraco entre a cabeça e a cabeça do crocodilo".
+- Com a cabeça 0,45 mais alta, o pescoço de couro ficou como um arco, com ar por baixo (`review/costas_r6.jpg`). Agora `pescoco_croc(..., touca=)`
+  desce a metade de baixo do tubo, com um raio para baixo, até 0,05 dentro da touca. O vão fechou (`review/costas_r6_r7.jpg`).
+- A cor do pescoço no jogo passou a ser a das escamas, C(62,66,50), igual à cabeça tingida; só muda o `montar_no_studio.luau`.
+- Blender `blend/armaduras_pantano_r7.blend`, `export/r7`. Asset do Crocodilo **revisão 6** (Approved), montado no Edit; a anterior está em `ServerStorage.Armaduras_anterior`.
+- Teste com 2 jogadores e 0 erros, de costas e de trás em diagonal (`review/peles_r2/costas_jogo_r7.jpg`). Place NÃO salvo; sem commit.
+- **17/12/2026: APROVADO pelo usuário ("Ficou boa").** Vale para o capuz do Crocodilo como está agora: cabeça centrada, mais alta, tingida e sem vão (asset rev 6). Place ainda NÃO salvo; sem commit.

@@ -47,6 +47,9 @@ local function seguir(m)
 end
 for _, m in ipairs(CS:GetTagged("CrocodiloPrimordial")) do seguir(m) end
 CS:GetInstanceAddedSignal("CrocodiloPrimordial"):Connect(seguir)
+-- 16/12 lote "Peles e armaduras": outros animais com vida (etiqueta BarraVidaAlvo; vida maxima no atributo VidaMax)
+for _, m in ipairs(CS:GetTagged("BarraVidaAlvo")) do seguir(m) end
+CS:GetInstanceAddedSignal("BarraVidaAlvo"):Connect(seguir)
 
 local t = 0
 RS.Heartbeat:Connect(function(dt)
@@ -58,7 +61,8 @@ RS.Heartbeat:Connect(function(dt)
 		if b.gui then
 			b.gui.Enabled = mostra and true or false
 			if mostra then
-				local f = math.clamp((m:GetAttribute("VidaTeste") or B.vida_max) / B.vida_max, 0, 1)
+				local mx = m:GetAttribute("VidaMax") or B.vida_max
+				local f = math.clamp((m:GetAttribute("VidaTeste") or mx) / mx, 0, 1)
 				b.cheio.Size = UDim2.fromScale(f, 1); b.cheio.BackgroundColor3 = cor(f)
 			end
 		end
