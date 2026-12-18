@@ -2777,3 +2777,50 @@ Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a 
 - Studio (Edit, place do Crocodilo): `ReplicatedStorage.PelesArmaduras.Armaduras` remontado (croc capuz 4, peitoral 14, botas 8; basilisco 5/14/8); o r9 está em `ServerStorage.Armaduras_anterior`. Place NÃO salvo (último v237).
 - Teste com 2 jogadores: Player1 vestido de Crocodilo (26 peças), Player2 de Basilisco (27), voltas e caminhada. Vídeo `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/final_1212/pantano_medieval_r10.mp4` (117 s, 4 capítulos).
 - Place do Crocodilo SALVO na v240 por pedido do usuário ("Salvar e commit", 17/12); volta = v237 (antes deste lote e dos ajustes do Basilisco r8/r9).
+
+### 17/12 — Decisões do usuário: skins do Crocodilo (lote "Skins do Crocodilo", aguarda o "pode seguir")
+- Obter: loja com compra SIMULADA (sem produto Robux real; produto de verdade só depois, com autorização). Oficial: "aparência criatura 459 Robux", só visual, sem vantagem.
+- Primeiro lote: 3 skins + a base. Visual: cores e padrões naturais (mesmo corpo e rig, só textura nova).
+- Só no crocodilo do jogador; os selvagens continuam com a aparência normal; todos os jogadores veem a skin.
+- M0: o corpo é 1 MeshPart com SurfaceAppearance (ColorMap 105336153671809, NormalMap 72876447592217); o place não tem DataStore.
+- 17/12 "pode seguir" do usuário. Feito até agora (sem salvar o place):
+  - Texturas: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/skins/` (`scripts/gerar_skins.py` recolore `tex/CR_Croc_cor_1024.png` = ColorMap do jogo; boca e dentes mantêm a cor original; prévia `review/skins_blender.jpg`).
+  - Studio (Edit): `ReplicatedStorage.SkinsCrocodilo` (Config, Pedido, Abrir), `ServerStorage.SkinsCrocodilo_Aparencias` (só `base` por enquanto), `ServerScriptService.SkinsCrocodilo_Servidor`, `StarterPlayerScripts.SkinsCrocodilo_Cliente`; fontes em `.../studio/skins/`. Banca em (-252, -294), ao lado da bancada de armaduras.
+  - Play (1 jogador): longe da banca → recusado; ação falsa/skin inexistente → recusado; usar sem ter → recusado; compra de teste libera; comprar de novo → recusado; crocodilo do jogador reconhecido (DonoUserId), 4 selvagens ficam na base.
+  - PARADO: o envio das 3 texturas foi recusado pelo Studio (pasta `skins/tex` fora das pastas liberadas para upload em Assistant Settings → MCP Permissions).
+- 17/12 (continuação, usuário liberou a pasta): texturas enviadas — albino 110779897978220, pantano_escuro 95377215715534, bronze_rio 95726366494463 (moldes em `ServerStorage.SkinsCrocodilo_Aparencias`, mesmo relevo/rugosidade da base).
+  - Correções no meio: (a) teste local usa ids negativos → selvagem passa a ser só `DonoUserId == 0`/vazio; (b) painel ancorado embaixo, no máximo 70% da altura (no celular o X ficava sob a barra do Roblox e o crocodilo sumia atrás do painel).
+  - Teste 2 jogadores (servidor local): Player1 comprou (teste) e usou as 3 + base pelos botões; Player2 viu cada troca (ColorMap replicado); Player2 perto da banca: "usar" sem ter → recusado, ação falsa → recusada; 4 selvagens ficaram na base; X fecha o painel.
+  - Ferramenta de teste: o clique do MCP no emulador chega 59 px à esquerda (compensado no teste; não é problema do jogo).
+  - NÃO testado: skin após Refúgio/Chamar (o crocodilo de teste não cai sem golpes e o Chamar espera 60 s); pelo código o Chamar reaproveita o mesmo modelo (`PivotTo`/`reviver`), então a skin fica.
+  - Vídeo `review/final_1212/skins_crocodilo_r1.mp4` (77 s; capítulos 0 Blender, 11,3 Banca, 61,7 Fechar). ENTREGUE, aguarda o usuário. Place não salvo.
+
+### 18/12 — Decisões do usuário: skin lendária do Crocodilo (lista mostrada, aguarda o "pode seguir")
+- Sobre o lote das 3 skins o usuário disse "Gostei" e pediu uma lendária com aura do elemento (Água), como a do Lobo.
+- Brilho: permitido SÓ na skin lendária (linhas azuis entre as escamas). Os poderes continuam com água natural, sem brilho (decisão de 20/11 mantida).
+- Aura: correntes de água girando soltas em volta do corpo, gotas e névoa baixa. Sempre ligada: suave parado/andando, forte ao correr e nos poderes; apaga submerso, para não entregar a emboscada.
+- Nomes oficiais: base = Verde Pantanal; Bronze do Rio = Marrom Aluvial; Pântano Escuro = Negro de Rio; Albino fica como extra. As cores não mudam.
+- M0: a lendária do Lobo é textura com linhas que brilham (`Lobo_Ancestral_Ref/skins/r3`, módulo Pelagens); as rajadas de vento vêm do kit de poderes dele.
+- **18/12 — Lote "Skin lendária do Crocodilo" APROVADO pelo usuário ("Aprovo todos", 18/12, dito depois de ver os dois vídeos). Place salvo na v254.**
+  - Textura: `skins/scripts/gerar_lendaria.py` (cor 81767592086788, brilho 122163327585552; moderação "Approved"). Nome "Senhor das Águas" [PROVISÓRIO], preço de teste 459.
+  - Aura: `studio/skins/AuraCrocodilo_Cliente.client.luau` (StarterPlayerScripts). Só visual e local. Suave 0,6; forte 1,0 ao correr (em terra de 4 a 8,5 studs/s; na água de 8,3 a 10,2) e nos poderes; na Submersão sem reforço; 0 submerso, caído ou no Refúgio. Celular 6 fitas (80 studs), PC 9 (130 studs). Para o próprio cavaleiro, mais fraca e só dos lados.
+  - Banca: 5 cartões, nomes oficiais. Aquecimento das texturas perto da banca (amostras dentro do balcão): sem ele o corpo ficava branco ~0,8 s na 1ª troca.
+  - Teste local com 2 jogadores (emulador de celular): os dois veem a troca; P2 sem posse foi recusado; 4 selvagens ficaram na base; andando 2,8 = suave, correndo 8,8 e cauda = forte; submerso = 0 fitas e brilho 0; caído (atributo simulado) = 0. Custo do script: ~0,07 ms/quadro com 1, 0,28–0,41 ms com 5 lendários; 60 fps com e sem (limite do emulador no PC, não é celular real).
+  - Não testado: celular real, noite, skin depois de Refúgio/Chamar.
+  - Vídeo: `review/final_1212/skin_lendaria_crocodilo_r1.mp4` (91 s, 5 capítulos; `review/skins_1812/montar_lendaria.py`). Voltar: `ServerStorage.SkinsCrocodilo_antes_1812` e apagar AuraCrocodilo_Cliente; cópia em `studio/versao_antes_lendaria_1812`.
+  - **ACHADO FORA DO LOTE (18/12, Studio 0.751): Montar a distância falha.** "MONTAR cancelado: Player1 nao chegou ao ponto de subida", com 1 e com 2 jogadores. O `PlayerModule` não existe mais em PlayerScripts nesta sessão; a aproximação usa `Humanoid:Move` e não consegue desligar os controles, então o jogador anda só ~0,2 stud. `Humanoid:MoveTo` andou normal (11,2 studs). Parado no ponto exato, monta. Causa provável, não confirmada. Nada corrigido.
+
+### 18/12 — Decisões do usuário: poderes com efeito especial SÓ na skin lendária (lista mostrada, aguarda o "pode seguir")
+- Pedido: "E o efeito dos poderes, somente na skin lendaria". Só visual: dano, alcance, tempo e energia iguais. Nas outras skins e nos selvagens continua a água natural, sem brilho (20/11).
+- Visual: mesma onda e respingos em azul vivo, com espuma e gotas acesas e correntes de água como as da aura.
+- Ataques: Cauda de Maré, Emboscada e Mordida de Agarrão. Mordidas e golpes comuns não mudam.
+- Em terra, a onda de lama da Cauda vira água azul, do mesmo tamanho e dano.
+- Submersão: mergulho discreto; anel de água azul só ao emergir.
+- **18/12 — Lote "Poderes da skin lendária" APROVADO pelo usuário ("Aprovo todos", 18/12). Place salvo na v254.**
+  - Código: `studio/CrocodiloFX_Cliente.luau` (cor, gotas e correntes só com `Skin = "lendario"`, lida na hora de cada efeito) e `studio/PoderesTeste.luau` (aviso visual `agarrao_pega` quando a mordida do Agarrão acerta; nenhuma regra mudou). Luz curta só no PC; celular com menos gotas e correntes [PROVISÓRIO].
+  - Ajuste durante o lote: a crista em Neon parecia tubo de luz; virou espuma translúcida e o brilho vem das gotas. O anel de emergir não aparece na Emboscada.
+  - Teste com 2 jogadores (emulador de celular), mesma cena com as duas peles: Cauda na água 20 + 12; em terra 20 + 8; Emboscada 40; Agarrão 24 e prendeu: danos iguais. Voltar à pele comum devolve a onda de lama. Sem sobras de peças e sem erro novo. 60 qps com as duas peles nas rodadas 1 e 2; nas 3 e 4 o Studio caiu (42 na lendária, 15 na comum), sem ligação com a skin.
+  - Não testado: celular real; Emboscada caindo em terra com a lendária; Agarrão em terra com a lendária.
+  - Vídeo: `review/final_1212/poderes_lendaria_crocodilo_r1.mp4` (56 s; `review/skins_1812/montar_poderes.py`). Voltar: `studio/versao_antes_poderes_lend_1812/` ou `ServerStorage.Crocodilo_ANTES_PoderesLend_1812`.
+  - O pacote do jogo (`PACOTE_CrocodiloPrimordial`) recebeu o `CrocodiloFX_Cliente` novo em 18/12, depois da aprovação (salvo na v254; volta em `ServerStorage.Crocodilo_ANTES_PoderesLend_1812`). Banca, skins e aura NÃO estão no pacote: lá os efeitos ficam naturais até elas irem junto.
+- **18/12 — Place do Crocodilo SALVO na v254 ("Salvar e commit"); volta = v240.** As versões 241–253 são salvamentos automáticos do Studio durante as edições destes lotes (nada publicado).

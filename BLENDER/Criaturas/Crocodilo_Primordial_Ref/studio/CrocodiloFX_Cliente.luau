@@ -20,17 +20,66 @@ local function ligar(croc, ev)                             -- 14/12 lote mapa: t
 	croc.Destroying:Once(_fim)
 	_liga(croc.AncestryChanged, function() if not croc:IsDescendantOf(game) then _fim() end end)
 local function osso(n) return croc:FindFirstChild(n, true) end
+-- 18/12 lote "Poderes da skin lendaria" (usuario): so com Skin = "lendario" a agua dos poderes fica AZUL e acesa, com correntes como
+-- as da aura. Le a skin na hora de cada efeito (trocou de skin = volta ao natural). Nada muda em raio, tempo ou dano (servidor).
+-- RETORNO: studio/versao_antes_poderes_lend_1812/CrocodiloFX_Cliente.luau
+local function lend() return croc:GetAttribute("Skin") == "lendario" end
+local AZ = {agua = Color3.fromRGB(52, 138, 222), funda = Color3.fromRGB(28, 88, 190), crista = Color3.fromRGB(186, 232, 255), luz = Color3.fromRGB(70, 170, 255)}
+local function larguras(...) local t = {}; for i, p in ipairs({...}) do t[i] = NumberSequenceKeypoint.new(p[1], p[2]) end; return NumberSequence.new(t) end
+-- corrente de agua: lamina translucida + fio de espuma que seguem caminho(t, u) por dur segundos e se desfazem
+local function corrente(caminho, dur, larg)
+	local s = Instance.new("Part"); s.Name = "FX_CorrenteLend"; s.Anchored = true; s.CanCollide = false; s.CanQuery = false; s.CanTouch = false
+	s.CastShadow = false; s.Transparency = 1; s.Size = Vector3.one * 0.2; local p0 = caminho(0, 0); s.CFrame = CFrame.new(p0)
+	local at, tr = {}, {}
+	for i = 1, 4 do at[i] = Instance.new("Attachment"); at[i].Parent = s end
+	local function por(p, t)
+		local q = p + Vector3.yAxis * (0.3 * larg * math.sin(t * 17))
+		at[1].WorldPosition = p; at[2].WorldPosition = p + Vector3.yAxis * larg; at[3].WorldPosition = q; at[4].WorldPosition = q + Vector3.yAxis * larg
+	end
+	por(p0, 0); s.Parent = pasta
+	for i = 1, 2 do
+		local r = Instance.new("Trail"); r.Attachment0 = at[i * 2 - 1]; r.Attachment1 = at[i * 2]; r.FaceCamera = true; r.MinLength = 0.05
+		r.Color = i == 1 and ColorSequence.new(AZ.agua, AZ.funda) or ColorSequence.new(AZ.crista, AZ.agua)
+		r.LightEmission = i == 1 and 0.15 or 0.35; r.LightInfluence = 0.4; r.Lifetime = i == 1 and 0.55 or 0.42
+		r.WidthScale = i == 1 and larguras({0, 0.3}, {0.2, 1}, {0.5, 0.65}, {1, 0.05}) or larguras({0, 0.1}, {0.25, 0.3}, {0.6, 0.14}, {1, 0.02})
+		r.Transparency = i == 1 and larguras({0, 0.4}, {0.6, 0.62}, {1, 1}) or larguras({0, 0.25}, {0.6, 0.55}, {1, 1}); r.Parent = s; tr[i] = r
+	end
+	local t = 0; local con; con = RS.RenderStepped:Connect(function(dt)
+		t += dt
+		if t >= dur or not s.Parent then con:Disconnect(); for _, r in ipairs(tr) do r.Enabled = false end; Debris:AddItem(s, 0.6); return end
+		por(caminho(t, t / dur), t)
+	end)
+end
+-- n correntes que sobem girando em volta de um ponto (fixo ou funcao), abrindo de r0 a r1 e caindo no fim
+local function redemoinho(centro, n, r0, r1, alt, dur, larg, voltas)
+	local c = type(centro) == "function" and centro or function() return centro end
+	if not perto(c()) then return end
+	n = math.max(2, math.floor(n * ESCALA + 0.5)); local a0 = math.random() * 6.28
+	for i = 1, n do
+		local lado = i % 2 == 0 and 0.8 or 1
+		corrente(function(_, u)
+			local a = a0 + 6.28 * i / n + voltas * 6.28 * u; local r = (r0 + (r1 - r0) * u) * lado
+			return c() + Vector3.new(math.cos(a) * r, alt * lado * math.sin(math.pi * math.min(1, u * 0.9 + 0.08)), math.sin(a) * r)
+		end, dur, larg)
+	end
+end
+local function clarao(pos, raio, forca, dur)                       -- luz azul curta (so no PC)
+	if CELULAR or not perto(pos) then return end
+	local a = Instance.new("Attachment"); a.WorldPosition = pos; a.Parent = workspace.Terrain
+	local l = Instance.new("PointLight"); l.Color = AZ.luz; l.Range = raio; l.Brightness = forca * 0.6; l.Shadows = false; l.Parent = a
+	TS:Create(l, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Brightness = 0}):Play(); Debris:AddItem(a, dur + 0.1)
+end
 
 -- anel fino na superficie (SurfaceGui com UIStroke = traco constante enquanto cresce)
-local function anel(pos, r0, r1, dur, alfa, espessura)
+local function anel(pos, r0, r1, dur, alfa, espessura, az)
 	if not perto(pos) then return end
 	local p = Instance.new("Part"); p.Name = "FX_Anel"; p.Anchored = true; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false
 	p.CastShadow = false; p.Transparency = 1; p.Size = Vector3.new(r0 * 2, 0.05, r0 * 2); p.CFrame = CFrame.new(pos + Vector3.new(0, 0.06, 0))
 	local sg = Instance.new("SurfaceGui"); sg.Face = Enum.NormalId.Top; sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 24; sg.LightInfluence = 1; sg.Parent = p
+	sg.PixelsPerStud = 24; sg.LightInfluence = az and 0.2 or 1; sg.Parent = p
 	local f = Instance.new("Frame"); f.Size = UDim2.fromScale(1, 1); f.BackgroundTransparency = 1; f.Parent = sg
 	Instance.new("UICorner", f).CornerRadius = UDim.new(0.5, 0)
-	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(214, 226, 214); st.Thickness = espessura or 5; st.Transparency = alfa; st.Parent = f
+	local st = Instance.new("UIStroke"); st.Color = az and AZ.luz or Color3.fromRGB(214, 226, 214); st.Thickness = espessura or 5; st.Transparency = alfa; st.Parent = f
 	p.Parent = pasta
 	local ti = TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TS:Create(p, ti, {Size = Vector3.new(r1 * 2, 0.05, r1 * 2)}):Play(); TS:Create(st, ti, {Transparency = 1}):Play()
@@ -54,14 +103,15 @@ local function bolha(pos, sup)
 end
 -- 20/11 KIT OFICIAL (usuario): elemento AGUA com visual NATURAL, SEM BRILHO. Respingo = gotas de agua de verdade jogadas
 -- para cima que caem pela gravidade (LightEmission 0, cor de agua turva do pantano); espuma = respingo claro e baixo.
-local function respingo(pos, n, forca, cor)
+local function respingo(pos, n, forca, cor, az)
 	if not perto(pos) then return end
 	forca = forca or 1
 	local a = Instance.new("Attachment"); a.WorldPosition = pos; a.Parent = workspace.Terrain
 	local e = Instance.new("ParticleEmitter"); e.Name = "FX_Respingo"; e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(cor or Color3.fromRGB(196, 210, 200)); e.LightEmission = 0; e.LightInfluence = 1
+	e.Color = az and ColorSequence.new(AZ.crista, AZ.agua) or ColorSequence.new(cor or Color3.fromRGB(196, 210, 200)); e.LightEmission = az and 0.45 or 0; e.LightInfluence = az and 0.3 or 1
 	e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.7, 0.5), NumberSequenceKeypoint.new(1, 1)})
 	e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.6 * forca), NumberSequenceKeypoint.new(1, 1.4 * forca)})   -- r2: 0,25-0,6 sumia na tela
+	if az then n *= 2; e.Size = NumberSequence.new(0.5 * forca ^ 0.5, 0.75 * forca ^ 0.5) end   -- 18/12 r2: mais gotas e menores (grandes pareciam fumaca)
 	e.Lifetime = NumberRange.new(0.6, 1.0); e.Speed = NumberRange.new(10 * forca, 18 * forca); e.SpreadAngle = Vector2.new(35, 35)
 	e.EmissionDirection = Enum.NormalId.Top; e.Acceleration = Vector3.new(0, -workspace.Gravity * 0.35, 0); e.Drag = 0.6
 	e.Rotation = NumberRange.new(0, 360); e.Enabled = false; e.Parent = a
@@ -204,7 +254,7 @@ end
 -- Parede de agua REAL em anel: segmentos 3D (vidro esverdeado do pantano; em terra, lama) que nascem abaixo da superficie,
 -- sobem rapido, avancam ate o raio e desabam para a frente, com crista de espuma branca e borrifos saindo da crista.
 -- Sem aneis desenhados e sem brilho (LightEmission 0). O raio/duracao vem do servidor (mesma frente que da o dano).
-local function onda3D(c0, R, dur, naAgua, dirS, meio)
+local function onda3D(c0, R, dur, naAgua, dirS, meio, az)                      -- az (18/12): so as cores/materiais; altura, raio e tempo iguais
 	if not perto(c0) then return end
 	local N = CELULAR and 14 or 26
 	local ang0 = dirS and math.atan2(dirS.Z, dirS.X) or 0                         -- 27/11: setor na direcao da varredura
@@ -214,24 +264,36 @@ local function onda3D(c0, R, dur, naAgua, dirS, meio)
 	local hMax = naAgua and math.clamp(R * 0.22, 1.2, 4.6) or math.clamp(R * 0.14, 0.6, 1.6)   -- r2 usuario: 'a agua subir mais'
 	local transpA = naAgua and 0.35 or 0.02
 	local transpE = naAgua and 0.25 or 0.05
+	local liquido = naAgua or az
+	if az then corA = AZ.agua; corE = AZ.crista; transpA = 0.36; transpE = 0.4 end
 	local segs = {}
 	for i = 1, N do
 		local a = Instance.new("Part"); a.Name = "FX_Onda"; a.Anchored = true; a.CanCollide = false; a.CanQuery = false; a.CanTouch = false
-		a.CastShadow = false; a.Material = naAgua and Enum.Material.SmoothPlastic or Enum.Material.Mud; a.Color = corA
-		a.Transparency = transpA; a.Reflectance = naAgua and 0.12 or 0; a.Size = Vector3.new(0.2, 0.2, 0.2); a.CFrame = CFrame.new(c0)
+		a.CastShadow = false; a.Material = liquido and Enum.Material.SmoothPlastic or Enum.Material.Mud; a.Color = corA
+		a.Transparency = transpA; a.Reflectance = liquido and 0.12 or 0; a.Size = Vector3.new(0.2, 0.2, 0.2); a.CFrame = CFrame.new(c0)
 		local e = Instance.new("Part"); e.Name = "FX_Espuma"; e.Anchored = true; e.CanCollide = false; e.CanQuery = false; e.CanTouch = false
-		e.CastShadow = false; e.Material = naAgua and Enum.Material.SmoothPlastic or Enum.Material.Mud; e.Color = corE
+		e.CastShadow = false; e.Material = liquido and Enum.Material.SmoothPlastic or Enum.Material.Mud; e.Color = corE   -- 18/12 r2: crista sem Neon (parecia tubo de luz); o brilho vem das gotas
 		e.Transparency = transpE; e.Size = Vector3.new(0.2, 0.2, 0.2); e.CFrame = CFrame.new(c0)
 		a.Parent = pasta; e.Parent = pasta
 		local em
-		if i % (CELULAR and 4 or 3) == 0 then                                        -- borrifo da crista (gotas que caem)
+		if i % (CELULAR and (az and 2 or 4) or (az and 1 or 3)) == 0 then                                        -- borrifo da crista (gotas que caem)
 			em = Instance.new("ParticleEmitter"); em.Texture = "rbxasset://textures/particles/smoke_main.dds"; em.Color = ColorSequence.new(corE)
-			em.LightEmission = 0; em.LightInfluence = 1; em.Transparency = NumberSequence.new(0.3, 1)
+			em.LightEmission = az and 0.45 or 0; em.LightInfluence = az and 0.3 or 1; em.Transparency = NumberSequence.new(0.3, 1)
 			em.Size = NumberSequence.new(naAgua and 0.35 or 0.25, naAgua and 0.9 or 0.5); em.Lifetime = NumberRange.new(0.35, 0.65)
 			em.Speed = NumberRange.new(3, 7); em.SpreadAngle = Vector2.new(30, 30); em.EmissionDirection = Enum.NormalId.Front
 			em.Acceleration = Vector3.new(0, -workspace.Gravity * 0.35, 0); em.Rate = (naAgua and 30 or 14) * ESCALA; em.Parent = e
 		end
 		segs[i] = {a, e, meio and (ang0 - meio + 2 * meio * (i - 0.5) / N) or (2 * math.pi * (i - 0.5) / N), em}
+	end
+	if az then                                                              -- correntes que surfam logo atras da crista, na mesma frente
+		for i = 1, math.max(2, math.floor(5 * ESCALA + 0.5)) do
+			local k = 2 * math.random() - 1; local vai = (i % 2 == 0 and 1 or -1) * (meio and 0.55 or 0.9)
+			corrente(function(tt, u)
+				local rr = math.max(0.8, (0.8 + (R - 0.8) * (1 - (1 - u) * (1 - u))) - 1.2)
+				local an = meio and ang0 + meio * math.clamp(k + vai * u, -0.95, 0.95) or k * math.pi + vai * u
+				return c0 + Vector3.new(math.cos(an) * rr, 0.3 + hMax * math.sin(math.pi * math.min(1, u * 1.05)) * (0.75 + 0.35 * math.sin(tt * 9 + i)), math.sin(an) * rr)
+			end, dur * 0.95, 0.9)
+		end
 	end
 	local t = 0
 	local con; con = RS.RenderStepped:Connect(function(dt)
@@ -284,10 +346,16 @@ local function escorrer(on)                                                     
 	for _, o in ipairs(escorreFX) do if o.Parent then o.Enabled = false; Debris:AddItem(o, 1.2) end end
 	escorreFX = {}
 	if not on then return end
+	local az = lend()
+	if az then                                                              -- duas correntes acompanham o corpo no salto
+		for i, n in ipairs({"Coluna2", "Pelve"}) do local b = osso(n); if b then
+			redemoinho(function() return b.TransformedWorldCFrame.Position - Vector3.yAxis end, 2, 4.2, 3.2, 3.4, 0.7, 0.8, i == 1 and 1 or -1)
+		end end
+	end
 	for _, n in ipairs({"Coluna1", "Coluna2", "Pelve", "Cauda3", "Pescoco", "Cabeca"}) do
 		local b = osso(n); if b then
 			local e = Instance.new("ParticleEmitter"); e.Name = "FX_Escorre"; e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-			e.Color = ColorSequence.new(Color3.fromRGB(196, 210, 200)); e.LightEmission = 0; e.LightInfluence = 1; e.Transparency = NumberSequence.new(0.3, 1)
+			e.Color = az and ColorSequence.new(AZ.crista, AZ.agua) or ColorSequence.new(Color3.fromRGB(196, 210, 200)); e.LightEmission = az and 0.45 or 0; e.LightInfluence = az and 0.3 or 1; e.Transparency = NumberSequence.new(0.3, 1)
 			e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.15)})
 			e.Lifetime = NumberRange.new(0.4, 0.7); e.Rate = 30 * ESCALA; e.Speed = NumberRange.new(1, 3); e.SpreadAngle = Vector2.new(180, 180)
 			e.Acceleration = Vector3.new(0, -60, 0); e.Drag = 1; e.Parent = b; table.insert(escorreFX, e)
@@ -301,10 +369,15 @@ local function embAntes(pos)
 end
 local function embSaida(pos, look, naAgua)
 	if not naAgua then return end
-	respingo(pos, 60, 1.8); onda3D(pos, 7, 0.8, true)
+	local az = lend()
+	respingo(pos, 60, 1.8, nil, az); onda3D(pos, 7, 0.8, true, nil, nil, az)
+	if az then redemoinho(pos, 5, 2, 5.5, 8, 0.75, 1.1, 0.8); clarao(pos + Vector3.yAxis * 3, 26, 2.5, 0.7) end
 end
 local function embPouso(pos, raio, naAgua)
-	if naAgua then respingo(pos, 44, 1.6); onda3D(pos, 6, 0.6, true)
+	if lend() then                                                          -- 18/12: queda em agua azul (tambem em terra, no tamanho de sempre)
+		respingo(pos, naAgua and 44 or 26, naAgua and 1.6 or 1.1, nil, true); onda3D(pos, naAgua and 6 or 3.5, naAgua and 0.6 or 0.45, naAgua, nil, nil, true)
+		redemoinho(pos, 4, 2, naAgua and 6 or 4, naAgua and 4 or 2.5, 0.6, 0.9, 0.6); clarao(pos + Vector3.yAxis * 2, 20, 2, 0.5)
+	elseif naAgua then respingo(pos, 44, 1.6); onda3D(pos, 6, 0.6, true)
 	else lamaBaixa(pos, 22, 1.0); onda3D(pos, 3.5, 0.45, false) end
 end
 
@@ -317,22 +390,55 @@ croc:GetAttributeChangedSignal("CaudaVarre"):Connect(function()
 	if caudaCon then caudaCon:Disconnect(); caudaCon = nil end
 	if not modo then return end
 	local nivel = croc:GetAttribute("Nivel") or 0; local acc = 0
+	local az = lend()
+	if az then                                                              -- correntes presas a cauda, do comeco ao fim da varrida
+		for i, n in ipairs(CELULAR and {"Cauda8", "Cauda5"} or {"Cauda8", "Cauda7", "Cauda5", "Cauda3"}) do local b = osso(n); if b then
+			corrente(function(tt) return b.TransformedWorldCFrame.Position + Vector3.new(0, 0.4 + 0.9 * math.sin(tt * 12 + i * 1.7), 0) end, 1.0, i == 1 and 1.3 or 0.9)
+		end end
+	end
 	caudaCon = RS.Heartbeat:Connect(function(dt)
 		acc += dt; if acc < 0.07 / ESCALA then return end; acc = 0
 		local b = osso("Cauda8"); if not b then return end
 		local p = b.TransformedWorldCFrame.Position
-		if modo == "agua" then respingo(Vector3.new(p.X, nivel, p.Z), 5, 0.7)
+		if modo == "agua" or az then respingo(Vector3.new(p.X, nivel, p.Z), 5, 0.7, nil, az)
 		else respingo(Vector3.new(p.X, nivel, p.Z), 3, 0.5, Color3.fromRGB(120, 100, 72)) end
 	end)
 end)
 local function ondaCauda(pos, raio, dur, naAgua, dirS, meio)
-	onda3D(pos, raio, dur, naAgua, dirS, meio)
-	if naAgua then respingo(pos, 70, 2.3) else respingo(pos, 18, 0.9, Color3.fromRGB(110, 90, 64)); lamaBaixa(pos, 10, 0.7) end
+	local az = lend()
+	onda3D(pos, raio, dur, naAgua, dirS, meio, az)
+	if az then
+		respingo(pos, naAgua and 70 or 34, naAgua and 2.3 or 1.3, nil, true); redemoinho(pos, 4, 1.5, 5, naAgua and 6 or 3.5, 0.7, 1, 0.7)
+		clarao(pos + Vector3.yAxis * 3, 28, 2.5, dur)
+	elseif naAgua then respingo(pos, 70, 2.3) else respingo(pos, 18, 0.9, Color3.fromRGB(110, 90, 64)); lamaBaixa(pos, 10, 0.7) end
 end
 local function escamasPulso(pos)
 	if not perto(pos) then return end
 	respingo(pos, 18, 0.8)                                                           -- borrifo da couraca molhada
 end
+
+-- 18/12: Agarrao da lendaria - os dentes fecham e a agua azul espirra e gira em volta da boca (segue a cabeca). Nas outras, nada.
+local function agarraoPega(p)
+	if not lend() or not perto(p) then return end
+	local sup = croc:GetAttribute("EstadoChao") == "agua" and croc:GetAttribute("Superficie")
+	if sup and p.Y < sup + 0.8 and sup - p.Y < 6 then p = Vector3.new(p.X, sup + 0.8, p.Z) end   -- boca dentro da agua: aparece na superficie
+	respingo(p, 26, 1, nil, true); clarao(p, 14, 2, 0.45)
+	local cab = osso("Cabeca"); local rel = cab and cab.TransformedWorldCFrame:PointToObjectSpace(p)
+	redemoinho(function() return (cab and cab.Parent and cab.TransformedWorldCFrame:PointToWorldSpace(rel) or p) - Vector3.yAxis * 0.8 end, 4, 1.6, 3.2, 2.4, 0.8, 0.6, 1.1)
+end
+-- 18/12: emergir da Submersao - anel de agua azul na superficie. O mergulho segue discreto; a saida pela Emboscada (NoAr) ja tem a explosao.
+local estava = croc:GetAttribute("Submerso") == true
+_liga(croc:GetAttributeChangedSignal("Submerso"), function()
+	local agora = croc:GetAttribute("Submerso") == true; local saiu = estava and not agora; estava = agora
+	if not saiu then return end
+	task.wait(0.1)                                                          -- a Emboscada desliga o Submerso um instante antes de trocar o poder
+	local pa = croc:GetAttribute("PoderAtivo"); if pa and pa ~= "Submersao" then return end
+	if croc:GetAttribute("Submerso") or not lend() or croc:GetAttribute("NoAr") or croc:GetAttribute("Incapacitado") or croc:GetAttribute("RefugioDesde") then return end
+	local pv = croc:GetPivot(); local pos = Vector3.new(pv.X, croc:GetAttribute("Superficie") or pv.Y, pv.Z) + pv.LookVector * Vector3.new(6, 0, 6)
+	if not perto(pos) then return end
+	for k = 0, 1 do task.delay(k * 0.2, anel, pos, 3 + k, 13 + 3 * k, 1.3, 0.1 + 0.2 * k, 9 - 3 * k, true) end
+	redemoinho(pos, 5, 5, 9, 2.2, 1.1, 0.9, 0.5); respingo(pos, 24, 1, nil, true); clarao(pos + Vector3.yAxis * 2, 22, 1.8, 0.9)
+end)
 
 ev.OnClientEvent:Connect(function(tipo, a, b, c, d, e, f)
 	if tipo == "ondulacao" then ondulacao(a, b)
@@ -342,6 +448,7 @@ ev.OnClientEvent:Connect(function(tipo, a, b, c, d, e, f)
 	elseif tipo == "giro_pouso" then embPouso(a, b, c)
 	elseif tipo == "onda" then ondaCauda(a, b, c, d, e, f)
 	elseif tipo == "escamas_pulso" then escamasPulso(a)
+	elseif tipo == "agarrao_pega" then agarraoPega(a)   -- 18/12
 	elseif tipo == "camuflagem" then camuflagem(a)   -- 12/12
 	elseif tipo == "limpar" then pasta:ClearAllChildren()
 	end

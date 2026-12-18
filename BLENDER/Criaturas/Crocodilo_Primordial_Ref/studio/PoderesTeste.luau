@@ -1055,6 +1055,8 @@ local function arrastar(dt, cena)
 		if not (est.arrPar and T.parcial) then est.arrSom = T.faixa("Crocodilo_ArrastarPresa"); est.arrSom:Play(0.25, est.arrPar and 0.001 or 1, sp) end
 	end
 end
+-- 18/12: so aviso visual de que os dentes fecharam na presa (o cliente desenha apenas na skin lendaria)
+function M.avisoPega() fx("agarrao_pega", E.pontoBoca(E.boca(modelo), 3, E.ALFA_MAX)) end
 function M.agarrao(alvo, cena, opcoes)
 	opcoes = opcoes or {}
 	local g = iniciar("Agarrao", opcoes.emboscada); if not g then return "ocupado" end
@@ -1216,14 +1218,14 @@ function M.agarrao(alvo, cena, opcoes)
 		if imune and agora() < imune then                       -- PvP: resistencia a repeticao (8 s depois de solto)
 			local enc = encosta(); if enc == nil then return end
 			if not enc then if not f.IsPlaying then aposBote() end return end
-			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
+			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("PvP: %s IMUNE ao agarrao (faltam %.1f s): so a mordida, dano %d", alvo.Name, imune - agora(), CFG.Agarrao.dano_contato)
 			resultado = "imune"; if not f.IsPlaying then aposBote() end return
 		end
 		if ehPvP(alvo) and alvo:GetAttribute("Porte") == "colossal" then   -- PvP colossal: morde um membro, nao prende
 			local enc = encosta(); if enc == nil then return end   -- 10/12
 			if not enc then if not f.IsPlaying then aposBote() end return end
-			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
+			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			local dur = P.colossal_dur * forcaIdade() * fatorControle(alvo)
 			local ws0 = h.WalkSpeed; h.WalkSpeed = ws0 * (1 - P.colossal_lentidao)
 			alvo:SetAttribute("Lentidao", P.colossal_lentidao); alvo:SetAttribute("SemSaltoVoo", true)
@@ -1250,7 +1252,7 @@ function M.agarrao(alvo, cena, opcoes)
 			if est.gen ~= g then return end
 		end
 		if r.modo == "erro" and dB <= CFG.Agarrao.contato_raio then
-			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
+			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("MORDIDA SIMPLES (dentes encostaram, %.2f): %s - pegada nao encaixou (%s); dano %d, sem prender", dB, alvo.Name, r.motivo or "", CFG.Agarrao.dano_contato); resultado = "so_mordida"
 		elseif r.modo == "erro" then
 			log("ERRO: dentes a %.2f do corpo de %s (%s) - sem dano", dB, alvo.Name, porque or r.motivo or ""); resultado = "erro_alcance"
@@ -1259,7 +1261,7 @@ function M.agarrao(alvo, cena, opcoes)
 		elseif r.modo == "mordida" and cena ~= "agua" and not encosta() then   -- 10/12: em terra tambem (alvo fugindo): sem encostar = sem dano (encosta() ja registra)
 			if est.gen ~= g then return end
 		elseif r.modo == "mordida" then
-			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
+			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("SO MORDIDA: %s nao cabe na boca (dano %d, sem prender)", alvo.Name, CFG.Agarrao.dano_contato); resultado = "so_mordida"
 		else
 			if ehPvP(alvo) then
@@ -1294,7 +1296,7 @@ function M.agarrao(alvo, cena, opcoes)
 			est.alvo = alvo; alvo:SetAttribute("Agarrado", true); M.travarJogador(alvo, true)   -- 15/12: jogador preso nao anda
 			if est.pvp then avisarAliados(alvo) end                -- 19/11: aparece "Soltar aliado" para os aliados
 			fixarPegada(g, alvo, r)
-			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao")
+			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("CONTATO: prendeu %s pela %s (espessura %.2f, abertura %.1f graus, d %.2f)", alvo.Name, r.nome, r.tU, r.alfa, r.dPega)
 			est.tPega = os.clock(); est.patas = patasDe(alvo); est.alvoPatas = alvo
 			resultado = "acerto"
