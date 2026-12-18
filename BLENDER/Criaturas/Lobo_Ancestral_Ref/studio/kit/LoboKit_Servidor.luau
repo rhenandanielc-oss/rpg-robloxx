@@ -2846,6 +2846,12 @@ if RS:IsStudio() then
 			elseif a == "ovoPegoTeste" then local L = K.lobos[b]; if not (L and L.ia) then return "sem ia" end   -- alvo e checagem no mesmo instante
 				local old = L.ia.alvo; L.ia.alvo = pl.Character; local r = R.ovoPego(pl); L.ia.alvo = old; return r
 			elseif a == "usarMemoria" then if RS:IsStudio() then R.usarMemoria(); return true end; return false
+			-- 17/12 lote "Teste de falha dos dados": gaveta so de teste do DataStore de verdade (so no Studio)
+			elseif a == "usarTeste" then return R.usarTeste()
+			elseif a == "gaveta" then return R.gaveta()
+			elseif a == "lerGaveta" then local ok, r = R.lerGaveta(pl.UserId); return ok and (r or "vazio") or ("erro: " .. tostring(r))
+			elseif a == "limparGaveta" then local ok, r = R.limparGaveta(pl.UserId); return ok or ("erro: " .. tostring(r))
+			elseif a == "gravarGaveta" then local ok, r = R.gravarGaveta(pl.UserId, b); return ok and r or ("erro: " .. tostring(r))   -- b = funcao(velho) -> novo
 			elseif a == "limpar" then if R.memoria then R.memoria["u_" .. pl.UserId] = nil end; return true
 			elseif a == "salvar" then return R.salvar(pl.UserId, "teste")
 			elseif a == "recarregar" then R.carregar(pl); return R.dados[pl.UserId] and R.dados[pl.UserId].carregado
@@ -2855,6 +2861,15 @@ if RS:IsStudio() then
 			elseif a == "memoriaSet" then local t = R.memoria and R.memoria["u_" .. pl.UserId]; if t then t[b] = d end; return t ~= nil   -- c = jogador (nil), d = valor
 			elseif a == "versaoMemoria" then if R.memoria and R.memoria["u_" .. pl.UserId] then R.memoria["u_" .. pl.UserId].v = b end; return true end
 			return "?"
+		elseif cmd == "pelagem" then                                             -- 17/12 lote "Skins do lobo e do urso" [PROVISORIO]: a = modelo | "lobo" | "urso", b = nome, c = jogador
+			local P = script:FindFirstChild("Pelagens"); if not P then return false, "sem modulo Pelagens" end
+			P = require(P)
+			local m, animal
+			if typeof(a) == "Instance" then m = a; animal = a:GetAttribute("Animal") or "lobo"
+			elseif a == "lobo" then local L = loboDe((c or jogador).UserId); m = L and L.modelo; animal = "lobo"
+			elseif a == "urso" then local t = workspace:FindFirstChild("Teste_Urso_v2"); m = t and t:FindFirstChild("Urso_Silvestre_v2_Piloto"); animal = "urso" end
+			if not m then return false, "animal nao achado" end
+			return P.aplicar(m, animal, b)
 		elseif cmd == "darLobo" then local pl = a or jogador; K.chocado[pl.UserId] = true; darLobo(pl, pl.Character.HumanoidRootPart); return loboDe(pl.UserId) ~= nil   -- 14/12 teste: sem lobo de graca
 		elseif cmd == "ninhoReset" then if K.ninhoReset then K.ninhoReset((a or jogador).UserId) end; return true
 		elseif cmd == "rota" then return #pontosRota()

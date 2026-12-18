@@ -1,0 +1,5 @@
+{"data": "2026-12-18", "pasta": "skins/r3",
+ "T_lobo_cinza_Cor": 79297476326805, "T_lobo_neve_Cor": 93090626669254, "T_lobo_lendario_Cor": 113994086259733, "T_lobo_lendario_Brilho": 139911584920026,
+ "T_urso_negro_Corpo_Cor": 138334107547810, "T_urso_negro_Cabeca_Cor": 124090961726357, "T_urso_ruivo_Corpo_Cor": 93129998867663, "T_urso_ruivo_Cabeca_Cor": 102417780945845,
+ "T_urso_lendario_Corpo_Cor": 138129289966533, "T_urso_lendario_Cabeca_Cor": 87339698031363, "T_urso_lendario_Corpo_Brilho": 91487462833537, "T_urso_lendario_Cabeca_Brilho": 95367662908257,
+ "brilho": {"lobo": {"tint": [92, 242, 235], "forca": 2}, "urso": {"tint": [125, 200, 255], "forca": 3, "nota": "azulado porque a luz multiplica a cor laranja do mapa; o resultado e dourado"}}}

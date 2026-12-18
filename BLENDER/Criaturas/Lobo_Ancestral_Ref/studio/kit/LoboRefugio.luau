@@ -42,7 +42,7 @@ local function chamarDS(fn)
 	if M.falhar > 0 then M.falhar -= 1; return false, "falha simulada (teste)" end
 	if M.atraso > 0 then local a = M.atraso; M.atraso = 0; task.wait(a) end
 	if not store then
-		local ok, s = pcall(DSS.GetDataStore, DSS, RP.dataStore)
+		local ok, s = pcall(DSS.GetDataStore, DSS, M.gaveta())
 		if not ok then return false, s end
 		store = s
 	end
@@ -54,6 +54,24 @@ local function chamarDS(fn)
 	return ok, r
 end
 function M.usarMemoria() store = lojaMemoria(); log("TESTE: dados so em memoria nesta sessao") end   -- 15/12 lote 2: testes sem tocar o DataStore real
+-- 17/12 lote "Teste de falha dos dados" (decisao do usuario: gaveta so de teste): no Studio, com workspace.RefugioGavetaTeste = true
+-- (posto antes do Play) ou o comando usarTeste, usa o DataStore de verdade com outro nome; nunca toca os dados dos jogadores
+function M.gaveta() return RP.dataStore .. ((M.testeDS or (RunService:IsStudio() and workspace:GetAttribute("RefugioGavetaTeste") == true)) and "_TESTE" or "") end
+function M.usarTeste()
+	if not RunService:IsStudio() then return false end
+	local nome = RP.dataStore .. "_TESTE"
+	local ok, s = pcall(DSS.GetDataStore, DSS, nome); if not ok or not s or s.Name ~= nome then return false, s end   -- Codex 17/12: so troca depois de abrir
+	M.testeDS = true; M.memoria = nil
+	store = s; log("TESTE: DataStore de verdade, gaveta " .. nome); return true
+end
+-- Codex 17/12: confere a gaveta ABERTA de fato (nao o nome calculado); qualquer divergencia bloqueia ler/limpar/gravar de teste
+local function soTeste()
+	if not RunService:IsStudio() or typeof(store) ~= "Instance" or not store:IsA("DataStore") then return false end
+	return store.Name == RP.dataStore .. "_TESTE" and M.gaveta() == store.Name
+end
+function M.lerGaveta(uid) if not soTeste() then return false, "fora da gaveta de teste" end return chamarDS(function() return store:GetAsync("u_" .. uid) end) end
+function M.limparGaveta(uid) if not soTeste() then return false, "fora da gaveta de teste" end return chamarDS(function() return store:RemoveAsync("u_" .. uid) end) end
+function M.gravarGaveta(uid, fn) if not soTeste() then return false, "fora da gaveta de teste" end return chamarDS(function() return store:UpdateAsync("u_" .. uid, fn) end) end   -- simula outro servidor
 local function vazio() return {v = 0, lobo = false, pedra = false, ninhoVolta = 0, regioes = {}, missoes = {}, abates = {}, guardados = {}, tarefas = {}, itens = {}, pecas = {}} end
 local function temTarefa(Rg, t) if type(Rg.missao) == "table" then return table.find(Rg.missao, t) ~= nil end return Rg.missao == t end   -- 15/12 lote 3
 -- 15/12 lote 2: progresso so cresce (regioes e missoes abertas, abates, ovos guardados como contadores recebidos/liberados);
@@ -83,6 +101,31 @@ local function juntarProg(d, o)
 	d.pecas = uniao(d.pecas, o.pecas)
 	if d.vestida == nil then d.vestida = o.vestida end                     -- 16/12 lote A: armadura vestida (so visual)
 end
+-- 17/12 lote "Teste de falha dos dados" (Codex, item 5): itens e abates sao CONTADORES; duas sessoes que ganham o mesmo recurso
+-- somam o que cada uma ganhou desde a ultima gravacao comum (base), em vez de ficar com o maior (5 +2 e +3 = 10, nao 8)
+local function copiaCont(t) local r = {} for k, v in pairs(t or {}) do r[k] = type(v) == "table" and {rec = v.rec or 0, gasto = v.gasto or 0} or v end return r end
+local function deltaItens(o, a, b)                                         -- o (outra copia) + (a - b) (o que esta copia ganhou desde a base)
+	local r = copiaCont(o); a = a or {}; b = b or {}
+	for k, x in pairs(a) do
+		local y, z = b[k] or {}, r[k] or {rec = 0, gasto = 0}
+		r[k] = {rec = (z.rec or 0) + math.max(0, (x.rec or 0) - (y.rec or 0)), gasto = (z.gasto or 0) + math.max(0, (x.gasto or 0) - (y.gasto or 0))}
+	end
+	return r
+end
+local function deltaNum(o, a, b) local r = table.clone(o or {}); b = b or {}; for k, v in pairs(a or {}) do r[k] = (r[k] or 0) + math.max(0, v - (b[k] or 0)) end return r end
+local function marcarBase(reg) reg.baseIt = copiaCont(reg.d.itens); reg.baseAb = table.clone(reg.d.abates or {}); reg.basePc = table.clone(reg.d.pecas or {}) end
+-- 17/12 (revisao do Codex; decisao do usuario "Descontar a repetida"): a mesma peca fabricada nas duas sessoes desde a base fica uma so
+-- e o custo de uma delas volta (senao cobrava os materiais duas vezes por uma peca)
+local function descontarRepetidas(itens, outras, minhas, base)
+	base = base or {}
+	for chave, tem in pairs(minhas or {}) do
+		if tem and (outras or {})[chave] and not base[chave] then
+			local cid, pid = tostring(chave):match("^(%w+)_(%w+)$")
+			local rec = cid and RP.armaduras and RP.armaduras[cid] and RP.armaduras[cid].pecas[pid]
+			for k, n in pairs(rec or {}) do local x = itens[k]; if x then itens[k] = {rec = x.rec, gasto = math.max(0, (x.gasto or 0) - n)} end end
+		end
+	end
+end
 local function ovoDeLobo(o) return type(o) == "table" and (o.regiao or "floresta") == "floresta" end   -- so o ovo de lobo vira lobo
 local function contarGuardados(d) local n = 0 for _, g in pairs(d.guardados or {}) do n += math.max(0, (g.rec or 0) - (g.lib or 0)) end return n end
 
@@ -102,6 +145,7 @@ local function salvar(uid, motivo, regX)
 	local rev = reg.rev or 0                                                -- revisao local desta copia
 	local base = reg.d.v or 0
 	local copia = table.clone(reg.d); if copia.ovo then copia.ovo = table.clone(copia.ovo) end
+	local bIt, bAb, bPc = reg.baseIt or {}, reg.baseAb or {}, reg.basePc or {}   -- 17/12: base da ultima gravacao comum desta copia
 	for tent = 1, 3 do
 		local mesclou = false
 		local ok, r = chamarDS(function()
@@ -113,6 +157,9 @@ local function salvar(uid, motivo, regX)
 					novo.pedra = novo.pedra == true or velho.pedra == true
 					novo.ninhoVolta = math.max(novo.ninhoVolta or 0, velho.ninhoVolta or 0)
 					juntarProg(novo, velho)                                       -- 15/12 lote 2: regioes, missoes, abates e ovos guardados
+					novo.itens = deltaItens(velho.itens, copia.itens, bIt)        -- 17/12: contadores somam os ganhos das duas sessoes
+					novo.abates = deltaNum(velho.abates, copia.abates, bAb)
+					descontarRepetidas(novo.itens, velho.pecas, copia.pecas, bPc)   -- 17/12: mesma peca nas duas sessoes: cobra uma vez
 					if novo.lobo and ovoDeLobo(novo.ovo) then novo.ovo = nil elseif novo.lobo then -- 15/12 lote 2: o ovo de outra regiao continua (nao virou lobo)
 					elseif type(velho.ovo) == "table" and (not novo.ovo or (novo.ovo.carregando and velho.ovo.fim)) then novo.ovo = table.clone(velho.ovo) end
 				end
@@ -126,13 +173,19 @@ local function salvar(uid, motivo, regX)
 				reg.d.lobo, reg.d.pedra, reg.d.ovo, reg.d.ninhoVolta = r.lobo, r.pedra, r.ovo, r.ninhoVolta
 				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados
 				reg.d.tarefas, reg.d.itens, reg.d.pecas = r.tarefas, r.itens, r.pecas
+				marcarBase(reg)
 				reg.sujo = false
 				if dados[uid] == reg then atributosOvo(uid) end
 			else                                                                -- mudou durante a gravacao: o local e mais novo; junta e grava de novo
 				reg.d.lobo = reg.d.lobo == true or r.lobo == true
 				reg.d.pedra = reg.d.pedra == true or r.pedra == true
 				reg.d.ninhoVolta = math.max(reg.d.ninhoVolta or 0, r.ninhoVolta or 0)
+				local itL, abL, pcL = reg.d.itens, reg.d.abates, reg.d.pecas
 				juntarProg(reg.d, r)
+				reg.d.itens = deltaItens(r.itens, itL, copia.itens)                -- 17/12: o que ganhou durante a gravacao continua por cima
+				reg.d.abates = deltaNum(r.abates, abL, copia.abates)
+				descontarRepetidas(reg.d.itens, r.pecas, pcL, copia.pecas)
+				reg.baseIt, reg.baseAb, reg.basePc = copiaCont(r.itens), table.clone(r.abates or {}), table.clone(r.pecas or {})
 				if reg.d.lobo and ovoDeLobo(reg.d.ovo) then reg.d.ovo = nil
 				elseif type(r.ovo) == "table" and r.ovo.fim and (not reg.d.ovo or reg.d.ovo.carregando) then
 					reg.d.ovo = table.clone(r.ovo)                                  -- conferencia do Codex 14/12: ovo ja colocado (outra sessao) vale mais que o carregado
@@ -1507,6 +1560,7 @@ local function carregar(plr)
 		local ok, r = chamarDS(function() return store:GetAsync("u_" .. uid) end)
 		if ok then
 			if type(r) == "table" then for k, v in pairs(r) do reg.d[k] = v end; legado = r.regioes == nil end
+			marcarBase(reg)                                                   -- 17/12: base dos contadores = o que foi lido
 			reg.carregado = true; break
 		end
 		log(string.format("%s: leitura falhou (%d/4): %s", plr.Name, tent, tostring(r)))
