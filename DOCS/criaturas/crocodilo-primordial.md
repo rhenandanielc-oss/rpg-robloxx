@@ -2824,3 +2824,11 @@ Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a 
   - Vídeo: `review/final_1212/poderes_lendaria_crocodilo_r1.mp4` (56 s; `review/skins_1812/montar_poderes.py`). Voltar: `studio/versao_antes_poderes_lend_1812/` ou `ServerStorage.Crocodilo_ANTES_PoderesLend_1812`.
   - O pacote do jogo (`PACOTE_CrocodiloPrimordial`) recebeu o `CrocodiloFX_Cliente` novo em 18/12, depois da aprovação (salvo na v254; volta em `ServerStorage.Crocodilo_ANTES_PoderesLend_1812`). Banca, skins e aura NÃO estão no pacote: lá os efeitos ficam naturais até elas irem junto.
 - **18/12 — Place do Crocodilo SALVO na v254 ("Salvar e commit"); volta = v240.** As versões 241–253 são salvamentos automáticos do Studio durante as edições destes lotes (nada publicado).
+
+### 18/12 — Conserto "Montar a distância" (usuário: "Pode consertar") APROVADO pelo usuário ("Aprovo", 18/12); place salvo na v258 (volta v254)
+- Causa: no Studio 0.751 o `PlayerModule` não fica mais em `PlayerScripts` (está em `StarterPlayer`); `GetControls()` não era achado e o controle padrão zerava o `Humanoid:Move` a cada quadro. Medido em 1,2 s: Move no Heartbeat 0 studs; em `BindToRenderStep` depois do controle, 19.
+- Mudança (só `studio/MontariaCrocodilo_Cliente.luau`, 78.130 bytes, igual ao Studio): a ordem de andar vai em `BindToRenderStep("CrocAproximar", Character + 1)`; freia na chegada; aceita a chegada a menos de 0,35 stud sem avanço; durante a aproximação o personagem passa por outro jogador a menos de 15 studs do ponto (`NoCollisionConstraint` só neste cliente, apagado depois). Servidor, alcance (12 + 2) e limite de 2,4 s iguais.
+- Defeitos achados no teste: parar a 0,11 com tolerância 0,10; outro jogador parado no ponto cancelava a subida (faltavam 0,47 a 0,91 stud).
+- Teste final com 2 jogadores: 8 de 8 subidas em 0,63–0,98 s de caminhada, resto 0,07–0,19 (D/E, 7 a 11,5 studs, outro jogador no ponto, FPS baixo forçado no Player2); a 20,3 studs recusado; sem sobras nem erro de script novo.
+- Não testado: celular real; servidor publicado; latência alta.
+- Vídeo: `review/final_1212/montar_distancia_crocodilo_r1.mp4` (26,6 s). Volta: `studio/versao_antes_aproximacao_1812/`.

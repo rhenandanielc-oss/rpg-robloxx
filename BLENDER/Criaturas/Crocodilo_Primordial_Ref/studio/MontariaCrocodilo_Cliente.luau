@@ -969,15 +969,31 @@ task.spawn(function()
 		-- (ou em 4 s). O MoveTo do Humanoid para ~0,5 antes do alvo (tolerancia de chegada): anda com Humanoid:Move ate 0,1.
 		local caixas = {}
 		for _, cp in ipairs(croc:GetDescendants()) do if cp:IsA("BasePart") and cp.CanCollide and cp.Anchored then cp.CanCollide = false; table.insert(caixas, cp) end end
+		-- 18/12: outro jogador parado no ponto de subida (acabou de descer) barrava a caminhada e a subida era cancelada: so nesta
+		-- aproximacao e so neste cliente, o personagem passa por ele.
+		local passa = {}
+		for _, o in ipairs(game:GetService("Players"):GetPlayers()) do
+			local oc = o ~= lp and o.Character; local oh = oc and oc:FindFirstChild("HumanoidRootPart")
+			if oh and (oh.Position - alvo).Magnitude < 15 then
+				for _, x in ipairs(ch:GetChildren()) do if x:IsA("BasePart") then for _, y in ipairs(oc:GetChildren()) do if y:IsA("BasePart") and (x.CanCollide or y.CanCollide) then
+					local n = Instance.new("NoCollisionConstraint"); n.Part0, n.Part1 = x, y; n.Parent = hrp; table.insert(passa, n)
+				end end end end
+			end
+		end
 		task.spawn(function()
 			local tl = os.clock(); repeat RS.Heartbeat:Wait() until hrp.Anchored or not hrp.Parent or pedido ~= meu or os.clock() - tl > 4
-			task.wait(0.1); for _, cp in ipairs(caixas) do cp.CanCollide = true end
+			task.wait(0.1); for _, cp in ipairs(caixas) do cp.CanCollide = true end; for _, n in ipairs(passa) do n:Destroy() end
 		end)
-		local t0 = os.clock()
+		-- 18/12 Studio 0.751: o PlayerModule saiu de PlayerScripts (agora em StarterPlayer), ctl fica nil e o controle padrao zerava o
+		-- Move a cada quadro (andava 0). A ordem de andar agora vem DEPOIS dele no mesmo quadro. RETORNO: hum:Move(d.Unit) no laco.
+		local t0, dir = os.clock(), Vector3.zero; local melhor, tMelhor = math.huge, t0
+		RS:BindToRenderStep("CrocAproximar", Enum.RenderPriority.Character.Value + 1, function() if hum.Parent then hum:Move(dir) end end)
 		while pedido == meu and os.clock() - t0 < 2.5 and hrp.Parent and not hrp.Anchored and hum.Health > 0 do
 			local d = plano(alvo) - plano(hrp.Position); if d.Magnitude < 0.1 then break end
-			hum:Move(d.Unit); RS.Heartbeat:Wait()
+			if d.Magnitude < melhor - 0.01 then melhor, tMelhor = d.Magnitude, os.clock() elseif d.Magnitude < 0.35 and os.clock() - tMelhor > 0.12 then break end   -- colado no ponto e sem avancar: chegou
+			dir = d.Unit * math.clamp(d.Magnitude * 10 / math.max(hum.WalkSpeed, 1), 0.2, 1); RS.Heartbeat:Wait()   -- freia na chegada (com FPS baixo passava do ponto e oscilava)
 		end
+		RS:UnbindFromRenderStep("CrocAproximar")
 		hum:Move(Vector3.zero)
 		if pedido ~= meu then if ctl then pcall(function() ctl:Enable() end) end return end
 		local look = plano(olhar)
