@@ -99,6 +99,8 @@ local function juntarProg(d, o)
 	for _, src in ipairs({d.itens or {}, o.itens or {}}) do for k, v in pairs(src) do local x = it[k] or {rec = 0, gasto = 0}; it[k] = {rec = math.max(x.rec, v.rec or 0), gasto = math.max(x.gasto, v.gasto or 0)} end end
 	d.itens = it
 	d.pecas = uniao(d.pecas, o.pecas)
+	if d.fixada == nil then d.fixada = o.fixada end                        -- 18/12: missao fixada na tela ("" = nenhuma)
+	if d.pelagem == nil then d.pelagem = o.pelagem end                     -- 18/12: pelagem do lobo em uso (so visual)
 	if d.vestida == nil then d.vestida = o.vestida end                     -- 16/12 lote A: armadura vestida (so visual)
 end
 -- 17/12 lote "Teste de falha dos dados" (Codex, item 5): itens e abates sao CONTADORES; duas sessoes que ganham o mesmo recurso
@@ -113,7 +115,7 @@ local function deltaItens(o, a, b)                                         -- o 
 	return r
 end
 local function deltaNum(o, a, b) local r = table.clone(o or {}); b = b or {}; for k, v in pairs(a or {}) do r[k] = (r[k] or 0) + math.max(0, v - (b[k] or 0)) end return r end
-local function marcarBase(reg) reg.baseIt = copiaCont(reg.d.itens); reg.baseAb = table.clone(reg.d.abates or {}); reg.basePc = table.clone(reg.d.pecas or {}) end
+local function marcarBase(reg) reg.baseIt = copiaCont(reg.d.itens); reg.baseAb = table.clone(reg.d.abates or {}); reg.basePc = table.clone(reg.d.pecas or {}); reg.basePel = reg.d.pelagem; reg.baseFix = reg.d.fixada end
 -- 17/12 (revisao do Codex; decisao do usuario "Descontar a repetida"): a mesma peca fabricada nas duas sessoes desde a base fica uma so
 -- e o custo de uma delas volta (senao cobrava os materiais duas vezes por uma peca)
 local function descontarRepetidas(itens, outras, minhas, base)
@@ -145,6 +147,8 @@ local function salvar(uid, motivo, regX)
 	local rev = reg.rev or 0                                                -- revisao local desta copia
 	local base = reg.d.v or 0
 	local copia = table.clone(reg.d); if copia.ovo then copia.ovo = table.clone(copia.ovo) end
+	local bFix = reg.baseFix
+	local bPel = reg.basePel                                                -- 18/12: pelagem em uso na ultima gravacao comum
 	local bIt, bAb, bPc = reg.baseIt or {}, reg.baseAb or {}, reg.basePc or {}   -- 17/12: base da ultima gravacao comum desta copia
 	for tent = 1, 3 do
 		local mesclou = false
@@ -159,6 +163,8 @@ local function salvar(uid, motivo, regX)
 					juntarProg(novo, velho)                                       -- 15/12 lote 2: regioes, missoes, abates e ovos guardados
 					novo.itens = deltaItens(velho.itens, copia.itens, bIt)        -- 17/12: contadores somam os ganhos das duas sessoes
 					novo.abates = deltaNum(velho.abates, copia.abates, bAb)
+					if copia.fixada == bFix then novo.fixada = velho.fixada end
+					if copia.pelagem == bPel then novo.pelagem = velho.pelagem end   -- 18/12: esta sessao nao trocou a pelagem: vale a da outra
 					descontarRepetidas(novo.itens, velho.pecas, copia.pecas, bPc)   -- 17/12: mesma peca nas duas sessoes: cobra uma vez
 					if novo.lobo and ovoDeLobo(novo.ovo) then novo.ovo = nil elseif novo.lobo then -- 15/12 lote 2: o ovo de outra regiao continua (nao virou lobo)
 					elseif type(velho.ovo) == "table" and (not novo.ovo or (novo.ovo.carregando and velho.ovo.fim)) then novo.ovo = table.clone(velho.ovo) end
@@ -172,7 +178,7 @@ local function salvar(uid, motivo, regX)
 			if (reg.rev or 0) == rev then
 				reg.d.lobo, reg.d.pedra, reg.d.ovo, reg.d.ninhoVolta = r.lobo, r.pedra, r.ovo, r.ninhoVolta
 				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados
-				reg.d.tarefas, reg.d.itens, reg.d.pecas = r.tarefas, r.itens, r.pecas
+				reg.d.tarefas, reg.d.itens, reg.d.pecas, reg.d.pelagem, reg.d.fixada = r.tarefas, r.itens, r.pecas, r.pelagem, r.fixada
 				marcarBase(reg)
 				reg.sujo = false
 				if dados[uid] == reg then atributosOvo(uid) end
@@ -181,6 +187,8 @@ local function salvar(uid, motivo, regX)
 				reg.d.pedra = reg.d.pedra == true or r.pedra == true
 				reg.d.ninhoVolta = math.max(reg.d.ninhoVolta or 0, r.ninhoVolta or 0)
 				local itL, abL, pcL = reg.d.itens, reg.d.abates, reg.d.pecas
+				if reg.d.fixada == copia.fixada then reg.d.fixada = r.fixada end; reg.baseFix = r.fixada
+				if reg.d.pelagem == copia.pelagem then reg.d.pelagem = r.pelagem end; reg.basePel = r.pelagem   -- 18/12
 				juntarProg(reg.d, r)
 				reg.d.itens = deltaItens(r.itens, itL, copia.itens)                -- 17/12: o que ganhou durante a gravacao continua por cima
 				reg.d.abates = deltaNum(r.abates, abL, copia.abates)
@@ -207,6 +215,8 @@ local function salvar(uid, motivo, regX)
 	return false
 end
 local function mudou(uid, motivo) local reg = dados[uid]; if reg then reg.rev = (reg.rev or 0) + 1; reg.sujo = true; task.spawn(salvar, uid, motivo) end end
+M.mudou = mudou
+function M.sujar(uid) local reg = dados[uid]; if reg then reg.rev = (reg.rev or 0) + 1; reg.sujo = true end end   -- 18/12: contador; grava no ciclo de 30 s
 
 -- ------------------------------------------------------------------ visual (pecas do Studio, provisorio)
 local function parte(pai, nome, tam, cf, cor, mat, colide)
@@ -562,7 +572,6 @@ function M.tentarAbrir(plr, id, motivo)
 	log(string.format("%s: %s do Refugio ABERTA (%s)", plr.Name, Rg.nome, motivo or "?"))
 	mudou(uid, "abriu " .. id)
 	abrirVisual(uid, id)
-	RE:FireClient(plr, "aviso", Rg.nome .. " do Refúgio se abriu")
 	liberarGuardado(plr)
 	return true
 end
@@ -643,7 +652,6 @@ function M.marcarTarefa(plr, t, sub)
 	mudou(uid, "tarefa " .. t .. (sub and ("/" .. sub) or ""))
 	local ok, pr = M.tarefaInfo(uid, t)
 	log(string.format("%s: tarefa %s%s (%s)", plr.Name, t, sub and ("/" .. sub) or "", ok and "feita" or (pr or "")))
-	if not M.aberta(uid, "floresta") then RE:FireClient(plr, "aviso", (M.NOMES_T[t] or t) .. (ok and ": feito" or (pr and (" " .. pr) or ""))) end
 	M.atualizarPlacas(uid)
 	M.tentarAbrir(plr, "floresta", "missoes")
 	return true
@@ -748,7 +756,6 @@ function M.ovoPego(plr)                                                    -- ch
 	local p, quem = M.perseguido(plr)
 	if p then
 		log(string.format("%s pegou o ovo perseguido por %s: missao nao conta", plr.Name, tostring(quem)))
-		RE:FireClient(plr, "aviso", "Um lobo te perseguia: pegue o ovo sem ser pego")
 		return false
 	end
 	return M.marcarTarefa(plr, "ovoLimpo")
@@ -1581,6 +1588,7 @@ local function carregar(plr)
 	end
 	atributosOvo(uid); liberarGuardado(plr)
 	if reg.d.vestida and M.aplicarVestida then task.spawn(M.aplicarVestida, plr) end   -- 16/12 lote A
+	if K.conquista then task.spawn(K.conquista.aoCarregar, uid) end         -- 18/12: pelagem salva e missoes ja cumpridas
 	log(string.format("%s: dados carregados v%d (ovo=%s lobo=%s pedra=%s)", plr.Name, reg.d.v or 0, tostring(reg.d.ovo ~= nil), tostring(reg.d.lobo), tostring(reg.d.pedra)))
 end
 local function saiu(plr)
@@ -2076,6 +2084,9 @@ function M.construirComMapa(uid, slot, base)
 	if RP.armaduras and RP.bancada then M.construirBancada(a, m, chao(L(RP.bancada.x, RP.bancada.z)), spawn.Position) end   -- 15/12 lote 3 r2
 	if RP.armaduras and RP.bancada then M.construirExpositor(a, m, chao(L(RP.bancada.x - 12, RP.bancada.z + 10)), spawn.Position) end   -- 15/12 armaduras: expositor no aberto da clareira
 	if RP.quadro then M.construirQuadro(a, m, chao(L(RP.quadro.x, RP.quadro.z)), spawn.Position) end
+	if RP.pelagens and K.conquista then                                     -- 18/12 lote "Conquistar as skins do lobo"
+		local ok, e = pcall(K.conquista.construir, a, m, chao, L, L(4, -60)); if not ok then log("lugar das pelagens: " .. tostring(e)) end
+	end
 	areas[uid] = a
 	M.atualizarPlacas(uid)
 	log(string.format("area do %d criada (r%d, rio, %d grupos de arvores, %d margens; vaga %d, %d pecas)", uid, R, grupos, #margens, slot, #m:GetDescendants()))

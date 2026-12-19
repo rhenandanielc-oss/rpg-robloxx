@@ -151,7 +151,23 @@ local function modeloAlvoCli(inst)                     -- sobe da parte ao Model
 		m = m:FindFirstAncestorOfClass("Model")
 	end
 end
-local function centroCli(m) local cf, sz = m:GetBoundingBox(); return cf.Position end
+-- 18/12: caixa do alvo sem pecas perdidas (o Lobo Artico guarda moldes a ~2000 studs: a caixa dava 606x1807x612, a Mordida
+-- "encostava" a ~130 studs e a mira apontava para o vazio). Caixa normal (ate 90 studs) = igual a antes.
+local function caixaReal(m)
+	local cf, sz = m:GetBoundingBox(); if math.max(sz.X, sz.Y, sz.Z) <= 90 then return cf, sz end
+	local p = m:GetPivot().Position; local a, b
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Position - p).Magnitude <= 45 then
+			local r = d.Size.Magnitude / 2; if r <= 45 then
+				local x, y, z = d.CFrame.XVector:Abs() * d.Size.X / 2, d.CFrame.YVector:Abs() * d.Size.Y / 2, d.CFrame.ZVector:Abs() * d.Size.Z / 2
+				local e = x + y + z; a = a and a:Min(d.Position - e) or d.Position - e; b = b and b:Max(d.Position + e) or d.Position + e
+			end
+		end
+	end
+	if not a then return cf, sz end
+	return CFrame.new((a + b) / 2), b - a
+end
+local function centroCli(m) local cf = caixaReal(m); return cf.Position end
 local function montariaDeCli(m)                        -- personagem montado -> lobo dele (atributos replicados do kit)
 	local plr = Players:GetPlayerFromCharacter(m); if not plr then return nil end
 	for _, x in ipairs(AREA:GetChildren()) do

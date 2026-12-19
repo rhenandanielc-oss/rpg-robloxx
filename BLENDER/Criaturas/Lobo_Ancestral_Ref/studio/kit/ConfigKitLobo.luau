@@ -271,6 +271,15 @@ return {
 			urso = {nome = "Pele de Urso", pecas = {capuz = {peleUrso = 1, erva = 1}, peitoral = {peleUrso = 3, pena = 2}, botas = {peleUrso = 2, erva = 2}}},
 		},
 		bancada = {x = 16, z = -90},
+		-- 18/12 lote "Conquistar as skins do lobo" [PROVISORIO] (decisoes do usuario 18/12); quantidades para ajustar nos testes
+		pelagens = {x = -26, z = -70, passo = 9, arco = 2.5, escala = 0.6, giro = 55, ordem = {"cinza", "lendario", "neve"},
+			raizTerritorios = {"Tundra_Congelada", "Habitats", "Ecologia_Fauna", "Lobo_Artico"}, territorios = {"Alcateia_Floresta", "Alcateia_Macico", "Alcateia_Campos"},
+			raioTerritorio = 130, loboPerto = 45,
+			skins = {
+				cinza = {nome = "Cinza-escuro", lobos = 25, texto = "Derrote lobos selvagens com o seu lobo"},
+				neve = {nome = "Branco da neve", tundra = true, articos = 10, texto = "Cruze a Tundra com o seu lobo"},
+				lendario = {nome = "Lobo de Vento", breve = true, texto = "Vença as dungeons da Floresta e ganhe do chefe a Essência do Vento"},
+			}},
 		quadro = {x = -12, z = -30},                -- 15/12 lote 3 r2: quadro fisico das missoes (papeis com desenhos, selo quando feito)
 		-- veu: posicao medida no oco da Arvore_Ancestral do rpg_roblox (a abertura fica ~65 studs acima do chao, virada a 62 graus);
 		-- o botao fica no pe da arvore, no primeiro chao de terreno fora do colisor do tronco, nessa direcao (+peMargem)

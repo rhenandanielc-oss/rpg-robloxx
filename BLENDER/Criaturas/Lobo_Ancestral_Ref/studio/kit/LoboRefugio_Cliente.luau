@@ -10,12 +10,14 @@ shared.LoboRefugioLog = shared.LoboRefugioLog or {}
 
 local gui = Instance.new("ScreenGui"); gui.Name = "LoboRefugioGui"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.DisplayOrder = 40
 gui.Parent = eu:WaitForChild("PlayerGui")
+local guiB = Instance.new("ScreenGui"); guiB.Name = "LoboRefugioBotoes"; guiB.ResetOnSpawn = false; guiB.IgnoreGuiInset = true; guiB.DisplayOrder = 3   -- 18/12: pedra e ovos por baixo do menu da pata (4)
+guiB.Parent = gui.Parent
 local veu = Instance.new("Frame"); veu.Name = "Veu"; veu.Size = UDim2.fromScale(1, 1); veu.BackgroundColor3 = Color3.fromRGB(8, 14, 12)
 veu.BackgroundTransparency = 1; veu.BorderSizePixel = 0; veu.ZIndex = 50; veu.Parent = gui
 
 -- botao da pedra: pedra cinza com anel verde-agua (sem texto); escurece e mostra a volta enquanto recarrega
 local b = Instance.new("ImageButton"); b.Name = "Pedra"; b.AnchorPoint = Vector2.new(0, 0); b.Position = UDim2.new(0, 18, 0, 118)
-b.Size = UDim2.fromOffset(54, 54); b.BackgroundColor3 = Color3.fromRGB(96, 102, 96); b.AutoButtonColor = true; b.Visible = false; b.Parent = gui
+b.Size = UDim2.fromOffset(54, 54); b.BackgroundColor3 = Color3.fromRGB(96, 102, 96); b.AutoButtonColor = true; b.Visible = false; b.Parent = guiB
 Instance.new("UICorner", b).CornerRadius = UDim.new(0.5, 0)
 local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(130, 225, 190); st.Thickness = 2.5; st.Parent = b
 local g = Instance.new("UIGradient"); g.Color = ColorSequence.new(Color3.fromRGB(150, 156, 148), Color3.fromRGB(70, 76, 72)); g.Rotation = 60; g.Parent = b
@@ -32,7 +34,7 @@ local pad = Instance.new("UIPadding"); pad.PaddingTop = UDim.new(0.3, 0); pad.Pa
 
 -- 14/12 rpg_roblox: ovo que o jogador carrega (pegou no ninho selvagem, ainda nao colocou no ninho do Refugio); so mostra, sem texto
 local ovo = Instance.new("Frame"); ovo.Name = "OvoCarregado"; ovo.Position = UDim2.new(0, 31, 0, 182); ovo.Size = UDim2.fromOffset(28, 36)
-ovo.BackgroundColor3 = Color3.fromRGB(226, 218, 198); ovo.Visible = false; ovo.Parent = gui
+ovo.BackgroundColor3 = Color3.fromRGB(226, 218, 198); ovo.Visible = false; ovo.Parent = guiB
 Instance.new("UICorner", ovo).CornerRadius = UDim.new(0.5, 0)
 local so = Instance.new("UIStroke"); so.Color = Color3.fromRGB(130, 225, 190); so.Thickness = 2; so.Parent = ovo
 local go = Instance.new("UIGradient"); go.Color = ColorSequence.new(Color3.fromRGB(240, 234, 220), Color3.fromRGB(176, 166, 146)); go.Rotation = 70; go.Parent = ovo
@@ -42,7 +44,7 @@ for i, p in ipairs({{0.3, 0.3}, {0.62, 0.48}, {0.4, 0.7}}) do
 end
 
 -- 15/12 lote 2: ovo guardado (regiao trancada): ovo escuro com cadeado; aviso curto no alto (some sozinho)
-local guard = ovo:Clone(); guard.Name = "OvoGuardado"; guard.BackgroundColor3 = Color3.fromRGB(120, 116, 106); guard.Parent = gui
+local guard = ovo:Clone(); guard.Name = "OvoGuardado"; guard.BackgroundColor3 = Color3.fromRGB(120, 116, 106); guard.Parent = guiB
 guard:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(150, 150, 150)
 local cad = Instance.new("Frame"); cad.Name = "Cadeado"; cad.AnchorPoint = Vector2.new(0.5, 0.5); cad.Position = UDim2.fromScale(0.78, 0.82); cad.Size = UDim2.fromOffset(13, 11)
 cad.BackgroundColor3 = Color3.fromRGB(214, 178, 96); cad.BorderSizePixel = 0; cad.ZIndex = 3; cad.Parent = guard

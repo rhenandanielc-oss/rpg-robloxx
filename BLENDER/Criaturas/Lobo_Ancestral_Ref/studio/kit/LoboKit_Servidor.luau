@@ -73,6 +73,22 @@ end
 local HB = CFG.Hitbox
 local cacheCorpo = setmetatable({}, {__mode = "k"})
 local function ignorarOsso(n) for _, k in ipairs(HB.ignorarOssos) do if n:find(k) then return true end end return false end
+-- 18/12: caixa do alvo sem pecas perdidas (o Lobo Artico guarda moldes a ~2000 studs: a caixa dava 606x1807x612, a Mordida
+-- "encostava" a ~130 studs e a mira apontava para o vazio). Caixa normal (ate 90 studs) = igual a antes.
+local function caixaReal(m)
+	local cf, sz = m:GetBoundingBox(); if math.max(sz.X, sz.Y, sz.Z) <= 90 then return cf, sz end
+	local p = m:GetPivot().Position; local a, b
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Position - p).Magnitude <= 45 then
+			local r = d.Size.Magnitude / 2; if r <= 45 then
+				local x, y, z = d.CFrame.XVector:Abs() * d.Size.X / 2, d.CFrame.YVector:Abs() * d.Size.Y / 2, d.CFrame.ZVector:Abs() * d.Size.Z / 2
+				local e = x + y + z; a = a and a:Min(d.Position - e) or d.Position - e; b = b and b:Max(d.Position + e) or d.Position + e
+			end
+		end
+	end
+	if not a then return cf, sz end
+	return CFrame.new((a + b) / 2), b - a
+end
 local function corpoDe(m)
 	local c = cacheCorpo[m]
 	if c ~= nil then return c or nil end
@@ -85,7 +101,7 @@ local function corpoDe(m)
 			if a and b then table.insert(segs, {a, b, sg[3] * esc}) end
 		end
 	elseif next(ossos) then                                                             -- outra criatura com ossos: osso -> pai
-		local _, sz = m:GetBoundingBox(); local r = math.min(sz.X, sz.Y, sz.Z) * HB.raioGenerico
+		local _, sz = caixaReal(m); local r = math.min(sz.X, sz.Y, sz.Z) * HB.raioGenerico
 		for _, b in pairs(ossos) do
 			local pai = b.Parent
 			if pai and pai:IsA("Bone") and not ignorarOsso(b.Name) and not ignorarOsso(pai.Name) then table.insert(segs, {pai, b, r}) end
@@ -282,7 +298,7 @@ local function lobosModelos() local t = {}; for m in pairs(K.lobos) do table.ins
 local function linhaDeVisao(L, alvo, ignora)
 	-- 24/11: mira o MEIO da caixa do alvo (antes: o pivo/RootPart, que no Lobo fica rente ao pe; com o chao 2 studs acima do
 	-- pivo perto do spawn o raio batia no terreno e a Mordida montada dava "sem alvo" mesmo encostando)
-	local bb = alvo:IsA("Model") and alvo:GetBoundingBox()
+	local bb = alvo:IsA("Model") and caixaReal(alvo)
 	local a, b = peito(L), (bb and bb.Position or centro(alvo))
 	local hit = workspace:Raycast(a, b - a, filtro(L, ignora))
 	return hit == nil or hit.Instance:IsDescendantOf(alvo)
@@ -667,7 +683,9 @@ local function causarDano(L, alvo, base, tipo)
 	local marcada = presaMarcada(L, alvo)
 	if marcada then mult += IC.marcaDano end                                   -- aditivo com noite/kit (teto do dano do kit nao muda)
 	local d = base * mult
+	local vAntes = alvo:GetAttribute("Vida")
 	local aplicado, via = aplicarDano(L, alvo, d, tipo)
+	if L.dono and K.conquista and (vAntes or 0) > 0 and (alvo:GetAttribute("Vida") or 0) <= 0 then task.spawn(K.conquista.derrotou, L, alvo) end   -- 18/12: golpe final do lobo do jogador
 	logc("HABILIDADE", L, string.format("%s acertou %s: %.1f (x%.2f%s) via %s -> aplicado %.1f", tipo, alvo.Name, d, mult, marcada and ", presa marcada" or "", via, aplicado))
 	K.ultimoDano = {tipo = tipo, alvo = alvo.Name, dano = d, aplicado = aplicado, via = via, mult = mult, marcada = marcada}
 	marcar(L, alvo)
@@ -707,7 +725,7 @@ local function classePorte(m)
 	else ombro, comp, idade, forca = m:GetAttribute("PorteOmbro"), m:GetAttribute("PorteComprimento"), m:GetAttribute("Idade") or "Adulto", m:GetAttribute("Forca") end
 	local medida, fonte = ombro, "ombro"
 	if not medida and comp then medida, fonte = comp / 2.5, "comprimento/2,5" end
-	if not medida then local _, sz = m:GetBoundingBox(); medida, fonte = sz.Y * 0.65, "estimado pela caixa" end
+	if not medida then local _, sz = caixaReal(m); medida, fonte = sz.Y * 0.65, "estimado pela caixa" end
 	medida *= (CT.tamanhoIdade[idade] or 1)
 	local nome, idx = "colossal", 4
 	for i, c in ipairs(CT.classes) do if medida < c[2] then nome, idx = c[1], i; break end end
@@ -919,6 +937,7 @@ local function desfecho(L, alvo)
 		L2.C.base(CT.queda.lateral.clipeCaido .. (alvo:GetAttribute("CaidoLado") or "E"), 0.2, 0)   -- r3: fica de lado, parado (sem respirar)
 	end
 	alvo:SetAttribute("Vida", 0); alvo:SetAttribute("Estado", "Morto"); alvo:SetAttribute("Incapacitado", true); alvo:SetAttribute("Caido", nil)
+	if L.dono and K.conquista then task.spawn(K.conquista.derrotou, L, alvo) end   -- 18/12: finalizacao tambem conta
 	logc("CONTROLE", L, alvo.Name .. ": selvagem finalizado (prototipo: sem loot/respawn)")
 	return "morte"
 end
@@ -2533,6 +2552,7 @@ local function darLobo(jogador, hrp)
 		L.estado = "Retirado"; K.irRefugio(L, "dono voltou ao jogo")
 		K.refugioAte[jogador.UserId] = ate; m:SetAttribute("RefugioAte", ate)
 	end
+	if K.conquista then K.conquista.aplicar(jogador.UserId) end                -- 18/12: pelagem salva
 	logc("CONTROLE", L, "lobo do jogador criado para " .. jogador.Name)
 end
 K.chocado = K.chocado or {}                                             -- 14/12: uid -> nasceu do ovo (so nesta sessao do servidor)
@@ -2763,8 +2783,18 @@ do
 		local okR, R = pcall(require, mod)
 		if okR then
 			K.refugio = R
+			local mq, mpel = script:FindFirstChild("ConquistaPelagem"), script:FindFirstChild("Pelagens")   -- 18/12 lote "Conquistar as skins do lobo"
+			if RP.pelagens and mq and mpel then
+				local okQ, e = pcall(function() local q = require(mq); q.iniciar({R = R, K = K, cfg = RP.pelagens, log = log, loboDe = loboDe, Pelagens = require(mpel)}); K.conquista = q end)
+				if not okQ then log("[PELAGEM] modulo falhou: " .. tostring(e)) end
+			end
 			local okI, e = pcall(R.iniciar, {K = K, CFG = CFG, log = log, darLobo = darLobo, loboDe = loboDe, noChao = noChao})
 			if not okI then log("[REFUGIO] iniciar falhou: " .. tostring(e)); K.refugio = nil end
+			local mm = script:FindFirstChild("MissoesMenu")                         -- 18/12 lote "Menu com abas e missoes"
+			if okI and mm then
+				local okM, e2 = pcall(function() local s = require(mm); s.iniciar({R = R, Q = K.conquista, RP = RP, log = log}); K.missoes = s end)
+				if not okM then log("[MISSOES] modulo falhou: " .. tostring(e2)) end
+			end
 		else log("[REFUGIO] modulo falhou: " .. tostring(R)) end
 	end
 end
@@ -2860,6 +2890,18 @@ if RS:IsStudio() then
 			elseif a == "saiuDoJogo" then R.saiu(pl); return true                 -- simula sair (salva e solta os dados)
 			elseif a == "memoriaSet" then local t = R.memoria and R.memoria["u_" .. pl.UserId]; if t then t[b] = d end; return t ~= nil   -- c = jogador (nil), d = valor
 			elseif a == "versaoMemoria" then if R.memoria and R.memoria["u_" .. pl.UserId] then R.memoria["u_" .. pl.UserId].v = b end; return true end
+			return "?"
+		elseif cmd == "conq" then                                                -- 18/12 teste: a = subcomando, b = valor, c = jogador
+			local q, R, pl = K.conquista, K.refugio, c or jogador; if not q then return "sem conquista" end
+			local reg = R.dados[pl.UserId]; if not reg then return "sem dados" end
+			if a == "info" then return {abates = reg.d.abates, tarefas = reg.d.tarefas, pelagem = reg.d.pelagem, uso = q.emUso(reg), cinza = q.tem(reg, "cinza"), neve = q.tem(reg, "neve"), lendario = q.tem(reg, "lendario"), sujo = reg.sujo, v = reg.d.v}
+			elseif a == "usar" then return q.usar(pl, b)
+			elseif a == "lista" then return K.missoes.lista(pl.UserId, reg), reg.d.fixada
+			elseif a == "fixar" then return K.missoes.fixar(pl, b)
+			elseif a == "tundra" then return q.checarTundra(pl)
+			elseif a == "territorios" then return q.territorios()
+			elseif a == "golpe" then return causarDano(loboDe(pl.UserId), b, d or 5, "Teste")   -- golpe do lobo do jogador em b, pelo caminho normal do dano
+			elseif a == "set" then local ab = table.clone(reg.d.abates or {}); for k, v in pairs(b) do ab[k] = v end; reg.d.abates = ab; R.sujar(pl.UserId); return true end
 			return "?"
 		elseif cmd == "pelagem" then                                             -- 17/12 lote "Skins do lobo e do urso" [PROVISORIO]: a = modelo | "lobo" | "urso", b = nome, c = jogador
 			local P = script:FindFirstChild("Pelagens"); if not P then return false, "sem modulo Pelagens" end

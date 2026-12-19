@@ -17,6 +17,10 @@
 --       estado = fn(m) -> string?,                    -- "Caído", "Descansando" ou nil
 --       chamar = { visivel = fn(m) -> boolean, progresso = fn(m) -> number (0..1; 1 = pronto), acao = fn(m) } })
 --   cartao:remover()
+-- 18/12 lote "Menu com abas e missoes" (decisoes do usuario): com a pata aberta aparecem as abas Animais / Missoes / Inventario
+-- (so no jogo que ligar Painel.missoes; sem isso a mochila fica como antes). Uma missao pode ser fixada ao lado da pata.
+--   Painel.missoes(function(id) end)   -- liga as abas; id = missao a fixar, "" = tirar da tela (o servidor confere)
+--   Painel.receber({missoes = {{id, nome, texto, partes = {{nome, feito, alvo}}, feita, breve}}, fixada = id | "", itens = {{id, nome, n}}})
 -- O retrato e uma copia parada do modelo (ViewportFrame), tirada quando o animal esta VISIVEL no mundo; com o animal
 -- escondido (ex.: no refugio) fica o ultimo retrato; sem nenhum ainda, aparece a pata.
 local Players = game:GetService("Players")
@@ -111,6 +115,7 @@ function Painel._medir(area: Vector2, limiteY: number?): (Vector2, Vector2, numb
 	return pos, Vector2.new(LARG, ALTO), math.max(0.05, ajuste)               -- tela minuscula: fica pequena, mas nunca sai da tela
 end
 
+local RAIO_ARO = 36                                                       -- raio do analogico do Roblox na tela
 local function criar()
 	local eu = Players.LocalPlayer
 	local gui = Instance.new("ScreenGui"); gui.Name = "MeusAnimais"; gui.ResetOnSpawn = false; gui.DisplayOrder = 4
@@ -173,25 +178,29 @@ local function criar()
 		E.quadrados[k + 1] = {frame = q, dono = nil}
 	end
 	E.pata, E.quadro, E.fora, E.qEsc = pata, quadro, fora, qEsc
+	E.aba = "animais"
 
 	function E.dimensionar()                                               -- cabe na tela (tela estreita/baixa encolhe)
 		local limite = nil                                                 -- topo do controle de andar do celular (analogico), se houver
 		local tg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui") and Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
-		if tg then
+		if tg and tg.Enabled then
 			for _, d in tg:GetDescendants() do
 				if (d.Name == "ThumbstickStart" or d.Name == "ThumbstickFrame") and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 then
 					limite = math.min(limite or math.huge, d.AbsolutePosition.Y)
+				elseif d.Name == "ThumbstickStart" and d:IsA("GuiObject") then -- 18/12: parado, o aro fica com tamanho 0: usa o centro dele
+					limite = math.min(limite or math.huge, d.AbsolutePosition.Y - RAIO_ARO)
 				end
 			end
 		end
 		local pos, _, ajuste = Painel._medir(gui.AbsoluteSize, limite)
 		quadro.Position = UDim2.fromOffset(pos.X, pos.Y)
 		E.ajuste = ajuste
+		if E.M then E.M.dimensionar(pos, limite) end
 		return ajuste
 	end
 	function E.abrir()
 		if E.aberto then return end
-		E.aberto = true; fora.Visible = true; quadro.Visible = true
+		E.aberto = true; fora.Visible = true; quadro.Visible = E.aba == "animais"
 		E.atualizar(true)
 		E.laco += 1; local id = E.laco                                     -- um laco so, e so com a mochila aberta
 		task.spawn(function()
@@ -201,6 +210,7 @@ local function criar()
 			end
 		end)
 		local aj = E.dimensionar()
+		if E.M then E.M.mostrar() end
 		qEsc.Scale = aj * 0.85
 		TweenService:Create(qEsc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = aj}):Play()
 		gui:SetAttribute("Aberto", true)
@@ -208,6 +218,7 @@ local function criar()
 	function E.fechar()
 		if not E.aberto then return end
 		E.aberto = false; fora.Visible = false; quadro.Visible = false; gui:SetAttribute("Aberto", false)
+		if E.M then E.M.mostrar() end
 	end
 	pata.Activated:Connect(function() if E.aberto then E.fechar() else E.abrir() end end)
 	pata.InputBegan:Connect(function(i)
@@ -321,7 +332,7 @@ local function novoCartao(E: any, def: any)
 		if E.cartoes[def.id] ~= C then f:Destroy(); liberar(E, C); return end   -- cartao antigo (ja substituido): nao mexe no atual
 		E.cartoes[def.id] = nil; f:Destroy(); liberar(E, C)
 		local n = 0; for _ in pairs(E.cartoes) do n += 1 end
-		E.pata.Visible = n > 0; if n == 0 then E.fechar() end
+		E.pata.Visible = n > 0 or E.M ~= nil; if n == 0 and not E.M then E.fechar() end
 	end
 	return C
 end
@@ -344,6 +355,151 @@ function Painel.registrar(def: any)
 	end)
 	if E.aberto then C.atualizar(true) end
 	return C
+end
+
+-- ------------------------------------------------------------------ 18/12: abas, Missoes, Inventario e missao fixada
+local ABAS = {{"animais", "Animais"}, {"missoes", "Missões"}, {"inventario", "Inventário"}}
+local ABA_L, ABA_A, PAG_L, PAG_A = 84, 34, 400, 330                        -- barra de abas e paginas em tamanho real (nao encolhem)
+local VERDE = Color3.fromRGB(150, 206, 134)
+
+local function progresso(m: any): string
+	local t = {}
+	for _, p in ipairs(m.partes or {}) do table.insert(t, string.format("%s %d/%d", p[1], p[2], p[3])) end
+	return table.concat(t, "  ·  ")
+end
+local function peca(pai: Instance, x: number, y: number, w: number, h: number, cor: Color3, giro: number?, redondo: boolean?)
+	local f = Instance.new("Frame"); f.AnchorPoint = Vector2.new(0.5, 0.5); f.Position = UDim2.fromScale(x, y); f.Size = UDim2.fromScale(w, h)
+	f.BackgroundColor3 = cor; f.BorderSizePixel = 0; f.Rotation = giro or 0; f.ZIndex = 10; f.Parent = pai
+	if redondo ~= false then circulo(f) else canto(f, 5) end
+	return f
+end
+local ICONES: any = {}                                                     -- desenhos simples (sem imagem enviada) [PROVISORIO]
+local function pele(cor: Color3)
+	return function(pai: Instance)
+		local e = cor:Lerp(Color3.new(0, 0, 0), 0.25)
+		for _, p in ipairs({{0.24, 0.3, 35}, {0.76, 0.3, -35}, {0.24, 0.74, -35}, {0.76, 0.74, 35}}) do peca(pai, p[1], p[2], 0.3, 0.16, e, p[3]) end
+		peca(pai, 0.5, 0.16, 0.2, 0.2, e); peca(pai, 0.5, 0.9, 0.1, 0.22, e)
+		peca(pai, 0.5, 0.52, 0.42, 0.62, cor, 0, false); peca(pai, 0.5, 0.52, 0.12, 0.5, cor:Lerp(Color3.new(1, 1, 1), 0.18))
+	end
+end
+ICONES.peleLobo = pele(Color3.fromRGB(138, 134, 130)); ICONES.peleUrso = pele(Color3.fromRGB(116, 78, 48))
+function ICONES.erva(pai: Instance)
+	peca(pai, 0.5, 0.68, 0.06, 0.5, Color3.fromRGB(70, 118, 56))
+	for _, p in ipairs({{0.33, 0.5, 40}, {0.67, 0.5, -40}, {0.5, 0.28, 90}, {0.36, 0.74, 25}, {0.64, 0.74, -25}}) do peca(pai, p[1], p[2], 0.36, 0.17, Color3.fromRGB(112, 176, 84), p[3]) end
+end
+function ICONES.pena(pai: Instance)
+	peca(pai, 0.52, 0.45, 0.24, 0.74, Color3.fromRGB(222, 212, 192), 32); peca(pai, 0.46, 0.55, 0.035, 0.92, Color3.fromRGB(140, 122, 98), 32)
+end
+
+local function criarMissoes(E: any)
+	local gui = E.gui
+	local M: any = {dados = {missoes = {}, fixada = "", itens = {}}, paginas = {}, botoes = {}}
+	local function letra(pai: Instance, nome: string, tam: number, cor: Color3, z: number, gotica: boolean?): TextLabel
+		return texto(pai, nome, gotica and Enum.Font.Fantasy or Enum.Font.GothamMedium, tam, cor, z)
+	end
+	-- barra de abas: ao lado da pata, so com o menu aberto
+	local barra = Instance.new("Frame"); barra.Name = "Abas"; barra.BackgroundTransparency = 1; barra.Visible = false; barra.ZIndex = 5
+	barra.Position = UDim2.fromOffset(PATA_X + ICONE + 8, PATA_Y + 3); barra.Size = UDim2.fromOffset(#ABAS * (ABA_L + 6), ABA_A); barra.Parent = gui
+	for i, a in ipairs(ABAS) do
+		local b = Instance.new("TextButton"); b.Name = "Aba_" .. a[1]; b.Size = UDim2.fromOffset(ABA_L, ABA_A); b.Position = UDim2.fromOffset((i - 1) * (ABA_L + 6), 0)
+		b.BackgroundColor3 = COURO_ESCURO; b.AutoButtonColor = false; b.Font = Enum.Font.Fantasy; b.TextSize = 15; b.Text = a[2]; b.TextColor3 = CREME; b.ZIndex = 6
+		canto(b, 9); local tr = traco(b, FERRO, 1.5); tr.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; b.Parent = barra
+		M.botoes[a[1]] = {b = b, tr = tr}
+		b.Activated:Connect(function() E.aba = a[1]; M.mostrar(); if E.aba == "animais" then E.qEsc.Scale = E.dimensionar(); E.atualizar(true) end end)
+	end
+	for _, nome in ipairs({"missoes", "inventario"}) do
+		local q = Instance.new("TextButton"); q.Name = "Pagina_" .. nome; q.Text = ""; q.AutoButtonColor = false; q.BackgroundColor3 = COURO; q.Visible = false; q.ZIndex = 5
+		canto(q, 12); local tq = traco(q, COURO_ESCURO, 3); tq.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; q.Parent = gui
+		local r = Instance.new("ScrollingFrame"); r.Name = "Lista"; r.BackgroundTransparency = 1; r.BorderSizePixel = 0; r.Position = UDim2.fromOffset(8, 8); r.Size = UDim2.new(1, -12, 1, -16)
+		r.ScrollBarThickness = 4; r.ScrollBarImageColor3 = OURO; r.ScrollingDirection = Enum.ScrollingDirection.Y; r.AutomaticCanvasSize = Enum.AutomaticSize.Y; r.CanvasSize = UDim2.new(); r.ZIndex = 6; r.Parent = q
+		M.paginas[nome] = {q = q, lista = r}
+	end
+	-- missao fixada: ao lado da pata, sem tocar no jogo (nao recebe toque)
+	local fix = Instance.new("Frame"); fix.Name = "MissaoFixada"; fix.BackgroundColor3 = Color3.fromRGB(20, 16, 12); fix.BackgroundTransparency = 0.45; fix.Visible = false; fix.ZIndex = 2
+	fix.Position = UDim2.fromOffset(PATA_X + ICONE + 8, PATA_Y + 1); fix.AutomaticSize = Enum.AutomaticSize.X; fix.Size = UDim2.fromOffset(0, 38); canto(fix, 9); fix.Parent = gui
+	local fp = Instance.new("UIPadding"); fp.PaddingLeft = UDim.new(0, 9); fp.PaddingRight = UDim.new(0, 10); fp.Parent = fix
+	local fn = letra(fix, "Nome", 14, CREME, 3, true); fn.AutomaticSize = Enum.AutomaticSize.X; fn.TextTruncate = Enum.TextTruncate.None; fn.Position = UDim2.fromOffset(0, 3); fn.Size = UDim2.fromOffset(0, 17)
+	local fq = letra(fix, "Progresso", 13, OURO, 3); fq.AutomaticSize = Enum.AutomaticSize.X; fq.TextTruncate = Enum.TextTruncate.None; fq.Position = UDim2.fromOffset(0, 20); fq.Size = UDim2.fromOffset(0, 15)
+
+	local function linha(pai: Instance, m: any, ordem: number)
+		local alto = m.feita and 30 or 62
+		local f = Instance.new("Frame"); f.Name = "Missao_" .. m.id; f.LayoutOrder = ordem; f.Size = UDim2.new(1, -8, 0, alto); f.BackgroundColor3 = MADEIRA; f.BackgroundTransparency = m.feita and 0.45 or 0; f.ZIndex = 7
+		canto(f, 8); f.Parent = pai
+		local n = letra(f, "Nome", 15, (m.feita or m.breve) and CINZA or CREME, 8, true); n.Position = UDim2.fromOffset(10, m.feita and 6 or 5); n.Size = UDim2.new(1, -62, 0, 18); n.Text = m.nome
+		if m.feita then
+			for _, p in ipairs({{0.3, 0.62, 0.34, 45}, {0.62, 0.48, 0.68, -50}}) do                      -- visto desenhado
+				local c = Instance.new("Frame"); c.Size = UDim2.fromOffset(16, 16); c.Position = UDim2.new(1, -32, 0.5, -8); c.BackgroundTransparency = 1; c.ZIndex = 8; c.Parent = f
+				peca(c, p[1], p[2], p[3], 0.16, VERDE, p[4])
+			end
+			return
+		end
+		local d = letra(f, "Texto", 12, Color3.fromRGB(200, 186, 160), 8); d.Position = UDim2.fromOffset(10, 23); d.Size = UDim2.new(1, -62, 0, 16); d.Text = m.texto or ""
+		local pr = letra(f, "Progresso", 12, OURO, 8); pr.Position = UDim2.fromOffset(10, 40); pr.Size = UDim2.new(1, -62, 0, 16); pr.Text = m.breve and "Em breve" or progresso(m)
+		if m.breve then return end
+		-- alfinete: dourado = esta na tela
+		local on = M.dados.fixada == m.id
+		local b = Instance.new("TextButton"); b.Name = "Fixar"; b.Text = ""; b.AutoButtonColor = false; b.AnchorPoint = Vector2.new(1, 0.5); b.Position = UDim2.new(1, -8, 0.5, 0); b.Size = UDim2.fromOffset(40, 40)
+		b.BackgroundColor3 = on and Color3.fromRGB(112, 84, 36) or COURO_ESCURO; b.ZIndex = 8; circulo(b); local bt = traco(b, on and OURO or FERRO, on and 2.5 or 1.5); bt.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; b.Parent = f
+		local cor = on and OURO or CINZA
+		peca(b, 0.5, 0.34, 0.4, 0.28, cor); peca(b, 0.5, 0.52, 0.5, 0.1, cor); peca(b, 0.5, 0.7, 0.07, 0.32, cor)
+		b:SetAttribute("Fixada", on)
+		b.Activated:Connect(function() if M.pedir then M.pedir(on and "" or m.id) end end)
+	end
+	local function titulo(pai: Instance, txt: string, ordem: number)
+		local t = letra(pai, "Titulo", 14, OURO, 7, true); t.LayoutOrder = ordem; t.Size = UDim2.new(1, -8, 0, 18); t.Text = txt
+	end
+	function M.desenhar()
+		local D = M.dados
+		local r = M.paginas.missoes.lista; local onde = r.CanvasPosition
+		r:ClearAllChildren()
+		local l = Instance.new("UIListLayout"); l.Padding = UDim.new(0, 6); l.SortOrder = Enum.SortOrder.LayoutOrder; l.Parent = r
+		local nA, nF = 0, 0
+		for _, m in ipairs(D.missoes) do if m.feita then nF += 1 else nA += 1 end end
+		titulo(r, nA > 0 and "Em andamento" or "Nenhuma missão em andamento", 0)
+		for i, m in ipairs(D.missoes) do linha(r, m, m.feita and 200 + i or i) end
+		if nF > 0 then titulo(r, "Concluídas", 199) end
+		r.CanvasPosition = onde
+		local v = M.paginas.inventario.lista; v:ClearAllChildren()
+		local g = Instance.new("UIGridLayout"); g.CellSize = UDim2.fromOffset(86, 92); g.CellPadding = UDim2.fromOffset(8, 8); g.SortOrder = Enum.SortOrder.LayoutOrder; g.Parent = v
+		for i, it in ipairs(D.itens) do
+			local c = Instance.new("Frame"); c.Name = "Item_" .. it.id; c.LayoutOrder = i; c.BackgroundColor3 = MADEIRA; c.ZIndex = 7; canto(c, 8); c.Parent = v
+			local ic = Instance.new("Frame"); ic.Name = "Icone"; ic.Size = UDim2.fromOffset(46, 46); ic.Position = UDim2.new(0.5, -23, 0, 8); ic.BackgroundTransparency = 1; ic.ZIndex = 8; ic.Parent = c
+			if ICONES[it.id] then ICONES[it.id](ic) end
+			local n = letra(c, "Nome", 12, CREME, 8); n.Size = UDim2.new(1, -6, 0, 15); n.Position = UDim2.fromOffset(3, 57); n.TextXAlignment = Enum.TextXAlignment.Center; n.Text = it.nome
+			local q = letra(c, "Quantidade", 14, it.n > 0 and OURO or CINZA, 8, true); q.Size = UDim2.new(1, -6, 0, 16); q.Position = UDim2.fromOffset(3, 72); q.TextXAlignment = Enum.TextXAlignment.Center; q.Text = tostring(it.n)
+		end
+		M.mostrar()
+	end
+	function M.mostrar()
+		barra.Visible = E.aberto
+		E.quadro.Visible = E.aberto and E.aba == "animais"
+		for n, p in pairs(M.paginas) do p.q.Visible = E.aberto and E.aba == n end
+		for n, b in pairs(M.botoes) do local on = E.aba == n; b.b.BackgroundColor3 = on and COURO or COURO_ESCURO; b.tr.Color = on and OURO or FERRO; b.b.TextColor3 = on and CREME or CINZA end
+		local at; for _, m in ipairs(M.dados.missoes) do if m.id == M.dados.fixada and not m.feita and not m.breve then at = m end end
+		fix.Visible = at ~= nil and not E.aberto
+		if at then
+			local p = progresso(at); fn.Text = at.nome; fq.Text = p
+			fn.Position = UDim2.fromOffset(0, p == "" and 10 or 3)
+		end
+	end
+	function M.dimensionar(pos: Vector2, limite: number?)
+		local area = gui.AbsoluteSize; local fundo = math.min(area.Y, limite or area.Y)
+		local w, h = math.min(PAG_L, area.X - pos.X - 8), math.clamp(fundo - pos.Y - 8, 110, PAG_A)
+		for _, p in pairs(M.paginas) do p.q.Position = UDim2.fromOffset(pos.X, pos.Y); p.q.Size = UDim2.fromOffset(w, h) end
+	end
+	E.M = M
+	return M
+end
+
+function Painel.missoes(pedir: (string) -> ())                             -- liga as abas (uma vez)
+	if not estado then estado = criar() end
+	if not estado.M then criarMissoes(estado) end
+	estado.M.pedir = pedir; estado.pata.Visible = true
+end
+function Painel.receber(d: any)
+	if not (estado and estado.M) or type(d) ~= "table" then return end
+	estado.M.dados = {missoes = d.missoes or {}, fixada = d.fixada or "", itens = d.itens or {}}
+	estado.M.desenhar()
 end
 
 function Painel.aberto(): boolean return estado ~= nil and estado.aberto end
