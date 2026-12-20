@@ -52,6 +52,7 @@ function Q.derrotou(L, alvo)
 	if (alvo:GetAttribute("DonoUserId") or 0) ~= 0 then return end            -- animal de outro jogador nunca conta
 	local esp = alvo:GetAttribute("Especie"); local k
 	if esp and K.idade and not Players:GetPlayerFromCharacter(alvo) then K.idade.ganhar(uid, "vencer") end   -- 20/12: adianta o crescimento
+	if esp and K.cuidado and not Players:GetPlayerFromCharacter(alvo) then K.cuidado.ganhar(uid, "ven") end   -- 20/12: vencer juntos aumenta o vinculo
 	if esp == "LoboAncestral" then k = "loboSkin"
 	elseif esp == "LoboArtico" and alvo:GetAttribute("Selvagem") == true then k = "articoSkin" end
 	if not k then return end

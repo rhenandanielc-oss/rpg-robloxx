@@ -4398,3 +4398,25 @@ Decisão do usuário: "quero que ele cresça progressivamente, sem crescer do na
 - O raio de acerto do corpo agora acompanha o tamanho (`corpoDe`). Aprovado pelo Codex (delegado); aguarda o usuário.
 
 **APROVADO PELO USUÁRIO em 20/12/2026** ("aprovo"): lote "Lobo companheiro", itens 1 a 5, com o crescimento aos poucos (v851). Pendente só o teste com 2 jogadores (item 6).
+
+## 20/12/2026 — Lote "Cuidar do lobo" (aprovado pelo Codex (delegado); AGUARDA o usuário; place v861, volta v851)
+Decisões do usuário (20/12):
+- **Fome:** leve, nunca morre; só conta com o jogador no jogo; com fome o lobo fica um pouco mais lento e fraco e pede comida.
+- **Comida:** vem da caça. Cervo e javali vencidos pelo jogador ou pelo lobo dele dão carne, que vai para o Inventário.
+- **Vínculo:** gestos novos (sentar e uivar com o jogador) e um bônus pequeno, que não vale contra outros jogadores.
+- **Jeito próprio:** brincalhão, calmo, corajoso ou desconfiado ao nascer; o cuidado muda aos poucos.
+- Nome escolhido pelo jogador com o filtro de palavras do Roblox. Nenhum clipe novo publicado. Números provisórios.
+
+Feito (módulo novo `CuidadoLobo.luau`; números em `ConfigKitLobo.Cuidado`, todos PROVISÓRIOS):
+- **Roda em 3 páginas:** principal (Montar, Cuidar, Descansar, Fechar), cuidar (Carinho, Carne, Gestos, Voltar) e gestos (Sentar, Uivar, Voltar). Ficha com nome, jeito, fome e vínculo no alto da tela.
+- **Nome:** 2 a 16 letras, filtro do Roblox no servidor, aparece sobre o lobo e na mochila.
+- **Carinho:** o jogador anda até o pescoço; o servidor recusa se estiver longe. Filhote rola a barriga, Jovem pula, Pré-adulto chama para brincar, Adulto saúda, Ancião senta; Desconfiado novo só observa.
+- **Carne:** cervo (vida 60) dá 3, javali (vida 90) dá 4, só para quem derrubou; o animal volta em 120 s.
+- **Fome:** 90 min de jogo do cheio ao vazio; carne enche 35; faminto (15 ou menos) = -8% velocidade e -10% dano, só em lobo que se monta.
+- **Vínculo:** níveis em 0/100/300/700 com teto por dia; nível 2 senta junto, 3 uiva junto e +3% de dano, 4 +5%; zero contra jogador ou animal de jogador.
+- **Jeito:** sorteado ao nascer; muda gestos e reação ao carinho.
+- **Dados:** campo `cuida` no registro do Refúgio, juntado por sessão.
+
+Testado em Play de 1 jogador, gaveta de teste: recusas do nome; carinho longe e sem pescoço recusado; cervo e javali caçados; carne 4 > 7; 1 h faminto sem morrer; bônus 0 contra jogador; duas sessões juntadas sem dobrar; 3 falhas seguidas e salvou depois; mudança no último instante voltou; fome não volta durante a gravação (70 passos).
+Não testado: 2 jogadores, celular real, censura do filtro (o Studio não censura).
+Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de carne já guardada; há só 2 cervos e 1 javali, na Lagoa 5.

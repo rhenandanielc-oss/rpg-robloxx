@@ -379,7 +379,7 @@ local function recalcular(L)
 	m:SetAttribute("Bonus", table.concat(fontes, ","))
 end
 local function setMod(L, nome, mod) L.mods[nome] = mod; recalcular(L) end
-K.recalcular = recalcular; K.CFG_Vida = CFG.Vida; K.CFG_Forca = CFG.Controle.porte.forca    -- 20/12 idades (IdadeLobo)
+K.recalcular = recalcular; K.setMod = setMod; K.CFG_Vida = CFG.Vida; K.CFG_Forca = CFG.Controle.porte.forca    -- 20/12 idades (IdadeLobo)
 
 -- ------------------------------------------------------------------ lobo
 local function vivo(L) return L.ativo and L.modelo.Parent ~= nil and L.vida > 0 end
@@ -415,6 +415,10 @@ do
 	local mi = script:FindFirstChild("IdadeLobo")
 	if CFG.Idade and CFG.Idade.ligado and mi then
 		local ok, r = pcall(require, mi); if ok then r.config(CFG.Idade); K.idade = r else log("[IDADE] modulo falhou: " .. tostring(r)) end
+	end
+	local mc = script:FindFirstChild("CuidadoLobo")                            -- 20/12 lote "Cuidar do lobo"
+	if CFG.Cuidado and CFG.Cuidado.ligado and mc then
+		local ok, r = pcall(require, mc); if ok then r.config(CFG.Cuidado); K.cuidado = r else log("[CUIDADO] modulo falhou: " .. tostring(r)) end
 	end
 end
 function K.remover(L, motivo)
@@ -704,6 +708,7 @@ local function causarDano(L, alvo, base, tipo)
 	if pr then logc("PROTECAO", L, tipo .. " sem dano em " .. alvo.Name .. " (" .. pr .. ")"); return 0 end
 	local mult = L.danoMult
 	local marcada = presaMarcada(L, alvo)
+	if K.cuidado then mult += K.cuidado.bonusDano(L, alvo) end                 -- 20/12: vinculo, so fora do PvP
 	if marcada then mult += IC.marcaDano end                                   -- aditivo com noite/kit (teto do dano do kit nao muda)
 	local d = base * mult
 	local vAntes = alvo:GetAttribute("Vida")
@@ -1184,7 +1189,8 @@ local function basico(L, nome, alvoMira)
 		local melhor, md = nil, math.huge
 		for _, a in ipairs(candidatos(L, c.alcance + 25)) do            -- r8
 			if alvoPermitido(L, a) then
-				local dc = contato(a, pontos)
+				local presa = K.cuidado and K.cuidado.presas[a]                  -- 20/12: cervo/javali sao baixos: o lobo abaixa a cabeca/pata
+				local dc = contato(a, presa and K.cuidado.abaixar(pontos) or pontos) - (presa and CFG.Cuidado.caca.folga or 0)
 				local naCaca = not L.dono and K.IA2 and K.IA2.ehPresa(a)         -- 11/12: lobo selvagem cacando: a presa correndo e alcancada com folga
 				if dc <= lim + (naCaca and CFG.Alcateia.tolPresa or 0) and dc < md and linhaDeVisao(L, a, naCaca and lobosModelos()) then melhor, md = a, dc end
 			end
@@ -1745,8 +1751,11 @@ function K.pedido(jogador, modelo, acao, dados)
 	if acao == "ChamarLobo" then return K.chamar(L, jogador) end                    -- 11/12 refugio da retirada
 	if acao == "VoltarRefugio" then return K.voltarRefugio(L, jogador) end          -- 11/12 menu do lobo caido
 	if acao == "PocaoReviver" then return K.pocaoReviver(L, jogador) end
+	local cuidar = K.cuidado and type(acao) == "string" and K.cuidado.acoes[acao]   -- 20/12 lote "Cuidar do lobo"
+	if acao == "Nome" and cuidar then return cuidar(L, dados) end
 	if L.estado == "Retirado" then return false, "o lobo está incapacitado" end
 	if L.estado == "Refugio" then return false, "o lobo está no refúgio" end
+	if cuidar then return cuidar(L) end
 	local f = ACOES[acao]; if type(acao) ~= "string" or not f then return false, "acao invalida" end
 	if L.ia and L.ia.descanso and acao ~= "Descansar" then L.ia.levanta = true; L.ia.proxima = 0; return false, "levantando" end
 	if acao == "Mordida" or acao == "Garra" then f = ACOES[acao .. "Mira"] end      -- r3: alvo da mira so orienta
@@ -2260,6 +2269,9 @@ local function gestos(L, vDono, ag)
 	if combate then pararGesto(L); return end
 	if not L.calmoDesde then L.calmoDesde = ag; L.gestoEm = ag + (L.saudar and 1 or (G.ritmo[L.idade] or G).espera) end
 	local rit = G.ritmo[L.idade] or G
+	local ped = L.gestoPedido; if ped and ag > ped.ate then L.gestoPedido = nil; ped = nil end   -- 20/12: carinho, comida e gestos do dono
+	if K.cuidado and not L.gesto and L.gestoEm - ag > 0 and not L.gestoJeito then L.gestoJeito = true; L.gestoEm = ag + (L.gestoEm - ag) * K.cuidado.ritmo(L) end
+	if ped and not L.gesto then L.gestoEm = ag end
 	if L.gestoForca and not L.gesto then L.gestoEm = ag end                    -- so teste
 	if L.gesto and L.gesto.senta then                                          -- 20/12: senta, fica e levanta
 		local g = L.gesto; local t = ag - g.ini
@@ -2273,13 +2285,16 @@ local function gestos(L, vDono, ag)
 			L.gesto = nil; L.gestoEm = ag + math.random() * (rit.max - rit.min) + rit.min
 		end
 	elseif ag >= L.gestoEm then
-		local op = {} for _, g in ipairs(G.porIdade[L.idade] or G.lista) do if g.nome ~= L.gestoUlt then table.insert(op, g) end end
+		local op = {} for _, g in ipairs(K.cuidado and K.cuidado.lista(L, G.porIdade[L.idade] or G.lista) or G.porIdade[L.idade] or G.lista) do if g.nome ~= L.gestoUlt then table.insert(op, g) end end
 		local g = op[math.random(#op)]
-		if L.gestoForca then for _, l in ipairs({G.lista, G.porIdade.Filhote, {{nome = "Saudacao", dur = 3.6}, {nome = "Ganido", dur = 3.6}}}) do for _, x in ipairs(l) do if x.nome == L.gestoForca then g = x end end end; L.gestoForca = nil
+		L.gestoJeito = nil
+		if ped then g = ped; L.gestoPedido = nil
+		elseif L.gestoForca then for _, l in ipairs({G.lista, G.porIdade.Filhote, {{nome = "Saudacao", dur = 3.6}, {nome = "Ganido", dur = 3.6}}}) do for _, x in ipairs(l) do if x.nome == L.gestoForca then g = x end end end; L.gestoForca = nil
 		elseif L.saudar then g = {nome = "Saudacao", dur = 3.6}; L.saudar = nil
-		elseif L.vida <= (L.vidaMax or CFG.Vida) * G.ferido and L.gestoUlt ~= "Ganido" then g = {nome = "Ganido", dur = 3.6} end
+		elseif L.vida <= (L.vidaMax or CFG.Vida) * G.ferido and L.gestoUlt ~= "Ganido" then g = {nome = "Ganido", dur = 3.6}
+		elseif K.cuidado and K.cuidado.comFome(L) and L.gestoUlt ~= "Ganido" and math.random() < 0.5 then g = {nome = "Ganido", dur = 3.6} end   -- 20/12: pede comida
 		L.gestoUlt = g.nome
-		L.gesto = {nome = g.nome, f = L.C.acao(g.nome, 0.4), ate = ag + (g.dur or 99), senta = g.senta and g.senta[1] + math.random() * (g.senta[2] - g.senta[1]), ini = ag, fase = 1}
+		L.gesto = {nome = g.nome, f = L.C.acao(g.nome, 0.4), ate = ag + (g.dur or 99), senta = type(g.senta) == "number" and g.senta or g.senta and g.senta[1] + math.random() * (g.senta[2] - g.senta[1]), ini = ag, fase = 1}
 		logc("GESTO", L, g.nome)
 	end
 end
@@ -2833,6 +2848,7 @@ do
 				if not okQ then log("[PELAGEM] modulo falhou: " .. tostring(e)) end
 			end
 			if K.idade then K.idade.iniciar({R = R, K = K, log = log, loboDe = loboDe}) end   -- 20/12
+			if K.cuidado then K.cuidado.iniciar({R = R, K = K, log = log, loboDe = loboDe, avise = function(p, m, t, a, b) EVENTO:FireClient(p, "Cuidado", m, t, a, b) end}) end   -- 20/12 lote "Cuidar do lobo"
 			local okI, e = pcall(R.iniciar, {K = K, CFG = CFG, log = log, darLobo = darLobo, loboDe = loboDe, noChao = noChao})
 			if not okI then log("[REFUGIO] iniciar falhou: " .. tostring(e)); K.refugio = nil end
 			local mm = script:FindFirstChild("MissoesMenu")                         -- 18/12 lote "Menu com abas e missoes"
@@ -2865,6 +2881,7 @@ if RS:IsStudio() then
 				presa = (L.presa and os.clock() < L.presa.ate) and L.presa.alvo.Name or nil, recargaSalto = L.recargas.SaltoPredatorio and (L.recargas.SaltoPredatorio - os.clock()) or nil,
 				cadeia = L.saltoCadeiaAte and (L.saltoCadeiaAte - os.clock()) or nil, pegadas = K.ultimasPegadas, ninho = K.ultimaPistaNinho, log = lg}
 		elseif cmd == "danoDe" then local L = K.lobos[a]; return L and K.receberDano(L, b, c)   -- 15/12 lote 2: dano com origem (a = modelo, c = quem bateu)
+		elseif cmd == "cuida" then return K.cuidado and K.cuidado.teste(jogador, a, b, c, d)   -- 20/12 teste: lote "Cuidar do lobo"
 		elseif cmd == "dano" then
 			local L = umLobo(); local r = {acertou = 0, esquivou = 0, morto = 0}
 			for _ = 1, b or 1 do local x = K.receberDano(L, a); r[x] += 1 end

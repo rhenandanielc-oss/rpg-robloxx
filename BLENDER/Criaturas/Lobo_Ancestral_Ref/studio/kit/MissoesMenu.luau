@@ -18,7 +18,7 @@ local TEXTOS = {
 	armadura = "Fabrique as três peças na bancada do Refúgio",
 	pelagem_lendario = "Dungeons da Floresta e a Essência do Vento",
 }
-local ITENS = {{"peleLobo", "Pele de lobo"}, {"peleUrso", "Pele de urso"}, {"erva", "Erva"}, {"pena", "Pena"}}
+local ITENS = {{"peleLobo", "Pele de lobo"}, {"peleUrso", "Pele de urso"}, {"erva", "Erva"}, {"pena", "Pena"}, {"carne", "Carne"}}
 
 function S.lista(uid, reg)                                                 -- {id, nome, texto, partes = {{nome, feito, alvo}}, feita, breve}
 	local r = {}

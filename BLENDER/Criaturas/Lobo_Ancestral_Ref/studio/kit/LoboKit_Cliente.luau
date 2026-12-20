@@ -721,7 +721,7 @@ local function textoIdade(m)                                                  --
 	return (n == "Pré-adulto" and "Pré-ad." or n) .. " " .. ((s > 86400 or n == "Pré-adulto") and string.format("%dd", math.max(1, math.ceil(s / 86400))) or string.format("%dh", math.max(1, math.ceil(s / 3600))))   -- curto: cabe no cartao (124 px): tempo ate crescer; cabe no cartao do celular
 end
 local PainelAnimais = require(game:GetService("ReplicatedStorage"):WaitForChild("Comum"):WaitForChild("PainelMeusAnimais"))
-PainelAnimais.registrar({
+local cartaoLobo = PainelAnimais.registrar({
 	id = "LoboAncestral", nome = "Lobo Ancestral", ordem = 1,
 	espaco = "guardiao",                                -- mochila: o lobo e o animal que luta (Guardiao); fica la ate no refugio
 	modelo = meuLobo,
@@ -766,23 +766,55 @@ local function pertoDe(m)
 	local hrp = eu.Character and eu.Character:FindFirstChild("HumanoidRootPart")
 	return hrp and ((hrp.Position - m:GetPivot().Position) * Vector3.new(1, 0, 1)).Magnitude <= MENU_DIST
 end
-local rodaLobo = Roda.novo({
+-- 20/12 lote "Cuidar do lobo": a mesma roda tem 3 paginas (principal, cuidar, gestos). Simbolos novos desenhados na hora, por cima do
+-- medalhao que ja existe (nenhuma imagem enviada).
+local pagina = "principal"
+local function indo(p) return function() pagina = p end end
+local function cuidarDe(acao) return function(m) pedirPoder(m, acao, "menu") end end
+local function irFazerCarinho(m)                                               -- anda ate o lado do pescoco e so entao pede o carinho
+	local ch = eu.Character; local h, r = ch and ch:FindFirstChildOfClass("Humanoid"), ch and ch:FindFirstChild("HumanoidRootPart")
+	local b = m:FindFirstChild("Pescoco1", true); if not (h and r and b and b:IsA("Attachment")) then return end
+	local p, dir = b.WorldPosition, m:GetPivot().RightVector; local lado = (r.Position - m:GetPivot().Position):Dot(dir) < 0 and -1 or 1
+	local alvo = p + dir * lado * (1.5 + 1.3 * m:GetScale()); alvo = Vector3.new(alvo.X, r.Position.Y, alvo.Z)
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < 2.5 and ((r.Position - alvo) * Vector3.new(1, 0, 1)).Magnitude > 0.9 do h:MoveTo(alvo); task.wait(0.1) end
+		h:MoveTo(r.Position)
+		if ((r.Position - alvo) * Vector3.new(1, 0, 1)).Magnitude > 2 then return finToast("Chegue mais perto do pescoço dele", Color3.fromRGB(255, 190, 130)) end   -- caminho bloqueado
+		task.wait(0.3); if m.Parent then cuidarDe("Carinho")(m) end
+	end)
+end
+local function na(p) return function(_, e) return e == "pe" and pagina == p end end
+local rodaLobo; rodaLobo = Roda.novo({
 	gui = gui, nome = "MenuLobo", atributoAberto = "MenuLoboAberto", teclaAtalho = Enum.KeyCode.E,
 	tema = {placa = ICONE.placa},
 	modelo = meuLobo,
 	estado = estadoLobo,
 	podeAbrir = function(m) return aPe() and pertoDe(m) and estadoLobo(m) ~= nil end,
-	aoAbrir = function(_, e) logBtn({tipo = "menu", acao = "abrir", origem = e}) end,
+	aoAbrir = function(_, e) pagina = "principal"; logBtn({tipo = "menu", acao = "abrir", origem = e}) end,
 	porQuadro = function(m)                                                     -- o aviso "Montar" (E) da sela fica desligado na tela do dono
 		local sela = m and m:FindFirstChild("Assento_Sela", true); local sp = sela and sela:FindFirstChildOfClass("ProximityPrompt")
 		if sp and sp.Enabled then sp.Enabled = false end
+		if rodaLobo and rodaLobo.pintar then rodaLobo.pintar(m) end
 	end,
 	acoes = {
 		{nome = "Btn_Montar", icone = ICONE.sela, rotulo = "Montar",
-			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Nadando") and m:GetAttribute("PodeMontar") ~= false end,   -- 20/12: so Adulto/Anciao
+			visivel = function(m, e) return e == "pe" and pagina == "principal" and not m:GetAttribute("Nadando") and m:GetAttribute("PodeMontar") ~= false end,   -- 20/12: so Adulto/Anciao
 			acao = function() if MONT_CMD then logBtn({tipo = "pedido", acao = "Montar", origem = "menu"}); MONT_CMD:FireServer("montar") end end},
+		{nome = "Btn_Cuidar", icone = ICONE.fechar, rotulo = "Cuidar", manterAberta = true,
+			visivel = function(m, e) return e == "pe" and pagina == "principal" and m:GetAttribute("VinculoNivel") ~= nil end, acao = indo("cuidar")},
+		{nome = "Btn_Carinho", icone = ICONE.fechar, rotulo = "Carinho", visivel = na("cuidar"), acao = irFazerCarinho},
+		{nome = "Btn_Carne", icone = ICONE.fechar, rotulo = function(m) return "Carne " .. tostring(m and m:GetAttribute("Carnes") or 0) end, visivel = na("cuidar"),
+			apagado = function(m) return (m:GetAttribute("Carnes") or 0) < 1 end, acao = cuidarDe("DarCarne")},
+		{nome = "Btn_Gestos", icone = ICONE.fechar, rotulo = "Gestos", manterAberta = true, visivel = na("cuidar"),
+			apagado = function(m) return (m:GetAttribute("VinculoNivel") or 1) < CFG.Cuidado.gestos.SentarJunto.nivel end, acao = indo("gestos")},
+		{nome = "Btn_Sentar", icone = ICONE.fechar, rotulo = "Sentar", visivel = na("gestos"), acao = cuidarDe("SentarJunto")},
+		{nome = "Btn_Uivar", icone = ICONE.fechar, rotulo = "Uivar", visivel = na("gestos"),
+			apagado = function(m) return (m:GetAttribute("VinculoNivel") or 1) < CFG.Cuidado.gestos.UivarJunto.nivel end, acao = cuidarDe("UivarJunto")},
+		{nome = "Btn_Voltar", icone = ICONE.fechar, rotulo = "Voltar", manterAberta = true,
+			visivel = function(_, e) return e == "pe" and pagina ~= "principal" end, acao = function() pagina = pagina == "gestos" and "cuidar" or "principal" end},
 		{nome = "Btn_Descansar", icone = ICONE.lua, rotulo = function(m) return m and m:GetAttribute("Descansando") and "Levantar" or "Descansar" end,
-			visivel = function(_, e) return e == "pe" end,
+			visivel = na("principal"),
 			acao = function(m) pedirPoder(m, "Descansar", "menu") end},
 		{nome = "Btn_VoltarRefugio", icone = ICONE.fogueira, rotulo = "Refúgio",
 			visivel = function(_, e) return e == "caido" end,
@@ -791,9 +823,113 @@ local rodaLobo = Roda.novo({
 			visivel = function(_, e) return e == "caido" end, apagado = function() return true end,     -- 12/12: apagada e sem reacao ate existir pocao (inventario futuro)
 			acao = function(m) pedirPoder(m, "PocaoReviver", "menu") end},
 		{nome = "Btn_Fechar", icone = ICONE.fechar, rotulo = "Fechar",
-			visivel = function() return true end, acao = function() end},
+			visivel = function(_, e) return e ~= "pe" or pagina == "principal" end, acao = function() end},
 	},
 })
+do
+	local OSSO, APAG = Color3.fromRGB(222, 196, 150), Color3.fromRGB(112, 104, 92)
+	local CREME, MAD, MAD2, FERRO = Color3.fromRGB(240, 224, 190), Color3.fromRGB(58, 39, 25), Color3.fromRGB(34, 23, 15), Color3.fromRGB(92, 88, 84)
+	local function redondo(f, n) local c = Instance.new("UICorner"); c.CornerRadius = n or UDim.new(1, 0); c.Parent = f end
+	local simbolos = {}                                                         -- nome do botao -> pecas pintadas
+	local function desenho(nome, pecas, texto)
+		local b = rodaLobo.frame:FindFirstChild(nome); if not b then return end
+		local d = Instance.new("Frame"); d.Name = "Simbolo"; d.AnchorPoint = Vector2.new(0.5, 0.5); d.Position = UDim2.fromScale(0.5, 0.5); d.Size = UDim2.fromScale(0.78, 0.78); d.BackgroundColor3 = Color3.new(1, 1, 1); d.BorderSizePixel = 0; d.ZIndex = 2; d.Active = false
+		redondo(d); local g = Instance.new("UIGradient"); g.Color = ColorSequence.new(Color3.fromRGB(84, 56, 34), Color3.fromRGB(40, 26, 17)); g.Rotation = 70; g.Parent = d; d.Parent = b
+		local lista = {}
+		for _, p in ipairs(pecas) do                                             -- {x, y, largura, altura, giro, canto, cor fixa}
+			local f = Instance.new("Frame"); f.AnchorPoint = Vector2.new(0.5, 0.5); f.Position = UDim2.fromScale(p[1], p[2]); f.Size = UDim2.fromScale(p[3], p[4]); f.Rotation = p[5] or 0; f.BorderSizePixel = 0; f.ZIndex = 3
+			f.BackgroundColor3 = p[7] or OSSO; redondo(f, UDim.new(p[6] or 0.5, 0)); f.Parent = d; if not p[7] then table.insert(lista, f) end
+		end
+		if texto then
+			local t = Instance.new("TextLabel"); t.Size = UDim2.fromScale(1, 1); t.BackgroundTransparency = 1; t.Font = Enum.Font.Fantasy; t.TextSize = 22; t.Text = texto; t.TextColor3 = OSSO; t.ZIndex = 3; t.Parent = d; table.insert(lista, t)
+		end
+		simbolos[nome] = lista
+	end
+	local PATA = {{0.5, 0.63, 0.4, 0.34}, {0.25, 0.45, 0.15, 0.22, -20}, {0.41, 0.28, 0.15, 0.23, -6}, {0.59, 0.28, 0.15, 0.23, 6}, {0.75, 0.45, 0.15, 0.22, 20}}
+	local CORACAO = {{0.37, 0.4, 0.31, 0.31}, {0.63, 0.4, 0.31, 0.31}, {0.5, 0.52, 0.36, 0.36, 45, 0.08}}
+	desenho("Btn_Cuidar", CORACAO); desenho("Btn_Carinho", PATA)
+	desenho("Btn_Carne", {{0.6, 0.42, 0.46, 0.4, -35, 0.45}, {0.34, 0.68, 0.34, 0.11, -42}, {0.2, 0.74, 0.15, 0.15}, {0.27, 0.83, 0.15, 0.15}, {0.62, 0.4, 0.2, 0.15, -35, 0.5, Color3.fromRGB(96, 62, 38)}})
+	desenho("Btn_Gestos", {{0.5, 0.36, 0.1, 0.26, 0}, {0.3, 0.45, 0.1, 0.24, -38}, {0.7, 0.45, 0.1, 0.24, 38}, {0.5, 0.7, 0.2, 0.2}})
+	desenho("Btn_Sentar", {{0.5, 0.36, 0.13, 0.34, 0, 0.2}, {0.42, 0.53, 0.11, 0.27, -45, 0.2}, {0.58, 0.53, 0.11, 0.27, 45, 0.2}, {0.5, 0.75, 0.52, 0.09, 0, 0.3}})
+	desenho("Btn_Uivar", {{0.28, 0.5, 0.2, 0.26}, {0.46, 0.5, 0.07, 0.24}, {0.6, 0.5, 0.07, 0.4}, {0.74, 0.5, 0.07, 0.56}})
+	desenho("Btn_Voltar", {{0.56, 0.5, 0.44, 0.12, 0, 0.3}, {0.37, 0.4, 0.3, 0.12, -45, 0.3}, {0.37, 0.6, 0.3, 0.12, 45, 0.3}})
+
+	-- ficha do lobo no alto da tela enquanto a pagina de cuidar esta aberta: nome (tocar troca), jeito, fome e vinculo
+	local q = Instance.new("Frame"); q.Name = "FichaLobo"; q.AnchorPoint = Vector2.new(0.5, 0); q.Position = UDim2.new(0.5, 0, 0, 8); q.Size = UDim2.fromOffset(190, 68); q.BackgroundColor3 = MAD2; q.BackgroundTransparency = 0.12; q.Visible = false; q.Active = true
+	redondo(q, UDim.new(0, 8)); local st = Instance.new("UIStroke"); st.Color = FERRO; st.Thickness = 1.5; st.Parent = q; q.Parent = gui
+	local function letra(pai, nome, tam, cor) local t = Instance.new("TextLabel"); t.Name = nome; t.BackgroundTransparency = 1; t.Font = Enum.Font.GothamMedium; t.TextSize = tam; t.TextColor3 = cor; t.TextXAlignment = Enum.TextXAlignment.Left; t.ZIndex = 3; t.Parent = pai; return t end
+	local bn = Instance.new("TextButton"); bn.Name = "Btn_Nome"; bn.Size = UDim2.new(1, -12, 0, 24); bn.Position = UDim2.fromOffset(6, 3); bn.BackgroundColor3 = MAD; bn.AutoButtonColor = false; bn.Font = Enum.Font.Fantasy; bn.TextSize = 15; bn.TextColor3 = CREME; bn.TextTruncate = Enum.TextTruncate.AtEnd; bn.ZIndex = 3; redondo(bn, UDim.new(0, 6)); bn.Parent = q
+	local jt = letra(q, "Jeito", 11, Color3.fromRGB(186, 176, 160)); jt.Size = UDim2.new(1, -16, 0, 13); jt.Position = UDim2.fromOffset(8, 28)
+	local function barra(nome, x, cor)
+		local t = letra(q, nome, 10, Color3.fromRGB(186, 176, 160)); t.Size = UDim2.fromOffset(84, 12); t.Position = UDim2.fromOffset(x, 42)
+		local f = Instance.new("Frame"); f.Size = UDim2.fromOffset(84, 6); f.Position = UDim2.fromOffset(x, 56); f.BackgroundColor3 = Color3.fromRGB(20, 14, 10); f.BorderSizePixel = 0; f.ZIndex = 3; redondo(f); f.Parent = q
+		local c = Instance.new("Frame"); c.Name = "Cheio"; c.Size = UDim2.fromScale(0, 1); c.BackgroundColor3 = cor; c.BorderSizePixel = 0; c.ZIndex = 4; redondo(c); c.Parent = f; return t, c
+	end
+	local tf, cf = barra("Fome", 8, Color3.fromRGB(196, 120, 62)); local tv, cv = barra("Vinculo", 98, Color3.fromRGB(150, 206, 134))
+
+	-- caixa do nome
+	local cx = Instance.new("Frame"); cx.Name = "CaixaNomeLobo"; cx.AnchorPoint = Vector2.new(0.5, 0); cx.Position = UDim2.new(0.5, 0, 0, 4); cx.Size = UDim2.fromOffset(290, 104); cx.BackgroundColor3 = MAD2; cx.Visible = false; cx.Active = true; cx.ZIndex = 20
+	redondo(cx, UDim.new(0, 10)); local s2 = st:Clone(); s2.Parent = cx; cx.Parent = gui
+	local tt = letra(cx, "Titulo", 14, CREME); tt.Font = Enum.Font.Fantasy; tt.Text = "Nome do lobo"; tt.Size = UDim2.new(1, -20, 0, 18); tt.Position = UDim2.fromOffset(10, 6); tt.ZIndex = 21
+	local tb = Instance.new("TextBox"); tb.Name = "Texto"; tb.Size = UDim2.new(1, -20, 0, 32); tb.Position = UDim2.fromOffset(10, 27); tb.BackgroundColor3 = MAD; tb.TextColor3 = CREME; tb.PlaceholderText = "2 a 16 letras"; tb.PlaceholderColor3 = Color3.fromRGB(150, 138, 120); tb.Text = ""; tb.Font = Enum.Font.GothamMedium; tb.TextSize = 16; tb.ClearTextOnFocus = false; tb.ZIndex = 21; redondo(tb, UDim.new(0, 6)); tb.Parent = cx
+	local function botao(nome, txt, x, cor) local b = Instance.new("TextButton"); b.Name = nome; b.Text = txt; b.Size = UDim2.fromOffset(130, 32); b.Position = UDim2.fromOffset(x, 65); b.BackgroundColor3 = cor; b.TextColor3 = CREME; b.Font = Enum.Font.Fantasy; b.TextSize = 15; b.ZIndex = 21; redondo(b, UDim.new(0, 6)); b.Parent = cx; return b end
+	local bs, bc = botao("Btn_SalvarNome", "Salvar", 10, Color3.fromRGB(112, 84, 36)), botao("Btn_CancelarNome", "Cancelar", 150, MAD)
+	tb:GetPropertyChangedSignal("Text"):Connect(function() local n = utf8.len(tb.Text); if n and n > 16 then tb.Text = string.sub(tb.Text, 1, utf8.offset(tb.Text, 17) - 1) end end)
+	bn.Activated:Connect(function() local m = meuLobo(); if not m then return end; tb.Text = m:GetAttribute("NomeLobo") or ""; rodaLobo:fechar(); cx.Visible = true; tb:CaptureFocus(); tb.SelectionStart = 1; tb.CursorPosition = #tb.Text + 1 end)
+	local function salvarNome() local m = meuLobo(); if m and cx.Visible and #tb.Text > 0 then PEDIDO:FireServer(m, "Nome", tb.Text) end end
+	bs.Activated:Connect(salvarNome); bc.Activated:Connect(function() tb:ReleaseFocus(); cx.Visible = false end)
+	tb.FocusLost:Connect(function(enter) if enter then salvarNome() end end)
+
+	function rodaLobo.pintar(m)
+		if m and cartaoLobo and cartaoLobo.frame then local t = cartaoLobo.frame:FindFirstChild("Nome"); local n = m:GetAttribute("NomeLobo") or "Lobo Ancestral"; if t and t.Text ~= n then t.Text = n; t.TextTruncate = Enum.TextTruncate.AtEnd end end
+		if not rodaLobo:aberta() then q.Visible = false; return end
+		local vis = {} for _, it in ipairs(rodaLobo.botoes) do if it.b.Visible then table.insert(vis, it.b) end end
+		if #vis >= 4 then                                                          -- 4 botoes: roda um pouco maior, para as plaquinhas nao se cobrirem
+			for k, b in ipairs(vis) do local an = math.rad(205 + 130 * (k - 1) / (#vis - 1)); b.Position = UDim2.fromOffset(math.cos(an) * rodaLobo.raio * 1.27, math.sin(an) * rodaLobo.raio * 1.27) end
+		end
+		for _, it in ipairs(rodaLobo.botoes) do
+			local l = simbolos[it.ac.nome]; local cor = it.apagado and APAG or OSSO
+			if l and l.cor ~= cor then l.cor = cor; for _, f in ipairs(l) do if f:IsA("TextLabel") then f.TextColor3 = cor else f.BackgroundColor3 = cor end end end
+		end
+		q.Visible = m ~= nil and pagina ~= "principal" and m:GetAttribute("VinculoNivel") ~= nil
+		if not q.Visible then return end
+		local rp, r = rodaLobo.frame.AbsolutePosition, rodaLobo.raio * 1.27          -- roda alta na tela: a ficha desvia para o lado livre
+		q.Position = UDim2.new((rp.Y - gui.AbsolutePosition.Y - r - 30 < 84) and (rp.X > gui.AbsoluteSize.X / 2 and 0.22 or 0.78) or 0.5, 0, 0, 8)
+		bn.Text = m:GetAttribute("NomeLobo") or "Dar um nome"; jt.Text = "Jeito: " .. (m:GetAttribute("Jeito") or "?")
+		tf.Text = m:GetAttribute("Fome") or ""; cf.Size = UDim2.fromScale(math.clamp((m:GetAttribute("Saciedade") or 0) / 100, 0, 1), 1)
+		tv.Text = m:GetAttribute("VinculoNome") or ""; cv.Size = UDim2.fromScale(m:GetAttribute("VinculoFracao") or 0, 1)
+	end
+
+	-- balaozinho sobre o lobo (so o dono ve): coracao no carinho, carne quando pede comida
+	local function balao(m, tipo, seg)
+		local raiz = m and m.PrimaryPart; if not raiz then return end
+		local bb = Instance.new("BillboardGui"); bb.Name = "BalaoLobo"; bb.Size = UDim2.fromOffset(34, 34); bb.StudsOffsetWorldSpace = Vector3.new(0, 8.6 * m:GetScale() + 2.4, 0); bb.AlwaysOnTop = true; bb.MaxDistance = 80; bb.Adornee = raiz; bb.Parent = gui
+		local s = rodaLobo.frame:FindFirstChild(tipo):FindFirstChild("Simbolo"):Clone(); s.Size = UDim2.fromScale(1, 1); s.Parent = bb
+		for _, f in ipairs(s:GetChildren()) do if f:IsA("Frame") and f.ZIndex == 3 and f.BackgroundColor3 == APAG then f.BackgroundColor3 = OSSO end end
+		TweenService:Create(bb, TweenInfo.new(seg, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 1.2, 0)}):Play()
+		task.delay(seg, function() bb:Destroy() end)
+	end
+	local CUIDAR = {Carinho = true, DarCarne = true, SentarJunto = true, UivarJunto = true}
+	local VERDE, AMAR = Color3.fromRGB(170, 226, 150), Color3.fromRGB(240, 214, 150)
+	EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c)
+		if tipo == "Cuidado" then
+			if a == "carinho" then balao(m, "Btn_Cuidar", 1.6)
+			elseif a == "fome" then balao(m, "Btn_Carne", 4); if b == "Faminto" then finToast(m and m:GetAttribute("PodeMontar") == true and "Seu lobo está faminto: mais lento e fraco até comer" or "Seu lobo está faminto", AMAR) end
+			elseif a == "carne" then finToast("+" .. tostring(b) .. " Carne no Inventário", VERDE)
+			elseif a == "vinculo" then finToast("Vínculo: " .. tostring(b) .. (c and (". Liberou: " .. c) or ""), VERDE)
+			elseif a == "jeito" then finToast("Seu lobo está ficando " .. string.lower(tostring(b)), VERDE) end
+		elseif tipo == "Resposta" and a == "Nome" then
+			if b then cx.Visible = false else finToast(tostring(c), Color3.fromRGB(255, 140, 120)) end
+		elseif tipo == "Resposta" and CUIDAR[a] then
+			if not b then finToast(tostring(c), Color3.fromRGB(255, 190, 130))
+			elseif a == "SentarJunto" then                                        -- o jogador senta junto e levanta quando quiser andar
+				local h = eu.Character and eu.Character:FindFirstChildOfClass("Humanoid")
+				if h then h.Sit = true; task.spawn(function() task.wait(0.4); while h.Parent and h.Sit and h.MoveDirection.Magnitude < 0.1 do task.wait(0.1) end; if h.Parent then h.Sit = false end end) end
+			end
+		end
+	end)
+	game:GetService("ProximityPromptService").PromptShown:Connect(function(p) local d = p:GetAttribute("SoPara"); if d and d ~= eu.UserId then p.Enabled = false end end)   -- carne so de quem derrotou
+end
 EVENTO.OnClientEvent:Connect(function(tipo, _, a, ok, por)
 	if tipo == "Resposta" and a == "VoltarRefugio" and not ok then finToast("Recusado: " .. tostring(por), Color3.fromRGB(255, 140, 120)) end
 end)

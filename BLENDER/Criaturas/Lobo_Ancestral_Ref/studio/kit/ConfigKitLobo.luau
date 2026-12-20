@@ -17,12 +17,34 @@ return {
 	-- 20/12 IDADES [PROVISORIO]: tamanho/vida/dano/forca/esquiva = ESTATISTICAS_POR_IDADE.md [PROPOSTA]. vel = velocidade final em relacao
 	-- ao Adulto (o documento propoe 115% para o Filhote; com a perna 0,40 daria 3 passos por segundo a mais: fica para o usuario decidir).
 	-- tamanho do Filhote: 0,40 -> 0,33 -> 0,27 a pedido do usuario em 20/12 ("menor ainda").
+	-- 20/12 lote "Cuidar do lobo" (modulo CuidadoLobo; decisoes do usuario: fome leve e nunca morre, comida da caca, gestos e bonus pequeno fora
+	-- do PvP). Todos os numeros [PROVISORIO]. fome: cheio -> vazio em duraSeg de jogo; vinculo: ganho por fonte e teto por dia
+	-- (car = carinho, com = comida, pas = a cada passeioStuds juntos, ven = vencer juntos).
+	Cuidado = {ligado = true, passo = 5, alcance = 12, semCombate = 8,
+		nome = {min = 2, max = 16, espera = 3, verDe = 40, altura = 8.6},
+		fome = {inicio = 80, pede = 45, faminto = 15, duraSeg = 5400, vel = -0.08, dano = -0.10, gravaSeg = 300},
+		comer = {enche = 35, cheio = 95, espera = 6, seg = 4.2, frente = 6.9},
+		carinho = {espera = 8, seg = 3, mao = 3.6, desconfiado = {nome = "Observar", dur = 4}, reacao = {Filhote = {nome = "RolarBarriga", dur = 6.5},
+			Jovem = {nome = "PulinhoBrincar", dur = 1.9}, PreAdulto = {nome = "ConviteBrincar", dur = 3}, Adulto = {nome = "Saudacao", dur = 3.6}, Anciao = {nome = "Sentar", senta = 4}}},
+		vinculo = {max = 1000, passeioStuds = 500, ganho = {car = 5, com = 10, pas = 5, ven = 5}, teto = {car = 30, com = 40, pas = 60, ven = 60},
+			niveis = {{nome = "Novo amigo", desde = 0}, {nome = "Companheiro", desde = 100, libera = "Sentar junto"},
+				{nome = "Leal", desde = 300, libera = "Uivar junto", dano = 0.03}, {nome = "Inseparável", desde = 700, dano = 0.05}}},
+		gestos = {SentarJunto = {nivel = 2, nome = "Sentar", senta = 600}, UivarJunto = {nivel = 3, nome = "Uivo", dur = 4}},
+		jeito = {inicio = 40, max = 200, passo = 1, abandonoSeg = 600, puxa = {car = "Calmo", com = "Calmo", pas = "Brincalhao", ven = "Corajoso"},
+			ritmo = {Brincalhao = 0.7, Calmo = 1.3, Corajoso = 1, Desconfiado = 1},
+			gestos = {Brincalhao = {{nome = "ConviteBrincar", dur = 3}, {nome = "PulinhoBrincar", dur = 1.9}, {nome = "PerseguirRabo", dur = 3.6}},
+				Calmo = {{nome = "Sentar", senta = 12}, {nome = "Bocejar", dur = 2.4}, {nome = "Espreguicar", dur = 4}},
+				Corajoso = {{nome = "Uivo", dur = 4}, {nome = "Cavar", dur = 4}, {nome = "Sacudir", dur = 1.8}},
+				Desconfiado = {{nome = "Observar", dur = 4.5}, {nome = "Farejar", dur = 4}, {nome = "OlharTras", dur = 4}}}},
+		caca = {pasta = {"Fauna_Floresta_Piloto"}, corpoSeg = 90, corpoSemDono = 40, volta = 120, folga = 2, especies = {
+			Cervo = {nome = "Cervo-do-Bosque", vida = 60, carne = 3, cai = "Derrota", caido = "Caido", caiSeg = 1.2},
+			Javali = {nome = "Javali Silvestre", vida = 90, carne = 4, cai = "Derrota", caido = "Derrotado", caiSeg = 1.2}}}},
 	-- 20/12 lote "Lobo companheiro" (decisao do usuario: "tem uma hora exata e longa, porem determinadas acoes podem antecipar"): desde =
 	-- segundos exatos de idade (conta offline): Jovem 6 h, Pre-adulto 24 h, Adulto 72 h, Anciao 15 dias. acoes do lobo com o dono adiantam
 	-- (segundos por acao; passear = a cada passeioStuds andados juntos), ate tetoDia por dia. Ficar perto parado nao adianta mais. [PROVISORIO]
 	-- medo (Filhote): nao luta; foge para tras do dono. seg = dura apos o ultimo golpe; dist = atras do dono; raio = agressor longe: passa.
 	-- acoes (nos estagios) = habilidades liberadas [A CONFIRMAR].
-	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600}, passeioStuds = 500, tetoDia = 43200, passoTamanho = 0.004, passoSeg = 0.12,   -- passo: cresce no maximo 0,4% a cada 0,12 s
+	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600, comer = 300}, passeioStuds = 500, tetoDia = 43200, passoTamanho = 0.004, passoSeg = 0.12,   -- passo: cresce no maximo 0,4% a cada 0,12 s
 		medo = {seg = 8, dist = 4, raio = 45, seguir = 2.5, parar = 1, ganido = 6},
 		ativas = {SaltoPredatorio = true, Investida = true, UivoAncestral = true},
 		estagios = {
