@@ -797,9 +797,12 @@ local function atualizarDescanso(m, vis)
 	if m then dsBtn.Text = (m:GetAttribute("Descansando") and "LEVANTAR" or "DESCANSAR") .. (ehToque() and "" or "  H") end   -- PC: com a tecla
 end
 local pbChave = nil
+-- 18/12 (decisao do usuario): os 5 poderes (botoes E teclas) so existem com o dono MONTADO; a pe ficam barras, Descansar e Finalizar
+local function montadoNo(m) return m:GetAttribute("CavaleiroUserId") == eu.UserId and m:GetAttribute("FaseMontaria") == "montado" end
 local function atualizarPoderes()
 	local m = meuLobo(); local vis = m ~= nil and not m:GetAttribute("Incapacitado") and not m:GetAttribute("NoRefugio") and not gui:GetAttribute("MenuLoboAberto")   -- 11/12: caido/refugio/menu aberto sem poderes
-	pbQuadro.Visible = vis; ligarLobo(m); atualizarDescanso(m, vis)
+	ligarLobo(m); atualizarDescanso(m, vis)
+	vis = vis and montadoNo(m); pbQuadro.Visible = vis
 	if not vis then return end
 	local vp = workspace.CurrentCamera.ViewportSize; local toque = ehToque(); local ch = vp.X .. "," .. vp.Y .. tostring(toque)
 	if ch ~= pbChave then pbChave = ch; if toque then posPoderes(vp) else posPoderesPC(vp) end end
@@ -827,6 +830,7 @@ UIS.InputBegan:Connect(function(inp, gp)
 	if gp then return end
 	local m = meuLobo(); if not m then return end
 	local k = inp.KeyCode
+	if (k == Enum.KeyCode.Z or k == Enum.KeyCode.X or k == Enum.KeyCode.C or k == Enum.KeyCode.V or k == Enum.KeyCode.B) and not montadoNo(m) then return end
 	if k == Enum.KeyCode.G or k == Enum.KeyCode.ButtonY then finPedir(k == Enum.KeyCode.G and "G" or "Y")
 	elseif k == Enum.KeyCode.T and finCiclar() then -- 01/12: com caidos perto, T alterna entre eles
 	elseif k == Enum.KeyCode.T then travar(m)   -- 07/12: lobo montado -> cavaleiro -> destrava
