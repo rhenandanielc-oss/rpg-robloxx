@@ -229,6 +229,7 @@ local function medirAgua(pos)
 end
 M.medirAgua = medirAgua
 local C_ = CFG.Corpo
+local ESC = 1                                                  -- 20/12 lote "Crescer devagar": Adulto (sem CFG.Idade) crescido = medidas de base x ESC
 local function montado() return modelo:GetAttribute("Montado") == true end      -- P4b: com cavaleiro afunda mais
 local function extraMont() return 0 end                      -- 23/11: montado = mergulho RASO (ySubmerso), nao afunda mais
 local function profMin() return C_.topo + CFG.Submersao.folga_topo + extraMont() + CFG.Submersao.folga_fundo end
@@ -650,7 +651,7 @@ local function pegarEm(g, alvo, agua, maxCorr, alvoR, sim)
 	local baseSeg, baseEsm, pose = poseDe(alvoR.p, agua)
 	tocarPar(baseSeg, 1, 0.2)                                   -- boca aberta no maximo, cabeca na pose da pegada
 	local t = 0; while t < 0.3 do t += RS.Heartbeat:Wait(); if est.gen ~= g then return {modo = "erro", motivo = "cancelado"} end end
-	local dEst = sim and sim.dPega or 3.36 * (CFG.Idade and CFG.Idade.boca or 1);   -- 07/12 P1: 4,8 x 0,70 (cabeca menor; RETORNO 4.8)
+	local dEst = sim and sim.dPega or 3.36 * (CFG.Idade and CFG.Idade.boca or ESC);   -- 07/12 P1: 4,8 x 0,70 (cabeca menor; RETORNO 4.8)
 	 local andou = 0; local p0 = modelo:GetPivot().Position
 	local pR = alvoR.p
 	if agua then
@@ -2333,7 +2334,7 @@ local function classePorte(m)
 	if not medida and comp then medida, fonte = comp / 2.5, "comprimento/2,5" end
 	if not medida then
 		local _, sz = m:GetBoundingBox(); medida, fonte = math.max(sz.Y, math.max(sz.X, sz.Z) / 2.5), "estimado pela caixa"
-	else medida *= (m == modelo and CFG.Idade and CFG.Idade.S or CT.tamanhoIdade[idade] or 1) end   -- 20/12: o proprio tamanho real
+	else medida *= (m == modelo and (CFG.Idade and CFG.Idade.S or ESC) or CT.tamanhoIdade[idade] or 1) end   -- 20/12: o proprio tamanho real
 	local nome, idx = "colossal", 4
 	for i, c in ipairs(CT.classes) do if medida < c[2] then nome, idx = c[1], i; break end end
 	return {nome = nome, idx = idx, medida = medida, fonte = fonte, forca = (forca or 20) * (CT.forcaIdade[idade] or 1), idade = idade}
@@ -3660,6 +3661,52 @@ function M.encerrar()
 	if M.IA then pcall(M.IA.suspender, 1e6, "encerrado") end
 	M.fim = true; est.caido = nil; est.regen = nil; est.gen += 1; limparCons()
 	for _, c in ipairs(M.cons) do c:Disconnect() end; table.clear(M.cons)
+end
+
+-- 20/12 lote "Crescer devagar" (usuario: "quero que em todas as fases ele va crescendo devagar"): muda o tamanho do corpo sem
+-- trocar de corpo. novo = tamanho real (Adulto 1). Corpo e sela crescem em volta do pivo, as patas continuam no chao, e as medidas do
+-- corpo que a idade pos (IdadeCrocodilo.ajustar, boca, patas, passadas) acompanham por k. Tempos, alcances, dano e velocidades de
+-- jogo nao mudam aqui (mudam na troca de idade). Quem chama confere se ele esta tranquilo. RETORNO: nao chamar (CrocodiloJogador).
+M.escala = CFG.Idade and CFG.Idade.S or 1
+function M.reescalar(novo)
+	local k = novo / M.escala
+	if math.abs(k - 1) < 1e-5 or not modelo.Parent then return false end
+	local piv = modelo:GetPivot(); local pivoAntes = C_.pivo
+	local sela = RAIZ:FindFirstChild("Crocodilo_Sela"); local rel, juntas = nil, {}
+	if sela then
+		rel = piv:ToObjectSpace(sela:GetPivot())
+		for _, w in ipairs(RAIZ:GetDescendants()) do if w:IsA("WeldConstraint") and w.Enabled and (w:IsDescendantOf(sela) or (w.Part1 and w.Part1:IsDescendantOf(sela))) then w.Enabled = false; table.insert(juntas, w) end end
+	end
+	modelo:ScaleTo(modelo:GetScale() * k)
+	local novoPiv = piv + piv.UpVector * (pivoAntes * (k - 1))   -- as patas ficam onde estavam
+	modelo:PivotTo(novoPiv)
+	BASE = BASE + BASE.UpVector * (pivoAntes * (k - 1))         -- o repouso guardado tambem (o fim de um golpe volta a ele)
+	if sela then sela:ScaleTo(sela:GetScale() * k); sela:PivotTo(novoPiv * CFrame.new(rel.Position * k) * rel.Rotation) end
+	for _, w in ipairs(juntas) do w.Enabled = true end
+	local function mul(t, ks) if t then for _, x in ipairs(ks) do if type(t[x]) == "number" then t[x] *= k end end end end
+	mul(C_, {"pivo", "olhos", "topo", "cabeca", "ponta_bote"})
+	local A = CFG.Agarrao; mul(A, {"ponta", "altura_lado", "profundidade_agua"}); mul(A.arrasto, {"vel_clipe"})
+	mul(CFG.Submersao, {"pega_frente", "olhar_frente"}); mul(CFG.GiroEmboscada, {"centro_frente"})
+	mul(CFG.Cauda, {"giro_frente", "raio", "largura", "empurrao", "empurrao_agua", "empurrao_terra", "onda_agua", "onda_terra", "onda_empurrao_agua", "onda_empurrao_terra"})
+	mul(MC, {"vel_andar_clipe", "vel_corrida_clipe"})
+	local ID = CFG.Idade
+	if ID then mul(ID, {"S", "boca", "bitola", "mand", "focinho"}) else ESC *= k end
+	for _, p in ipairs(PATAS) do p[1] *= k; p[2] *= k end   -- (na idade, PATAS e a propria tabela CFG.Idade.patas)
+	if ID and ID.patas ~= PATAS then for _, p in ipairs(ID.patas) do p[1] *= k; p[2] *= k end end
+	Z_FRENTE, Z_TRAS = PATAS[1][2], PATAS[3][2]; PIVO_BITOLA *= k
+	for i, v in ipairs(D_BOCA) do D_BOCA[i] = v * k end
+	for i, v in ipairs(M.SOLAS) do M.SOLAS[i] = v * k end
+	for _, p in pairs(PASSAGENS) do p.v0 *= k; p.v1 *= k end
+	E.reescalar(k)
+	M.escala = novo
+	modelo:SetAttribute("Escala", math.abs(novo - 1) > 1e-4 and novo or nil)
+	if not ID or ID.montar then                                -- caminho do cavaleiro (so quem monta): dorso a 3,67 do pivo
+		local e = modelo:GetAttribute("CavEscala"); if typeof(e) ~= "Vector3" then e = Vector3.new(1, 0, 1) end
+		local ce = Vector3.new(e.X * k, (3.67 + e.Y) * k - 3.67, e.Z * k)
+		modelo:SetAttribute("CavEscala", (math.abs(ce.X - 1) > 1e-4 or math.abs(ce.Y) > 1e-4) and ce or nil)
+	end
+	if M.IA and M.IA.escala then M.IA.escala(M.escala) end
+	return true
 end
 
 function M.estado() return {poder = est.poder, fase = est.fase, alvo = est.alvo and est.alvo.Name or nil, naAgua = est.naAgua} end

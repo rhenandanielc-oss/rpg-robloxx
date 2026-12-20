@@ -56,6 +56,9 @@ local function ligar(m)
 	local suporte = Instance.new("Part"); suporte.Name = "SuporteAura"; suporte.Anchored = true; suporte.Transparency = 1; suporte.Size = Vector3.one
 	suporte.CanCollide = false; suporte.CanQuery = false; suporte.CanTouch = false; suporte.CastShadow = false; suporte.CFrame = m:GetPivot(); suporte.Parent = pasta
 	local e = {m = m, corpo = corpo, ossos = ossos, suporte = suporte, fitas = {}, nevoas = {}, forca = 0, vel = 0, pos = m:GetPivot().Position, p = {}, S = m:GetAttribute("Escala") or 1}   -- 20/12 Idades: aura do tamanho do corpo
+	m:GetAttributeChangedSignal("Escala"):Connect(function()   -- 20/12 lote "Crescer devagar": o corpo cresce aos poucos; a aura acompanha
+		e.S = m:GetAttribute("Escala") or 1; for _, nv in ipairs(e.nevoas) do nv.n.Size = seq({0, 1.6 * e.S}, {1, 4.2 * e.S}) end
+	end)
 	for i = 1, N_FITAS do e.fitas[i] = novaFita(suporte) end
 	for i = 1, CELULAR and 1 or 2 do
 		local a = Instance.new("Attachment"); a.Parent = suporte

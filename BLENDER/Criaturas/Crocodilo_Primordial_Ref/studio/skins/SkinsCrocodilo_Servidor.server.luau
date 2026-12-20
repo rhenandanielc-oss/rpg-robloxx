@@ -49,7 +49,7 @@ local function aplicar(m)
 	local velha = corpo:FindFirstChildOfClass("SurfaceAppearance")
 	if velha and (velha:GetAttribute("Skin") or "base") == id then m:SetAttribute("Skin", id); return end
 	local molde = APAR:FindFirstChild(id)
-	if id == "base" and m:GetAttribute("Escala") then          -- 20/12 lote "Idades no jogo": a cor natural e a da propria idade
+	if id == "base" and (m:GetAttribute("CorpoIdade") or "Adulto") ~= "Adulto" then   -- 20/12 lote "Idades no jogo": a cor natural e a da propria idade (Crescer devagar: o Adulto crescido tem Escala e continua Adulto)
 		local f = SS:FindFirstChild("CrocodiloIdades"); f = f and f:FindFirstChild(m:GetAttribute("CorpoIdade") or ""); molde = f and f.Crocodilo_Primordial.Crocodilo_Corpo:FindFirstChildOfClass("SurfaceAppearance") or molde
 	end
 	if not molde then log("sem molde %s", id); return end

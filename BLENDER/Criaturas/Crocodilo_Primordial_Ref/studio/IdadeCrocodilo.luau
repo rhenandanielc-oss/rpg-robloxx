@@ -28,6 +28,22 @@ function I.de(c, t)                                           -- estagio, indice
 	for i, e in ipairs(I.estagios) do if s >= e.desde then n = i end end
 	local p = I.estagios[n + 1]; return I.estagios[n], n, p and p.desde - s or nil
 end
+-- 20/12 lote "Crescer devagar" (usuario: "quero que em todas as fases ele va crescendo devagar"; decidido igual ao Lobo): o tamanho sobe
+-- sem parar do tamanho de uma idade ao da proxima; na troca de idade so muda o corpo, ja no mesmo tamanho. Vida, dano, velocidade e
+-- poderes continuam por idade. Tempo adiantado (ou a espera montado/submerso/em golpe) alcanca em passos de ate `passo` a cada
+-- `passoSeg` s; o crescimento normal so e aplicado quando passa de `minimo`. [PROVISORIO] passo, passoSeg, minimo.
+I.passo, I.passoSeg, I.minimo = 0.004, 0.12, 0.001
+-- Cada corpo tem outra proporcao (o Filhote e curto e cabecudo); V = tamanho que se ve: comprimento^0,5 x altura^0,25 x largura^0,25 do corpo
+-- no tamanho 1 (idades/export_r1/medidas_corpo.json: focinho-Cauda8, topo, maos). O que cresce sem parar e S x V; o corpo da idade termina no
+-- tamanho em que o da proxima comeca a ser visto igual (I.fim). Medido no jogo 20/12: so por S o comprimento pulava 5% do Jovem ao Pre-adulto.
+local V = {Filhote = 11.894, Jovem = 13.138, PreAdulto = 13.663, Adulto = 14.052, Anciao = 14.537}
+function I.fim(n) local e, p = I.estagios[n], I.estagios[n + 1]; return p and p.S * V[p.chave] / V[e.chave] or e.S end   -- tamanho do corpo n quando troca
+function I.tamanho(c, t)                                      -- tamanho do corpo da idade de agora, indice da idade, fracao ate a proxima
+	local s = I.segundos(c, t); local _, n = I.de(c, t); local e, p = I.estagios[n], I.estagios[n + 1]
+	if not p then return e.S, n, 0 end
+	local f = math.clamp((s - e.desde) / (p.desde - e.desde), 0, 1)
+	return e.S + (I.fim(n) - e.S) * f, n, f
+end
 function I.novo() return {nasc = os.time(), bonus = 0} end
 function I.legado() return {nasc = os.time() - I.estagio("Adulto").desde, bonus = 0, legado = true} end
 

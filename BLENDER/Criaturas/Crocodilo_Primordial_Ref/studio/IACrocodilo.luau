@@ -964,6 +964,7 @@ return function(M, I)
 	-- 20/12 lote "Idades no jogo" [PROVISORIO]: antes do Adulto ele nao pode ser montado, entao SEGUE o dono a pe ou nadando. Longe demais
 	-- (o dono corre mais) aparece perto dele. DESCANSAR = fica onde esta. Defesa do dono vem antes (pensar). RETORNO: SEGUIR.ligado = false.
 	local SEGUIR = {ligado = true, para = 6 + 13 * S_, anda = 12 + 16 * S_, sumiu = 80}
+	M.IA.escala = function(s) S_ = s; SEGUIR.para = 6 + 13 * s; SEGUIR.anda = 12 + 16 * s end   -- 20/12 lote "Crescer devagar": o tamanho muda aos poucos
 	function seguirDono(tok)
 		if not SEGUIR.ligado or est.carregando or I.modelo():GetAttribute("AcaoVida") == "Descansando" then return false end
 		local p = game:GetService("Players"):GetPlayerByUserId(donoId())

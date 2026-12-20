@@ -363,4 +363,11 @@ function M.ajustar(id)
 	for _, t in ipairs({M.DS, M.LARG}) do for i, v in ipairs(t) do t[i] = v * k end end
 	for _, tab in ipairs({M.FOLGA, M.MEIO}) do for _, t in pairs(tab) do for i, v in ipairs(t) do t[i] = v * k end end end
 end
+-- 20/12 lote "Crescer devagar": o corpo cresce aos poucos (ScaleTo em volta do pivo); tudo o que e comprimento no referencial
+-- do pivo acompanha por k (novo/atual). Mesmas tabelas que M.ajustar muda.
+function M.reescalar(k)
+	M.CENTRO_LOCAL *= k; M.CENTRO_LADO_E *= k; M.CENTRO_LADO_D *= k; M.PONTA_D *= k
+	for _, t in ipairs({M.DS, M.LARG}) do for i, v in ipairs(t) do t[i] = v * k end end
+	for _, tab in ipairs({M.FOLGA, M.MEIO}) do for _, t in pairs(tab) do for i, v in ipairs(t) do t[i] = v * k end end end
+end
 return M

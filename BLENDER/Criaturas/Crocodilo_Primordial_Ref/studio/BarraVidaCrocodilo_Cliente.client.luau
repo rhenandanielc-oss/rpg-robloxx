@@ -16,8 +16,11 @@ local function criar(m)
 	if not cab then return nil end
 	local g = Instance.new("BillboardGui"); g.Name = "BarraVidaCroc"; g.Adornee = cab
 	g.Size = UDim2.new(B.largura, 0, B.altura, 0); g.StudsOffsetWorldSpace = Vector3.new(0, B.acima, 0)
-	do local S = m:GetAttribute("Escala") or 1                  -- 20/12 lote "Idades no jogo": perto da cabeca dos pequenos
-		if S < 1 then g.StudsOffsetWorldSpace = Vector3.new(0, B.acima * math.max(0.35, S), 0); g.Size = UDim2.new(B.largura * math.max(0.5, S), 0, B.altura * math.max(0.6, S), 0) end end
+	local function porTamanho()                              -- 20/12 lote "Idades no jogo": perto da cabeca dos pequenos (Crescer devagar: acompanha)
+		local S = math.min(1, m:GetAttribute("Escala") or 1)
+		g.StudsOffsetWorldSpace = Vector3.new(0, B.acima * math.max(0.35, S), 0); g.Size = UDim2.new(B.largura * math.max(0.5, S), 0, B.altura * math.max(0.6, S), 0)
+	end
+	porTamanho(); m:GetAttributeChangedSignal("Escala"):Connect(porTamanho)
 	g.MaxDistance = B.longe; g.LightInfluence = 0; g.ResetOnSpawn = false; g.Enabled = false
 	g.AlwaysOnTop = true                                     -- escamas e agua escondiam a barra (teste 15/12); so aparece em luta e a ate `longe`
 	local fundo = Instance.new("Frame"); fundo.Size = UDim2.fromScale(1, 1); fundo.BackgroundColor3 = Color3.fromRGB(20, 22, 18)

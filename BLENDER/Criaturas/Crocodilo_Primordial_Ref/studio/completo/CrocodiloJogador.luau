@@ -57,13 +57,13 @@ local function guardar(uid)                                   -- vida e refugio 
 		r.d.refugioDesde = r.d.refugioDesde or os.time() - math.floor(workspace:GetServerTimeNow() - (c.m:GetAttribute("RefugioDesde") or workspace:GetServerTimeNow()))
 	else r.d.refugioDesde = nil; r.d.vida = math.clamp(v, 0.05, 1) end
 end
-local function criar(plr, cf)
+local function criar(plr, cf, direto, chave)                    -- 20/12 Crescer devagar: direto=false fica no tamanho do inicio da idade; chave = idade do corpo
 	local uid = plr.UserId; local r = reg[uid]; if not (r and r.ok and r.d.tem) or r.croc or r.criando then return end
 	r.criando = true
 	local nome = "Crocodilo_J" .. uid
 	local velha = fauna:FindFirstChild(nome); if velha then velha:Destroy() end
 	if not IDADE.valido(r.d.cresc) then r.d.cresc = IDADE.legado(); r.sujo = true end   -- quem ja tinha crocodilo continua Adulto
-	local idade = IDADE.de(r.d.cresc); local corpo = CORPOS and CORPOS:FindFirstChild(idade.chave)
+	local idade = (chave and IDADE.estagio(chave)) or IDADE.de(r.d.cresc); local corpo = CORPOS and CORPOS:FindFirstChild(idade.chave)
 	if idade.chave ~= "Adulto" and not corpo then warn("[CrocodiloJogador] sem corpo de " .. idade.chave .. ": usa o Adulto"); idade = IDADE.estagio("Adulto") end
 	local raiz = (corpo or MOLDE):Clone(); raiz.Name = nome; raiz:SetAttribute("DonoUserId", uid)
 	local m = raiz.Crocodilo_Primordial
@@ -95,6 +95,10 @@ local function criar(plr, cf)
 	r.croc = c
 	if r.d.refugioDesde then c.M.noRefugio(workspace:GetServerTimeNow() - (os.time() - r.d.refugioDesde)); r.d.refugioDesde = nil
 	elseif r.d.vida < 1 then m:SetAttribute("VidaTeste", c.M.vidaMax * r.d.vida); c.M.regenerar() end
+	if direto ~= false and not chave then                     -- 20/12 Crescer devagar: ja no tamanho de agora (entrar, renascer, Chamar)
+		local tam, n = IDADE.tamanho(r.d.cresc); local _, ni = IDADE.estagio(idade.chave)
+		if n == ni and tam > c.M.escala then c.M.reescalar(tam) end
+	elseif direto == false then c.crescendo = true end
 	ev:Fire(uid); log("crocodilo de %s no mundo (%s, vida %.0f%%)", plr.Name, idade.rotulo, r.d.vida * 100)
 	return c
 end
@@ -129,11 +133,26 @@ local function crescer(uid, dt)
 	end
 	local e, n, falta = IDADE.de(r.d.cresc); c.m:SetAttribute("ProximaIdadeEm", falta and os.time() + falta or nil)
 	local _, atual = IDADE.estagio(c.idade)
-	if n == atual or (n < atual and not r.forcar) or not tranquilo(c) then return end   -- nunca rejuvenesce
-	r.forcar = nil
+	if (n < atual and not r.forcar) or not tranquilo(c) then return end   -- nunca rejuvenesce; so cresce tranquilo (livre, sem golpe, sem cavaleiro, sem submergir)
+	-- 20/12 lote "Crescer devagar": dentro da idade o corpo cresce aos poucos; antes de trocar de corpo chega ao tamanho em que a proxima
+	-- idade comeca, e o corpo novo nasce nesse tamanho (sem pulo). O tempo adiantado alcanca em passos de IDADE.passo.
+	if n == atual and not r.forcar then
+		local alvo = IDADE.tamanho(r.d.cresc); local s = c.M.escala
+		if alvo > s * (1 + IDADE.minimo) or (c.crescendo and alvo > s) then
+			local passo = math.min(alvo, s * (1 + IDADE.passo)); c.M.reescalar(passo); c.crescendo = passo < alvo or nil
+		else c.crescendo = nil end
+		return
+	end
+	local direto = r.forcar; r.forcar = nil
+	local chave
+	if not direto then
+		local fim, tf = IDADE.estagios[atual + 1], IDADE.fim(atual); local s = c.M.escala   -- tf: tamanho em que o corpo novo e visto igual
+		if s < tf * (1 - 1e-4) then c.M.reescalar(math.min(tf, s * (1 + IDADE.passo))); c.crescendo = true; return end
+		chave = fim.chave                                         -- uma idade por vez
+	end
 	local cf = c.m:GetPivot(); local _, yw = cf:ToOrientation(); guardar(uid); tirar(uid)
-	local novo = criar(plr, CFrame.new(cf.Position) * CFrame.Angles(0, yw, 0))
-	if novo then novo.m:SetAttribute("CresceuEm", workspace:GetServerTimeNow()); log("%s: o crocodilo cresceu -> %s", plr.Name, e.rotulo) end
+	local novo = criar(plr, CFrame.new(cf.Position) * CFrame.Angles(0, yw, 0), direto and true or false, chave)
+	if novo then novo.m:SetAttribute("CresceuEm", workspace:GetServerTimeNow()); log("%s: o crocodilo cresceu -> %s", plr.Name, IDADE.estagio(novo.idade).rotulo) end
 	J.mudou(uid)
 end
 function J.porIdade(uid, chave)                               -- (teste/video) poe na idade pedida, mesmo mais nova
@@ -252,6 +271,12 @@ function J.iniciar()
 	dv.Event:Connect(function(uid, _, info)
 		if info.jogador or not info.selvagem then return end    -- so animais selvagens contam
 		if info.especie == "CrocodiloPrimordial" then J.contar(uid, "selvagens") elseif info.emboscada then J.contar(uid, "emboscadas") end
+	end)
+	task.spawn(function()                                       -- 20/12 Crescer devagar: passos pequenos enquanto o corpo alcanca o tamanho
+		while true do
+			task.wait(IDADE.passoSeg)
+			for uid, r in pairs(reg) do if r.croc and r.croc.crescendo then local ok, e = pcall(crescer, uid, 0); if not ok then r.croc.crescendo = nil; warn("[CrocodiloJogador] crescer: " .. tostring(e)) end end end
+		end
 	end)
 	task.spawn(function()                                       -- territorio visitado montado + gravacao de tempos em tempos
 		local tS, tC, tP = os.clock(), os.clock(), os.clock()
