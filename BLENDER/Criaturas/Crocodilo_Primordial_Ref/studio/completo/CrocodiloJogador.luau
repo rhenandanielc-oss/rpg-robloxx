@@ -26,7 +26,7 @@ local CORPOS = SS:FindFirstChild("CrocodiloIdades")          -- um molde por ida
 local MODULOS = {"PoderesTeste", "TestePlayCrocodilo", "ConfigPoderes_Teste", "EncaixeBoca", "IACrocodilo"}
 local J = {}
 local ev = Instance.new("BindableEvent"); J.Mudou = ev
-J.C = {longe = 60, salvar_cada = 120}                       -- [PROVISORIO] personagem renasceu a mais disto do crocodilo = ele vem para perto
+J.C = {longe = 60, salvar_cada = 120, salvar_logo = 6}                       -- [PROVISORIO] personagem renasceu a mais disto do crocodilo = ele vem para perto
 -- 20/12 decisao do usuario: aparencias por MISSAO (quantidades [PROVISORIO]); a lendaria fica "Em breve"
 J.MISSOES = {
 	{skin = "bronze_rio", campo = "territorios", alvo = 5, parte = "Territórios", texto = "Visite territórios do Pântano montado no seu crocodilo"},
@@ -34,7 +34,8 @@ J.MISSOES = {
 	{skin = "albino", campo = "emboscadas", alvo = 10, parte = "Animais", texto = "Derrote animais de outras espécies por emboscada na água"},
 	{skin = "lendario", breve = true, texto = "Em breve"},
 }
-local reg = {}                                                -- [uid] = {d, ok, sujo, croc}
+local reg = {}                                                -- [uid] = {d, ok, sujo, croc, logo}
+local pend = {}                                               -- 20/12 lote "Gravacao": [uid] = registro de quem saiu e ainda nao terminou de gravar
 local function log(f, ...) print("[CrocodiloJogador] " .. string.format(f, ...)) end
 local function novoDado() return {v = 1, tem = false, vida = 1, ovo = false, ninhoVolta = 0, skins = {base = true}, escolha = "base", territorios = {}, selvagens = 0, emboscadas = 0, fixada = "",
 	peles = {itens = {}, pecas = {}, vestida = false}} end
@@ -44,7 +45,7 @@ local mods = SS:FindFirstChild("CrocodiloMapa_Mods") or Instance.new("Folder"); 
 
 function J.dados(uid) local r = reg[uid]; return r and r.ok and r.d or nil end
 function J.crocDe(uid) local r = reg[uid]; return r and r.croc end
-function J.mudou(uid) local r = reg[uid]; if r then r.sujo = true; ev:Fire(uid) end end
+function J.mudou(uid) local r = reg[uid]; if r then r.sujo = true; r.rev = (r.rev or 0) + 1; r.logo = r.logo or os.clock() + J.C.salvar_logo; ev:Fire(uid) end end   -- grava em ate 6 s
 
 -- ------------------------------------------------------------ o crocodilo
 local function hrpDe(plr) local c = plr.Character; local h = c and c:FindFirstChildOfClass("Humanoid"); return h and h.Health > 0 and c:FindFirstChild("HumanoidRootPart") or nil end
@@ -184,9 +185,23 @@ function J.missoes(uid, nomes)                                -- nomes[skin] = n
 end
 
 -- ------------------------------------------------------------ entrar, renascer, sair
-local function salvar(uid)
-	local r = reg[uid]; if not (r and r.ok) then return end
-	guardar(uid); local ok, res = pcall(DADOS.salvar, uid, r.d); if ok and res then r.sujo = false else warn("[CrocodiloJogador] nao salvou " .. uid) end
+local function salvar(uid, quem)                               -- quem = registro de quem ja saiu
+	local r = quem or reg[uid]; if not (r and r.ok) then return false end
+	if not quem then guardar(uid) end
+	r.logo = nil; local rev = r.rev or 0
+	local ok, res, juntou = pcall(DADOS.salvar, uid, r.d)
+	if not (ok and res) then r.sujo = true; warn("[CrocodiloJogador] nao salvou " .. uid .. ": tenta de novo" .. (ok and "" or " (" .. tostring(res) .. ")")); return false end
+	if (r.rev or 0) == rev then r.sujo = false end
+	if juntou and reg[uid] == r then                           -- veio coisa de outro servidor: a tela e o crocodilo acompanham
+		local plr = Players:GetPlayerByUserId(uid); if plr then plr:SetAttribute("NinhoCrocodiloVolta", r.d.ninhoVolta); plr:SetAttribute("OvoCrocodilo", r.d.ovo or nil) end
+		ev:Fire(uid)
+	end
+	return true
+end
+local function salvarPend(uid)                                -- quem saiu: continua tentando neste servidor
+	local r = pend[uid]; if not r or r.saindo then return end
+	r.saindo = true; local ok = salvar(uid, r); r.saindo = nil
+	if ok and pend[uid] == r then pend[uid] = nil end
 end
 local function comPersonagem(plr, ch)
 	local hrp = ch:WaitForChild("HumanoidRootPart", 15); if not hrp then return end
@@ -202,15 +217,17 @@ local function comPersonagem(plr, ch)
 end
 local function entrou(plr)
 	local uid = plr.UserId; if reg[uid] then return end
-	local r = {d = novoDado(), ok = false}; reg[uid] = r
+	local volta = pend[uid]; pend[uid] = nil                     -- saiu e voltou antes de terminar de gravar: continua com os mesmos dados
+	local r = volta and {d = volta.d, ok = true, sujo = true} or {d = novoDado(), ok = false}; reg[uid] = r
 	plr.CharacterAdded:Connect(function(ch) comPersonagem(plr, ch) end)
-	local ok, leu, d = pcall(DADOS.carregar, uid)
+	local ok, leu, d = true, true, nil
+	if not volta then ok, leu, d = pcall(DADOS.carregar, uid) end
 	if reg[uid] ~= r then return end                           -- saiu enquanto carregava
 	if ok and leu then
 		if type(d) == "table" then for k, v in pairs(d) do r.d[k] = v end end
 		r.ok = true
 	else warn("[CrocodiloJogador] dados de " .. plr.Name .. " nao carregaram: sem crocodilo nesta sessao, nada sera gravado") end
-	r.pronto = true
+	r.pronto = true; plr:SetAttribute("CrocodiloDados", r.ok and "ok" or "erro")
 	if r.ok then plr:SetAttribute("NinhoCrocodiloVolta", r.d.ninhoVolta); plr:SetAttribute("OvoCrocodilo", r.d.ovo or nil); ev:Fire(uid) end
 	if plr.Character then comPersonagem(plr, plr.Character) end
 end
@@ -218,18 +235,26 @@ function J.iniciar()
 	if J.ligado then return end; J.ligado = true
 	Players.PlayerAdded:Connect(entrou); for _, p in ipairs(Players:GetPlayers()) do task.spawn(entrou, p) end
 	Players.PlayerRemoving:Connect(function(plr)
-		local uid = plr.UserId; salvar(uid)
+		local uid = plr.UserId; guardar(uid)
 		ultPos[uid] = nil; andouEm[uid] = nil
-		task.defer(function() tirar(uid); reg[uid] = nil end)  -- depois de a montaria soltar o cavaleiro
+		task.defer(function()                                      -- depois de a montaria soltar o cavaleiro
+			local r = reg[uid]; tirar(uid); reg[uid] = nil
+			if r and r.ok then pend[uid] = r; salvarPend(uid) end
+		end)
 	end)
-	game:BindToClose(function() for uid in pairs(reg) do salvar(uid) end end)
+	game:BindToClose(function()                                  -- todos ao mesmo tempo; ate 25 s (o Roblox da 30)
+		local t = os.clock(); local n = 0
+		for uid, r in pairs(reg) do if r.ok then n += 1; task.spawn(function() salvar(uid); n -= 1 end) end end
+		for uid in pairs(pend) do task.spawn(salvarPend, uid) end
+		while (n > 0 or next(pend)) and os.clock() - t < 25 do task.wait(0.1) end
+	end)
 	local dv = SS:FindFirstChild("Crocodilo_Derrotou") or Instance.new("BindableEvent"); dv.Name = "Crocodilo_Derrotou"; dv.Parent = SS
 	dv.Event:Connect(function(uid, _, info)
 		if info.jogador or not info.selvagem then return end    -- so animais selvagens contam
 		if info.especie == "CrocodiloPrimordial" then J.contar(uid, "selvagens") elseif info.emboscada then J.contar(uid, "emboscadas") end
 	end)
 	task.spawn(function()                                       -- territorio visitado montado + gravacao de tempos em tempos
-		local tS, tC = os.clock(), os.clock()
+		local tS, tC, tP = os.clock(), os.clock(), os.clock()
 		while true do
 			task.wait(1)
 			if os.clock() - tC >= 5 then                         -- 20/12 crescimento
@@ -244,6 +269,8 @@ function J.iniciar()
 					for k, t in pairs(ter) do if ((p - t[1]) * Vector3.new(1, 0, 1)).Magnitude <= t[2] then J.contar(uid, "territorios", k) end end
 				end
 			end
+			for uid, r in pairs(reg) do if r.logo and os.clock() >= r.logo then task.spawn(salvar, uid) end end
+			if os.clock() - tP > 30 then tP = os.clock(); for uid in pairs(pend) do task.spawn(salvarPend, uid) end end
 			if os.clock() - tS > J.C.salvar_cada then tS = os.clock(); for uid, r in pairs(reg) do if r.sujo or r.croc then task.spawn(salvar, uid) end end end
 		end
 	end)

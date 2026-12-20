@@ -1,6 +1,6 @@
 #!/bin/bash
 # cena.sh NOME SEGUNDOS : captura a janela do Studio (hwnd 854150) por N segundos
-D="$PWD/review/idades_2012/video/$1"; rm -rf "$D"; mkdir -p "$D"; (sleep $2; touch "$D/PARAR") &
+D="$PWD/review/${LOTE:-idades_2012}/video/$1"; rm -rf "$D"; mkdir -p "$D"; (sleep $2; touch "$D/PARAR") &
 python studio/video/capturar_um.py 854150 "$(cygpath -w "$D")" 20 588,441,1140,721; wait
 ls "$D" | wc -l
 python - "$D" <<'P'

@@ -131,6 +131,9 @@ end
 
 local function animator()
 	local ac = modelo:FindFirstChildOfClass("AnimationController")
+	if not ac then                                            -- 20/12: crocodilo apagado no meio de uma acao: o clipe toca no vazio, sem erro
+		ac = PASTA:FindFirstChild("SemCorpo") or Instance.new("AnimationController"); ac.Name = "SemCorpo"; ac.Parent = PASTA
+	end
 	local an = ac:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 	an.Parent = ac
 	return an

@@ -34,7 +34,7 @@ No place do Crocodilo (132737040932713), `ServerStorage.PACOTE_CrocodiloPrimordi
 ## Encaixes com o resto do jogo
 | Encaixe | Onde | O que o jogo faz |
 |---|---|---|
-| Dados do jogador | `ServerStorage.CrocodiloDados` | trocar `carregar` e `salvar` pela gravação real. **Hoje é só memória do servidor.** |
+| Dados do jogador | `ServerStorage.CrocodiloDados` | já grava no DataStore `CrocodiloPrimordial_v1` (20/12). No Studio usa sempre a gaveta `CrocodiloPrimordial_v1_TESTE`; sem "Studio access to API Services" ligado, usa memória e avisa no log. O atributo `CrocodiloDados` do jogador diz `ok` ou `erro` |
 | Ovo no ninho da região | `CrocodiloJogador.aoReceberOvo = function(plr, volta) return true end` | guardar o ovo no Refúgio e chamar `J.nascer(plr)` quando chocar |
 | Pele na mochila do Refúgio | `CrocodiloJogador.aoPegarItem = function(plr, item, n) return true end` | por exemplo, `darItem` |
 | Missões na aba da pata | `CrocodiloJogador.missoes(uid, nomes)` | juntar a lista à do jogo, com uma só fixada na tela |
@@ -55,7 +55,8 @@ Os 76 clipes publicados tocam pelo id. No pacote fica só o nome e a duração d
 - as Configs do place de teste: use as deste pacote (`SkinsCrocodilo_Config.luau` e `PelesArmaduras_Config.luau`).
 
 ## Pendente no jogo
-- Gravação real dos dados e ligação com o Refúgio (arquivos do Lobo, só com autorização).
+- Conferir a gravação num DataStore de verdade (testada só com DataStore simulado).
+- Ligação com o Refúgio (arquivos do Lobo, só com autorização).
 - Equilíbrio: a Mordida tira 10 e o crocodilo tem 950 de vida.
 
 ## Testes

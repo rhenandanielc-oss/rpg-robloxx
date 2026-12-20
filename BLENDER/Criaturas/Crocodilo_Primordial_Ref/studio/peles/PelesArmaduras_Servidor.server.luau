@@ -27,9 +27,8 @@ local evAviso = pasta:FindFirstChild("Aviso") or Instance.new("RemoteEvent"); ev
 
 -- 20/12 lote "Crocodilo completo": itens e pecas ficam nos dados do jogador (CrocodiloJogador.peles), que seguem com ele.
 local J = require(SS:WaitForChild("CrocodiloJogador"))
-local vazio = {itens = {}, pecas = {}, vestida = false}
 local function dadosDe(pl)                         -- {itens = {nome = n}, pecas = {"crocodilo_capuz" = true}, vestida = "crocodilo"|false}
-	local d = J.dados(pl.UserId); return d and d.peles or table.clone(vazio)
+	local d = J.dados(pl.UserId); return d and d.peles or {itens = {}, pecas = {}, vestida = false}   -- 20/12: sempre novo (antes um jogador sem dados mexia na tabela dos outros)
 end
 local atualizarAtributos                           -- (definida na bancada) textos dos avisos e pecas que o cliente mostra
 local function enviar(pl, texto)
@@ -793,11 +792,11 @@ local teste = Instance.new("BindableFunction"); teste.Name = "PelesArmaduras_Tes
 teste.OnInvoke = function(acao, nome, item, n)
 	local pl = Players:FindFirstChild(nome); if not pl then return nil end
 	local d = dadosDe(pl)
-	if acao == "dar" then d.itens[item] = (d.itens[item] or 0) + n; enviar(pl, "+" .. n .. " " .. CFG.itens[item].nome .. " (teste)") end
+	if acao == "dar" then d.itens[item] = (d.itens[item] or 0) + n; J.mudou(pl.UserId); enviar(pl, "+" .. n .. " " .. CFG.itens[item].nome .. " (teste)") end
 	-- ("vestirTeste", nome, arm): da o conjunto pronto e veste, para conferir a aparencia (so pelo ServerStorage, nunca pelo cliente)
 	if acao == "vestirTeste" and CFG.armaduras[item] then
 		for _, peca in ipairs(CFG.ordem) do d.pecas[item .. "_" .. peca] = true end
-		d.vestida = item; vestir(pl); enviar(pl, "")
+		d.vestida = item; J.mudou(pl.UserId); vestir(pl); enviar(pl, "")
 	end
 	return game:GetService("HttpService"):JSONEncode(d)
 end
