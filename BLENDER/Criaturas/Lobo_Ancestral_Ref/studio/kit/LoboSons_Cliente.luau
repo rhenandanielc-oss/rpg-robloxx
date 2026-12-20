@@ -143,11 +143,13 @@ local function rastro(L, p, solo, h, f)
 	local e = p.pos[solo]
 	if not e then
 		e = Instance.new("ParticleEmitter"); e.Name = solo; e.Enabled = false; e.Texture = R.textura; e.LightInfluence = 1
-		e.Size = NumberSequence.new(d.tam[1], d.tam[2]); e.Lifetime = NumberRange.new(d.vida * 0.7, d.vida); e.Speed = NumberRange.new(d.vel[1], d.vel[2])
+		e.Lifetime = NumberRange.new(d.vida * 0.7, d.vida); e.Speed = NumberRange.new(d.vel[1], d.vel[2])
 		e.SpreadAngle = Vector2.new(d.abre, d.abre); e.Acceleration = Vector3.new(0, -d.peso, 0); e.Rotation = NumberRange.new(0, 360)
 		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, d.transp), NumberSequenceKeypoint.new(0.5, d.transp + (1 - d.transp) * 0.3), NumberSequenceKeypoint.new(1, 1)})
 		e.Parent = p.at; p.pos[solo] = e
 	end
+	local kt = math.clamp(L.m:GetScale(), 0.3, 1)                    -- 20/12: lobo novo = poeira e respingo menores
+	if p.kt ~= kt or p.ktDe ~= e then p.kt, p.ktDe = kt, e; e.Size = NumberSequence.new(d.tam[1] * kt, d.tam[2] * kt) end
 	local cor = d.cor
 	if not cor then
 		local ok, c = pcall(function() return h.Instance:IsA("Terrain") and h.Instance:GetMaterialColor(h.Material) or h.Instance.Color end)

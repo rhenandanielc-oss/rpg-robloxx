@@ -159,6 +159,15 @@ local function patas(L)
 end
 K.boca = boca
 K.patas = patas
+-- 20/12: pontos que o golpe toca. Lobo novo e baixo: ergue a cabeca/pata ate a altura do adulto para alcancar o corpo do rival
+-- (so na vertical; na horizontal continua exigindo encostar). Adulto e Anciao: igual a antes.
+local function pontosGolpe(L, nome)
+	local r = (nome == "Garra") and patas(L) or {boca(L)}
+	local sobe = (1 - (L.esc or 1)) * 6.3
+	if sobe > 0.05 then for i = 1, #r do table.insert(r, r[i] + Vector3.new(0, sobe / 2, 0)); table.insert(r, r[i] + Vector3.new(0, sobe, 0)) end end
+	return r
+end
+K.pontosGolpe = pontosGolpe
 -- contato de um golpe: menor distancia entre os pontos de ataque e o corpo; sem ossos no alvo = caixa das partes (como antes)
 local function contato(alvo, pontos)
 	local md = math.huge
@@ -434,6 +443,7 @@ function K.receberDano(L, dano, origem)
 	if origem and not L.dono and loboSelvagem(origem) then return "mesma especie" end   -- 10/12 (regra 19)
 	if K.IA2 and K.IA2.sofreu then K.IA2.sofreu(L) end                          -- 10/12: lobo selvagem deitado levanta
 	if origem then L.atacadoPor = {alvo = origem, ate = os.clock() + 6} end     -- a IA trata como ameaca (se perceber o atacante)
+	if origem and L.dono and K.idade then K.idade.loboAtacado(L, origem) end     -- 20/12: revida; Filhote foge
 	if L.estado ~= "Caido" and L.estado ~= "Levantando" and math.random() < L.esquiva then   -- 19/11: caido nao esquiva
 		log("esquivou"); logc("ESQUIVA", L, "passiva (sorteio) contra " .. (origem and origem.Name or "?"))
 		if K.esquivaDesloc then task.spawn(K.esquivaDesloc, L, origem, "passiva") end   -- 19/11: reacao visivel (sem mudar o resultado)
@@ -665,13 +675,16 @@ end
 -- 10/12 (regra 19): o animal defende o DONO. Golpe em um jogador avisa o lobo dele; o lobo a pe passa a lutar com quem bateu
 -- (o animal e, se tiver, o dono do animal). So termina se o lobo ou os inimigos cairem, ou o dono mandar (K.descansar).
 -- Protecoes (PvP desligado, aliado, zona segura) continuam valendo em alvoPermitido. Outras criaturas avisam pelo evento abaixo.
-function K.donoAtacado(plr, ag)
-	if K.marcarCombateDono then K.marcarCombateDono(plr) end                        -- 11/12: refugio conta o combate do dono
+function K.donoAtacado(plr, ag, so)                                       -- so = bateram no lobo, nao no dono (20/12)
+	if K.marcarCombateDono and not so then K.marcarCombateDono(plr) end                        -- 11/12: refugio conta o combate do dono
 	if typeof(ag) ~= "Instance" or not ag:IsA("Model") or not alvoValido(ag) then return end
 	for _, D in pairs(K.lobos) do
 		if D.dono == plr and vivo(D) and not D.montada and ag ~= D.modelo and os.clock() >= (D.pausaDefesa or 0) and not protegido(D, ag) then
+			if K.idade and K.idade.medo(D, ag) then continue end                     -- 20/12: Filhote nao luta
+			local lg = D.largou and D.largou[ag]                                     -- 20/12: o dono mandou largar ESTA briga
+			if lg and os.clock() < lg then D.largou[ag] = os.clock() + CFG.Descanso.largarSeg; continue end
 			D.inimigos = D.inimigos or {}
-			if not D.inimigos[ag] then D.inimigos[ag] = true; logc("DEFESA", D, "dono atacado por " .. ag.Name) end
+			if not D.inimigos[ag] then D.inimigos[ag] = true; logc("DEFESA", D, (so and "lobo" or "dono") .. " atacado por " .. ag.Name) end
 		end
 	end
 end
@@ -1166,7 +1179,7 @@ local function basico(L, nome, alvoMira)
 		end
 		if not ate(L, t0, tC or 0.5) then return end
 		-- 20/11: acerta so com CONTATO real: boca (Mordida) ou patas dianteiras (Garra) ate HB.contato da superficie do corpo
-		local pontos = (nome == "Garra") and patas(L) or {boca(L)}
+		local pontos = pontosGolpe(L, nome)
 		local lim = (nome == "Garra") and HB.contatoGarra or HB.contatoMordida + math.max(0, (L.esc or 1) - 1) * 5   -- 20/12: boca do Anciao fica mais alta
 		local melhor, md = nil, math.huge
 		for _, a in ipairs(candidatos(L, c.alcance + 25)) do            -- r8
@@ -1221,15 +1234,15 @@ do
 		local h = N.ligado and workspace:Raycast(Vector3.new(pos.X, pos.Y + 14, pos.Z), Vector3.new(0, -134, 0), rpA)
 		return h and h.Material == Enum.Material.Water and h.Position.Y or nil
 	end
-	function ag.ajusta(pos, y)                                                 -- chao real -> altura em que o lobo fica
+	function ag.ajusta(pos, y, L)                                              -- chao real -> altura em que o lobo fica
 		local s = ag.superficie(pos)
-		if s then s -= N.calado; if not y or y < s then return s end end
+		if s then s -= N.calado * (L and L.esc or 1); if not y or y < s then return s end end
 		return y
 	end
 	function ag.funda(L, pos)                                                  -- true = ali o lobo teria de nadar
 		local s = ag.superficie(pos); if not s then return false end
 		local h = workspace:Raycast(Vector3.new(pos.X, pos.Y + 14, pos.Z), Vector3.new(0, -134, 0), rpF)
-		return not (h and s - h.Position.Y <= N.calado + 0.05)
+		return not (h and s - h.Position.Y <= N.calado * (L.esc or 1) + 0.05)
 	end
 	function ag.beira(L, pos, novo, fr)                                        -- montado: true = este passo entra na funda (de dentro, so anda para a margem)
 		if ag.funda(L, pos) then
@@ -1270,15 +1283,15 @@ do
 		logc("AGUA", L, nada and "nadando" or "pisou no fundo")
 	end
 	function ag.passo(L, t)                                                    -- 10x por segundo: nada / pisa / sacode
-		local m = L.modelo; local piv = m:GetPivot()
-		local meio = piv.Position + Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z) * 2.2
+		local m = L.modelo; local piv = m:GetPivot(); local esc = L.esc or 1; local cal = N.calado * esc   -- 20/12: calado do tamanho da idade
+		local meio = piv.Position + Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z) * 2.2 * esc
 		local s = ag.superficie(meio)
 		if not s and not L.nadando and not L.molhado then return end
-		local fundo = s and s - N.calado
+		local fundo = s and s - cal
 		local h = s and workspace:Raycast(Vector3.new(meio.X, piv.Position.Y + 14, meio.Z), Vector3.new(0, -134, 0), rpF)
 		local prof = s and (h and s - h.Position.Y or 99) or 0
 		-- no ar (salto por cima da agua) nao nada; folga de 0,4 para nao alternar na beira
-		local nada = s ~= nil and piv.Position.Y <= fundo + (L.offPiv or 0) + N.margemSai and prof > N.calado + (L.nadando and -0.4 or 0.1)
+		local nada = s ~= nil and piv.Position.Y <= fundo + (L.offPiv or 0) + N.margemSai * esc and prof > cal + (L.nadando and -0.4 or 0.1) * esc
 			and (not L.montada or ag.funda(L, piv.Position))                   -- montado na beira: so o focinho passa da linha, segue em pe
 		if nada ~= (L.nadando == true) then trocar(L, nada); if nada then L.molhado = true end end
 		if L.montada then L.molhado = nil; m:SetAttribute("Molhado", nil) end
@@ -1286,7 +1299,7 @@ do
 			if not L.molhPos or (piv.Position - L.molhPos).Magnitude > 0.15 then L.molhPos = piv.Position; L.paradoEm = t end
 		else L.molhPos = nil; L.paradoEm = nil end
 		if L.molhado and not nada and prof < 0.4 and L.estado == "Livre" and not L.virando and not L.dashando
-			and not ag.superficie(piv.Position + piv.LookVector * 5.3)
+			and not ag.superficie(piv.Position + piv.LookVector * 5.3 * esc)
 			-- as patas de tras tambem fora da agua; parado na beira por 2,5 s, sacode assim mesmo
 			and (not ag.superficie(piv.Position - piv.LookVector * 1) or t - (L.paradoEm or t) > 2.5) then
 			L.molhado = nil
@@ -1307,7 +1320,7 @@ do
 end
 local function chaoY(L, pos)
 	local h = workspace:Raycast(Vector3.new(pos.X, pos.Y + 30, pos.Z), Vector3.new(0, -120, 0), filtroChao(L))
-	return K.agua.ajusta(pos, h and h.Position.Y or nil)
+	return K.agua.ajusta(pos, h and h.Position.Y or nil, L)
 end
 K.chaoY = chaoY
 -- pouso FIRME (medido no Studio 17/11: patas de tras ~0,5 e da frente ~5,3 studs a frente do pivo): chao sob as patas de
@@ -1712,6 +1725,7 @@ function K.descansar(L)
 	local ag, D = os.clock(), CFG.Descanso
 	if L.ia and L.ia.defesa or (L.inimigos and next(L.inimigos)) then
 		L.pausaDefesa = ag + D.pausaDefesa; L.parado = false
+		L.largou = {}; for a in pairs(L.inimigos or {}) do L.largou[a] = ag + D.pausaDefesa + D.largarSeg end
 		K.IA2.encerrarDefesa(L, "o dono mandou parar"); return true, "volta ao dono"
 	end
 	if L.ia and L.ia.descanso then L.ia.levanta = true; L.ia.proxima = 0; return true, "levanta" end
@@ -2112,7 +2126,7 @@ local function filtroSeg(L)                                                -- pa
 end
 local function chaoSeg(L, p)                                               -- chao perto da altura do lobo (nao pega telhado alto)
 	local h = workspace:Raycast(Vector3.new(p.X, p.Y + 5, p.Z), Vector3.new(0, -24, 0), filtroSeg(L))
-	return K.agua.ajusta(p, h and h.Position.Y or nil)
+	return K.agua.ajusta(p, h and h.Position.Y or nil, L)
 end
 -- poe o lobo no chao: altura e inclinacao pelas patas de tras e da frente (cf = so yaw). Sem chao = mantem a altura.
 local function assentar(L, cf, dt)
@@ -2289,7 +2303,7 @@ RS.Heartbeat:Connect(function(dt)
 			pararGesto(L); repousoVivo(L, false); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
 		else
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
-			local agoraS = os.clock()
+			local agoraS = os.clock(); local medo = L.medoDe and K.idade.esconder(L, alvo); alvo = medo or alvo   -- 20/12: Filhote atras do dono
 			piv = CFrame.lookAt(Vector3.zero, plano(piv.LookVector).Unit) + piv.Position       -- so o yaw: a inclinacao volta no assentar
 			if not L.offPiv then
 				local y0 = chaoSeg(L, piv.Position); local o = y0 and piv.Position.Y - y0 or 0
@@ -2303,21 +2317,21 @@ RS.Heartbeat:Connect(function(dt)
 			-- aproximacao, e o seguir sobe junto: mesma histerese de 3); parado ou se afastando = 5,5/2,5 aprovadas sem mudanca
 			local vdH = L.dono.Character.PrimaryPart.AssemblyLinearVelocity; vdH = Vector3.new(vdH.X, 0, vdH.Z)
 			local extra = mv.margemEncontro * math.max(0, -vdH:Dot(dist > 0.01 and d.Unit or Vector3.zero))
-			local folgaPara = mv.folgaParar + extra
+			local folgaPara = (medo and CFG.Idade.medo.parar or mv.folgaParar) + extra; local segEm = medo and CFG.Idade.medo.seguir or mv.folgaSeguir
 			if dist > CFG.Gestos.saudarDist then L.saudar = true end                    -- 20/12: reencontro
-			gestos(L, vdH.Magnitude, agoraS)
+			if not medo then gestos(L, vdH.Magnitude, agoraS) end
 			local frS = plano(piv.LookVector).Unit
 			local dirRota, resta = nil, nil
-			if L.seguindo or folga > mv.folgaSeguir then dirRota, resta = rumo(L, piv, frS, alvo, agoraS) else L.rota = nil end
+			if L.seguindo or folga > segEm then dirRota, resta = rumo(L, piv, frS, alvo, agoraS) else L.rota = nil end
 			if resta then folga = math.max(folga, resta) end                                -- com parede no meio conta o caminho, nao a reta
 			local fim = folga <= folgaPara
 			if L.esperaPos and (alvo - L.esperaPos).Magnitude > mv.esperaAndou then L.esperaPos = nil end
-			if (folga > mv.folgaSeguir + extra and not L.esperaPos) or (L.seguindo and not fim) then
+			if (folga > segEm + extra and not L.esperaPos) or (L.seguindo and not fim) then
 				L.licenca = nil; L.licT = nil
 				local dir = (dirRota and dirRota.Magnitude > 0.1) and dirRota.Unit or d.Unit
 				local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
 				local ang = math.atan2(fr:Cross(dir).Y, fr:Dot(dir))       -- + = dono a esquerda
-				if not L.seguindo and math.abs(ang) > VIRAR_ANG and vdH.Magnitude < mv.virarDonoAte and not L.nadando then
+				if not L.seguindo and not medo and math.abs(ang) > VIRAR_ANG and vdH.Magnitude < mv.virarDonoAte and not L.nadando then
 					virarNoLugar(L, ang > 0 and 1 or -1)
 				else
 					-- 08/12 [PROVISORIO] lote "lobo acompanha o dono em curvas": antes so havia Andar (3,02) ate 25 de raio e a
@@ -2436,7 +2450,7 @@ RS.Heartbeat:Connect(function(dt)
 					assentar(L, cf + plano(cf.LookVector).Unit * (v * dt), dt)
 				end
 			else
-				if folga < mv.licencaEm and vdH.Magnitude < 0.5 then
+				if folga < mv.licencaEm and vdH.Magnitude < 0.5 and not medo then
 					L.licT = L.licT or agoraS
 					if agoraS - L.licT > mv.licencaEspera then
 						local lp = piv:PointToObjectSpace(alvo); pararGesto(L); L.segV = 0
@@ -2498,7 +2512,7 @@ do
 				esquivaDesloc = function(L, origem, tipo) return K.esquivaDesloc(L, origem, tipo) end,
 				classePorte = function(m) return K.classePorte(m) end, finalizar = function(L, alvo, motivo, enc) return K.finalizar(L, alvo, motivo, enc) end,
 				distTronco = function(alvo, p) return K.distTronco(alvo, p) end, troncoAlvo = function(alvo) return K.troncoAlvo(alvo) end,
-				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end,
+				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end, pontosGolpe = function(L, n) return K.pontosGolpe(L, n) end,
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
 				duracao = function(n) local c = LA.clipe(n); return c.quadros / c.fps end,
 				ehLobo = ehLobo, candidatos = candidatos, assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo

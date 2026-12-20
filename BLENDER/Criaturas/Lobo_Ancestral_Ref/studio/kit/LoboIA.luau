@@ -165,12 +165,13 @@ end
 -- meio do corpo; Andar usa a mistura reta+curva aprovada (AndarCurvaE/D). Erro > P.virarParado com o lobo parado = VirarE/D.
 -- Chao: raycast por quadro (altura do pivo mantida) com desnivel maximo por passo. Obstaculo: sondas a frente (+-35, +-70 graus).
 -- capsula do corpo no plano: da anca (pivo - P.capsula.tras) ao focinho (pivo + P.capsula.frente), raio P.capsula.raio
-local function segCorpo(cf) local f = flat(cf.LookVector).Unit; local o = flat(cf.Position); return o - f * P.capsula.tras, o + f * P.capsula.frente end
+local function segCorpo(cf, e) local f = flat(cf.LookVector).Unit; local o = flat(cf.Position); return o - f * P.capsula.tras * e, o + f * P.capsula.frente * e end
+local function distMin(L) return P.distMin * (L.esc or 1) end                  -- 20/12: focinho no tamanho da idade (antes o Jovem parava longe e nao mordia)
 local function distPS(p, a, b) local ab = b - a; local t = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1); return (p - (a + ab * t)).Magnitude end
-folgaCapsulas = function(cfA, cfB)
-	local a0, a1 = segCorpo(cfA); local b0, b1 = segCorpo(cfB); local m = math.huge
+folgaCapsulas = function(cfA, cfB, eA, eB)
+	local a0, a1 = segCorpo(cfA, eA); local b0, b1 = segCorpo(cfB, eB); local m = math.huge
 	for i = 0, 6 do local u = i / 6; m = math.min(m, distPS(a0:Lerp(a1, u), b0, b1), distPS(b0:Lerp(b1, u), a0, a1)) end
-	return m - 2 * P.capsula.raio
+	return m - (eA + eB) * P.capsula.raio
 end
 local function bloqueado(L, pos, dir, alcance)
 	local o = pos + Vector3.new(0, L.nadando and CFG.Nado.calado + 1 or 3.2, 0)      -- 10/12: nadando olha por cima da agua
@@ -315,7 +316,7 @@ local function passoMov(L, I, dt)
 	-- passos que afastam (ou mantem) sempre podem. A medicao anterior (meio a meio) deixava o focinho atravessar.
 	for m, x in pairs(A.lobos) do
 		if x ~= L and m.Parent then
-			local fAntes = folgaCapsulas(piv, m:GetPivot()); local fNovo = folgaCapsulas(cf, m:GetPivot())
+			local eA, eB = L.esc or 1, x.esc or 1; local fAntes = folgaCapsulas(piv, m:GetPivot(), eA, eB); local fNovo = folgaCapsulas(cf, m:GetPivot(), eA, eB)
 			-- encostado, deslizar ao longo do rival (folga quase igual) e permitido; entrar nele (folga caindo) nao
 			-- so cancela passo que PIORA a folga: dentro do limite, perder mais que folgaTol; abaixo do piso, qualquer piora
 			-- r4: encostar (folga ate -folgaPiso, pelo de um no do outro) e permitido; abaixo disso, so passos que melhoram
@@ -404,7 +405,8 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 	local E = L.energia
 	local reserva = (L.vida / (L.vidaMax or CFG.Vida) < P.recuo.vida) and P.reservaEnergia or 0
 	local cand, desc = {}, {}
-	local function livre(n) local r = L.recargas[n]; if r and agora < r then return false, string.format("recarga %.1f", r - agora) end
+	local function livre(n) if L.idAcoes and CFG.Idade.ativas[n] and not L.idAcoes[n] then return false, "novo demais para isso" end   -- 20/12: idade
+		local r = L.recargas[n]; if r and agora < r then return false, string.format("recarga %.1f", r - agora) end
 		if I.bloqueios[n] and agora < I.bloqueios[n] then return false, "recusado ha pouco" end; return true end
 	local function rep(n) return (I.historico[1] == n and P.repeticao or 0) + (I.historico[2] == n and P.repeticao / 2 or 0) end
 	local function add(n, peso, dados, por)
@@ -424,7 +426,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 		elseif A.contato and (function()
 			-- r3 (20/11, hitbox de contato): so ataca se a BOCA/PATA vai tocar o corpo (bote do clipe + o que anda ate o contato)
 			local HBc = CFG.Hitbox
-			local pts = (n == "Garra") and A.patas(L) or {A.boca(L)}
+			local pts = A.pontosGolpe(L, n)
 			local dc = A.contato(a, pts)
 			-- so o avanco EM DIRECAO ao alvo conta (arco lateral nao aproxima), menos o quanto o alvo se afasta
 			local vel = I.andando and ((P.velocidades[I.marcha] or 0) * L.velMult) or 0
@@ -776,13 +778,13 @@ local function decidirCombate(L, I, a, agora, piv)
 		local t = math.min(dist / P.velocidades.Corrida, P.previsaoMax)       -- breve previsao do alvo
 		local pred = c + vA * t
 		if presa and vA.Magnitude > 3 then pred += (flat(vA).Unit + fr.Unit).Unit * 10 end      -- nao freia antes de alcancar
-		irPara(L, I, noTerritorio(I, pred), (dist > P.corridaDesde or presa and (dist > 9 or vA.Magnitude > 7)) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or P.distMin, nil, true)
+		irPara(L, I, noTerritorio(I, pred), (dist > P.corridaDesde or presa and (dist > 9 or vA.Magnitude > 7)) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or distMin(L), nil, true)
 	elseif plano == "Pressionar" and I.mordeParado then
 		-- 14/12: chega de frente e PARA; vira no lugar para alinhar a boca e morde (escolherGolpe abaixo)
 		local radial = flat(piv.Position - alvoCf.Position); if radial.Magnitude < 0.1 then radial = -fr end; radial = radial.Unit
 		I.fase = nil; I.abrir = nil
-		if dist > P.distMin + 0.9 then
-			irPara(L, I, noTerritorio(I, c + radial * (P.distMin + 0.3) + vA * 0.3), dist > P.pressao.andarAte and "Trote" or "Andar", 0.5, nil, true)
+		if dist > distMin(L) + 0.9 then
+			irPara(L, I, noTerritorio(I, c + radial * (distMin(L) + 0.3) + vA * 0.3), dist > P.pressao.andarAte and "Trote" or "Andar", 0.5, nil, true)
 		else
 			if I.mov then pararMov(L, I, "Repouso") end
 			if math.abs(angAlvo) > math.rad(CFG.Basico.Mordida.cone / 2 - 5) and L.estado == "Livre" and not L.virando and not (L.basicoAte and agora < L.basicoAte) then
@@ -801,14 +803,14 @@ local function decidirCombate(L, I, a, agora, piv)
 		local rSup = math.max(0.5, (flat(c - ctr)).Magnitude)          -- raio da superficie do alvo do lado do lobo
 		I.fase = I.fase or "entrar"
 		-- reentra so com espaco (>= reentrarMin) ou quando o tempo de abrir estoura de vez (evita abrir/reentrar colado)
-		if I.fase == "abrir" and I.abrir and ((agora > I.abrir.ate or (I.mov and I.mov.chegou)) and dist >= PP.reentrarMin or agora > I.abrir.ate + 1.0) then
+		if I.fase == "abrir" and I.abrir and ((agora > I.abrir.ate or (I.mov and I.mov.chegou)) and dist >= PP.reentrarMin * (L.esc or 1) or agora > I.abrir.ate + 1.0) then
 			I.fase = "entrar"; I.abrir = nil; I.golpesEntrada = 0
 			logIA(L, string.format("reentra pela %s (alvo a %.1f)", (I.ladoFlanco or 1) > 0 and "esquerda" or "direita", dist))
 		end
 		if I.fase == "entrar" then
 			local deFrente = math.deg(math.abs(angAlvo)) <= CFG.Basico.Mordida.cone / 2
 			local ultimoT = I.ultimoGolpe and I.ultimoGolpe.t or 0
-			local colado = dist <= P.distMin + 0.3
+			local colado = dist <= distMin(L) + 0.3
 			local motivo = nil
 			-- r7: golpe basico em curso (ate o contato) NAO e interrompido por abrir/virar: antes o lobo virava antes do dente chegar
 			local golpeEmCurso = (L.basicoAte and agora < L.basicoAte) or (agora - ultimoT < PP.esperaContato)
@@ -821,10 +823,10 @@ local function decidirCombate(L, I, a, agora, piv)
 				-- lado de saida: se o alvo encara o lado atual ou se o lado esta bloqueado, troca
 				local lado = I.ladoFlanco or 1
 				if flat(alvoCf.LookVector).Unit:Dot(radial) > 0.6 then lado = -lado end
-				local p2 = ctr + girar(radial, math.rad(I.estilo.abrirAng * lado)) * (rSup + I.estilo.abrirRaio)
+				local p2 = ctr + girar(radial, math.rad(I.estilo.abrirAng * lado)) * (rSup + I.estilo.abrirRaio * (L.esc or 1))
 				local dp = flat(p2 - piv.Position)
 				if dp.Magnitude > 0.5 and bloqueado(L, piv.Position, dp.Unit, math.min(P.sonda, dp.Magnitude)) then
-					lado = -lado; p2 = ctr + girar(radial, math.rad(I.estilo.abrirAng * lado)) * (rSup + I.estilo.abrirRaio)
+					lado = -lado; p2 = ctr + girar(radial, math.rad(I.estilo.abrirAng * lado)) * (rSup + I.estilo.abrirRaio * (L.esc or 1))
 				end
 				I.ladoFlanco = lado; I.fase = "abrir"
 				I.abrir = {ate = agora + PP.abrirSeg, p = noTerritorio(I, p2)}
@@ -833,15 +835,15 @@ local function decidirCombate(L, I, a, agora, piv)
 				local lado = I.ladoFlanco or 1
 				local pEnt
 				if dist > PP.retaAte then
-					pEnt = ctr + girar(radial, math.rad(I.estilo.arco * lado)) * (rSup + P.distMin) + vA * 0.4   -- longe: arco curto de um lado
+					pEnt = ctr + girar(radial, math.rad(I.estilo.arco * lado)) * (rSup + distMin(L)) + vA * 0.4   -- longe: arco curto de um lado
 				else
 					-- reta final: chega de frente para o ALVO mas pelo lado dele (P.pressao.retaLado graus fora do focinho do
 					-- rival), evitando o focinho-com-focinho que travava os dois e pedia giro no lugar
 					local lr = I.ladoFlanco or 1
 					if PP.retaLado > 0 and flat(alvoCf.LookVector).Unit:Dot(radial) > 0.5 then   -- r5: desligado (retaLado 0) - piorou a precisao
-						pEnt = ctr + girar(radial, math.rad(PP.retaLado * lr)) * (rSup + P.distMin + 0.4) + vA * 0.4
+						pEnt = ctr + girar(radial, math.rad(PP.retaLado * lr)) * (rSup + distMin(L) + 0.4) + vA * 0.4
 					else
-						pEnt = c + radial * (P.distMin + 0.4) + vA * 0.4                                    -- ja de lado/atras: reto
+						pEnt = c + radial * (distMin(L) + 0.4) + vA * 0.4                                    -- ja de lado/atras: reto
 					end
 				end
 				irPara(L, I, noTerritorio(I, pEnt), dist > PP.andarAte and "Trote" or "Andar", 0.6, nil, true)

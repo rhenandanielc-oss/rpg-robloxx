@@ -717,8 +717,8 @@ local function faltaChamar(m) return (m:GetAttribute("RefugioAte") or 0) - works
 local function textoIdade(m)                                                  -- 20/12 lote "Finalizar o Lobo Ancestral": idade no cartao do animal
 	local n = m:GetAttribute("IdadeNome"); if not n then return nil end
 	local p = m:GetAttribute("ProximaIdadeEm"); if not p or n == "Adulto" then return n end   -- Adulto -> Anciao demora dias: sem contagem
-	local s = math.max(0, p - workspace:GetServerTimeNow()); local h, mi = s // 3600, math.ceil(s % 3600 / 60)
-	return (n == "Pré-adulto" and "Pré-ad." or n) .. " (" .. (h >= 1 and string.format("%dh", h) or string.format("%dmin", mi)) .. ")"   -- curto: tempo ate crescer; cabe no cartao do celular
+	local s = math.max(0, p - workspace:GetServerTimeNow())
+	return (n == "Pré-adulto" and "Pré-ad." or n) .. " " .. ((s > 86400 or n == "Pré-adulto") and string.format("%dd", math.max(1, math.ceil(s / 86400))) or string.format("%dh", math.max(1, math.ceil(s / 3600))))   -- curto: cabe no cartao (124 px): tempo ate crescer; cabe no cartao do celular
 end
 local PainelAnimais = require(game:GetService("ReplicatedStorage"):WaitForChild("Comum"):WaitForChild("PainelMeusAnimais"))
 PainelAnimais.registrar({

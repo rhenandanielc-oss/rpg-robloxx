@@ -52,17 +52,18 @@ local function criar(modelo)
 	local tipo = modelo:GetAttribute("AuraTipo"); local C = CFG[tipo]
 	if not C then return nil end
 	local corpo, centro, alt, comp, frente = medir(modelo); if not corpo then return nil end
-	local a = {tipo = tipo, corpo = corpo, fase = math.random() * 6, forca = 0, pos = corpo.CFrame:PointToWorldSpace(centro), centro = centro, frente = frente, pecas = {}, fitas = {}, soltas = {}, emissores = {},
-		alt = math.clamp(alt, 4, 11), comp = math.clamp(comp, 6, 14)}
+	local k = math.clamp(alt / 6, 0.3, 1)                                  -- 20/12: animal pequeno (Filhote) = aura menor e mais fina
+	local a = {k = k, tipo = tipo, corpo = corpo, fase = math.random() * 6, forca = 0, pos = corpo.CFrame:PointToWorldSpace(centro), centro = centro, frente = frente, pecas = {}, fitas = {}, soltas = {}, emissores = {},
+		alt = math.clamp(alt, 4 * k, 11), comp = math.clamp(comp, 6 * k, 14)}
 	local base = parte("Base", Vector3.new(0.2, 0.2, 0.2), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
 	base.Transparency = 1; a.base = base; table.insert(a.pecas, base)
 	base.Size = Vector3.new(a.alt * 0.95, 0.4, a.comp * 1.1)               -- poeira, nevoa e faiscas nascem em volta das patas, nao no meio do corpo
 	local centroLuz = Instance.new("Attachment"); centroLuz.Position = Vector3.new(0, a.alt * 0.35, 0); centroLuz.Parent = base
 	a.luz = Instance.new("PointLight"); a.luz.Color = C.luz; a.luz.Range = a.alt * 1.9; a.luz.Brightness = 0; a.luz.Shadows = false; a.luz.Parent = centroLuz
 	local function emissor(tex, cor, t0, t1, transp, vida, vel, min, max)
-		local e = Instance.new("ParticleEmitter"); e.Texture = tex; e.Color = ColorSequence.new(cor); e.Size = NumberSequence.new(t0, t1)
+		local e = Instance.new("ParticleEmitter"); e.Texture = tex; e.Color = ColorSequence.new(cor); e.Size = NumberSequence.new(t0 * k, t1 * k)
 		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, transp), NumberSequenceKeypoint.new(1, 1)})
-		e.Lifetime = NumberRange.new(vida * 0.7, vida); e.Speed = NumberRange.new(vel * 0.5, vel); e.SpreadAngle = Vector2.new(25, 25); e.Rotation = NumberRange.new(0, 360)
+		e.Lifetime = NumberRange.new(vida * 0.7, vida); e.Speed = NumberRange.new(vel * k * 0.5, vel * k); e.SpreadAngle = Vector2.new(25, 25); e.Rotation = NumberRange.new(0, 360)
 		e.RotSpeed = NumberRange.new(-60, 60); e.LightEmission = 0.8; e.LightInfluence = 0; e.EmissionDirection = Enum.NormalId.Top; e.Rate = 0; e.Parent = base
 		table.insert(a.emissores, {e = e, min = min, max = max})
 	end
@@ -79,7 +80,7 @@ local function criar(modelo)
 		end
 	end
 	if tipo == "ar" then
-		for i = 1, C.folhas do table.insert(a.soltas, {p = parte("Folha", Vector3.new(0.5, 0.05, 0.28), C.corFolha, Enum.Material.SmoothPlastic), i = i}) end
+		for i = 1, C.folhas do table.insert(a.soltas, {p = parte("Folha", Vector3.new(0.5, 0.05, 0.28) * k, C.corFolha, Enum.Material.SmoothPlastic), i = i}) end
 	else
 		for i = 1, C.pedras do
 			local s = 0.60 + (i % 3) * 0.30
@@ -146,7 +147,7 @@ RunService.Heartbeat:Connect(function(dt)
 			for _, f in ipairs(a.fitas) do
 				local ang = a.fase * (1.3 + 0.12 * f.i) + f.i * 1.05
 				local pos = orbita(ang, a.comp * 0.55, a.alt * 0.42, a.alt * (0.08 + 0.15 * f.i + 0.10 * math.sin(a.fase * 0.9 + f.i * 1.7)))
-				local larg = 0.36 + 0.26 * a.forca
+				local larg = (0.36 + 0.26 * a.forca) * a.k
 				f.a0.WorldPosition = pos + Vector3.new(0, larg, 0); f.a1.WorldPosition = pos - Vector3.new(0, larg, 0)
 				f.t.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.22 - 0.20 * a.forca), NumberSequenceKeypoint.new(1, 1)})
 				f.t.Enabled = not (a.longe and f.i > 3)

@@ -4320,3 +4320,71 @@ Pedido do usuário: "faça todos os lotes restantes do lobo, para finalizá-lo p
 - **Pergunta em aberto (regra)**: quando um selvagem bate só no lobo do jogador, o lobo não revida; a regra de 10/12 só manda defender o dono.
 - Limitação: o capim alto do Refúgio esconde parte do Filhote.
 - Provas: `review/finalizar/saida_testes.txt` e os vídeos da mesma pasta (fora do git).
+
+### Idades r3 — mais pelo, menos pelo (20/12/2026) [VISUAL APROVADO pelo usuário em 20/12: Jovem, Pré-adulto, Ancião e Filhote r6]
+**Pedido do usuário:** "alguma diferença de visual, igual ao lobo do ártico, por exemplo, mais pelo, menos pelo". Só no Blender; nada mudou no jogo.
+
+| Idade | Pelo | Corpo | Cor |
+|---|---|---|---|
+| Filhote | liso e curto, sem tufos | cabeça, orelhas e patas grandes; focinho e rabo curtos | marrom-escura, sem marcas verdes |
+| Jovem | juba baixa (95 de 380 tufos) | magro, rabo fino | parda, marcas quase apagadas |
+| Pré-adulto | juba pela metade (225 tufos) | quase adulto | quase a do Adulto, marcas fracas |
+| Adulto | igual ao aprovado | igual | igual |
+| Ancião | juba, peito e rabo mais cheios e longos | pescoço mais grosso, com sela | rosto e juba grisalhos, marcas mais fortes |
+
+- Arquivos: `idades/pelo_idades.py`, `idades/idades_lobo.py`; saída `idades/export_r3/` (a r2 continua em `idades/export/`); imagem `review/idades_r3/idades_novas.jpg`.
+- Medido: no máximo 19.899 triângulos por malha, mesmos 60 ossos e UV, 68 clipes por idade. Maior diferença de chão contra o Adulto: Filhote caído de lado, −0,52 no modelo (0,21 stud no jogo); Ancião na Espreita, −0,37.
+- **Falta:** aprovação; Import 3D dos 4 GLB; `IdadeLobo.trocarMalha` hoje mantém a textura do Adulto, então a cor por idade precisa ser ligada; teste em Play. Pelagens de missão cobrem a cor da idade, mas o volume do pelo continua mudando.
+
+**Rosto do Filhote r4 (20/12/2026) [APROVADO junto com a r6].** Usuário sobre a r3: "a cara dele filhote esta muito feia deformada".
+- **Causa:** a cabeça crescia 1,72× e só o focinho era espremido (0,66), o que entortava boca, dentes e olhos.
+- **Correção (`pelo_idades.py`: `rosto` e `olhos`):** cabeça proporcional (1,34×), focinho mais curto, testa redonda, dentes menores, bochecha sem pontas.
+- **Olhos:** peça própria `Lobo_Ancestral_Olhos` (880 triângulos, textura 256×128) com pálpebra presa a `PalpebraE/D`. O repouso desses dois ossos muda só no Filhote; os clipes são os mesmos.
+- **Conferido no Blender:** rosto de perto; DormirEnrolado, Bocejar, Mordida e Uivo; olhos fechados; chão em 68 clipes (pior caso igual à r3, −0,52 no modelo).
+- **Falta para o jogo:** `IdadeLobo.trocarMalha` precisa trazer também a peça dos olhos e o repouso das pálpebras. Imagem: `review/idades_r3/filhote_rosto_r4.jpg`.
+
+**Pernas do Filhote r5 (20/12/2026) [AGUARDA O USUÁRIO].** Usuário: "suas pernas estao muito grossas". Espessura: da frente 1,14 → 0,60; de trás 1,14 → 0,74; coxa 1,00 → 0,84; patas 1,42 → cerca de 0,93–1,08. Comprimento igual. Chão em 68 clipes: Andar, Trote e Corrida até 0,06 do Adulto; pior caso Deitado −0,40 no modelo (0,16 stud no jogo). Imagem: `review/idades_r3/filhote_pernas_r5.jpg`.
+
+**Pernas do Filhote r6 (20/12/2026) [APROVADAS pelo usuário: "a da direita"].** Usuário: "agora ficou muito fino, um pouco mais grosso". Espessura: da frente 0,77; de trás 0,87; coxa 0,90; patas cerca de 1,01–1,17. Imagem: `review/idades_r3/filhote_pernas_r6.jpg` (grossa, fina, atual).
+
+**Código para receber os corpos (20/12/2026).** `IdadeLobo` (13579 bytes, Studio = repo; cópia `_Backup_Lobo_20dez.IdadeLobo_antes_visual`) agora troca também a textura da idade, os olhos do Filhote e o repouso dos ossos. Cores Cinza e Marrom usam a textura da idade; Areia só escurece por idade [PROVISÓRIO]; pelagem de missão continua por cima.
+- Testado em Play com corpos falsos (cópias do Adulto) e gaveta de teste: 5 trocas × 3 cores, olhos só no Filhote, posição igual, pelagem de missão põe e tira. Não testado: os corpos verdadeiros no jogo.
+
+**Corpos no jogo (20/12/2026) [APROVADOS pelo usuário em 20/12: "ok, aprovado"].** O usuário autorizou usar a tela e a pasta; o Claude importou os 4 GLB de `idades/export_r3` no rpg_roblox e montou `ServerStorage.LoboAncestral_Idades` com `studio/montar_idades.luau`.
+- Conferido: 60 ossos por idade; 59 deles comparados com o GLB, diferença máxima de 0,03 grau e 0,0001 de posição. GLB com uma malha só entra sem RootPart: o script calcula a origem. O limite de giro subiu de 5 para 45 graus, porque o repouso do Filhote difere até 30 do Adulto.
+- Play (1 jogador, gaveta de teste): as 5 idades trocam malha, tamanho e textura; base da malha a até 0,04 do chão; andar, gestos, bocejo com olhos fechados e rolar de barriga sem deformar; montar no Ancião. Nenhum erro de script do lobo.
+- Não testado: 2 jogadores, nado dos jovens, celular real, corpo novo + pelagem de missão (só com corpos falsos).
+- Place salvo v834 (volta: v831; 832 e 833 foram salvamentos automáticos da mesma sessão). Vídeo: `review/idades_r3/idades_no_jogo.mp4`.
+
+**Altura do Filhote (20/12/2026) [APROVADA pelo usuário em 20/12: 0,27].** Pedido: "pode diminuir a altura do lobo filhote". `ConfigKitLobo.Idade` tamanho 0,40 → 0,33 (3,2 → 2,65 studs; jogador 5,6), proporções iguais. A tabela de combate `Controle.tamanhoIdade` ficou em 0,40: não mexi no balanceamento, e o porte continua "pequeno".
+- Play (1 jogador): segue o dono, corre, gestos, base a ±0,01 do chão. ConfigKitLobo 36885 bytes, Studio = repo; cópia `_Backup_Lobo_20dez.ConfigKitLobo_antes_altura`. Imagem: `review/idades_r3/filhote_altura.jpg` (antes, agora, 0,27).
+- Place salvo v836 (volta: v834; 835 foi salvamento automático da mesma sessão).
+- Usuário: "Menor ainda" → tamanho 0,27 (2,17 studs). Play: base a ±0,02 do chão, segue, corre, gestos. Pernas: trote média 3,0 e corrida 4,3 ciclos/s; pico breve de 6,3 no trote. ConfigKitLobo 36871 bytes/584388212, Studio = repo. Place v837 (volta: v836 = 0,33; v834 = 0,40). Vídeo: `review/idades_r3/filhote_menor.mp4`.
+
+## 20/12/2026 — Lote "Lobo companheiro" (lista aprovada pelo usuário; Codex delegado; aguarda o veredito do usuário)
+
+Decisões do usuário (20/12):
+- **Selvagem que ataca só o lobo:** o lobo revida. Luta perto do dono até o inimigo cair, fugir ou o dono mandar parar.
+- **Filhote na briga:** não luta; foge para trás do dono. Começa a lutar como Jovem.
+- **Crescimento:** "tem uma hora exata e longa, porém determinadas ações podem antecipar isso".
+
+| Regra | Número **[PROVISÓRIO]** |
+|---|---|
+| Jovem / Pré-adulto / Adulto / Ancião | 6 h / 24 h / 72 h / 15 dias (conta com o jogador fora) |
+| Vencer um animal selvagem | adianta 10 min |
+| Completar missão ou conquistar pelagem | adianta 1 h |
+| Andar 500 studs junto com o lobo | adianta 10 min (parado não conta) |
+| Teto | 12 h adiantadas por dia |
+| Medo do Filhote | passa 8 s depois do último golpe ou com o agressor a mais de 45 studs |
+| Ordem de descansar na briga | larga aqueles inimigos até ficarem 8 s sem bater; inimigo novo: defende |
+
+Implementação e provas (rpg_roblox, 1 jogador, gaveta de teste):
+1. **Revidar.** `IdadeLobo.loboAtacado` → `K.donoAtacado(dono, agressor, true)`. Só contra selvagem (regra 19). Defeitos achados e corrigidos: o Jovem escolhia golpes que a idade ainda não tem; parava na distância do adulto; a boca baixa errava o corpo (0 acertos em 50 s → 5 em 40 s, `pontosGolpe`); a ordem de descansar não valia se o selvagem continuasse mordendo o dono (`L.largou`).
+2. **Filhote.** Atacado de frente, dá a volta e fica atrás do dono em 6–10 s; nunca entra em defesa.
+3. **Crescimento.** Vitória +600 s, 800 studs juntos +600 s, missão +3600 s no jogo. Registro antigo migra para a mesma idade (`v = 2`). Teto por dia vale também ao juntar duas sessões e na virada do dia (`ant`; achados do Codex). O cartão da mochila cortava o tempo; agora "Filhote 6h", "Jovem 18h", "Pré-ad. 2d".
+4. **Nado.** Calado, margem e passo no tamanho da idade; cabeça fora da água nas 5 idades (0,6 a 2,9 studs). Respingo e poeira também no tamanho (`LoboSons_Cliente`).
+5. **Pelagens.** Cinza, neve e lendário nos 5 corpos; tirar devolve a cor da idade; crescer vestindo mantém. A aura cobria o Filhote: agora segue o tamanho (`AuraPelagem_Cliente`).
+6. **Dois jogadores: PENDENTE.** O Studio do Crocodilo estava em teste e a memória não comporta os dois.
+7. **Salvo:** v849 (volta v837). As versões 838–848 são do salvamento automático durante o trabalho.
+
+Itens 1–5 aprovados pelo Codex (delegado).

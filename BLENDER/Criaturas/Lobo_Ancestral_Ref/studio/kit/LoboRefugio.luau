@@ -656,6 +656,7 @@ function M.marcarTarefa(plr, t, sub)
 	mudou(uid, "tarefa " .. t .. (sub and ("/" .. sub) or ""))
 	local ok, pr = M.tarefaInfo(uid, t)
 	log(string.format("%s: tarefa %s%s (%s)", plr.Name, t, sub and ("/" .. sub) or "", ok and "feita" or (pr or "")))
+	if ok and C.K.idade then C.K.idade.ganhar(uid, "missao") end             -- 20/12: missao inteira cumprida adianta o crescimento
 	M.atualizarPlacas(uid)
 	M.tentarAbrir(plr, "floresta", "missoes")
 	return true

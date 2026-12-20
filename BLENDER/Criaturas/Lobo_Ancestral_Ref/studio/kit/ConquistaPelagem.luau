@@ -39,6 +39,7 @@ local function conferir(uid)                                               -- li
 			if ok then
 				local tf = table.clone(reg.d.tarefas or {}); local s = table.clone(marcas(reg, "skins")); s[nome] = true; tf.skins = s; reg.d.tarefas = tf
 				log(string.format("[PELAGEM] %d conquistou %s", uid, nome)); R.mudou(uid, "conquistou a pelagem " .. nome)
+				if K.idade then K.idade.ganhar(uid, "missao") end                    -- 20/12
 			end
 		end
 	end
@@ -50,6 +51,7 @@ function Q.derrotou(L, alvo)
 	local uid = L.dono and L.donoUid; local reg = uid and regDe(uid); if not reg then return end
 	if (alvo:GetAttribute("DonoUserId") or 0) ~= 0 then return end            -- animal de outro jogador nunca conta
 	local esp = alvo:GetAttribute("Especie"); local k
+	if esp and K.idade and not Players:GetPlayerFromCharacter(alvo) then K.idade.ganhar(uid, "vencer") end   -- 20/12: adianta o crescimento
 	if esp == "LoboAncestral" then k = "loboSkin"
 	elseif esp == "LoboArtico" and alvo:GetAttribute("Selvagem") == true then k = "articoSkin" end
 	if not k then return end

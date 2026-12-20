@@ -41,7 +41,7 @@ for k, v in inv.items():
 def mede(S): return {k: [baixo(S, b) for b in bs] for k, bs in CL.items()}
 base = mede(carga(os.path.join(R, "rig18", "Lobo_Ancestral_Anim_v31.blend")))
 for i in IDS:
-    m = mede(carga(os.path.join(A, "export", "Lobo_Ancestral_%s.blend" % i))); r = {}
+    m = mede(carga(os.path.join(A, "export_r3", "Lobo_Ancestral_%s.blend" % i))); r = {}
     for k in m:
         dif = [a - b for a, b in zip(m[k], base[k])]; r[k] = [round(sum(dif) / len(dif), 3), round(min(dif), 3), round(max(dif), 3)]
     json.dump(r, open(os.path.join(A, "qa_chao_%s.json" % i), "w"), indent=0)

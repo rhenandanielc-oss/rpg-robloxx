@@ -16,16 +16,21 @@ return {
 	Esquiva = {chanceBase = 0.05},
 	-- 20/12 IDADES [PROVISORIO]: tamanho/vida/dano/forca/esquiva = ESTATISTICAS_POR_IDADE.md [PROPOSTA]. vel = velocidade final em relacao
 	-- ao Adulto (o documento propoe 115% para o Filhote; com a perna 0,40 daria 3 passos por segundo a mais: fica para o usuario decidir).
-	-- desde = segundos de idade: Filhote 2 h, Jovem +6 h, Pre-adulto +16 h (24 h ate o Adulto), Anciao 7 dias depois. Conta offline;
-	-- junto do dono vale 4x (1 + bonusJunto). acoes = habilidades liberadas [A CONFIRMAR].
-	Idade = {ligado = true, perto = 60, paradoAte = 120, bonusJunto = 3,
+	-- tamanho do Filhote: 0,40 -> 0,33 -> 0,27 a pedido do usuario em 20/12 ("menor ainda").
+	-- 20/12 lote "Lobo companheiro" (decisao do usuario: "tem uma hora exata e longa, porem determinadas acoes podem antecipar"): desde =
+	-- segundos exatos de idade (conta offline): Jovem 6 h, Pre-adulto 24 h, Adulto 72 h, Anciao 15 dias. acoes do lobo com o dono adiantam
+	-- (segundos por acao; passear = a cada passeioStuds andados juntos), ate tetoDia por dia. Ficar perto parado nao adianta mais. [PROVISORIO]
+	-- medo (Filhote): nao luta; foge para tras do dono. seg = dura apos o ultimo golpe; dist = atras do dono; raio = agressor longe: passa.
+	-- acoes (nos estagios) = habilidades liberadas [A CONFIRMAR].
+	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600}, passeioStuds = 500, tetoDia = 43200,
+		medo = {seg = 8, dist = 4, raio = 45, seguir = 2.5, parar = 1, ganido = 6},
 		ativas = {SaltoPredatorio = true, Investida = true, UivoAncestral = true},
 		estagios = {
-			{nome = "Filhote", chave = "Filhote", rotulo = "Filhote", desde = 0, tamanho = 0.40, vida = 0.30, dano = 0.30, forca = 0.30, vel = 0.82, esquiva = 1.20, montar = false, acoes = {}},
-			{nome = "Jovem", chave = "Jovem", rotulo = "Jovem", desde = 7200, tamanho = 0.65, vida = 0.50, dano = 0.55, forca = 0.55, vel = 0.90, esquiva = 1.10, montar = false, acoes = {SaltoPredatorio = true}},
-			{nome = "PreAdulto", chave = "Pre-adulto", rotulo = "Pré-adulto", desde = 28800, tamanho = 0.85, vida = 0.75, dano = 0.80, forca = 0.80, vel = 0.96, esquiva = 1.05, montar = false, acoes = {SaltoPredatorio = true, Investida = true}},
-			{nome = "Adulto", chave = "Adulto", rotulo = "Adulto", desde = 86400, tamanho = 1.0, vida = 1.0, dano = 1.0, forca = 1.0, vel = 1.0, esquiva = 1.0, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
-			{nome = "Anciao", chave = "Anciao", rotulo = "Ancião", desde = 691200, tamanho = 1.10, vida = 1.15, dano = 1.10, forca = 1.10, vel = 0.95, esquiva = 0.80, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
+			{nome = "Filhote", chave = "Filhote", rotulo = "Filhote", desde = 0, tamanho = 0.27, vida = 0.30, dano = 0.30, forca = 0.30, vel = 0.82, esquiva = 1.20, montar = false, medo = true, acoes = {}},
+			{nome = "Jovem", chave = "Jovem", rotulo = "Jovem", desde = 21600, tamanho = 0.65, vida = 0.50, dano = 0.55, forca = 0.55, vel = 0.90, esquiva = 1.10, montar = false, acoes = {SaltoPredatorio = true}},
+			{nome = "PreAdulto", chave = "Pre-adulto", rotulo = "Pré-adulto", desde = 86400, tamanho = 0.85, vida = 0.75, dano = 0.80, forca = 0.80, vel = 0.96, esquiva = 1.05, montar = false, acoes = {SaltoPredatorio = true, Investida = true}},
+			{nome = "Adulto", chave = "Adulto", rotulo = "Adulto", desde = 259200, tamanho = 1.0, vida = 1.0, dano = 1.0, forca = 1.0, vel = 1.0, esquiva = 1.0, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
+			{nome = "Anciao", chave = "Anciao", rotulo = "Ancião", desde = 1296000, tamanho = 1.10, vida = 1.15, dano = 1.10, forca = 1.10, vel = 0.95, esquiva = 0.80, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
 		},
 		padroes = {{nome = "CinzaFloresta", rotulo = "Cinza da Floresta", peso = 50}, {nome = "MarromSelvagem", rotulo = "Marrom Selvagem", peso = 35}, {nome = "AreiaBosque", rotulo = "Areia do Bosque", peso = 15}}},
 	-- 20/11 HITBOX DE CONTATO [A TESTAR]: corpo do alvo = capsulas nos OSSOS (acompanham a animacao; cauda e pelos fora) e o golpe
@@ -242,7 +247,7 @@ return {
 	},
 	-- 10/12 [PROVISORIO] lote "Lobo defende o dono" (decisoes do usuario): H / botao DESCANSAR deita o lobo do dono e recupera energia mais
 	-- rapido; em combate ele larga a briga e volta ao dono. regen = vezes a recuperacao normal; dist = dono longe: levanta e segue.
-	Descanso = {regen = 2, dist = 30, pausaDefesa = 3, combateSeg = 6},
+	Descanso = {regen = 2, dist = 30, pausaDefesa = 3, combateSeg = 6, largarSeg = 8},   -- largarSeg (20/12): ignora os inimigos desta briga ate ficarem esse tempo sem bater; inimigo novo: defende
 	-- 14/12 [PROVISORIO] lote "Lobos vivos na floresta e ovo" (decisoes do usuario 14/12):
 	-- Defesa: o lobo do dono so luta com quem esta ate raio studs do dono (nao persegue longe; regra 19).
 	Defesa = {raio = 35},
