@@ -169,37 +169,65 @@ local function pedirGesto(L, g)                                            -- Lo
 	if K.pararGesto then K.pararGesto(L) end
 	L.gestoPedido = {nome = g.nome, dur = g.dur, senta = g.senta, ate = os.clock() + 3}
 end
--- o braco do jogador vai ate o lobo (IK; nenhum clipe novo) e o corpo vira para ele
-local function bracoNoLobo(L, hrp, seg)
-	local ch = hrp.Parent; local hum = ch and ch:FindFirstChildOfClass("Humanoid"); local mao, ombro = ch and ch:FindFirstChild("RightHand"), ch and ch:FindFirstChild("RightUpperArm")
-	if not (hum and mao and ombro and L.modelo.PrimaryPart) then return end
-	local lado = L.modelo:FindFirstChild("Pescoco1", true); local p = lado and (lado:IsA("Attachment") and lado.WorldPosition) or L.modelo:GetPivot().Position
-	local de = hrp.Position; local dir = plano(p - de); if dir.Magnitude < 0.2 then return end
-	hrp.CFrame = CFrame.lookAt(de, de + dir)
-	local a = Instance.new("Attachment"); a.Name = "AlvoCarinho"; a.Parent = L.modelo.PrimaryPart; a.WorldPosition = p + Vector3.new(0, 0.35 * L.modelo:GetScale(), 0)
-	local ik = Instance.new("IKControl"); ik.Name = "Carinho"; ik.Type = Enum.IKControlType.Position; ik.ChainRoot = ombro; ik.EndEffector = mao; ik.Target = a; ik.Weight = 0; ik.SmoothTime = 0.1; ik.Parent = hum
-	TweenService:Create(ik, TweenInfo.new(0.4), {Weight = 1}):Play()
-	local base = a.WorldPosition; local u = plano(L.modelo:GetPivot().LookVector).Unit
+-- 20/12 (pedido do usuario): carinho colado no lobo. Ponto do pelo na lateral do ombro, do lado em que o jogador esta.
+function U.contato(L, de)
+	local m = L.modelo; local pt, pe = m:FindFirstChild("Peito", true), m:FindFirstChild("Pescoco1", true)
+	if not (pt and pe and pt:IsA("Attachment") and pe:IsA("Attachment")) then return nil end
+	local k = C.carinho.contato[L.idade or "Adulto"] or C.carinho.contato.Adulto; local e = m:GetScale(); local pv = m:GetPivot()
+	local lado = (de - pv.Position):Dot(pv.RightVector) < 0 and -1 or 1
+	return (pt.WorldPosition + pe.WorldPosition) / 2 + Vector3.new(0, k.sobe * e, 0) + pv.RightVector * lado * k.meia * e, pt, pv.RightVector * lado
+end
+-- a mao do jogador encosta no pelo e alisa (IK; nenhum clipe novo). O alvo fica preso ao osso: acompanha o lobo em cada cliente.
+local function bracoNoLobo(L, hrp, seg, aoFim)
+	local ch = hrp.Parent; local hum = ch and ch:FindFirstChildOfClass("Humanoid"); if not hum then return end
+	local p, osso, fora = U.contato(L, hrp.Position); if not p then return end
+	local e = L.modelo:GetScale(); local u = osso.WorldCFrame:VectorToObjectSpace(plano(L.modelo:GetPivot().LookVector).Unit)
+	local base = osso.WorldCFrame:PointToObjectSpace(p + fora * 0.12)         -- meia espessura da mao
+	local lixo, iks = {}, {}
+	local function alvo(nome, pai, cf) local a = Instance.new("Attachment"); a.Name = nome; a.CFrame = cf; a.Parent = pai; table.insert(lixo, a); return a end
+	local function ik(nome, tipo, raiz, ponta, alv, polo)
+		local r, f = ch:FindFirstChild(raiz), ch:FindFirstChild(ponta); if not (r and f) then return end
+		local k = Instance.new("IKControl"); k.Name = nome; k.Type = tipo; k.ChainRoot = r; k.EndEffector = f; k.Target = alv; k.Pole = polo; k.Weight = 0; k.SmoothTime = 0.08; k.Parent = hum
+		TweenService:Create(k, TweenInfo.new(0.45), {Weight = 1}):Play(); table.insert(iks, k); table.insert(lixo, k)
+	end
+	local T = Enum.IKControlType; local a = alvo("AlvoCarinho", osso, CFrame.new(base))
+	ik("Carinho", T.Position, "RightUpperArm", "RightHand", a, e >= C.carinho.ajoelha and alvo("PoloCotovelo", hrp, CFrame.new(2.5, -4, 1)) or nil)   -- cotovelo para baixo
+	ik("CarinhoOlhar", T.LookAt, "Head", "Head", a)
+	local h0 = hum.HipHeight
+	if e < C.carinho.ajoelha then                                             -- filhote: o jogador se ajoelha ao lado dele
+		local s = h0 / 2
+		ik("CarinhoTronco", T.Rotation, "UpperTorso", "UpperTorso", alvo("AlvoTronco", hrp, CFrame.Angles(math.rad(-36), 0, 0)))
+		ik("CarinhoPeE", T.Position, "LeftUpperLeg", "LeftFoot", alvo("AlvoPeE", hrp, CFrame.new(-0.5 * s, -1.75 * s, -0.7 * s)), alvo("PoloE", hrp, CFrame.new(-0.5 * s, 0, -5 * s)))
+		ik("CarinhoPeD", T.Position, "RightUpperLeg", "RightFoot", alvo("AlvoPeD", hrp, CFrame.new(0.5 * s, -1.6 * s, 1.15 * s)), alvo("PoloD", hrp, CFrame.new(0.5 * s, -2 * s, -5 * s)))
+		TweenService:Create(hum, TweenInfo.new(0.45), {HipHeight = h0 * 0.48}):Play()
+	end
+	local function solta()
+		for _, k in ipairs(iks) do TweenService:Create(k, TweenInfo.new(0.35), {Weight = 0}):Play() end
+		if e < C.carinho.ajoelha then TweenService:Create(hum, TweenInfo.new(0.35), {HipHeight = h0}):Play() end
+		for _, x in ipairs(lixo) do Deb:AddItem(x, 0.45) end
+	end
 	task.spawn(function()
-		local t0 = os.clock()
-		while os.clock() - t0 < seg and ik.Parent and hum.MoveDirection.Magnitude < 0.1 and L.modelo.Parent do   -- a mao vai e volta no pelo
-			local on = L.modelo:FindFirstChild("Pescoco1", true); if on and on:IsA("Attachment") then base = on.WorldPosition + Vector3.new(0, 0.35 * L.modelo:GetScale(), 0) end
-			a.WorldPosition = base - u * (math.sin((os.clock() - t0) * 4) * 0.45 * math.min(1, L.modelo:GetScale() + 0.3)); task.wait(0.05)
+		local t0 = os.clock(); local inteiro = true
+		while os.clock() - t0 < seg do                                         -- a mao vai e volta no pelo
+			if hum.MoveDirection.Magnitude > 0.1 or hum.Sit or hum.Health <= 0 or not L.modelo.Parent or L.estado ~= "Livre" then inteiro = false; break end
+			a.Position = base - u * (math.sin((os.clock() - t0) * 4) * 0.4 * math.min(1, e + 0.2)); task.wait(0.05)
 		end
-		TweenService:Create(ik, TweenInfo.new(0.35), {Weight = 0}):Play(); task.wait(0.4); ik:Destroy(); a:Destroy()
+		solta(); if inteiro then aoFim() end
 	end)
-	Deb:AddItem(ik, seg + 3); Deb:AddItem(a, seg + 3)
 end
 local function Carinho(L)
 	local uid = L.donoUid; local c = cuida(uid); if not c then return false, "dados ainda carregando" end
 	local ok, h = calmo(L); if not ok then return false, h end
 	if os.clock() < (L.carinhoEm or 0) then return false, "ele acabou de ganhar carinho" end
-	local pe = L.modelo:FindFirstChild("Pescoco1", true); if not (pe and pe:IsA("Attachment")) then return false, "o lobo está ocupado" end
-	if plano(h.Position - pe.WorldPosition).Magnitude > C.carinho.mao + 1.3 * L.modelo:GetScale() then return false, "chegue mais perto do pescoço" end   -- a mao tem de alcancar
+	local pt = U.contato(L, h.Position); if not pt then return false, "o lobo está ocupado" end
+	if plano(h.Position - pt).Magnitude > C.carinho.mao then return false, "chegue mais perto dele" end   -- a mao tem de alcancar
 	L.carinhoEm = os.clock() + C.carinho.espera
 	local g = C.carinho.reacao[L.idade or "Adulto"] or C.carinho.reacao.Adulto
 	if U.jeito(c) == "Desconfiado" and U.nivel(c.vin) == 1 then g = C.carinho.desconfiado end   -- ainda arisco: so observa
-	pedirGesto(L, g); bracoNoLobo(L, h, C.carinho.seg)
+	if K.pararGesto then K.pararGesto(L) end; L.calmoDesde = os.clock(); L.gestoEm = os.clock() + C.carinho.seg + 1.5   -- quieto enquanto recebe; reage no fim
+	L.carinhoAte = os.clock() + C.carinho.seg + (g.dur or g.senta or 3) + 1; L.licT = nil                                  -- nao se afasta do dono enquanto isso
+	if L.licenca then L.licenca = nil; L.segV = nil; L.ritmoApl = nil; L.assenta = true; L.chao = nil; L.C.base("Repouso", 0.35) end
+	bracoNoLobo(L, h, C.carinho.seg, function() pedirGesto(L, g) end)
 	aviseCliente(L.dono, L.modelo, "carinho"); U.ganhar(uid, "car"); return true
 end
 local function Comer(L)

@@ -2465,7 +2465,7 @@ RS.Heartbeat:Connect(function(dt)
 					assentar(L, cf + plano(cf.LookVector).Unit * (v * dt), dt)
 				end
 			else
-				if folga < mv.licencaEm and vdH.Magnitude < 0.5 and not medo then
+				if folga < mv.licencaEm and vdH.Magnitude < 0.5 and not medo and agoraS > (L.carinhoAte or 0) then   -- 20/12: recebendo carinho ele fica
 					L.licT = L.licT or agoraS
 					if agoraS - L.licT > mv.licencaEspera then
 						local lp = piv:PointToObjectSpace(alvo); pararGesto(L); L.segV = 0

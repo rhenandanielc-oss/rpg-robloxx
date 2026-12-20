@@ -24,7 +24,10 @@ return {
 		nome = {min = 2, max = 16, espera = 3, verDe = 40, altura = 8.6},
 		fome = {inicio = 80, pede = 45, faminto = 15, duraSeg = 5400, vel = -0.08, dano = -0.10, gravaSeg = 300},
 		comer = {enche = 35, cheio = 95, espera = 6, seg = 4.2, frente = 6.9},
-		carinho = {espera = 8, seg = 3, mao = 3.6, desconfiado = {nome = "Observar", dur = 4}, reacao = {Filhote = {nome = "RolarBarriga", dur = 6.5},
+		-- carinho (20/12, pedido do usuario: colado no lobo, mao no pelo): contato = lateral do ombro, por unidade de tamanho (meia = meia largura
+		-- medida na malha; sobe = altura acima do meio Peito-Pescoco1); corpo = distancia do pelo ao centro do jogador; mao = tolerancia do servidor.
+		carinho = {espera = 8, seg = 3.4, mao = 2.6, corpo = 1.0, ombro = 0.9, ajoelha = 0.5, contato = {Filhote = {meia = 0.95, sobe = 0.55, corpo = 1.15}, Jovem = {meia = 0.95, sobe = 0.15},
+			PreAdulto = {meia = 1.12, sobe = -0.35}, Adulto = {meia = 1.4, sobe = -0.7}, Anciao = {meia = 1.56, sobe = -0.82}}, desconfiado = {nome = "Observar", dur = 4}, reacao = {Filhote = {nome = "RolarBarriga", dur = 6.5},
 			Jovem = {nome = "PulinhoBrincar", dur = 1.9}, PreAdulto = {nome = "ConviteBrincar", dur = 3}, Adulto = {nome = "Saudacao", dur = 3.6}, Anciao = {nome = "Sentar", senta = 4}}},
 		vinculo = {max = 1000, passeioStuds = 500, ganho = {car = 5, com = 10, pas = 5, ven = 5}, teto = {car = 30, com = 40, pas = 60, ven = 60},
 			niveis = {{nome = "Novo amigo", desde = 0}, {nome = "Companheiro", desde = 100, libera = "Sentar junto"},

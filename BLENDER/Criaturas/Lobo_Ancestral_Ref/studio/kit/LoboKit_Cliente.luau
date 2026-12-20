@@ -771,17 +771,25 @@ end
 local pagina = "principal"
 local function indo(p) return function() pagina = p end end
 local function cuidarDe(acao) return function(m) pedirPoder(m, acao, "menu") end end
-local function irFazerCarinho(m)                                               -- anda ate o lado do pescoco e so entao pede o carinho
+local function irFazerCarinho(m)                                               -- encosta no ombro do lobo e so entao pede o carinho (20/12: colado nele)
 	local ch = eu.Character; local h, r = ch and ch:FindFirstChildOfClass("Humanoid"), ch and ch:FindFirstChild("HumanoidRootPart")
-	local b = m:FindFirstChild("Pescoco1", true); if not (h and r and b and b:IsA("Attachment")) then return end
-	local p, dir = b.WorldPosition, m:GetPivot().RightVector; local lado = (r.Position - m:GetPivot().Position):Dot(dir) < 0 and -1 or 1
-	local alvo = p + dir * lado * (1.5 + 1.3 * m:GetScale()); alvo = Vector3.new(alvo.X, r.Position.Y, alvo.Z)
+	local a, b = m:FindFirstChild("Peito", true), m:FindFirstChild("Pescoco1", true); if not (h and r and a and b and a:IsA("Attachment") and b:IsA("Attachment")) then return end
+	local Q = CFG.Cuidado.carinho; local k = Q.contato[m:GetAttribute("Idade") or "Adulto"] or Q.contato.Adulto
+	local dir = m:GetPivot().RightVector; dir = (dir * Vector3.new(1, 0, 1)).Unit; if (r.Position - m:GetPivot().Position):Dot(dir) < 0 then dir = -dir end
+	local dirJ = (-dir):Cross(Vector3.yAxis)                                     -- direita do jogador virado para o lobo: o ombro direito fica na frente do pelo
+	local function onde() local p = (a.WorldPosition + b.WorldPosition) / 2 + dir * (k.meia * m:GetScale() + (k.corpo or Q.corpo)) - dirJ * Q.ombro; return Vector3.new(p.X, r.Position.Y, p.Z) end
+	local function falta() return ((r.Position - onde()) * Vector3.new(1, 0, 1)).Magnitude end
 	task.spawn(function()
 		local t0 = os.clock()
-		while os.clock() - t0 < 2.5 and ((r.Position - alvo) * Vector3.new(1, 0, 1)).Magnitude > 0.9 do h:MoveTo(alvo); task.wait(0.1) end
+		while os.clock() - t0 < 2.5 and falta() > 0.7 do h:MoveTo(onde()); task.wait(0.05) end
 		h:MoveTo(r.Position)
-		if ((r.Position - alvo) * Vector3.new(1, 0, 1)).Magnitude > 2 then return finToast("Chegue mais perto do pescoço dele", Color3.fromRGB(255, 190, 130)) end   -- caminho bloqueado
-		task.wait(0.3); if m.Parent then cuidarDe("Carinho")(m) end
+		if falta() > 1.3 then return finToast("Chegue mais perto dele", Color3.fromRGB(255, 190, 130)) end   -- caminho bloqueado
+		local c0, t1 = r.CFrame, os.clock()                                       -- ultimo passo: vira e encosta no lugar exato
+		while os.clock() - t1 < 0.25 do
+			local p = onde(); r.CFrame = c0:Lerp(CFrame.lookAt(p, p - dir), math.min(1, (os.clock() - t1) / 0.25)); game:GetService("RunService").Heartbeat:Wait()
+			if not (r.Parent and m.Parent) then return end
+		end
+		r.AssemblyLinearVelocity = Vector3.zero; task.wait(0.15); if m.Parent then cuidarDe("Carinho")(m) end
 	end)
 end
 local function na(p) return function(_, e) return e == "pe" and pagina == p end end
