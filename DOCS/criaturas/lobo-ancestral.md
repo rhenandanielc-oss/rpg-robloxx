@@ -4420,3 +4420,22 @@ Feito (módulo novo `CuidadoLobo.luau`; números em `ConfigKitLobo.Cuidado`, tod
 Testado em Play de 1 jogador, gaveta de teste: recusas do nome; carinho longe e sem pescoço recusado; cervo e javali caçados; carne 4 > 7; 1 h faminto sem morrer; bônus 0 contra jogador; duas sessões juntadas sem dobrar; 3 falhas seguidas e salvou depois; mudança no último instante voltou; fome não volta durante a gravação (70 passos).
 Não testado: 2 jogadores, celular real, censura do filtro (o Studio não censura).
 Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de carne já guardada; há só 2 cervos e 1 javali, na Lagoa 5.
+
+### 20/12/2026: lobo com corpo sólido (usuário: "Aprovo, porem deixe colisao, sem entrar dentro do lobo")
+- O carinho foi aprovado pelo usuário, com um pedido: o jogador não pode entrar dentro do lobo.
+- **Como funciona.** O lobo continua ancorado e sem colisão física, para não empurrar o mundo nem o cavaleiro. Cada cliente empurra o próprio personagem para fora de duas cápsulas, que seguem a pose animada dos ossos (deitado e sentado acompanham):
+  - tronco: da Pelve até a frente do peito (ombro + 0,9 × tamanho), com raio igual à meia largura do ombro de cada idade;
+  - pescoço: de Pescoco1 até a Cabeça, com 55% desse raio.
+- **Folgas.** O jogador fica a 0,9 do corpo. Com a mão no lobo, a folga cai para 0,6, para a respiração dele não empurrar o jogador. O empurrão roda antes e depois da física de cada quadro: com FPS baixo, entrava ~1 stud num quadro.
+- **Onde vale.** Todos os Lobos Ancestrais (selvagens e de jogadores). Desliga com o jogador montado e para lobo no Refúgio. Só vale na altura do corpo: dá para pular por cima do filhote. Patas e rabo não são sólidos.
+- **Erro antigo corrigido.** O atributo Idade "Pre-adulto" não batia com a tabela "PreAdulto" no cliente. A caminhada do carinho do Pré-adulto usava as medidas do Adulto.
+- **Testado em Play com 1 jogador:**
+  - atravessar pela anca, meio e ombro, dos dois lados, nas 5 idades: o jogador para no limite, com 0 quadros dentro;
+  - o Filhote, que é curto, o jogador contorna;
+  - lobo deitado e sentado: nunca entra;
+  - dar a volta pela frente: nunca entra (pior caso −0,25);
+  - carinho nas 5 idades: a mão fica no pelo (0,1 a 0,9);
+  - montar: firme na sela; descer: cai ao lado.
+- **Aprovação.** Aprovado pelo Codex (delegado) na rodada 2: o Codex retirou o apontamento da rodada 1, de que a pose seria a de repouso, depois das medidas no cliente.
+- **Place e commit.** rpg_roblox salvo na versão 872 (para voltar: 866), com commit local.
+- **Não testado:** 2 jogadores e celular real.

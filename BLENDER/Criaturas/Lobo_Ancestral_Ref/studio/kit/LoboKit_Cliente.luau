@@ -771,10 +771,15 @@ end
 local pagina = "principal"
 local function indo(p) return function() pagina = p end end
 local function cuidarDe(acao) return function(m) pedirPoder(m, acao, "menu") end end
+local function contatoDe(m)                                                    -- 20/12: o atributo Idade e a chave ("Pre-adulto"); a tabela usa o nome ("PreAdulto")
+	local Q, v = CFG.Cuidado.carinho, m:GetAttribute("Idade")
+	for _, e in ipairs(CFG.Idade.estagios) do if e.chave == v then v = e.nome; break end end
+	return Q.contato[v or "Adulto"] or Q.contato.Adulto
+end
 local function irFazerCarinho(m)                                               -- encosta no ombro do lobo e so entao pede o carinho (20/12: colado nele)
 	local ch = eu.Character; local h, r = ch and ch:FindFirstChildOfClass("Humanoid"), ch and ch:FindFirstChild("HumanoidRootPart")
 	local a, b = m:FindFirstChild("Peito", true), m:FindFirstChild("Pescoco1", true); if not (h and r and a and b and a:IsA("Attachment") and b:IsA("Attachment")) then return end
-	local Q = CFG.Cuidado.carinho; local k = Q.contato[m:GetAttribute("Idade") or "Adulto"] or Q.contato.Adulto
+	local Q = CFG.Cuidado.carinho; local k = contatoDe(m)
 	local dir = m:GetPivot().RightVector; dir = (dir * Vector3.new(1, 0, 1)).Unit; if (r.Position - m:GetPivot().Position):Dot(dir) < 0 then dir = -dir end
 	local dirJ = (-dir):Cross(Vector3.yAxis)                                     -- direita do jogador virado para o lobo: o ombro direito fica na frente do pelo
 	local function onde() local p = (a.WorldPosition + b.WorldPosition) / 2 + dir * (k.meia * m:GetScale() + (k.corpo or Q.corpo)) - dirJ * Q.ombro; return Vector3.new(p.X, r.Position.Y, p.Z) end
@@ -1532,3 +1537,56 @@ task.spawn(function()
 		task.wait(0.4)
 	end
 end)
+
+-- 20/12 (pedido do usuario: "deixe colisao, sem entrar dentro do lobo"): o lobo tem corpo para o jogador. O lobo e ancorado e
+-- sem colisao (para nao empurrar o mundo nem o cavaleiro); aqui cada cliente empurra o PROPRIO personagem para fora do tronco
+-- (Pelve -> ombro) e do pescoco (Pescoco1 -> Cabeca), pela pose animada dos ossos neste cliente (deitado/sentado acompanha).
+-- Raio do tronco = meia largura medida no ombro de cada idade (Cuidado.carinho.contato); folga do jogador menor que a do carinho.
+do
+	local Q = CFG.Cuidado.carinho
+	local FOLGA = 0.9                                            -- meia largura do jogador (o carinho encosta a 1,0)
+	local lista, proxBusca = {}, 0
+	local function seg(p, a, b)                                  -- ponto do segmento a-b mais perto de p, so no plano
+		local ab = (b - a) * Vector3.new(1, 0, 1); local l2 = ab:Dot(ab)
+		local t = l2 > 1e-4 and math.clamp(((p - a) * Vector3.new(1, 0, 1)):Dot(ab) / l2, 0, 1) or 0
+		return a:Lerp(b, t)
+	end
+	local function osso(m, n) local o = m:FindFirstChild(n, true); return o and o:IsA("Bone") and o or nil end
+	local function empurrar()
+		local ch = eu.Character; local r = ch and ch:FindFirstChild("HumanoidRootPart"); local h = ch and ch:FindFirstChildOfClass("Humanoid")
+		if not (r and h) or r.Anchored or h.Sit or h.PlatformStand or r:FindFirstChild("MontariaSolda") or h.Health <= 0 then return end
+		if os.clock() > proxBusca then                           -- lobos perto (todas as idades, selvagens e de jogadores)
+			proxBusca = os.clock() + 0.5; table.clear(lista)
+			for _, m in ipairs(AREA:GetChildren()) do
+				if m:IsA("Model") and m:GetAttribute("Especie") == "LoboAncestral" and not m:GetAttribute("NoRefugio") and m:GetAttribute("CavaleiroUserId") ~= eu.UserId then
+					local pv = m:GetPivot().Position; if ((pv - r.Position) * Vector3.new(1, 0, 1)).Magnitude < 20 * math.max(m:GetScale(), 0.3) then
+						local pe, ps, p1, cb = osso(m, "Pelve"), osso(m, "Peito"), osso(m, "Pescoco1"), osso(m, "Cabeca")
+						if pe and ps and p1 and cb then table.insert(lista, {m = m, pe = pe, ps = ps, p1 = p1, cb = cb}) end
+					end
+				end
+			end
+		end
+		local folga = h:FindFirstChild("Carinho") and 0.6 or FOLGA     -- com a mao no lobo: a respiracao dele nao empurra o jogador
+		local pos = r.Position; local alto = pos.Y + 1.6; local baixo = pos.Y - h.HipHeight - r.Size.Y / 2
+		for _, w in ipairs(lista) do
+			local m = w.m; if m.Parent then
+				local k = contatoDe(m); local rt = k.meia * m:GetScale()
+				local ombro = (w.ps.WorldPosition + w.p1.WorldPosition) / 2; local pe = w.pe.WorldPosition
+				local fr = (ombro - pe) * Vector3.new(1, 0, 1); local peito = fr.Magnitude > 0.05 and ombro + fr.Unit * 0.9 * m:GetScale() or ombro   -- ate a frente do peito
+				for _, s in ipairs({{pe, peito, rt}, {w.p1.WorldPosition, w.cb.WorldPosition, rt * 0.55}}) do
+					local c = seg(pos, s[1], s[2]); local raio = s[3]
+					if alto > c.Y - raio * 1.15 and baixo < c.Y + raio then    -- o jogador esta na altura do corpo (pode pular por cima do filhote)
+						local d = (pos - c) * Vector3.new(1, 0, 1); local dist = d.Magnitude; local min = raio + folga
+						if dist < min then
+							local n = dist > 0.05 and d / dist or (m:GetPivot().RightVector * Vector3.new(1, 0, 1)).Unit
+							pos += n * (min - dist); r.CFrame = r.CFrame + n * (min - dist)
+							local v = r.AssemblyLinearVelocity; local vn = v:Dot(n); if vn < 0 then r.AssemblyLinearVelocity = v - n * vn end
+						end
+					end
+				end
+			end
+		end
+	end
+	RunService.PreSimulation:Connect(empurrar)
+	RunService.PostSimulation:Connect(empurrar)                  -- de novo depois da fisica: com FPS baixo o passo do quadro e longo e entrava ~1 stud
+end
