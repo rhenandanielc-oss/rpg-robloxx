@@ -4396,3 +4396,5 @@ Decisão do usuário: "quero que ele cresça progressivamente, sem crescer do na
 - Medido: ombro nas trocas 3,55→3,56, 4,57→4,58, 5,33→5,35, 5,89→5,90. Montar com tamanho 1,057: ok.
 - Limite: corpo e pelo (textura) ainda trocam de uma vez na mudança de idade, já no mesmo tamanho. Vida, dano e poderes continuam por idade.
 - O raio de acerto do corpo agora acompanha o tamanho (`corpoDe`). Aprovado pelo Codex (delegado); aguarda o usuário.
+
+**APROVADO PELO USUÁRIO em 20/12/2026** ("aprovo"): lote "Lobo companheiro", itens 1 a 5, com o crescimento aos poucos (v851). Pendente só o teste com 2 jogadores (item 6).
