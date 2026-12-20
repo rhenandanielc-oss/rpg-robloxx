@@ -147,6 +147,7 @@ function M.iniciar(H)
 		local mt = L.mont
 		if plr ~= L.dono then logc("MONTARIA", L, "MONTAR recusado (" .. plr.Name .. "): nao e o dono"); return end
 		if mt.fase ~= "livre" then logc("MONTARIA", L, "MONTAR recusado: fase " .. mt.fase); return end
+		if L.modelo:GetAttribute("PodeMontar") == false then avisar(plr, "O lobo ainda é novo para montar"); logc("MONTARIA", L, "MONTAR recusado: idade"); return end   -- 20/12 (oficial: so desde o Adulto)
 		if L.modelo:GetAttribute("Nadando") then avisar(plr, "O lobo está nadando"); logc("MONTARIA", L, "MONTAR recusado: nadando"); return end   -- 11/12: vale tambem pelo menu
 		if L.ia and L.ia.descanso then L.ia.levanta = true; L.ia.proxima = 0; avisar(plr, "O lobo está se levantando"); return end   -- 10/12
 		if L.ia and L.ia.defesa then K.IA2.encerrarDefesa(L, "o dono montou") end
@@ -563,12 +564,12 @@ function M.iniciar(H)
 				if L.mont.fase == "montado" or L.mont.fase == "subindo" then task.defer(arremessar, L) end   -- defer: CaidoLado ja definido
 			elseif L.mont.bloqueioQueda then
 				L.mont.bloqueioQueda = nil
-				if L.mont.fase == "livre" then pr.Enabled = true end
+				if L.mont.fase == "livre" then pr.Enabled = L.modelo:GetAttribute("PodeMontar") ~= false end
 				logc("MONTARIA", L, "lobo levantou: Montar liberado")
 			end
 		end)
 		L.modelo:GetAttributeChangedSignal("Nadando"):Connect(function()    -- 10/12: nadando nao se monta; o botao some
-			pr.Enabled = not L.modelo:GetAttribute("Nadando") and L.mont.fase == "livre" and not L.mont.bloqueioQueda
+			pr.Enabled = L.modelo:GetAttribute("PodeMontar") ~= false and not L.modelo:GetAttribute("Nadando") and L.mont.fase == "livre" and not L.mont.bloqueioQueda
 		end)
 		fase(L, "livre")
 	end

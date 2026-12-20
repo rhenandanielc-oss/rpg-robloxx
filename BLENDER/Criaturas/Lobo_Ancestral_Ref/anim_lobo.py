@@ -976,6 +976,8 @@ if os.environ.get("LOBO_VIDA") == "4":                # lote 4 (12/11): vocal e 
     exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comportamento", "clipes_vida_l4.py"), encoding="utf-8").read(), globals())
 if os.environ.get("LOBO_VIDA") == "5":                # lote 5 (12/11): revisao dos existentes (comportamento/clipes_vida_l5.py; base v31 intacta)
     exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comportamento", "clipes_vida_l5.py"), encoding="utf-8").read(), globals())
+if os.environ.get("LOBO_VIDA") == "6":                # lote 6 (20/12): filhote brincalhao (comportamento/clipes_vida_l6.py)
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comportamento", "clipes_vida_l6.py"), encoding="utf-8").read(), globals())
 dg =bpy.context.evaluated_depsgraph_get()
 manifesto = {}; QUADROS = {}
 paw_idx = None

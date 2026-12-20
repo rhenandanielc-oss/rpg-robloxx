@@ -714,6 +714,12 @@ EVENTO.OnClientEvent:Connect(function(tipo, _, a, ok, por) if tipo == "Resposta"
 -- O servidor continua decidindo (K.chamar recusa antes do tempo); a tecla R chama quando a espera acabou, sem mensagem.
 local CHAMAR_SEG = (CFG.Refugio and CFG.Refugio.chamarSeg) or 60
 local function faltaChamar(m) return (m:GetAttribute("RefugioAte") or 0) - workspace:GetServerTimeNow() end
+local function textoIdade(m)                                                  -- 20/12 lote "Finalizar o Lobo Ancestral": idade no cartao do animal
+	local n = m:GetAttribute("IdadeNome"); if not n then return nil end
+	local p = m:GetAttribute("ProximaIdadeEm"); if not p or n == "Adulto" then return n end   -- Adulto -> Anciao demora dias: sem contagem
+	local s = math.max(0, p - workspace:GetServerTimeNow()); local h, mi = s // 3600, math.ceil(s % 3600 / 60)
+	return (n == "Pré-adulto" and "Pré-ad." or n) .. " (" .. (h >= 1 and string.format("%dh", h) or string.format("%dmin", mi)) .. ")"   -- curto: tempo ate crescer; cabe no cartao do celular
+end
 local PainelAnimais = require(game:GetService("ReplicatedStorage"):WaitForChild("Comum"):WaitForChild("PainelMeusAnimais"))
 PainelAnimais.registrar({
 	id = "LoboAncestral", nome = "Lobo Ancestral", ordem = 1,
@@ -726,10 +732,10 @@ PainelAnimais.registrar({
 		return (hrp and (hrp.Position - m:GetPivot().Position).Magnitude <= 40) and "comigo" or "mundo"   -- 40 studs [PROVISORIO]
 	end,
 	estado = function(m)
-		if m:GetAttribute("NoRefugio") then return nil end
+		if m:GetAttribute("NoRefugio") then return textoIdade(m) end
 		if m:GetAttribute("Incapacitado") then return "Caído" end
 		if m:GetAttribute("Descansando") then return "Descansando" end
-		return nil
+		return textoIdade(m)                                                      -- 20/12: "Filhote (1h)"
 	end,
 	chamar = {
 		visivel = function(m) return m:GetAttribute("NoRefugio") == true end,
@@ -773,7 +779,7 @@ local rodaLobo = Roda.novo({
 	end,
 	acoes = {
 		{nome = "Btn_Montar", icone = ICONE.sela, rotulo = "Montar",
-			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Nadando") end,
+			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Nadando") and m:GetAttribute("PodeMontar") ~= false end,   -- 20/12: so Adulto/Anciao
 			acao = function() if MONT_CMD then logBtn({tipo = "pedido", acao = "Montar", origem = "menu"}); MONT_CMD:FireServer("montar") end end},
 		{nome = "Btn_Descansar", icone = ICONE.lua, rotulo = function(m) return m and m:GetAttribute("Descansando") and "Levantar" or "Descansar" end,
 			visivel = function(_, e) return e == "pe" end,

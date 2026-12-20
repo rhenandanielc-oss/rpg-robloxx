@@ -99,6 +99,7 @@ local function juntarProg(d, o)
 	for _, src in ipairs({d.itens or {}, o.itens or {}}) do for k, v in pairs(src) do local x = it[k] or {rec = 0, gasto = 0}; it[k] = {rec = math.max(x.rec, v.rec or 0), gasto = math.max(x.gasto, v.gasto or 0)} end end
 	d.itens = it
 	d.pecas = uniao(d.pecas, o.pecas)
+	if C.K.idade and d.cresc == nil then d.cresc = C.K.idade.juntar(o.cresc, d.cresc) end   -- 20/12: idade e cor natural
 	if d.fixada == nil then d.fixada = o.fixada end                        -- 18/12: missao fixada na tela ("" = nenhuma)
 	if d.pelagem == nil then d.pelagem = o.pelagem end                     -- 18/12: pelagem do lobo em uso (so visual)
 	if d.vestida == nil then d.vestida = o.vestida end                     -- 16/12 lote A: armadura vestida (so visual)
@@ -115,7 +116,7 @@ local function deltaItens(o, a, b)                                         -- o 
 	return r
 end
 local function deltaNum(o, a, b) local r = table.clone(o or {}); b = b or {}; for k, v in pairs(a or {}) do r[k] = (r[k] or 0) + math.max(0, v - (b[k] or 0)) end return r end
-local function marcarBase(reg) reg.baseIt = copiaCont(reg.d.itens); reg.baseAb = table.clone(reg.d.abates or {}); reg.basePc = table.clone(reg.d.pecas or {}); reg.basePel = reg.d.pelagem; reg.baseFix = reg.d.fixada end
+local function marcarBase(reg) reg.baseIt = copiaCont(reg.d.itens); reg.baseAb = table.clone(reg.d.abates or {}); reg.basePc = table.clone(reg.d.pecas or {}); reg.basePel = reg.d.pelagem; reg.baseFix = reg.d.fixada; reg.baseCr = reg.d.cresc and table.clone(reg.d.cresc) end
 -- 17/12 (revisao do Codex; decisao do usuario "Descontar a repetida"): a mesma peca fabricada nas duas sessoes desde a base fica uma so
 -- e o custo de uma delas volta (senao cobrava os materiais duas vezes por uma peca)
 local function descontarRepetidas(itens, outras, minhas, base)
@@ -147,7 +148,7 @@ local function salvar(uid, motivo, regX)
 	local rev = reg.rev or 0                                                -- revisao local desta copia
 	local base = reg.d.v or 0
 	local copia = table.clone(reg.d); if copia.ovo then copia.ovo = table.clone(copia.ovo) end
-	local bFix = reg.baseFix
+	local bFix = reg.baseFix; local bCr = reg.baseCr                        -- 20/12: idade na ultima gravacao comum
 	local bPel = reg.basePel                                                -- 18/12: pelagem em uso na ultima gravacao comum
 	local bIt, bAb, bPc = reg.baseIt or {}, reg.baseAb or {}, reg.basePc or {}   -- 17/12: base da ultima gravacao comum desta copia
 	for tent = 1, 3 do
@@ -164,6 +165,7 @@ local function salvar(uid, motivo, regX)
 					novo.itens = deltaItens(velho.itens, copia.itens, bIt)        -- 17/12: contadores somam os ganhos das duas sessoes
 					novo.abates = deltaNum(velho.abates, copia.abates, bAb)
 					if copia.fixada == bFix then novo.fixada = velho.fixada end
+					if C.K.idade then novo.cresc = C.K.idade.juntar(velho.cresc, copia.cresc, bCr) end   -- 20/12: nunca rejuvenesce; bonus das duas soma
 					if copia.pelagem == bPel then novo.pelagem = velho.pelagem end   -- 18/12: esta sessao nao trocou a pelagem: vale a da outra
 					descontarRepetidas(novo.itens, velho.pecas, copia.pecas, bPc)   -- 17/12: mesma peca nas duas sessoes: cobra uma vez
 					if novo.lobo and ovoDeLobo(novo.ovo) then novo.ovo = nil elseif novo.lobo then -- 15/12 lote 2: o ovo de outra regiao continua (nao virou lobo)
@@ -179,6 +181,7 @@ local function salvar(uid, motivo, regX)
 				reg.d.lobo, reg.d.pedra, reg.d.ovo, reg.d.ninhoVolta = r.lobo, r.pedra, r.ovo, r.ninhoVolta
 				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados
 				reg.d.tarefas, reg.d.itens, reg.d.pecas, reg.d.pelagem, reg.d.fixada = r.tarefas, r.itens, r.pecas, r.pelagem, r.fixada
+				reg.d.cresc = r.cresc
 				marcarBase(reg)
 				reg.sujo = false
 				if dados[uid] == reg then atributosOvo(uid) end
@@ -188,6 +191,7 @@ local function salvar(uid, motivo, regX)
 				reg.d.ninhoVolta = math.max(reg.d.ninhoVolta or 0, r.ninhoVolta or 0)
 				local itL, abL, pcL = reg.d.itens, reg.d.abates, reg.d.pecas
 				if reg.d.fixada == copia.fixada then reg.d.fixada = r.fixada end; reg.baseFix = r.fixada
+				if C.K.idade then reg.d.cresc = C.K.idade.juntar(r.cresc, reg.d.cresc, copia.cresc); reg.baseCr = r.cresc and table.clone(r.cresc) end   -- 20/12
 				if reg.d.pelagem == copia.pelagem then reg.d.pelagem = r.pelagem end; reg.basePel = r.pelagem   -- 18/12
 				juntarProg(reg.d, r)
 				reg.d.itens = deltaItens(r.itens, itL, copia.itens)                -- 17/12: o que ganhou durante a gravacao continua por cima
@@ -1462,6 +1466,7 @@ end
 local function nascer(plr, reg)
 	local uid = plr.UserId
 	reg.nascendo = true
+	if C.K.idade then reg.d.cresc = C.K.idade.novo(reg.d.ovo and tonumber(reg.d.ovo.fim)) end   -- 20/12: nasce Filhote; conta da hora em que o ovo ficou pronto
 	reg.d.ovo = nil; reg.d.lobo = true                                      -- um so registro: o ovo vira lobo (nunca os dois, nunca nenhum)
 	plr:SetAttribute("OvoRefugioFim", nil)
 	C.K.chocado[uid] = true
@@ -1583,6 +1588,7 @@ local function carregar(plr)
 	elseif reg.d.ovo then plr:SetAttribute("OvoRefugioFim", reg.d.ovo.fim) end
 	if (reg.d.ninhoVolta or 0) > agora() and C.K.ninhoVoltaDe then C.K.ninhoVoltaDe(uid, reg.d.ninhoVolta) end
 	if reg.d.lobo then C.K.chocado[uid] = true end
+	if C.K.idade and C.K.idade.garantir(uid, reg) then mudou(uid, "lobo de antes das idades: Adulto") end   -- 20/12
 	if reg.d.lobo and legado and not (reg.d.regioes and reg.d.regioes.floresta) then   -- 15/12 lote 2/3: so perfil antigo com lobo ja cumpriu a Floresta (lobo nascido com a Floresta trancada nao abre)
 		local rgs = table.clone(reg.d.regioes or {}); rgs.floresta = true; reg.d.regioes = rgs; mudou(uid, "floresta aberta (ja tinha lobo)")
 	end

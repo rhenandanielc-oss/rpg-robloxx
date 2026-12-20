@@ -33,7 +33,9 @@ function M.id(modelo, nome)
 	end
 	return ids[nome]
 end
-function M.clipe(nome) return Ad.clipe(nome) end
+-- 20/12: clipes so publicados (sem os dados no jogo): basta a duracao
+local SOPUB = {ConviteBrincar = 91, PulinhoBrincar = 58, PerseguirRabo = 108, RolarBarriga = 194}
+function M.clipe(nome) if SOPUB[nome] then return {nome = nome, quadros = SOPUB[nome], fps = 30, loop = false, marcadores = {}, ossos = {}} end return Ad.clipe(nome) end
 function M.nomes() return Ad.nomes() end
 
 -- pre-carrega (um clipe por quadro, para nao travar)

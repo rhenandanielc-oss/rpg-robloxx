@@ -1,0 +1,160 @@
+{
+ "ConviteBrincar": {
+  "duracao_s": 3.0,
+  "loop": false,
+  "quadros": 91,
+  "velocidade_studs_s": 0.0,
+  "marcadores": {
+   "Baixou": 0.4,
+   "Levanta": 2.5
+  },
+  "rotacao_raiz_graus": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "dedo_min_z": 0.1,
+  "malha_min_z_fora_das_patas": -0.352,
+  "onde": [
+   1.43,
+   -5.15,
+   -0.35
+  ],
+  "patas_dist_min": 1.9,
+  "erro_ik_por_pe": {
+   "MaoE": 0.0,
+   "MaoD": 0.0,
+   "MetatarsoE": 0.0,
+   "MetatarsoD": 0.0
+  },
+  "alinhamento": {
+   "tronco_x_meio": {
+    "min": -0.366,
+    "max": 0.42,
+    "media": 0.001
+   },
+   "tronco_x_media": {
+    "min": -0.254,
+    "max": 0.301,
+    "media": 0.002
+   },
+   "apoio_dian_x_centro": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": 0.0
+   },
+   "apoio_tras_x_centro": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": 0.0
+   },
+   "apoio_dian_dy": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": -0.0
+   },
+   "apoio_tras_dy": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": -0.0
+   },
+   "ombros_dz": {
+    "min": -0.073,
+    "max": 0.087,
+    "media": -0.0
+   },
+   "quadris_dz": {
+    "min": -0.031,
+    "max": 0.036,
+    "media": -0.0
+   },
+   "ombros_x_centro": {
+    "min": -0.634,
+    "max": 0.749,
+    "media": 0.005
+   },
+   "quadris_x_centro": {
+    "min": -0.044,
+    "max": 0.052,
+    "media": 0.0
+   }
+  }
+ },
+ "PulinhoBrincar": {
+  "duracao_s": 1.9,
+  "loop": false,
+  "quadros": 58,
+  "velocidade_studs_s": 0.0,
+  "marcadores": {
+   "Pulo1": 0.4,
+   "Pulo2": 1.05
+  },
+  "rotacao_raiz_graus": 0.0,
+  "erro_ik_max": 0.0,
+  "desliza_pe_max_studs_s": 0.0,
+  "dedo_min_z": 0.1,
+  "malha_min_z_fora_das_patas": 0.069,
+  "onde": [
+   -0.43,
+   4.14,
+   0.07
+  ],
+  "patas_dist_min": 1.9,
+  "erro_ik_por_pe": {
+   "MaoE": 0.0,
+   "MaoD": 0.0,
+   "MetatarsoE": 0.0,
+   "MetatarsoD": 0.0
+  },
+  "alinhamento": {
+   "tronco_x_meio": {
+    "min": -0.447,
+    "max": 0.408,
+    "media": -0.001
+   },
+   "tronco_x_media": {
+    "min": -0.39,
+    "max": 0.41,
+    "media": -0.0
+   },
+   "apoio_dian_x_centro": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": 0.0
+   },
+   "apoio_tras_x_centro": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": 0.0
+   },
+   "apoio_dian_dy": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": 0.0
+   },
+   "apoio_tras_dy": {
+    "min": -0.0,
+    "max": 0.0,
+    "media": -0.0
+   },
+   "ombros_dz": {
+    "min": -0.031,
+    "max": 0.008,
+    "media": -0.003
+   },
+   "quadris_dz": {
+    "min": -0.013,
+    "max": 0.003,
+    "media": -0.001
+   },
+   "ombros_x_centro": {
+    "min": -0.861,
+    "max": 0.71,
+    "media": -0.003
+   },
+   "quadris_x_centro": {
+    "min": -0.383,
+    "max": 0.446,
+    "media": 0.001
+   }
+  }
+ }
+}

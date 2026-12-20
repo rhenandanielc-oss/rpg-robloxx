@@ -361,15 +361,16 @@ local function velAlvo(a) local e = K.velAlvos[a]; return e and Vector3.new(e.v.
 local function recalcular(L)
 	local v, e, d = 0, 0, 0
 	for _, mod in pairs(L.mods) do v += mod.vel or 0; e += mod.esq or 0; d += mod.dano or 0 end
-	L.velMult = 1 + math.min(v, CFG.Acumulo.tetoVelocidade)
-	L.esquiva = CFG.Esquiva.chanceBase + math.min(e, CFG.Acumulo.tetoEsquiva)
-	L.danoMult = 1 + math.min(d, CFG.Acumulo.tetoDano)
+	L.velMult = (1 + math.min(v, CFG.Acumulo.tetoVelocidade)) * (L.idVel or 1)                     -- 20/12: x idade
+	L.esquiva = CFG.Esquiva.chanceBase * (L.idEsq or 1) + math.min(e, CFG.Acumulo.tetoEsquiva)
+	L.danoMult = (1 + math.min(d, CFG.Acumulo.tetoDano)) * (L.idDano or 1)
 	local m = L.modelo
 	m:SetAttribute("VelMult", L.velMult); m:SetAttribute("Esquiva", L.esquiva); m:SetAttribute("DanoMult", L.danoMult)
 	local fontes = {} for k in pairs(L.mods) do table.insert(fontes, k) end; table.sort(fontes)
 	m:SetAttribute("Bonus", table.concat(fontes, ","))
 end
 local function setMod(L, nome, mod) L.mods[nome] = mod; recalcular(L) end
+K.recalcular = recalcular; K.CFG_Vida = CFG.Vida; K.CFG_Forca = CFG.Controle.porte.forca    -- 20/12 idades (IdadeLobo)
 
 -- ------------------------------------------------------------------ lobo
 local function vivo(L) return L.ativo and L.modelo.Parent ~= nil and L.vida > 0 end
@@ -390,7 +391,8 @@ local function registrar(modelo, dono)
 		local res = K.receberDano(L, valor, fonte)
 		return res == "acertou" and valor or 0, res
 	end
-	K.lobos[modelo] = L
+	K.lobos[modelo] = L; L.vidaMax = CFG.Vida
+	if K.idade then K.idade.prender(L) end                                    -- 20/12: passada no ritmo do tamanho
 	K.agua.prepararC(L)                                                       -- 10/12: lobo na agua
 	recalcular(L)
 	if noiteGlobalRef and noiteGlobalRef() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}); modelo:SetAttribute("Noite", true) end
@@ -398,6 +400,13 @@ local function registrar(modelo, dono)
 	modelo.AncestryChanged:Connect(function(_, pai) if pai == nil then K.remover(L, "removido") end end)
 	log("registrado " .. modelo:GetFullName() .. " dono=" .. tostring(dono))
 	return L
+end
+-- 20/12: idades do lobo (modulo filho); carregado antes de qualquer lobo nascer
+do
+	local mi = script:FindFirstChild("IdadeLobo")
+	if CFG.Idade and CFG.Idade.ligado and mi then
+		local ok, r = pcall(require, mi); if ok then r.config(CFG.Idade); K.idade = r else log("[IDADE] modulo falhou: " .. tostring(r)) end
+	end
 end
 function K.remover(L, motivo)
 	if not L.ativo then return end
@@ -579,7 +588,7 @@ task.spawn(function()
 				L.energia = math.min(CFG.Energia.max, L.energia + CFG.Energia.regenPorS * (L.descansando and CFG.Descanso.regen or 1) * dt)
 				local RFv = CFG.Refugio                                              -- 11/12: depois do Chamar a vida sobe devagar fora de combate
 				if L.recuperando and RFv and workspace:GetServerTimeNow() - (L.ultimoDanoS or 0) >= RFv.regenEsperaSeg then
-					L.vida = math.min(CFG.Vida, L.vida + RFv.regenVidaPorS * dt); if L.vida >= CFG.Vida then L.recuperando = nil end
+					L.vida = math.min(L.vidaMax, L.vida + RFv.regenVidaPorS * dt); if L.vida >= L.vidaMax then L.recuperando = nil end
 				end
 				L.modelo:SetAttribute("Energia", math.floor(L.energia)); L.modelo:SetAttribute("Vida", L.vida)
 			end
@@ -588,6 +597,7 @@ task.spawn(function()
 end)
 local function podeUsar(L, nome, c)
 	if not vivo(L) then return false, "lobo inativo" end
+	if K.idade and not K.idade.pode(L, nome) then return false, "o lobo ainda é novo para isso" end   -- 20/12: habilidades por idade
 	if L.estado ~= "Livre" then return false, "ocupado (" .. L.estado .. ")" end
 	if L.basicoAte and os.clock() < L.basicoAte then return false, "ocupado (golpe andando)" end   -- r7
 	if L.dashando then return false, "esquivando" end                                                 -- 19/11
@@ -1157,7 +1167,7 @@ local function basico(L, nome, alvoMira)
 		if not ate(L, t0, tC or 0.5) then return end
 		-- 20/11: acerta so com CONTATO real: boca (Mordida) ou patas dianteiras (Garra) ate HB.contato da superficie do corpo
 		local pontos = (nome == "Garra") and patas(L) or {boca(L)}
-		local lim = (nome == "Garra") and HB.contatoGarra or HB.contatoMordida
+		local lim = (nome == "Garra") and HB.contatoGarra or HB.contatoMordida + math.max(0, (L.esc or 1) - 1) * 5   -- 20/12: boca do Anciao fica mais alta
 		local melhor, md = nil, math.huge
 		for _, a in ipairs(candidatos(L, c.alcance + 25)) do            -- r8
 			if alvoPermitido(L, a) then
@@ -1230,7 +1240,7 @@ do
 		return ag.funda(L, novo) or ag.funda(L, novo + fr * 4)
 	end
 	local PARADO = {Repouso = true, RepousoVivo = true, Farejar = true, Sentado = true, Deitado = true, Descanso = true, DormirEnrolado = true, Observar = true}
-	local NAOTOCA = {Rosnar = true, Alerta = true, Sacudir = true, SacudirAgua = true, Observar = true, Farejar = true, Bocejar = true, Espreguicar = true, Uivo = true}
+	local NAOTOCA = {Rosnar = true, Alerta = true, Sacudir = true, SacudirAgua = true, Observar = true, Farejar = true, Bocejar = true, Espreguicar = true, Uivo = true, Cavar = true, Sentar = true, LevantarSentado = true, Saudacao = true, Ganido = true, LatidoAviso = true, ConviteBrincar = true, PulinhoBrincar = true, PerseguirRabo = true, RolarBarriga = true}
 	function ag.prepararC(L)                                                   -- nadando, a locomocao pedida vira Nadar/Boiar
 		local C = L.C; local base0, acao0 = C.base, C.acao
 		function C.base(nome, fade, vel)
@@ -1322,6 +1332,7 @@ local function salto(L, dados)
 	local cadeia = L.saltoCadeiaAte and os.clock() < L.saltoCadeiaAte
 	local custo = (alvo and SP.energia or SP.energiaSemAlvo) * (cadeia and SP.cadeiaFatorEnergia or 1)
 	if not vivo(L) then return false, "lobo inativo" end
+	if K.idade and not K.idade.pode(L, "SaltoPredatorio") then return false, "o lobo ainda é novo para isso" end   -- 20/12
 	if L.estado ~= "Livre" then return false, "ocupado (" .. L.estado .. ")" end
 	if L.basicoAte and os.clock() < L.basicoAte then return false, "ocupado (golpe andando)" end   -- r7
 	if L.dashando then return false, "esquivando" end                                                 -- 19/11
@@ -1864,7 +1875,7 @@ function K.reviver(L, jogador)
 	local ok, por = pertoDoLobo(L, jogador); if not ok then return false, por end
 	local quieto = agoraS() - math.max(ultimoCombateDono(L), L.incapDesde or 0, L.ultimoDanoS or 0)   -- dono E lobo sem combate
 	if quieto < (RF.reviverSemCombateSeg or 5) then return false, string.format("em combate (espere %d s)", math.ceil((RF.reviverSemCombateSeg or 5) - quieto)) end
-	L.vida = math.floor(CFG.Vida * (RF.reviverVida or 0.5)); L.estado = "Livre"; L.recuperando = true; L.poseServidor = nil; L.atacadoPor = nil
+	L.vida = math.floor(L.vidaMax * (RF.reviverVida or 0.5)); L.estado = "Livre"; L.recuperando = true; L.poseServidor = nil; L.atacadoPor = nil
 	local m = L.modelo
 	for _, k in ipairs({"Incapacitado", "RetiradaDeCombate", "Estado", "CaidoLado", "CaidoAte"}) do m:SetAttribute(k, nil) end
 	m:SetAttribute("Vida", L.vida)
@@ -1872,7 +1883,7 @@ function K.reviver(L, jogador)
 	L.C.pararTudo(0.2); L.C.base("Repouso", 0.3); L.assenta = true; recalcular(L)
 	if K.ehNoite() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}) end
 	if L.ia then L.ia.proxima = 0 end
-	logc("CONTROLE", L, string.format("REVIVER: levanta no lugar com vida %d de %d", L.vida, CFG.Vida))
+	logc("CONTROLE", L, string.format("REVIVER: levanta no lugar com vida %d de %d", L.vida, L.vidaMax))
 	return true
 end
 function K.pocaoReviver(L, jogador)
@@ -1896,7 +1907,7 @@ function K.chamar(L, jogador)
 	mostrarLobo(L, true)
 	L.modelo:PivotTo(CFrame.lookAt(Vector3.new(p.X, y + offY, p.Z), Vector3.new(p.X, y + offY, p.Z) + fr))
 	local fr2 = L.refugioCheio and 1 or RF.vidaVolta; L.refugioCheio = nil    -- 14/12: guardado saudavel (nasceu/entrou no jogo) volta cheio
-	L.vida = math.floor(CFG.Vida * fr2); L.estado = "Livre"; L.recuperando = fr2 < 1 or nil; L.poseServidor = nil; L.atacadoPor = nil
+	L.vida = math.floor(L.vidaMax * fr2); L.estado = "Livre"; L.recuperando = fr2 < 1 or nil; L.poseServidor = nil; L.atacadoPor = nil
 	L.energia = CFG.Energia.max * fr2
 	K.refugioAte[L.donoUid or 0] = nil
 	local m = L.modelo
@@ -1906,7 +1917,7 @@ function K.chamar(L, jogador)
 	L.C.pararTudo(0); L.C.base("Repouso", 0); L.assenta = true; recalcular(L)
 	if K.ehNoite() then setMod(L, "CacadorNoturno", {vel = CFG.CacadorNoturno.velocidade, esq = CFG.CacadorNoturno.esquiva, dano = CFG.CacadorNoturno.danoFisico}) end
 	if L.ia then L.ia.proxima = 0 end
-	logc("CONTROLE", L, string.format("CHAMAR: volta do refugio ao lado de %s com vida %d de %d (recupera %.1f/s fora de combate)", jogador.Name, L.vida, CFG.Vida, RF.regenVidaPorS))
+	logc("CONTROLE", L, string.format("CHAMAR: volta do refugio ao lado de %s com vida %d de %d (recupera %.1f/s fora de combate)", jogador.Name, L.vida, L.vidaMax, RF.regenVidaPorS))
 	return true
 end
 PEDIDO.OnServerEvent:Connect(function(jogador, modelo, acao, dados)
@@ -2107,6 +2118,7 @@ end
 local function assentar(L, cf, dt)
 	local mv = CFG.Movimento; local p = cf.Position; local fr = plano(cf.LookVector).Unit
 	if not mv.assentaChao then L.assenta = nil; L.modelo:PivotTo(CFrame.lookAt(Vector3.zero, fr) + p); return end      -- desligado: altura e inclinacao como antes
+	local esc = L.esc or 1; local PATA_TRAS, PATA_FRENTE = PATA_TRAS * esc, PATA_FRENTE * esc      -- 20/12: patas no tamanho da idade
 	local vao = PATA_FRENTE - PATA_TRAS; local ag = os.clock()
 	-- sonda o chao 30 vezes por segundo; entre sondas segue a mesma rampa (custo com varios lobos)
 	local ch = L.chao
@@ -2148,9 +2160,10 @@ end
 local function livreFrente(L, piv, fr, v)
 	local mv = CFG.Movimento
 	local cf = CFrame.lookAt(Vector3.zero, fr) * CFrame.Angles(L.pitch or 0, 0, 0) + piv.Position
-	local o = (cf * CFrame.new(0, 3.2, -2.2)); local meio = frenteDe(L) - 2.2
+	local esc = L.esc or 1                                                       -- 20/12: corpo no tamanho da idade
+	local o = (cf * CFrame.new(0, 3.2 * esc, -2.2 * esc)); local meio = frenteDe(L) - 2.2 * esc
 	local alc = meio + 3 + v * 0.45
-	local hit = workspace:Blockcast(o, Vector3.new(2.6, 2.6, 0.5), o.LookVector * alc, filtroSeg(L))
+	local hit = workspace:Blockcast(o, Vector3.new(2.6 * esc, 2.6 * esc, 0.5), o.LookVector * alc, filtroSeg(L))
 	local livre = math.huge
 	if hit then
 		local q = Vector3.new(hit.Position.X, piv.Position.Y, hit.Position.Z)
@@ -2217,6 +2230,7 @@ local function pararGesto(L)
 	if L.gesto then
 		if L.C.acaoNome == L.gesto.nome and L.gesto.f.IsPlaying then L.gesto.f:Stop(0.2) end
 		L.gesto = nil
+		if L.C.baseNome == "Sentado" then L.C.base("Repouso", 0.25) end             -- 20/12
 	end
 	L.calmoDesde = nil
 end
@@ -2230,16 +2244,28 @@ local function gestos(L, vDono, ag)
 	local combate = workspace:GetServerTimeNow() - (m:GetAttribute("UltimoCombate") or -99) < G.semCombate or (L.atacadoPor and ag < L.atacadoPor.ate) or m:GetAttribute("EmAtaque") or m:GetAttribute("Caido")
 		or (L.C.acaoNome and (not L.gesto or L.C.acaoNome ~= L.gesto.nome) and L.C.faixas[L.C.acaoNome].IsPlaying)
 	if combate then pararGesto(L); return end
-	if not L.calmoDesde then L.calmoDesde = ag; L.gestoEm = ag + G.espera end
-	if L.gesto then
+	if not L.calmoDesde then L.calmoDesde = ag; L.gestoEm = ag + (L.saudar and 1 or (G.ritmo[L.idade] or G).espera) end
+	local rit = G.ritmo[L.idade] or G
+	if L.gestoForca and not L.gesto then L.gestoEm = ag end                    -- so teste
+	if L.gesto and L.gesto.senta then                                          -- 20/12: senta, fica e levanta
+		local g = L.gesto; local t = ag - g.ini
+		if g.fase == 1 and t >= 1 then g.fase = 2; L.C.base("Sentado", 0.3)
+		elseif g.fase == 2 and t >= 1.6 + g.senta then g.fase = 3; g.nome = "LevantarSentado"; g.f = L.C.acao("LevantarSentado", 0.3); g.t3 = t
+		elseif g.fase == 3 and t >= g.t3 + 0.5 and L.C.baseNome == "Sentado" then L.C.base("Repouso", 0.3)
+		elseif g.fase == 3 and t >= g.t3 + 1.4 then L.gesto = nil; L.gestoEm = ag + math.random() * (rit.max - rit.min) + rit.min end
+	elseif L.gesto then
 		if not L.gesto.f.IsPlaying or ag >= L.gesto.ate then
 			if L.gesto.f.IsPlaying then L.gesto.f:Stop(0.4) end
-			L.gesto = nil; L.gestoEm = ag + math.random() * (G.max - G.min) + G.min
+			L.gesto = nil; L.gestoEm = ag + math.random() * (rit.max - rit.min) + rit.min
 		end
 	elseif ag >= L.gestoEm then
-		local op = {} for _, g in ipairs(G.lista) do if g.nome ~= L.gestoUlt then table.insert(op, g) end end
-		local g = op[math.random(#op)]; L.gestoUlt = g.nome
-		L.gesto = {nome = g.nome, f = L.C.acao(g.nome, 0.4), ate = ag + g.dur}
+		local op = {} for _, g in ipairs(G.porIdade[L.idade] or G.lista) do if g.nome ~= L.gestoUlt then table.insert(op, g) end end
+		local g = op[math.random(#op)]
+		if L.gestoForca then for _, l in ipairs({G.lista, G.porIdade.Filhote, {{nome = "Saudacao", dur = 3.6}, {nome = "Ganido", dur = 3.6}}}) do for _, x in ipairs(l) do if x.nome == L.gestoForca then g = x end end end; L.gestoForca = nil
+		elseif L.saudar then g = {nome = "Saudacao", dur = 3.6}; L.saudar = nil
+		elseif L.vida <= (L.vidaMax or CFG.Vida) * G.ferido and L.gestoUlt ~= "Ganido" then g = {nome = "Ganido", dur = 3.6} end
+		L.gestoUlt = g.nome
+		L.gesto = {nome = g.nome, f = L.C.acao(g.nome, 0.4), ate = ag + (g.dur or 99), senta = g.senta and g.senta[1] + math.random() * (g.senta[2] - g.senta[1]), ini = ag, fase = 1}
 		logc("GESTO", L, g.nome)
 	end
 end
@@ -2259,6 +2285,7 @@ RS.Heartbeat:Connect(function(dt)
 		local pode = vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.virando and not L.dashando and not L.montada and not L.ordemFin
 			and not L.deitado and not (L.ia and (L.ia.defesa or L.ia.descanso))       -- 10/12: defendendo ou descansando
 		if not pode or L.parado or (L.sacodeAte and os.clock() < L.sacodeAte) then
+			if L.estado == "Refugio" then L.saudar = true end
 			pararGesto(L); repousoVivo(L, false); L.rota = nil; L.freV = nil; L.licenca = nil; L.licT = nil
 		else
 			local piv = L.modelo:GetPivot(); local alvo = L.dono.Character.PrimaryPart.Position
@@ -2277,6 +2304,7 @@ RS.Heartbeat:Connect(function(dt)
 			local vdH = L.dono.Character.PrimaryPart.AssemblyLinearVelocity; vdH = Vector3.new(vdH.X, 0, vdH.Z)
 			local extra = mv.margemEncontro * math.max(0, -vdH:Dot(dist > 0.01 and d.Unit or Vector3.zero))
 			local folgaPara = mv.folgaParar + extra
+			if dist > CFG.Gestos.saudarDist then L.saudar = true end                    -- 20/12: reencontro
 			gestos(L, vdH.Magnitude, agoraS)
 			local frS = plano(piv.LookVector).Unit
 			local dirRota, resta = nil, nil
@@ -2524,6 +2552,7 @@ function K.novoSelvagem(cf, nome)
 	if pp then pp.Enabled = false end                                    -- 14/12: selvagem nao mostra "Montar" (o modelo-base traz o botao)
 	local L = registrar(m, nil)
 	local f = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z); f = f.Magnitude > 0.01 and f.Unit or Vector3.zAxis
+	if K.idade then K.idade.padraoNatural(m, K.idade.sortear()) end             -- 20/12: selvagens variam entre as 3 cores oficiais
 	noChao(L, cf.Position, f, alt)
 	IA2.ligar(L, cf.Position); return m, L
 end
@@ -2552,6 +2581,7 @@ local function darLobo(jogador, hrp)
 		L.estado = "Retirado"; K.irRefugio(L, "dono voltou ao jogo")
 		K.refugioAte[jogador.UserId] = ate; m:SetAttribute("RefugioAte", ate)
 	end
+	if K.idade then K.idade.doJogador(jogador.UserId, true) end                 -- 20/12: idade e cor natural dos dados
 	if K.conquista then K.conquista.aplicar(jogador.UserId) end                -- 18/12: pelagem salva
 	logc("CONTROLE", L, "lobo do jogador criado para " .. jogador.Name)
 end
@@ -2788,6 +2818,7 @@ do
 				local okQ, e = pcall(function() local q = require(mq); q.iniciar({R = R, K = K, cfg = RP.pelagens, log = log, loboDe = loboDe, Pelagens = require(mpel)}); K.conquista = q end)
 				if not okQ then log("[PELAGEM] modulo falhou: " .. tostring(e)) end
 			end
+			if K.idade then K.idade.iniciar({R = R, K = K, log = log, loboDe = loboDe}) end   -- 20/12
 			local okI, e = pcall(R.iniciar, {K = K, CFG = CFG, log = log, darLobo = darLobo, loboDe = loboDe, noChao = noChao})
 			if not okI then log("[REFUGIO] iniciar falhou: " .. tostring(e)); K.refugio = nil end
 			local mm = script:FindFirstChild("MissoesMenu")                         -- 18/12 lote "Menu com abas e missoes"
@@ -2830,7 +2861,7 @@ if RS:IsStudio() then
 		elseif cmd == "montar" then local L = umLobo(a); if K.montar then K.montar(L, b) end; return L.mont and L.mont.fase   -- 11/12 teste
 		elseif cmd == "refugio" then local L = umLobo(a)                                -- 11/12 teste: estado do refugio
 			return {estado = L.estado, vida = L.vida, fase = L.mont and L.mont.fase, ate = K.refugioAte[L.donoUid or 0] and (K.refugioAte[L.donoUid or 0] - agoraS()), dono = L.dono and L.dono.Name, rec = L.recuperando}
-		elseif cmd == "reviver" then local L = umLobo(); L.vida = CFG.Vida; L.estado = "Livre"; L.modelo:SetAttribute("Estado", nil); L.C.pararTudo(0); L.C.base("Repouso", 0); recalcular(L)
+		elseif cmd == "reviver" then local L = umLobo(); L.vida = L.vidaMax; L.estado = "Livre"; L.modelo:SetAttribute("Estado", nil); L.C.pararTudo(0); L.C.base("Repouso", 0); recalcular(L)
 			if K.ehNoite() then setMod(L, "CacadorNoturno", {vel = CN.velocidade, esq = CN.esquiva, dano = CN.danoFisico}) end; return true
 		elseif cmd == "recargas" then local L = umLobo(c); L.recargas = {}; L.energia = CFG.Energia.max; L.saltoCadeiaAte = nil; return true   -- 17/11: zera tambem a janela do encadeado
 		elseif cmd == "flag" then K[a] = b; return true                                    -- ex.: ("flag", "percepcaoSemDono", false) = comportamento antigo
@@ -2885,6 +2916,7 @@ if RS:IsStudio() then
 			elseif a == "limpar" then if R.memoria then R.memoria["u_" .. pl.UserId] = nil end; return true
 			elseif a == "salvar" then return R.salvar(pl.UserId, "teste")
 			elseif a == "recarregar" then R.carregar(pl); return R.dados[pl.UserId] and R.dados[pl.UserId].carregado
+			elseif a == "guardar" then local L = loboDe(pl.UserId); if L then R.guardar(L, "teste") end; return L and L.estado   -- 20/12: lobo saudavel guardado
 			elseif a == "sair" then return R.sair(pl, "teste")
 			elseif a == "pedraReset" then R.pedraAte[pl.UserId] = nil; pl:SetAttribute("PedraRecargaAte", nil); return true
 			elseif a == "saiuDoJogo" then R.saiu(pl); return true                 -- simula sair (salva e solta os dados)
@@ -2913,6 +2945,14 @@ if RS:IsStudio() then
 			if not m then return false, "animal nao achado" end
 			return P.aplicar(m, animal, b)
 		elseif cmd == "darLobo" then local pl = a or jogador; K.chocado[pl.UserId] = true; darLobo(pl, pl.Character.HumanoidRootPart); return loboDe(pl.UserId) ~= nil   -- 14/12 teste: sem lobo de graca
+		elseif cmd == "idade" then                                              -- 20/12 teste: a = nome da idade | "info" | "passar" (b = segundos)
+			local J, R, pl = K.idade, K.refugio, c or jogador; local reg = R and R.dados[pl.UserId]; local L = loboDe(pl.UserId)
+			if not (J and reg) then return "sem idade" end
+			if a == "info" then local cr = reg.d.cresc; return {cresc = cr, nome = cr and J.de(cr), seg = cr and J.segundos(cr), L = L and {idade = L.idade, esc = L.esc, vida = L.vida, max = L.vidaMax, vel = L.velMult, dano = L.danoMult, esq = L.esquiva, estado = L.estado} or nil} end
+			local cr = table.clone(reg.d.cresc or J.novo())
+			if a == "passar" then cr.nasc -= b elseif a == "nova" then cr = J.novo() elseif a == "padrao" then cr.padrao = b else cr.nasc = workspace:GetServerTimeNow() - J.estagio(a).desde - 1; cr.bonus = 0 end
+			reg.d.cresc = cr; R.sujar(pl.UserId); return J.doJogador(pl.UserId, b == "forcar"), L and L.idade
+		elseif cmd == "gesto" then local L = loboDe(jogador.UserId); if L then L.gestoForca = a; L.gestoT = 0 end; return L ~= nil
 		elseif cmd == "ninhoReset" then if K.ninhoReset then K.ninhoReset((a or jogador).UserId) end; return true
 		elseif cmd == "rota" then return #pontosRota()
 		elseif cmd == "fome" then return IA2 and IA2.fome(umLobo(a))

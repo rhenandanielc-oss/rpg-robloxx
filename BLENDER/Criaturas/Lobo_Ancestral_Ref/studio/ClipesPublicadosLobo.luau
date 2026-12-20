@@ -80,4 +80,21 @@ return {
 	OlharTras = 82279744355151,
 	-- alcateia (11/12)
 	Comer = 128898441020830,
+	-- 20/12 lote "Finalizar o Lobo": vida (aprovados em 11-12/11) e filhote brincalhao
+	ConviteBrincar = 80398244851782,
+	PulinhoBrincar = 131623517540123,
+	PerseguirRabo = 95471264435175,
+	RolarBarriga = 78809190797429,
+	Saudacao = 90661446344793,
+	Cavar = 126099059912966,
+	Bote = 93054380632921,
+	Espreita = 136290034942357,
+	DormirEnrolado = 108429253015369,
+	Sentar = 123624732426329,
+	Sentado = 98090446739565,
+	LevantarSentado = 74474050931619,
+	Uivo = 77756401447638,
+	UivoSentado = 104744164809758,
+	Ganido = 91466805547436,
+	LatidoAviso = 122642289410250,
 }

@@ -175,3 +175,26 @@ Publicação autorizada pelo usuário, via Open Cloud (conta 4975569556), modera
 | FarejarAndando | 123531984941479 | 49 | 1,60 s | sim |
 | OlharTras | 82279744355151 | 109 | 3,60 s | não |
 | Comer | 128898441020830 | 241 | 8,00 s | não |
+
+## 20/12/2026 - lote "Finalizar o Lobo Ancestral" (total permissão do usuário em 20/12)
+
+Gerados por `kfs_de_json.luau` direto do JSON do Blender (conferido contra RepousoVivo e Observar publicados: diferença <= 1,1e-4).
+
+| Clipe | Asset ID | Keyframes | Duração | Loop |
+|---|---|---|---|---|
+| ConviteBrincar | 80398244851782 | 91 | 3,00 s | não |
+| PulinhoBrincar | 131623517540123 | 58 | 1,90 s | não |
+| PerseguirRabo | 95471264435175 | 108 | 3,57 s | não |
+| RolarBarriga | 78809190797429 | 194 | 6,43 s | não |
+| Saudacao | 90661446344793 | 109 | 3,60 s | não |
+| Cavar | 126099059912966 | 121 | 4,00 s | não |
+| Bote | 93054380632921 | 85 | 2,80 s | não |
+| Espreita | 136290034942357 | 65 | 2,13 s | sim |
+| DormirEnrolado | 108429253015369 | 181 | 6,00 s | sim |
+| Sentar | 123624732426329 | 49 | 1,60 s | não |
+| Sentado | 98090446739565 | 241 | 8,00 s | sim |
+| LevantarSentado | 74474050931619 | 43 | 1,40 s | não |
+| Uivo | 77756401447638 | 121 | 4,00 s | não |
+| UivoSentado | 104744164809758 | 211 | 7,00 s | não |
+| Ganido | 91466805547436 | 109 | 3,60 s | não |
+| LatidoAviso | 122642289410250 | 73 | 2,40 s | não |

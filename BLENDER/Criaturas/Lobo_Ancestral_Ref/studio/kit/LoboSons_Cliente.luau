@@ -62,7 +62,7 @@ local function tocar(L, nome, pai)
 		L.pousoT = os.clock()
 	end
 	if d.canal and L.voz then sumir(L.voz, 0.15) end
-	local s = novo(L, nome, d, pai); s.PlaybackSpeed = tomDe(d)
+	local s = novo(L, nome, d, pai); s.PlaybackSpeed = tomDe(d) * math.clamp(L.m:GetScale(), 0.3, 1.2) ^ -0.4   -- 20/12: filhote = voz mais fina
 	if d.canal then L.voz = s end
 	if d.entra then local v = s.Volume; s.Volume = 0; Tw:Create(s, TweenInfo.new(d.entra), {Volume = v}):Play() end
 	s.Ended:Once(function() if not s:GetAttribute("Sai") then s:Destroy() end end)
@@ -82,7 +82,7 @@ local function entrar(m)
 		while not an and os.clock() < ate do task.wait(0.5); an = m:FindFirstChildWhichIsA("Animator", true) end
 		local cab, root = m:FindFirstChild("Cabeca", true), m.PrimaryPart or m:FindFirstChild("RootPart")
 		if not (an and cab and root and m.Parent) or lobos[m] then return end
-		local L = {m = m, an = an, cab = cab, root = root, vistos = {}, patas = {}, respiraT = 0}
+		local L = {esc0 = m:GetScale(), m = m, an = an, cab = cab, root = root, vistos = {}, patas = {}, respiraT = 0}
 		for i, n in ipairs(S.patas) do
 			local b = m:FindFirstChild(n, true)
 			if b and b:IsA("Bone") then
@@ -230,7 +230,7 @@ local function passos(L, agora, dt)
 	end
 	local noAr = 0
 	for _, p in ipairs(L.patas) do
-		local h = piv:PointToObjectSpace(p.b.TransformedWorldCFrame.Position).Y - p.h0
+		local h = piv:PointToObjectSpace(p.b.TransformedWorldCFrame.Position).Y - p.h0 * L.m:GetScale() / L.esc0
 		if h > S.pataSobe then
 			p.no = true
 			if h > S.pataAr then noAr += 1 end

@@ -14,6 +14,20 @@ return {
 		Garra   = {dano = 8,  alcance = 5.3, cone = 80, recarga = 0.9, clipe = "Garra",   marcador = "Contato"},
 	},
 	Esquiva = {chanceBase = 0.05},
+	-- 20/12 IDADES [PROVISORIO]: tamanho/vida/dano/forca/esquiva = ESTATISTICAS_POR_IDADE.md [PROPOSTA]. vel = velocidade final em relacao
+	-- ao Adulto (o documento propoe 115% para o Filhote; com a perna 0,40 daria 3 passos por segundo a mais: fica para o usuario decidir).
+	-- desde = segundos de idade: Filhote 2 h, Jovem +6 h, Pre-adulto +16 h (24 h ate o Adulto), Anciao 7 dias depois. Conta offline;
+	-- junto do dono vale 4x (1 + bonusJunto). acoes = habilidades liberadas [A CONFIRMAR].
+	Idade = {ligado = true, perto = 60, paradoAte = 120, bonusJunto = 3,
+		ativas = {SaltoPredatorio = true, Investida = true, UivoAncestral = true},
+		estagios = {
+			{nome = "Filhote", chave = "Filhote", rotulo = "Filhote", desde = 0, tamanho = 0.40, vida = 0.30, dano = 0.30, forca = 0.30, vel = 0.82, esquiva = 1.20, montar = false, acoes = {}},
+			{nome = "Jovem", chave = "Jovem", rotulo = "Jovem", desde = 7200, tamanho = 0.65, vida = 0.50, dano = 0.55, forca = 0.55, vel = 0.90, esquiva = 1.10, montar = false, acoes = {SaltoPredatorio = true}},
+			{nome = "PreAdulto", chave = "Pre-adulto", rotulo = "Pré-adulto", desde = 28800, tamanho = 0.85, vida = 0.75, dano = 0.80, forca = 0.80, vel = 0.96, esquiva = 1.05, montar = false, acoes = {SaltoPredatorio = true, Investida = true}},
+			{nome = "Adulto", chave = "Adulto", rotulo = "Adulto", desde = 86400, tamanho = 1.0, vida = 1.0, dano = 1.0, forca = 1.0, vel = 1.0, esquiva = 1.0, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
+			{nome = "Anciao", chave = "Anciao", rotulo = "Ancião", desde = 691200, tamanho = 1.10, vida = 1.15, dano = 1.10, forca = 1.10, vel = 0.95, esquiva = 0.80, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
+		},
+		padroes = {{nome = "CinzaFloresta", rotulo = "Cinza da Floresta", peso = 50}, {nome = "MarromSelvagem", rotulo = "Marrom Selvagem", peso = 35}, {nome = "AreiaBosque", rotulo = "Areia do Bosque", peso = 15}}},
 	-- 20/11 HITBOX DE CONTATO [A TESTAR]: corpo do alvo = capsulas nos OSSOS (acompanham a animacao; cauda e pelos fora) e o golpe
 	-- conta da BOCA (Mandibula) / PATA (Mao) do lobo. Antes: caixa fixa da malha (3,7 x 8,5 x 13,4, com cauda) medida da anca.
 	Hitbox = {
@@ -127,7 +141,13 @@ return {
 	-- entra na funda; nadando so a Mordida. calado = quanto do corpo fica dentro da agua (studs; agua mais funda que isso = nada).
 	Nado = {ligado = true, calado = 5.2, vel = 7, margemSai = 1.8, sacodeApos = 1, sacodeDur = 2, degrauMargem = 2.5},
 	Gestos = {ligado = true, espera = 8, min = 12, max = 25, semCombate = 10, lista = {
-		{nome = "Observar", dur = 4.5}, {nome = "Farejar", dur = 4}, {nome = "Bocejar", dur = 2.4}, {nome = "Sacudir", dur = 1.8}, {nome = "Espreguicar", dur = 4}}},
+		{nome = "Observar", dur = 4.5}, {nome = "Farejar", dur = 4}, {nome = "Bocejar", dur = 2.4}, {nome = "Sacudir", dur = 1.8}, {nome = "Espreguicar", dur = 4}, {nome = "Sentar", senta = {8, 16}}, {nome = "Cavar", dur = 4}, {nome = "Uivo", dur = 4}},
+		-- 20/12 [PROVISORIO]: o filhote brinca (4 clipes proprios) e para menos tempo; o jovem mistura; ferido, choraminga; reencontro = saudacao
+		saudarDist = 45, ferido = 0.35,
+		ritmo = {Filhote = {espera = 4, min = 5, max = 11}, Jovem = {espera = 6, min = 8, max = 16}},
+		porIdade = {
+			Filhote = {{nome = "ConviteBrincar", dur = 3}, {nome = "PulinhoBrincar", dur = 1.9}, {nome = "PerseguirRabo", dur = 3.6}, {nome = "RolarBarriga", dur = 6.5}, {nome = "Observar", dur = 4.5}, {nome = "Bocejar", dur = 2.4}, {nome = "Sentar", senta = {4, 7}}},
+			Jovem = {{nome = "ConviteBrincar", dur = 3}, {nome = "PulinhoBrincar", dur = 1.9}, {nome = "PerseguirRabo", dur = 3.6}, {nome = "Farejar", dur = 4}, {nome = "Cavar", dur = 4}, {nome = "Sacudir", dur = 1.8}, {nome = "Sentar", senta = {5, 10}}}}},
 	-- 20/11 MONTARIA (decisoes do usuario: igual ao Crocodilo, poderes montado, cavaleiro igual ao Blender, Espaco pula) [PROPOSTA]
 	-- raiz = osso Raiz (repouso) no espaco do pivo do modelo, MEDIDO no Studio (base do caminho do cavaleiro exportado do Blender).
 	Montaria = {
@@ -197,9 +217,9 @@ return {
 		ligado = true, aviso = false,                      -- 14/12: sem rosnar antes de atacar (decisao do usuario)
 		pausa = {3, 8}, patrulhaRaio = {9, 20}, patrulhaPontos = {2, 3}, andarMax = 30,   -- s entre atividades; studs em volta do posto
 		dormirSeg = {40, 80}, acordaRaio = 24, aguaRaio = 24, focinho = 6.2, beberDesnivel = 0.6, deitaBaixa = 0.35,              -- focinho: pivo ate a boca bebendo
-		dia = {patrulha = 4, dormir = 4, beber = 2, lamber = 2, olhar = 3, viajar = 4},   -- 14/12: viajar = passeio entre tocas               -- peso de cada atividade
-		noite = {patrulha = 6, uivo = 3, beber = 2, lamber = 1, olhar = 2, viajar = 5},
-		espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40, viajar = 40},                       -- s ate poder repetir
+		dia = {patrulha = 4, dormir = 4, beber = 2, lamber = 2, olhar = 3, viajar = 4, sentar = 2, cavar = 1, espreitar = 1.5},   -- 14/12: viajar = passeio entre tocas               -- peso de cada atividade
+		noite = {patrulha = 6, uivo = 3, beber = 2, lamber = 1, olhar = 2, viajar = 5, sentar = 1.5, espreitar = 1.5},
+		sentarSeg = {5, 10}, espera = {dormir = 60, beber = 60, uivo = 45, lamber = 40, viajar = 40, sentar = 40, cavar = 70, espreitar = 60},                       -- s ate poder repetir
 		avisoSeg = 3, avisoMax = 6, avisoAvanca = 10, avisoPerto = 9, avisoFolga = 2,
 	},
 	-- 11/12 [PROVISORIO] lote "Alcateia e caca" (decisoes do usuario): 3 lobos sem dono; na briga cercam e so maxMordendo mordem por vez;
@@ -294,7 +314,7 @@ return {
 		rio = {amplitude = 22, onda = 48, fase = 0.6, desvio = 18, rasoMeia = 11, rasoFundo = 4.5, fundoMeia = 14, fundoFundo = 8.5, fundoX = {20, 70}, beira = 4},   -- beira: terra sem capim alto
 		passagens = 3,                          -- espaco reservado na borda para as regioes futuras (fechado por pedras e mata)
 		-- vida do lobo guardado no Refugio: mesma vida calma do selvagem, no campo (raioCampo do centro); vem ao dono quando ele entra
-		vida = {pesos = {passear = 5, beber = 2, lamber = 2, dormir = 1, olhar = 3}, espera = {beber = 45, dormir = 70, lamber = 40},
+		vida = {pesos = {passear = 5, beber = 2, lamber = 2, dormir = 1, olhar = 3, sentar = 2, cavar = 1, espreitar = 1.5, brincar = 4, uivo = 0.8}, espera = {uivo = 120, beber = 45, dormir = 70, lamber = 40, sentar = 40, cavar = 60, espreitar = 50, brincar = 12},
 			passo = {12, 32}, pontos = {2, 3}, receberApos = 1.2, junto = 7, juntoSeg = {4, 8}}},
 	-- lobo de graca ao entrar: false = so pelo ovo (regra de 14/12: jogador sem animal inicial)
 	LoboInicial = false,
