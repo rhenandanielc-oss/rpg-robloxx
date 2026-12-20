@@ -2795,7 +2795,7 @@ Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a 
   - NÃO testado: skin após Refúgio/Chamar (o crocodilo de teste não cai sem golpes e o Chamar espera 60 s); pelo código o Chamar reaproveita o mesmo modelo (`PivotTo`/`reviver`), então a skin fica.
   - Vídeo `review/final_1212/skins_crocodilo_r1.mp4` (77 s; capítulos 0 Blender, 11,3 Banca, 61,7 Fechar). ENTREGUE, aguarda o usuário. Place não salvo.
 
-### 18/12 — Decisões do usuário: skin lendária do Crocodilo (lista mostrada, aguarda o "pode seguir")
+### 18/12 — Decisões do usuário: skin lendária do Crocodilo (usuário: "Pode seguir")
 - Sobre o lote das 3 skins o usuário disse "Gostei" e pediu uma lendária com aura do elemento (Água), como a do Lobo.
 - Brilho: permitido SÓ na skin lendária (linhas azuis entre as escamas). Os poderes continuam com água natural, sem brilho (decisão de 20/11 mantida).
 - Aura: correntes de água girando soltas em volta do corpo, gotas e névoa baixa. Sempre ligada: suave parado/andando, forte ao correr e nos poderes; apaga submerso, para não entregar a emboscada.
@@ -2810,7 +2810,7 @@ Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a 
   - Vídeo: `review/final_1212/skin_lendaria_crocodilo_r1.mp4` (91 s, 5 capítulos; `review/skins_1812/montar_lendaria.py`). Voltar: `ServerStorage.SkinsCrocodilo_antes_1812` e apagar AuraCrocodilo_Cliente; cópia em `studio/versao_antes_lendaria_1812`.
   - **ACHADO FORA DO LOTE (18/12, Studio 0.751): Montar a distância falha.** "MONTAR cancelado: Player1 nao chegou ao ponto de subida", com 1 e com 2 jogadores. O `PlayerModule` não existe mais em PlayerScripts nesta sessão; a aproximação usa `Humanoid:Move` e não consegue desligar os controles, então o jogador anda só ~0,2 stud. `Humanoid:MoveTo` andou normal (11,2 studs). Parado no ponto exato, monta. Causa provável, não confirmada. Nada corrigido.
 
-### 18/12 — Decisões do usuário: poderes com efeito especial SÓ na skin lendária (lista mostrada, aguarda o "pode seguir")
+### 18/12 — Decisões do usuário: poderes com efeito especial SÓ na skin lendária (usuário: "Pode seguir")
 - Pedido: "E o efeito dos poderes, somente na skin lendaria". Só visual: dano, alcance, tempo e energia iguais. Nas outras skins e nos selvagens continua a água natural, sem brilho (20/11).
 - Visual: mesma onda e respingos em azul vivo, com espuma e gotas acesas e correntes de água como as da aura.
 - Ataques: Cauda de Maré, Emboscada e Mordida de Agarrão. Mordidas e golpes comuns não mudam.
@@ -2832,3 +2832,80 @@ Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a 
 - Teste final com 2 jogadores: 8 de 8 subidas em 0,63–0,98 s de caminhada, resto 0,07–0,19 (D/E, 7 a 11,5 studs, outro jogador no ponto, FPS baixo forçado no Player2); a 20,3 studs recusado; sem sobras nem erro de script novo.
 - Não testado: celular real; servidor publicado; latência alta.
 - Vídeo: `review/final_1212/montar_distancia_crocodilo_r1.mp4` (26,6 s). Volta: `studio/versao_antes_aproximacao_1812/`.
+
+### 18/12 — Decisões do usuário: lote "Skins no pacote do Crocodilo" (usuário: "Pode seguir")
+- Compra no mapa do jogo: preço aparece, botão "Em breve", servidor recusa até existir o produto real; no place de teste a compra simulada continua.
+- Lugar da banca: por marcador posto no mapa; sem marcador, não há banca.
+- M0: o pacote não tem `SkinsCrocodilo` (Config, Pedido, Abrir), `SkinsCrocodilo_Aparencias`, o servidor nem os 2 clientes das skins; a `BarraVidaCrocodilo_Cliente` dele é a antiga (a atual mostra também animais com a etiqueta `BarraVidaAlvo`); cliente e servidor usam `CFG.banca.pos` fixo; posse só em memória; no jogo o jogador ainda não tem crocodilo.
+- Codex (plano, 1/5): parcial; pediu recusa da compra no servidor, teste sem banca/com banca deslocada, cinco aparências e dois clientes. Tudo aceito.
+- **ENTREGUE 18/12, aguarda aprovação do usuário; place NÃO salvo, sem commit.**
+  - Banca: nasce na peça `BancaSkinsCrocodilo` (lugar e frente dela); sem peça, usa `pos/olhar` da Config; sem os dois, não há banca. No place de teste ela ficou no mesmo ponto (-252, 7,56, -294).
+  - Compra: `compraTeste` na Config e PlaceId do place de teste, os dois juntos; fora disso o servidor recusa ("Em breve").
+  - O cliente não procura mais o corpo no mapa todo para aquecer as texturas: o servidor deixa `SkinsCrocodilo.CorpoAmostra`.
+  - Pacote: aparências, banca, aura, barra de vida atual e `CavaleiroCrocodilo`. **Defeito achado no teste:** sem esse módulo, o `PoderesTeste` espera para sempre e só nascia 1 dos 4 crocodilos.
+  - Teste com 2 jogadores só com as peças do pacote: 4 de 4 crocodilos; recusas no servidor; 5 aparências vistas pelos dois; ataque real com o selvagem comum e o do jogador lendário; nenhum erro novo.
+  - Codex: conferência 2/5 = concorda; vídeo 1/3 = itens 1 e 3 "parece bom", 2, 4 e 5 "não dá para ver nos quadros".
+  - Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/final_1212/skins_pacote_crocodilo_r1.mp4`. Volta: `studio/versao_antes_pacoteskins_1812/` e `ServerStorage.Crocodilo_ANTES_PacoteSkins_1812`.
+  - Limites: mover o marcador com o jogo aberto não move a banca; posse só em memória; celular real, servidor publicado e rpg_roblox não testados.
+
+### 20/12/2026 — Auditoria "Crocodilo completo para o jogo" (só leitura; lista de 8 itens aprovada pelo usuário: "sim prossiga")
+- Pedido do usuário: "procure por cada detalhe e qualquer coisa que possa fazer no crocodilo, para quamdo mandar ao rpg_roblox, ele estar completo."
+- **Decisões do usuário (20/12):**
+  - **Ovo igual ao Lobo:** ninho no Pântano guardado pelos crocodilos; 1 ovo por jogador; o ninho volta para ele em 30–60 min; nasce o crocodilo adulto.
+  - **Skins por missões, como o Lobo** (substitui a compra por 459 de 18/12): naturais por missões do Pântano; lendária trancada "em breve" até existirem dungeon e chefe.
+  - **Mergulho fundo montado e capacete aquático:** lote próprio, depois.
+- **Achados (rpg_roblox lido em Edit, sem mudar nada; o place do Crocodilo não foi aberto):**
+  - DEFEITO (lido no código, ainda não reproduzido): os 11 `Territorios` têm `Populacao` em texto ("1-2", "2-3", "1"); `CrocodiloMapa_Servidor` usa esse valor como limite do `for` e pararia no primeiro território, sem crocodilos.
+  - Nascimento sem conferir água. Sorteios em terra ou raso, de 60: S7 51, S4 37, S6 30, S2 23; nos outros, de 0 a 8.
+  - O passeio na água fica a 26 studs do centro, mas os raios vão de 86 a 449; S1 e S3 se sobrepõem. `planoEm` usa a altura fixa do lago de teste (f < 6).
+  - Marcadores não usados: 7 tocas, 14 descansos de margem, 8 emboscadas, corredores e 4 ninhos (inativos).
+  - Ninho (6708, -1512) está sobre a água e o (7580, -344) está abaixo do chão medido (conferir).
+  - `Crocodilo_Piloto` leva ~162 mil objetos de quadros, com os clipes já publicados.
+  - O crocodilo do jogador (montaria, roda, mochila, refúgio, poderes) é um só (`Teste_Crocodilo`) e está fora do pacote.
+  - O selvagem não enxerga animais de outras espécies (regra 19).
+  - Peles, armaduras e skins guardam dados só em memória. Refúgio, bancada, missões e gravação do jogo são do kit do Lobo (compartilhado).
+
+### 20/12/2026 — Lote "Crocodilo completo para o jogo" (8 itens; APROVADO pelo usuário em 20/12: "aprovo")
+**Construído (só no place do Crocodilo, 132737040932713):**
+1. **Selvagens:** `Populacao` em texto não para mais a criação; nascem e renascem em água que cobre o corpo, longe uns dos outros e dos jogadores.
+2. **Vida no Pântano:** usam o território todo, margens, tocas e travessias; um destino longe é mantido por até 8 trechos.
+3. **Pacote leve:** de 162 mil para 7.102 objetos; 76 clipes publicados só com nome e duração, 4 sem id completos.
+4. **Um crocodilo por jogador:** `CrocodiloJogador` (dados, vida, Refúgio/Chamar), `CrocodilosJogador_Cliente` (uma montaria por crocodilo), roda e mochila por dono.
+5. **Ninho e ovo:** `NinhoCrocodilo_Servidor`; 1 ovo por jogador, volta em 30–60 min, choca em 10 s em terra, nasce adulto. Ninho fora dos territórios ganha um crocodilo guarda.
+6. **Aparências por missão [PROVISÓRIO]:** Marrom Aluvial = 5 territórios; Negro de Rio = 25 crocodilos; Albino = 10 animais por emboscada; lendária "Em breve". Missões na aba da pata, uma fixada.
+7. **Regra 19:** selvagem ataca outra espécie; animais do jogador defendem o dono; sem PvP o golpe é recusado; contrato `Criatura/Vida/ReceberDano`, igual ao do Lobo.
+8. **Fechamento:** armaduras no pacote (bancada pelo marcador `BancadaPelesPantano`, dados do jogador), encaixes documentados em `studio/pacote_mapa/LEIA-ME.md`.
+
+**Testes:**
+| Teste | Resultado |
+|---|---|
+| 11 territórios reais (relevo refeito no Play) | 22 de 22 em água |
+| Renascer | em água, vida cheia |
+| Guarda do ninho | nasce, deita no ninho, ataca e impede pegar o ovo |
+| 2 jogadores só com o pacote | cada um com ovo, crocodilo, HUD e poderes próprios; um não monta o do outro |
+| Dono morre montado | crocodilo fica livre e perto; o outro segue montado |
+| Sair e voltar | vida 64%, aparência e missão mantidas (volta simulada com um 3º jogador, pois o Studio dá id novo) |
+| Aparências | usar sem ter e liberar sem missão recusados; com a missão, aplicada |
+| Outra espécie | atacada na água; desiste depois de 8 golpes e volta à emboscada |
+| Agarrão no jogador com clipes leves | pose de segurar na água tocou nas 3 vezes |
+| Bancada | 6 peles viraram capuz, botas e peitoral; armadura vestida |
+| Erros de script | 0 no servidor e nos clientes; só os avisos antigos `203785492` e EditableImage |
+
+**Achados corrigidos no teste:** sela do outro jogador invisível; HUD que não abria por erro no status; aviso "Montar" do crocodilo alheio na mesma tecla de descer; texto "Label" no alto da tela.
+**Não testado:** servidor publicado, aparelho físico, gravação real, terreno verdadeiro do `rpg_roblox` e animais reais de outras espécies (usados bonecos).
+**Para o usuário decidir:** a Mordida tira 10 e o crocodilo tem 950 de vida (cerca de 119 mordidas com as Escamas); 25 crocodilos é inviável assim. O crocodilo só pode ser chamado pelo Refúgio, não quando está apenas longe.
+**Evidência:** `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/completo_2012/crocodilo_completo_2012.mp4`.
+**Voltar atrás:** `studio/versao_antes_completo_2012/` e `ServerStorage.Crocodilo_ANTES_Completo_2012`; place salvo anterior v258.
+
+**Conferência do Codex (2/5), depois do vídeo; 2 falhas reais corrigidas e testadas com 2 jogadores:**
+- Bancada: as peles eram gastas quase 2 s antes de a peça ser registrada; quem saísse nesse tempo perdia as duas. Agora gasta e entrega juntos (jogador desconectado no meio: capuz guardado, bancada livre).
+- Dano recebido: não respeitava a tag `ZonaSegura` e, pela entrada `ReceberGolpe`, aceitava o animal de outro jogador sem PvP. Medido: sem PvP 0; com PvP 17; em zona segura 0.
+- Ficam para a ligação com o jogo: gravação real (falhas, salvamentos ao mesmo tempo, troca de servidor) e ciclos longos de entrada e saída.
+- Vídeo, 40,1 s: a "cauda solta" é o rastro do golpe; a cauda segue presa ao corpo.
+
+### 20/12/2026 — Corretivo do item 2: passeio pelo rio (APROVADO pelo usuário em 20/12)
+- **Pedido do usuário:** "ele deve andar mais, devagar porem ir andando pelo rio".
+- **Mudança (`IACrocodilo`, tabela `PASSEIO` [PROVISÓRIO]; place e pacote):** nado de passeio 4 studs/s (era 6,8); paradas de 1,5–4 s (eram 11–18 s) e descanso de 8–14 s a cada 4–6 trechos; segue rio adiante; tocas 14–24 s e travessias 12–20 s; margem mais rara; afunda nadando, sem frear; no raso sobe e continua (antes ficava parando no mesmo lugar). Ataque, perseguição, fuga e guarda do ninho não mudaram.
+- **Medido no Play (rio do território S4, 2 crocodilos):** andando 23–28% antes (148 s) e 71–76% depois (238 s); maior parada 82 s antes e 16 s depois; no fundo 50–61% do tempo; ataque ao cervo de teste: 6 golpes, venceu; 0 erro.
+- **Evidência:** `review/completo_2012/crocodilo_passeio_rio.mp4` (gravado antes do último ajuste, que só deixou a margem mais rara). **Voltar atrás:** `PASSEIO.ligado = false`.
+- **Decisão do usuário (20/12), para depois:** o ovo vai ao Refúgio e passa por uma transformação; será feito no Refúgio do `rpg_roblox`. Chocar em 10 s ao lado do jogador é provisório até lá (encaixe: `CrocodiloJogador.aoReceberOvo`).

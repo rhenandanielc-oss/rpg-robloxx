@@ -3,9 +3,13 @@
 -- so no crocodilo do jogador (selvagens sem skin). Oficial (MASTER-PROMPT, Loja): "aparencia criatura 459", sem vantagem PvP.
 -- 18/12: nomes oficiais da ficha (Verde Pantanal, Marrom Aluvial, Negro de Rio; Albino e extra) e a LENDARIA com aura de agua (aura = true).
 -- So visual: a skin troca apenas a textura de cor do corpo (mesmo corpo, rig, animacoes, vida, dano e velocidade).
+-- 20/12 (decisao do usuario): as aparencias saem por MISSAO (a compra por 459 foi trocada); metas em ServerStorage.CrocodiloJogador.
 return {
-	preco = 459,                                     -- Robux de referencia [PROVISORIO]; nada e cobrado (compra de teste)
-	banca = {pos = Vector3.new(-252, 0, -294), olhar = Vector3.new(-300, 0, -250), dist = 10, segurar = 0.6},
+	compraTeste = true,                              -- so no place de teste: botao "Liberar (teste)" no lugar da missao (o servidor tambem confere o PlaceId)
+	placeTeste = 132737040932713,
+	-- lugar da banca: 1o a peca "marcador" no workspace (posicao e frente dela); sem ela, pos/olhar; sem os dois, nao ha banca
+	banca = {marcador = "BancaSkinsCrocodilo", dist = 10, segurar = 0.6,
+		pos = Vector3.new(-252, 0, -294), olhar = Vector3.new(-300, 0, -250)},
 	skins = {                                        -- id = nome do SurfaceAppearance em ServerStorage.SkinsCrocodilo_Aparencias
 		{id = "base", nome = "Verde Pantanal", desc = "A aparência original do pântano.", gratis = true,
 			cores = {Color3.fromRGB(58, 52, 28), Color3.fromRGB(150, 120, 60)}},

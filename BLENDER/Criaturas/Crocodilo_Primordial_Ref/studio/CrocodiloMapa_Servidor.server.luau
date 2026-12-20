@@ -5,7 +5,9 @@
 -- Como funciona:
 --   * marcadores: pecas/modelos chamados "TerritorioCrocodilo" em qualquer lugar do workspace, ou os filhos de uma pasta
 --     "Territorios" dentro de Habitats/Crocodilo_Primordial (mapa do jogo, Pantano_Nebuloso). Atributo opcional Raio (studs)
---     e Populacao (numero de crocodilos; padrao C.por_territorio).
+--     e Populacao (NUMERO de crocodilos; texto como "1-2", do mapa do jogo, nao conta: vale C.por_territorio).
+--   * 20/12 lote "Crocodilo completo": nascem e renascem sempre em AGUA que os cobre (sorteio conferido no terreno), longe uns dos
+--     outros e dos jogadores; usam o territorio todo e os marcadores Descanso_Margem, Tocas_Submersas e Emboscadas_Travessia.
 --   * cada crocodilo tem a sua pasta em workspace.Fauna_CrocodiloPrimordial (o modelo + uma Arena vazia) e a sua COPIA dos
 --     modulos (ServerStorage.CrocodiloMapa_Mods/<nome>, com o ObjectValue "Raiz"): nada e compartilhado entre eles.
 --   * morto: o corpo fica 20 s e some (codigo do lote Morte); depois de C.renasce s ele volta curado no proprio territorio
@@ -24,6 +26,9 @@ local C = {
 	acordar = 180,          -- jogador a menos disto: acorda
 	espalhar = 0.45,        -- fracao do raio para espalhar os crocodilos ao nascer
 	checa = 1,              -- s entre checagens de sono e de morte
+	fundo_bom = 11.5,       -- profundidade procurada ao nascer (cobre o corpo todo); sem ela, a mais funda do territorio
+	longe_croc = 40, longe_jogador = 60,
+	raio_ninho = 110,
 }
 local PILOTO = SS:WaitForChild("Crocodilo_Piloto")
 local MODELO = SS:WaitForChild("CrocodiloPrimordial_Modelo")
@@ -52,19 +57,54 @@ local function marcadores()
 end
 
 local crocs = {}
-local function criar(marc, i, n, idx)
-	local nome = string.format("Crocodilo_T%02d_%d", idx, i)            -- territorio idx (ordem dos marcadores), crocodilo i
+-- ponto de agua do territorio: sorteia, confere no terreno e fica com o primeiro bom (ou o melhor)
+local soTerreno = RaycastParams.new(); soTerreno.FilterType = Enum.RaycastFilterType.Include; soTerreno.FilterDescendantsInstances = {workspace.Terrain}
+local semAgua = RaycastParams.new(); semAgua.FilterType = Enum.RaycastFilterType.Include; semAgua.FilterDescendantsInstances = {workspace.Terrain}; semAgua.IgnoreWater = true
+local function prof(x, z, y)
+	local o, d = Vector3.new(x, y + 150, z), Vector3.new(0, -400, 0)
+	local a = workspace:Raycast(o, d, soTerreno); if not a or a.Material ~= Enum.Material.Water then return 0 end
+	local b = workspace:Raycast(o, d, semAgua); return a.Position.Y - (b and b.Position.Y or a.Position.Y - 100), a.Position.Y
+end
+local function pontoAgua(centro, raio, eu)
+	local melhor, nota, sup
+	for i = 1, 400 do
+		local ang, r = math.random() * 2 * math.pi, math.sqrt(math.random()) * raio * 0.9
+		local x, z = centro.X + math.cos(ang) * r, centro.Z + math.sin(ang) * r
+		local h, s = prof(x, z, centro.Y)
+		if h >= 6 then
+			local borda = h; for _, v in ipairs({{7, 0}, {-7, 0}, {0, 7}, {0, -7}}) do borda = math.min(borda, (prof(x + v[1], z + v[2], centro.Y))) end
+			local p = Vector3.new(x, s, z); local dc, dj = math.huge, math.huge
+			for m in pairs(crocs) do if m ~= eu and m.Parent and not m:GetAttribute("Morto") then dc = math.min(dc, ((m:GetPivot().Position - p) * Vector3.new(1, 0, 1)).Magnitude) end end
+			for _, pl in ipairs(Players:GetPlayers()) do local c = pl.Character; local q = c and c:FindFirstChild("HumanoidRootPart"); if q then dj = math.min(dj, (q.Position - p).Magnitude) end end
+			local nt = math.min(h, C.fundo_bom) + math.min(borda, 6) + math.min(dc, C.longe_croc) / 4 + math.min(dj, C.longe_jogador) / 6
+			if not nota or nt > nota then melhor, nota, sup = p, nt, s end
+			if h >= C.fundo_bom and borda >= 6 and dc >= C.longe_croc and dj >= C.longe_jogador then break end
+		end
+	end
+	return melhor, sup
+end
+local function marcasPerto(marc, nome, centro, raio)                -- Vector3 dos marcadores irmaos da pasta Territorios dentro do raio (+40)
+	local l = {}; local h = marc.Parent and marc.Parent.Parent; local f = h and h:FindFirstChild(nome)
+	for _, d in ipairs(f and f:GetChildren() or {}) do
+		if d:IsA("BasePart") or d:IsA("Model") then local p = posDe(d); if ((p - centro) * Vector3.new(1, 0, 1)).Magnitude <= raio + 40 then table.insert(l, p) end end
+	end
+	return l
+end
+local function criar(marc, i, n, idx, guarda)
+	local nome = guarda and "Crocodilo_Ninho" or string.format("Crocodilo_T%02d_%d", idx, i)   -- territorio idx (ordem dos marcadores), crocodilo i
 	local k = 1; while fauna:FindFirstChild(nome) do k += 1; nome = string.format("Crocodilo_T%02d_%d_%d", idx, i, k) end
+	local centro = posDe(marc); local raio = marc:GetAttribute("Raio") or C.raio
+	local p, sup = pontoAgua(centro, raio)
+	if not p then warn("[CrocodiloMapa] territorio sem agua funda: " .. marc:GetFullName()); return end
 	local raiz = Instance.new("Folder"); raiz.Name = nome
 	raiz:SetAttribute("IA", "selvagem"); raiz:SetAttribute("AlvoJogadores", true)
 	local arena = Instance.new("Folder"); arena.Name = "Arena"; arena.Parent = raiz
 	local m = MODELO:Clone(); m.Name = "Crocodilo_Primordial"
 	m:SetAttribute("Especie", "CrocodiloPrimordial"); m:SetAttribute("DonoUserId", 0)
-	local centro = posDe(marc); local raio = marc:GetAttribute("Raio") or C.raio
 	raiz:SetAttribute("Territorio", centro); raiz:SetAttribute("TerritorioRaio", raio); raiz:SetAttribute("Marcador", marc:GetFullName())
-	local ang = (i - 1) / n * 2 * math.pi + math.random() * 0.8
-	local p = centro + Vector3.new(math.cos(ang), 0, math.sin(ang)) * raio * C.espalhar * (0.5 + math.random() * 0.5)
-	m:PivotTo(CFrame.lookAt(p, centro * Vector3.new(1, 0, 1) + Vector3.new(0, p.Y, 0)))
+	if guarda then raiz:SetAttribute("Guarda", true) end
+	local rumo = CFrame.new(p) * CFrame.Angles(0, math.random() * 2 * math.pi, 0)
+	m:PivotTo(rumo)
 	m.Parent = raiz; raiz.Parent = fauna
 	CS:AddTag(m, TAG)
 	local pasta = Instance.new("Folder"); pasta.Name = nome
@@ -74,9 +114,13 @@ local function criar(marc, i, n, idx)
 	local ok, e = pcall(function()
 		require(pasta.ConfigPoderes_Teste).SoBonecos = false        -- no mapa os alvos sao os jogadores (nao ha bonecos)
 		local M = require(pasta.PoderesTeste)
-		M.posicionar(CFrame.lookAt(p, Vector3.new(centro.X, p.Y, centro.Z)))
-		M.ligarVida(); M.ligarIA()
-		if M.IA and M.IA.K then M.IA.K.centro = centro; M.IA.K.raio = raio; M.IA.K.agua = centro end
+		M.posicionar(rumo)
+		M.ligarVida(); M.ligarIA(); M.contrato()                     -- 20/12: contrato comum dos animais (regra 19)
+		if M.IA and M.IA.K then M.IA.K.centro = centro; M.IA.K.raio = raio; M.IA.K.agua = p * Vector3.new(1, 0, 1)
+			M.IA.K.mapa = true; M.IA.K.superficie = sup
+			M.IA.K.descanso = marcasPerto(marc, "Descanso_Margem", centro, raio); M.IA.K.tocas = marcasPerto(marc, "Tocas_Submersas", centro, raio)
+			M.IA.K.travessias = marcasPerto(marc, "Emboscadas_Travessia", centro, raio); M.IA.K.guarda = guarda
+		end
 		crocs[m] = {M = M, raiz = raiz, pasta = pasta, marc = marc, centro = centro, raio = raio, dorme = false}
 		-- golpe vindo de outro script do SERVIDOR (armas do jogo, testes): pasta.ReceberGolpe:Fire(dano, ponto, passiva, opcoes).
 		-- Fica em ServerStorage: o cliente nao alcanca. Usa a mesma conta de dano/morte do crocodilo (receberGolpe).
@@ -92,8 +136,8 @@ end
 local function iniciar()
 	local l = marcadores()
 	for idx, marc in ipairs(l) do
-		local n = marc:GetAttribute("Populacao") or C.por_territorio
-		for i = 1, n do criar(marc, i, n, idx) end
+		local pop = marc:GetAttribute("Populacao"); local n = type(pop) == "number" and pop or C.por_territorio   -- 20/12: no mapa vem texto ("1-2") e nada nascia
+		for i = 1, n do criar(marc, i, n, idx) end; task.wait()
 	end
 	print(string.format("[CrocodiloMapa] %d territorios, %d crocodilos", #l, fauna and #fauna:GetChildren() or 0))
 end
@@ -114,9 +158,8 @@ local function passo()
 		if m:GetAttribute("Incapacitado") then
 			c.caiuEm = c.caiuEm or os.clock()
 			if os.clock() - c.caiuEm >= C.renasce then
-				local ang = math.random() * 2 * math.pi
-				local p = c.centro + Vector3.new(math.cos(ang), 0, math.sin(ang)) * c.raio * C.espalhar * math.random()
-				local r = c.M.reviver("renasceu", CFrame.lookAt(p, Vector3.new(c.centro.X, p.Y, c.centro.Z)))
+				local p = pontoAgua(c.centro, c.raio, m); if p and c.M.IA then c.M.IA.K.agua = p * Vector3.new(1, 0, 1) end
+				local r = c.M.reviver("renasceu", p and CFrame.new(p) * CFrame.Angles(0, math.random() * 2 * math.pi, 0))
 				c.caiuEm = nil; c.dorme = false; m:SetAttribute("Dormindo", nil)
 				print(string.format("[CrocodiloMapa] %s renasceu (%s)", c.raiz.Name, tostring(r)))
 			end
@@ -134,6 +177,15 @@ local function passo()
 end
 
 iniciar()
+-- 20/12: o ninho (NinhoCrocodilo_Servidor) tem guarda. Dentro de um territorio, os dois de la ja descansam nele; fora, nasce UM guarda so do
+-- ninho, na agua mais perto (raio C.raio_ninho), que volta como os outros.
+local function guardaDoNinho()
+	local p, n = workspace:GetAttribute("NinhoCrocodiloPos"), workspace:FindFirstChild("Ninho_CrocodiloPrimordial"); local pt = n and n.PrimaryPart
+	if not p or not pt or fauna:FindFirstChild("Crocodilo_Ninho") then return end
+	for _, c in pairs(crocs) do if ((p - c.centro) * Vector3.new(1, 0, 1)).Magnitude < c.raio then return end end
+	pt:SetAttribute("Raio", C.raio_ninho); criar(pt, 1, 1, 0, true)
+end
+workspace:GetAttributeChangedSignal("NinhoCrocodiloPos"):Connect(guardaDoNinho); guardaDoNinho()
 task.spawn(function()
 	while true do
 		task.wait(C.checa)

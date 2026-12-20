@@ -13,25 +13,140 @@ local RAIZ = MODS ~= PASTA and MODS.Raiz.Value or workspace.Teste_Crocodilo
 local CFG = require(MODS.ConfigPoderes_Teste)
 -- 20/11 KIT OFICIAL (usuario): elemento unico AGUA. Dano das 4 ativas = dano de Agua (marcado no alvo para o sistema de
 -- vantagem/fraqueza elemental, que ainda nao existe: so registra). Finalizacao e ataques basicos continuam fisicos.
+local M = {log = {}}
 local function ferir(alvo, valor, poder)
-	local h = alvo and alvo:FindFirstChildOfClass("Humanoid"); if not h then return end
+	local h = alvo and M.humDe(alvo); if not h then return end
 	alvo:SetAttribute("UltimoDanoElemento", CFG.Elemento or "Fisico"); alvo:SetAttribute("UltimoDanoPoder", poder)
+	local antes = h.Health
 	h:TakeDamage(valor)
+	M.aposFerir(alvo, antes, h, poder)                        -- 20/12 lote Completo: avisos (dono atacado, quem foi derrotado)
 end
 local T = require(MODS.TestePlayCrocodilo)
-local M = {log = {}}
 local modelo = RAIZ.Crocodilo_Primordial
 -- 14/12 lote mapa: alvos = os da Arena; com o atributo AlvoJogadores na raiz, tambem os jogadores (selvagem no mapa)
 local Players_A = game:GetService("Players")
 local function alvosDe()
-	local l = RAIZ.Arena:GetChildren()
-	if RAIZ:GetAttribute("AlvoJogadores") then
-		for _, p in ipairs(Players_A:GetPlayers()) do local c = p.Character; if c and c.Parent then table.insert(l, c) end end
+	local ar = RAIZ:FindFirstChild("Arena"); local l = ar and ar:GetChildren() or {}
+	local pvp = MODS ~= PASTA and (modelo:GetAttribute("DonoUserId") or 0) ~= 0 and workspace:GetAttribute("PvPAtivo") == true
+	if RAIZ:GetAttribute("AlvoJogadores") or pvp then
+		for _, p in ipairs(Players_A:GetPlayers()) do local c = p.Character; if c and c.Parent and (not pvp or M.podeAtacar(c)) then table.insert(l, c) end end
 	end
+	if MODS ~= PASTA then for _, a in ipairs(M.animaisPerto()) do if a.Parent and M.podeAtacar(a) then table.insert(l, a) end end end
 	return l
 end
 M.alvos = alvosDe
 M.raiz = RAIZ
+-- ================================================================ 20/12 lote "Crocodilo completo": ANIMAIS DE OUTROS SISTEMAS (regra 19)
+-- Contrato comum (o mesmo do kit do Lobo): Model sem Humanoid com Criatura = true (ou GuardiaoNinho), Vida/VidaMax, Especie, DonoUserId
+-- e, se tiver, BindableFunction ReceberDano(valor, elemento, modeloQueBateu). O corpo desses animais e do script deles: o crocodilo so
+-- causa dano (nao prende na boca, nao empurra, nao derruba, nao come). Vale so no mapa (pasta com "Raiz"); no teste nada muda.
+-- Quem pode ser atacado: M.podeAtacar. Quem foi derrotado por crocodilo de jogador: ServerStorage.Crocodilo_Derrotou:Fire(userId, modelo, info).
+do
+	local CSa = game:GetService("CollectionService"); local SSa = game:GetService("ServerStorage")
+	function M.ehAnimal(a)
+		return typeof(a) == "Instance" and a:IsA("Model") and not a:FindFirstChildOfClass("Humanoid") and (a:GetAttribute("Criatura") == true or a:GetAttribute("GuardiaoNinho") == true)
+	end
+	local function num(a, k) local v = a:GetAttribute(k); return type(v) == "number" and v or nil end
+	local Nucleo
+	local function danoAnimal(a, v)
+		local fn = a:FindFirstChild("ReceberDano")
+		if fn and fn:IsA("BindableFunction") then local ok, e = pcall(fn.Invoke, fn, v, CFG.Elemento, modelo); if not ok then warn("[PoderesTeste] ReceberDano de " .. a.Name .. ": " .. tostring(e)) end; return end
+		if Nucleo == nil then                                     -- nucleo de combate do jogo (dragoes/guardioes), se existir no place
+			local cd = game:GetService("ServerScriptService"):FindFirstChild("Combate_Dragao"); local md = cd and cd:FindFirstChild("Nucleo")
+			local ok, n = pcall(function() return md and require(md) end); Nucleo = ok and type(n) == "table" and n or false
+		end
+		if Nucleo and Nucleo.ferir then pcall(Nucleo.ferir, modelo, a, v, nil, "Crocodilo", "moderado"); return end
+		if a:GetAttribute("Criatura") then a:SetAttribute("Vida", math.max(0, (num(a, "Vida") or num(a, "VidaMax") or 1) - v)) end
+	end
+	local proxy = setmetatable({}, {__mode = "k"})
+	function M.humDe(a)                                         -- Humanoid do alvo, ou um equivalente de vida para os animais sem Humanoid
+		if not a then return nil end
+		local h = a:FindFirstChildOfClass("Humanoid"); if h then return h end
+		if not M.ehAnimal(a) then return nil end
+		local p = proxy[a]
+		if not p then
+			p = setmetatable({}, {__newindex = function() end, __index = function(_, k)
+				if k == "Health" then return (a:GetAttribute("Incapacitado") or a:GetAttribute("Estado") == "Morto") and 0 or num(a, "Vida") or num(a, "VidaMax") or 1
+				elseif k == "MaxHealth" then return math.max(num(a, "VidaMax") or num(a, "Vida") or 1, 1)
+				elseif k == "TakeDamage" then return function(_, v) danoAnimal(a, v) end
+				elseif k == "WalkSpeed" then return 0 end
+			end})
+			proxy[a] = p
+		end
+		return p
+	end
+	local function zonaSegura(pos)
+		for _, z in ipairs(CSa:GetTagged("ZonaSegura")) do
+			if z:IsA("BasePart") then local p, s = z.CFrame:PointToObjectSpace(pos), z.Size / 2; if math.abs(p.X) <= s.X and math.abs(p.Y) <= s.Y and math.abs(p.Z) <= s.Z then return true end end
+		end
+		return false
+	end
+	M.emZonaSegura = zonaSegura
+	function M.podeAtacar(a)
+		if a == modelo then return false end
+		local dono, dA = modelo:GetAttribute("DonoUserId") or 0, num(a, "DonoUserId") or 0
+		local plr = Players_A:GetPlayerFromCharacter(a)
+		if dono == 0 then if a:GetAttribute("Especie") == "CrocodiloPrimordial" and dA == 0 then return false end   -- selvagens da mesma especie
+		else
+			if dA == dono or a:GetAttribute("AliadoDe") == dono or (plr and plr.UserId == dono) then return false end
+			if (plr or dA ~= 0) and workspace:GetAttribute("PvPAtivo") ~= true then return false end
+		end
+		return not zonaSegura(a:GetPivot().Position)
+	end
+	local lista, tLista = {}, -9
+	function M.animaisPerto()
+		if os.clock() - tLista < 0.6 then return lista end
+		tLista = os.clock(); lista = {}; local visto = {[modelo] = true}; local pos = modelo:GetPivot().Position
+		for _, x in ipairs(CSa:GetTagged("CrocodiloPrimordial")) do
+			if not visto[x] and x:IsDescendantOf(workspace) and (x:GetPivot().Position - pos).Magnitude < 130 then visto[x] = true; table.insert(lista, x) end
+		end
+		local op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Exclude; op.FilterDescendantsInstances = {RAIZ, workspace.Terrain}
+		for _, pt in ipairs(workspace:GetPartBoundsInRadius(pos, 75, op)) do
+			local m = pt:FindFirstAncestorOfClass("Model")
+			while m and not visto[m] do
+				if M.ehAnimal(m) or (m:GetAttribute("Especie") and m:FindFirstChildOfClass("Humanoid")) then visto[m] = true; table.insert(lista, m); break end
+				m = m:FindFirstAncestorOfClass("Model")
+			end
+		end
+		return lista
+	end
+	local function evento(nome) local e = SSa:FindFirstChild(nome) or Instance.new("BindableEvent"); e.Name = nome; e.Parent = SSa; return e end
+	local tAviso, embosc = {}, setmetatable({}, {__mode = "k"})
+	function M.aposFerir(a, antes, h, poder)
+		if MODS == PASTA then return end
+		local plr = Players_A:GetPlayerFromCharacter(a); local t = os.clock()
+		if plr and t - (tAviso[plr] or -9) > 1 then                 -- o animal deste jogador defende o dono (regra 19)
+			tAviso[plr] = t; evento("Crocodilo_DonoAtacado"):Fire(plr, modelo)
+			local lo = SSa:FindFirstChild("Lobo_DonoAtacado"); if lo then lo:Fire(plr, modelo) end
+		end
+		local dono = modelo:GetAttribute("DonoUserId") or 0; if dono == 0 then return end
+		if poder == "Emboscada" or (M.emergiuHa and M.emergiuHa() < 6) then      -- emboscada: golpe saindo da agua; vale por 15 s
+			local s = M.medirAgua and M.medirAgua(a:GetPivot().Position); if s or M.estado().naAgua then embosc[a] = t end
+		end
+		if antes > 0 and h.Health <= 0 then
+			evento("Crocodilo_Derrotou"):Fire(dono, a, {especie = a:GetAttribute("Especie"), selvagem = (num(a, "DonoUserId") or 0) == 0, jogador = plr ~= nil,
+				emboscada = embosc[a] ~= nil and t - embosc[a] <= 15})
+		end
+	end
+	function M.contrato()                                       -- o que o crocodilo mostra aos outros animais (pedido pelo mapa e pelo crocodilo de jogador)
+		local m = modelo; if m:FindFirstChild("ReceberDano") then return end
+		m:SetAttribute("Criatura", true); m:SetAttribute("VidaMax", CFG.Escamas.vida)
+		local function esp() m:SetAttribute("Vida", math.max(0, m:GetAttribute("VidaTeste") or CFG.Escamas.vida)) end
+		m:GetAttributeChangedSignal("VidaTeste"):Connect(esp); esp()
+		local fn = Instance.new("BindableFunction"); fn.Name = "ReceberDano"
+		fn.OnInvoke = function(valor, _, fonte)
+			if type(valor) ~= "number" or valor ~= valor or valor <= 0 or m:GetAttribute("Incapacitado") then return 0, "invalido" end
+			if M.emZonaSegura(m:GetPivot().Position) then return 0, "zona segura" end
+			local q = typeof(fonte) == "Instance" and fonte:IsA("Model") and fonte or nil
+			if q then local dono = num(m, "DonoUserId") or 0; local dq = num(q, "DonoUserId") or 0; local pq = Players_A:GetPlayerFromCharacter(q); if pq then dq = pq.UserId end
+				if dono ~= 0 and (dq == dono or (dq ~= 0 and workspace:GetAttribute("PvPAtivo") ~= true)) then return 0, "PvP desligado" end end
+			evento("Crocodilo_Ferido"):Fire(m, q)                     -- quem bateu (credito da pele: PelesArmaduras)
+			local f = M.receberGolpe(valor, q and q:GetPivot().Position or (m:GetPivot() * CFrame.new(0, 0, -8)).Position, true, {agressor = q, de = q and q.Name or nil})
+			return f, "acertou"
+		end
+		fn.Parent = m
+	end
+end
 local PIVO0 = modelo:GetPivot()
 local BASE = PIVO0                     -- P4: posicao/altura de repouso atual (M.posicionar e o fim da Submersao mudam)
 local RepS = game:GetService("ReplicatedStorage")
@@ -55,7 +170,7 @@ local function alvoValido(a)
 	if a:GetAttribute("Incapacitado") then return false end   -- 11/12 lote Morte: caido sem vida, ninguem ataca
 	if CFG.SoBonecos and not a:GetAttribute("BonecoTeste") then return false end
 	if est.iaFiltro and not est.iaFiltro(a) then return false end  -- 10/12 regra 19: golpe da IA so em quem ela pode atacar
-	local h = a:FindFirstChildOfClass("Humanoid"); return h ~= nil and h.Health > 0
+	local h = M.humDe(a); return h ~= nil and h.Health > 0
 end
 -- 16/11 (P3): o pivo do crocodilo muda de altura sempre por transicao suave (antes: PivotTo direto = salto de 2,4)
 local function moverPivo(destino, dur)
@@ -89,6 +204,7 @@ local function ignorarMedicao(...)
 	local l = outrosCrocs({modelo, RAIZ:FindFirstChild("Arena"), RAIZ:FindFirstChild("Crocodilo_Sela"), RAIZ:FindFirstChild("Cavaleiro_Teste")})
 	for _, pl in ipairs(game:GetService("Players"):GetPlayers()) do if pl.Character then table.insert(l, pl.Character) end end
 	for _, x in ipairs({...}) do table.insert(l, x) end
+	if MODS ~= PASTA then for _, x in ipairs(M.animaisPerto()) do table.insert(l, x) end end   -- 20/12: costas de animal nao sao chao
 	return l
 end
 local function medirAgua(pos)
@@ -96,10 +212,20 @@ local function medirAgua(pos)
 	p.FilterDescendantsInstances = ignorarMedicao()
 	local o = Vector3.new(pos.X, pos.Y + 60, pos.Z); local d = Vector3.new(0, -240, 0)
 	local r1 = workspace:Raycast(o, d, p); p.IgnoreWater = true; local r2 = workspace:Raycast(o, d, p)
+	if MODS ~= PASTA and r2 and r2.Instance ~= workspace.Terrain and r2.Position.Y > pos.Y + 6 then
+		-- 20/12 lote Completo: copa de arvore, raiz ou telhado por cima nao e chao nem esconde a agua: mede de novo logo acima do terreno
+		local q = RaycastParams.new(); q.FilterType = Enum.RaycastFilterType.Include; q.FilterDescendantsInstances = {workspace.Terrain}
+		local t = workspace:Raycast(o, d, q)
+		if t then
+			o = Vector3.new(pos.X, math.min(math.max(pos.Y, t.Position.Y) + 8, o.Y), pos.Z)
+			r2 = workspace:Raycast(o, d, p); p.IgnoreWater = false; r1 = workspace:Raycast(o, d, p)
+		end
+	end
 	local fundo = r2 and r2.Position.Y or -math.huge
 	if r1 and r1.Material == Enum.Material.Water then return r1.Position.Y, fundo end
 	return nil, fundo
 end
+M.medirAgua = medirAgua
 local C_ = CFG.Corpo
 local function montado() return modelo:GetAttribute("Montado") == true end      -- P4b: com cavaleiro afunda mais
 local function extraMont() return 0 end                      -- 23/11: montado = mergulho RASO (ySubmerso), nao afunda mais
@@ -142,7 +268,7 @@ local function presaAFrente(cf)
 	local cab = cf.Position + cf.LookVector * C_.cabeca
 	local melhor, dm = nil, CFG.Submersao.deteccao
 	for _, a in ipairs(alvosDe()) do
-		if a:GetAttribute("BonecoTeste") and a.Parent and a:FindFirstChildOfClass("Humanoid") and a:FindFirstChildOfClass("Humanoid").Health > 0 and (not est.iaFiltro or est.iaFiltro(a)) then
+		if (a:GetAttribute("BonecoTeste") or (MODS ~= PASTA and (M.ehAnimal(a) or (modelo:GetAttribute("DonoUserId") or 0) ~= 0))) and a.Parent and M.humDe(a) and M.humDe(a).Health > 0 and (not est.iaFiltro or est.iaFiltro(a)) then
 			local c = (a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart); local v = c and (c.Position - cab)
 			if v then
 				local plano = Vector3.new(v.X, 0, v.Z)
@@ -154,7 +280,7 @@ local function presaAFrente(cf)
 	return melhor, dm
 end
 local function naAltura(cf, y) return CFrame.new(cf.X, y, cf.Z) * cf.Rotation end
-local function centro(a) local r = a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart; return r and r.Position end
+local function centro(a) local r = a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart; return r and r.Position or (M.ehAnimal(a) and a:GetPivot().Position or nil) end
 
 -- O2 (19/11): o SERVIDOR diz para onde os olhos olham (atributo AlvoOlhar, Vector3; nil = o cliente escolhe sozinho).
 -- So visual: o OlhosCrocodilo_Cliente gira os globos. Atualiza a 10 Hz (nao a cada quadro) para poupar rede.
@@ -284,7 +410,7 @@ local function soltar(motivo)
 end
 
 function M.fugir(a, dir, distO, tempoO)
-	if not (a and a.Parent) then return end
+	if not (a and a.Parent) or M.ehAnimal(a) then return end
 	local L = CFG.Agarrao.luta
 	local fugaDist, fugaS = distO or L.fuga_dist, tempoO or L.fuga_s
 	task.spawn(function()
@@ -1215,11 +1341,11 @@ function M.agarrao(alvo, cena, opcoes)
 			return false
 		end
 		local imune = alvo:GetAttribute("ImuneAgarraoAte")
-		if imune and agora() < imune then                       -- PvP: resistencia a repeticao (8 s depois de solto)
+		if (imune and agora() < imune) or M.ehAnimal(alvo) then   -- 20/12: animal de outro sistema = so a mordida (o corpo e do script dele)   -- PvP: resistencia a repeticao (8 s depois de solto)
 			local enc = encosta(); if enc == nil then return end
 			if not enc then if not f.IsPlaying then aposBote() end return end
 			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
-			log("PvP: %s IMUNE ao agarrao (faltam %.1f s): so a mordida, dano %d", alvo.Name, imune - agora(), CFG.Agarrao.dano_contato)
+			log("PvP: %s IMUNE ao agarrao (faltam %.1f s): so a mordida, dano %d", alvo.Name, (imune or agora()) - agora(), CFG.Agarrao.dano_contato)
 			resultado = "imune"; if not f.IsPlaying then aposBote() end return
 		end
 		if ehPvP(alvo) and alvo:GetAttribute("Porte") == "colossal" then   -- PvP colossal: morde um membro, nao prende
@@ -1345,8 +1471,8 @@ function M.giro()
 		if est.gen ~= g then return end
 		voltas += 1
 		local c = osso("Coluna1").TransformedWorldCFrame.Position
-		anelAgua(Vector3.new(c.X, CFG.AlturaAgua, c.Z))
-		if est.alvo and alvoValido(est.alvo) then est.alvo:FindFirstChildOfClass("Humanoid"):TakeDamage(CFG.Giro.dano_por_volta) end
+		anelAgua(Vector3.new(c.X, (medirAgua(c)) or CFG.AlturaAgua, c.Z))   -- 20/12: altura da agua deste lugar
+		if est.alvo and alvoValido(est.alvo) then ferir(est.alvo, CFG.Giro.dano_por_volta, "Giro") end
 		log("volta %d completa (efeito sincronizado no DidLoop)", voltas)
 		if voltas >= CFG.Giro.voltas then M.cancelar("fim_giro") end
 	end))
@@ -1730,6 +1856,7 @@ end
 -- menor, `onda_terra`) em `onda_dur_*` s. Cada alvo que a frente alcanca (superficie do corpo) e atingido UMA vez: dano
 -- de Agua e empurrao para fora do centro, deslizando (nao teletransporta). Quem a cauda ja acertou direto nao leva a onda.
 local function empurrarSuave(a, delta, dur)
+	if M.ehAnimal(a) then return end                            -- 20/12
 	local raiz = a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart
 	if raiz and not raiz.Anchored then                         -- com fisica: impulso horizontal + um pouco para cima
 		raiz.AssemblyLinearVelocity += delta / dur + Vector3.new(0, 6, 0); return
@@ -1846,7 +1973,7 @@ function M.caudaDeMare()
 					atingidos[a] = true
 					local emp = naAgua and K.empurrao_agua or K.empurrao_terra
 					local dir = dirV.Magnitude > 0.01 and dirV.Unit or (c2 - Vector3.new(cf0.X, 0, cf0.Z)).Unit
-					a:PivotTo(a:GetPivot() + dir * emp)
+					if not M.ehAnimal(a) then a:PivotTo(a:GetPivot() + dir * emp) end
 					ferir(a, K.dano, "CaudaDeMare")
 					log("ACERTO na trajetoria: %s, cauda a %.2f da superficie (t=%.2f), dano %d, empurrado %.0f", a.Name, d, tp, K.dano, emp)
 					M.rolarControle(a, "CaudaDeMare")
@@ -1981,15 +2108,17 @@ local function irBater(pl, vit)
 	h:MoveTo(hrp.Position)
 	log("SOLTAR ALIADO: %s terminou (%s)", pl.Name, est.alvo == vit and "tempo/queda" or "aliado solto ou pegada acabou")
 end
-AVISO.OnServerEvent:Connect(function(pl, acao)
+M.cons = {}                                                   -- 20/12: ligacoes que M.encerrar solta (crocodilo de jogador que saiu)
+table.insert(M.cons, AVISO.OnServerEvent:Connect(function(pl, acao)
 	if acao ~= "ir" then return end
+	if MODS ~= PASTA and not est.alvo then return end
 	local vit = est.alvo; local ok = false
 	for _, p in ipairs(est.avisados or {}) do if p == pl then ok = true end end
 	if not (vit and est.pvp and ok) then log("SOLTAR ALIADO recusado para %s (sem pegada PvP ativa ou nao e aliado)", pl.Name); return end
 	est.indo = est.indo or {}; if est.indo[pl] then return end
 	est.indo[pl] = true
 	task.spawn(function() irBater(pl, vit); est.indo[pl] = nil end)
-end)
+end))
 
 -- ================================================================ Sentido de Vibracao (passiva, usuario 19/11) [PROPOSTA]
 -- Na agua (raio 40) ou em terra a ate 10 studs da agua (raio 20), o crocodilo percebe criaturas que SE MOVEM por perto,
@@ -2023,7 +2152,7 @@ task.spawn(function()
 		for _, pl in ipairs(game.Players:GetPlayers()) do if pl.Character and pl.UserId ~= modelo:GetAttribute("CavaleiroUserId") then table.insert(cands, pl.Character) end end   -- 20/11: o proprio cavaleiro nao conta
 		local vistos = {}
 		for _, m in ipairs(cands) do
-			local h = m:FindFirstChildOfClass("Humanoid"); local c = centro(m)
+			local h = M.humDe(m); local c = centro(m)
 			if h and h.Health > 0 and c and m ~= modelo then
 				vistos[m] = true
 				local antes = ultimaPos[m]; ultimaPos[m] = c
@@ -2098,6 +2227,7 @@ function M.rolarControle(a, tipo, forcar)
 	local g = CT.golpes[tipo]
 	if not g or not a or not a.Parent then return {efeito = "nenhum", motivo = "golpe sem controle"} end
 	if game.Players:GetPlayerFromCharacter(a) then return {efeito = "nenhum", motivo = "humano: regra so de criatura"} end
+	if M.ehAnimal(a) then return {efeito = "nenhum", motivo = "animal de outro sistema"} end   -- 20/12
 	local A, B = classePorte(modelo), classePorte(a)
 	local dif = math.clamp(A.idx - B.idx, -3, 3)
 	local fP = CT.porteRelativo[dif]; local fF = math.clamp(A.forca / math.max(B.forca, 1), CT.forcaMinMax[1], CT.forcaMinMax[2])
@@ -2179,6 +2309,7 @@ function M.finalizar(a, forcar)
 	local F = CFG.Finalizacao
 	if game.Players:GetPlayerFromCharacter(a) then log("FINALIZACAO recusada: humano nunca"); return "humano" end
 	if not alvoValido(a) then return "alvo_invalido" end
+	if M.ehAnimal(a) then return "animal de outro sistema" end   -- 20/12
 	if not a:GetAttribute("Caido") then log("FINALIZACAO recusada: %s de pe", a.Name); return "alvo_de_pe" end
 	local h = a:FindFirstChildOfClass("Humanoid")
 	if not forcar and h.Health / h.MaxHealth > F.vidaAlvoMax then log("FINALIZACAO recusada: %s ainda forte", a.Name); return "alvo_forte" end
@@ -2301,7 +2432,8 @@ local RepS_ = game:GetService("ReplicatedStorage")
 local MC = CFG.Montaria
 local mont = {fase = "livre"}                               -- livre | subindo | montado | descendo
 local function remotoMont(nome, classe)
-	local p = RepS_:FindFirstChild("Crocodilo_Montaria") or Instance.new("Folder"); p.Name = "Crocodilo_Montaria"; p.Parent = RepS_
+	local pai = MODS ~= PASTA and RAIZ or RepS_                 -- 20/12 um crocodilo por jogador: cada um tem os proprios pedidos, na pasta dele
+	local p = pai:FindFirstChild("Crocodilo_Montaria") or Instance.new("Folder"); p.Name = "Crocodilo_Montaria"; p.Parent = pai
 	local r = p:FindFirstChild(nome) or Instance.new(classe); r.Name = nome; r.Parent = p; return r
 end
 local function faseMont(f)
@@ -2909,12 +3041,12 @@ function M.montariaIniciar()
 		end
 		est.tRumo = os.clock()
 	end)
-	Players_.PlayerRemoving:Connect(function(plr) if plr == mont.plr then desmontar("jogador_saiu", true) end end)
-	RS.Heartbeat:Connect(function(dt)
+	table.insert(M.cons, Players_.PlayerRemoving:Connect(function(plr) if plr == mont.plr then desmontar("jogador_saiu", true) end end))
+	table.insert(M.cons, RS.Heartbeat:Connect(function(dt)
 		if mont.fase == "montado" then passoMont(dt) end
 		-- 27/11 interface: publica o poder em andamento (so informativo; a validacao continua aqui no servidor)
 		if modelo and modelo.Parent and modelo:GetAttribute("PoderAtivo") ~= est.poder then modelo:SetAttribute("PoderAtivo", est.poder) end
-	end)
+	end))
 	M.ligarVida()                                             -- 10/12 lote "Movimento vivo"
 	M.ligarIA()                                               -- 10/12 lote "Mordida justa e crocodilo vivo"
 	log("MONTARIA ligada (botao Montar na sela, raio %d)", MC.raio)
@@ -3110,12 +3242,13 @@ end
 function M.pararVida(fade, motivo)
 	vida.gen += 1; vida.desde = os.clock(); vida.prox = math.random(VIDA.espera_min * 10, VIDA.espera_max * 10) / 10
 	if vida.tocando then
-		log("VIDA: %s parou (%s)", vida.tocando, motivo or "fim"); vida.tocando = nil; modelo:SetAttribute("Vida", nil)
+		log("VIDA: %s parou (%s)", vida.tocando, motivo or "fim"); vida.tocando = nil; modelo:SetAttribute("AcaoVida", nil)
 		T.pararVida(fade or 0.2)
 	end
 end
 local function vidaSeq(nome, passos)                            -- passos = {{clipe, fade, duracao ou nil = ate quase o fim}}
-	M.pararVida(0.2, "troca"); local g = vida.gen; vida.tocando = nome; vida.cf = modelo:GetPivot(); vida.modelo = modelo; modelo:SetAttribute("Vida", nome)
+	M.pararVida(0.2, "troca"); local g = vida.gen; vida.tocando = nome; vida.cf = modelo:GetPivot(); vida.modelo = modelo; modelo:SetAttribute("AcaoVida", nome)   -- 20/12: "Vida" agora e o numero do contrato dos animais
+	
 	log("VIDA: %s", nome)
 	task.spawn(function()
 		for _, p in ipairs(passos) do
@@ -3191,7 +3324,7 @@ end
 function M.ligarVida()
 	if vida.ligada then return end
 	vida.ligada = true; vida.desde = os.clock()
-	RS.Heartbeat:Connect(function() local ok, e = pcall(passoVida); if not ok and vida.erro ~= e then vida.erro = e; warn("[PoderesTeste] vida: " .. tostring(e)) end end)
+	table.insert(M.cons, RS.Heartbeat:Connect(function() local ok, e = pcall(passoVida); if not ok and vida.erro ~= e then vida.erro = e; warn("[PoderesTeste] vida: " .. tostring(e)) end end))
 	log("VIDA ligada (reacao a golpe e acoes de parado)")
 end
 
@@ -3320,8 +3453,11 @@ function M.chamar(plr)
 	local hrp, hum = hrpDe(plr); if not (hrp and hum and hum.Health > 0) then return "recusado: dono sem personagem" end
 	local lado = hrp.CFrame.RightVector * (modelo:GetExtentsSize().X / 2 + 4)
 	local p = hrp.Position + lado
-	local r = M.reviver("chamado", CFrame.lookAt(p, p + hrp.CFrame.LookVector * Vector3.new(1, 0, 1)), MORTE.vida_volta)
+	local r = M.reviver("chamado", CFrame.lookAt(p, p + hrp.CFrame.LookVector * Vector3.new(1, 0, 1)), est.caido and est.caido.vidaVolta or MORTE.vida_volta)
 	if r ~= "curado" then return "recusado: " .. tostring(r) end
+	M.regenerar(); return "voltou"
+end
+function M.regenerar()                                       -- 20/12: separado do Chamar (o crocodilo do jogador que volta ferido tambem recupera)
 	local tok = {}; est.regen = tok
 	task.spawn(function()                                     -- a vida sobe devagar; golpe recebido (vida caiu) reinicia a espera
 		local ult, calmoDesde = modelo:GetAttribute("VidaTeste") or 0, os.clock()
@@ -3333,7 +3469,6 @@ function M.chamar(plr)
 			ult = v
 		end
 	end)
-	return "voltou"
 end
 
 -- 10/12 lote "Mordida justa e crocodilo vivo": IA do crocodilo sem cavaleiro (modulo IACrocodilo). RETORNO: apagar este bloco.
@@ -3348,6 +3483,25 @@ function M.ligarIA()
 			mont = function() return mont end, travarMont = function() T.pararLoco(0.35); mont.corpo = true; T.parcial = false; mont.v = 0; mont.anim = nil; BASE = modelo:GetPivot() end})
 	end)
 	if not ok then warn("[PoderesTeste] IA: " .. tostring(e)) end
+end
+
+-- 20/12 lote "Crocodilo completo": crocodilo de jogador que sai e volta. noRefugio = ja nasce guardado (o Chamar traz); encerrar = para tudo.
+function M.noRefugio(desde, vidaVolta)
+	if est.caido then return end
+	est.caido = {em = os.clock(), ult = os.clock(), selvagem = false, cf0 = modelo:GetPivot(), vidaVolta = vidaVolta}
+	modelo:SetAttribute("Incapacitado", true); modelo:SetAttribute("VidaTeste", 0)
+	if M.IA then M.IA.suspender(36000, "refugio") end
+	for _, d in ipairs(modelo:GetDescendants()) do if d:IsA("ProximityPrompt") then d.Enabled = false end end
+	est.mov = (est.mov or 0) + 1; BASE = MORTE.refugio; modelo:PivotTo(MORTE.refugio)
+	modelo:SetAttribute("NoRefugio", true); modelo:SetAttribute("RefugioDesde", desde or workspace:GetServerTimeNow())
+end
+function M.emergiuHa() return est.emergiuEm and os.clock() - est.emergiuEm or math.huge end
+function M.encerrar()
+	if M.fim then return end
+	if est.poder then pcall(M.cancelar, "encerrado") end
+	if M.IA then pcall(M.IA.suspender, 1e6, "encerrado") end
+	M.fim = true; est.caido = nil; est.regen = nil; est.gen += 1; limparCons()
+	for _, c in ipairs(M.cons) do c:Disconnect() end; table.clear(M.cons)
 end
 
 function M.estado() return {poder = est.poder, fase = est.fase, alvo = est.alvo and est.alvo.Name or nil, naAgua = est.naAgua} end

@@ -11,7 +11,7 @@
 --      camadas, estetica escura do pantano. Vestidas como no Lobo (soldadas ao corpo R15). NAO mudam nada no combate.
 --   5. Basilisco_Teste: o Basilisco ainda nao existe no jogo (sem modelo nem IA); este e um boneco PROVISORIO de partes,
 --      so para testar a pele dele. Revida quem bateu com uma mordida curta e volta 60 s depois de derrotado.
--- Dados so em memoria (place de testes; o Refugio do Lobo ja tem a gravacao). So no place do Crocodilo.
+-- Dados: CrocodiloJogador/CrocodiloDados (no jogo, J.aoPegarItem leva a pele para o inventario do Refugio).
 -- RETORNO: apagar este script, ReplicatedStorage.PelesArmaduras e PelesArmaduras_Cliente.
 
 local Players = game:GetService("Players")
@@ -25,11 +25,11 @@ local pasta = RS:WaitForChild("PelesArmaduras")
 local CFG = require(pasta:WaitForChild("Config"))
 local evAviso = pasta:FindFirstChild("Aviso") or Instance.new("RemoteEvent"); evAviso.Name = "Aviso"; evAviso.Parent = pasta
 
-local dados = {}                                   -- [UserId] = {itens = {nome = n}, pecas = {"crocodilo_capuz" = true}, vestida = "crocodilo"|false}
-local function dadosDe(pl)
-	local d = dados[pl.UserId]
-	if not d then d = {itens = {}, pecas = {}, vestida = false}; dados[pl.UserId] = d end
-	return d
+-- 20/12 lote "Crocodilo completo": itens e pecas ficam nos dados do jogador (CrocodiloJogador.peles), que seguem com ele.
+local J = require(SS:WaitForChild("CrocodiloJogador"))
+local vazio = {itens = {}, pecas = {}, vestida = false}
+local function dadosDe(pl)                         -- {itens = {nome = n}, pecas = {"crocodilo_capuz" = true}, vestida = "crocodilo"|false}
+	local d = J.dados(pl.UserId); return d and d.peles or table.clone(vazio)
 end
 local atualizarAtributos                           -- (definida na bancada) textos dos avisos e pecas que o cliente mostra
 local function enviar(pl, texto)
@@ -370,9 +370,10 @@ local function soltarPele(item, n, pos, donoNome)
 		if dono and dono ~= pl.Name and os.clock() - m:GetAttribute("Criada") < CFG.pele.donoSeg then
 			enviar(pl, "Esta pele é de " .. dono .. " por enquanto"); return
 		end
+		if not J.dados(pl.UserId) then return end
 		m.Parent = nil
-		local d = dadosDe(pl); d.itens[item] = (d.itens[item] or 0) + n
-		log("%s pegou %d %s (agora %d)", pl.Name, n, item, d.itens[item])
+		if not (J.aoPegarItem and J.aoPegarItem(pl, item, n)) then local d = dadosDe(pl); d.itens[item] = (d.itens[item] or 0) + n; J.mudou(pl.UserId) end
+		log("%s pegou %d %s", pl.Name, n, item)
 		enviar(pl, "+" .. n .. " " .. info.nome)
 		m:Destroy()
 	end)
@@ -389,6 +390,13 @@ local function registrarGolpe(m, op)
 	if type(op) == "table" and op.de and Players:FindFirstChild(op.de) then ultimoGolpe[m] = {de = op.de, em = os.clock()} end
 end
 -- 16/12 r2 (pedido do usuario): o credito e decidido na queda, mas a pele so aparece quando o corpo some.
+do	-- 20/12: golpe vindo de outro animal ou arma do jogo (ReceberDano): o credito e do jogador ou do dono do animal que bateu
+	local fe = SS:FindFirstChild("Crocodilo_Ferido") or Instance.new("BindableEvent"); fe.Name = "Crocodilo_Ferido"; fe.Parent = SS
+	fe.Event:Connect(function(m, q)
+		local pl = q and (Players:GetPlayerFromCharacter(q) or Players:GetPlayerByUserId(q:GetAttribute("DonoUserId") or 0))
+		if pl then ultimoGolpe[m] = {de = pl.Name, em = os.clock()} end
+	end)
+end
 local function quemDerrotou(m)
 	local g = ultimoGolpe[m]; ultimoGolpe[m] = nil
 	if not g or os.clock() - g.em > CFG.pele.creditoSeg then log("%s caiu sem golpe de jogador recente: sem pele", m:GetFullName()); return nil end
@@ -507,9 +515,9 @@ local function cancelar(motivo)
 	local s = sessao; if not s then return end
 	sessao = nil
 	if s.forma then s.forma:Destroy() end
-	log("bancada: %s cancelou (%s), nada gasto", s.pl.Name, motivo)
+	log("bancada: %s cancelou (%s), %s", s.pl.Name, motivo, s.formando and "peca ja entregue" or "nada gasto")
 	for _, p in ipairs(Players:GetPlayers()) do if p ~= s.pl then atualizarAtributos(p) end end
-	if s.pl.Parent then enviar(s.pl, motivo == "saiu" and "Você saiu da bancada: as peles voltaram para a mochila" or nil); atualizarAtributos(s.pl) end
+	if s.pl.Parent then enviar(s.pl, motivo == "saiu" and not s.formando and "Você saiu da bancada: as peles voltaram para a mochila" or nil); atualizarAtributos(s.pl) end
 end
 local function voarItem(pl, item, ate)                  -- um rolo de pele sai do jogador e cai no manequim
 	local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return end
@@ -528,7 +536,7 @@ end
 local function formar(s)
 	local d = dadosDe(s.pl)
 	if (d.itens[s.item] or 0) < s.N then cancelar("material mudou"); return end   -- confere de novo e so entao gasta
-	d.itens[s.item] -= s.N
+	d.itens[s.item] -= s.N; d.pecas[s.arm .. "_" .. s.peca] = true; J.mudou(s.pl.UserId)   -- 20/12: gasta e entrega juntos; sair no meio da animacao nao perde a peca
 	local cor = TEMA[s.arm].brilho
 	local centro = s.forma:GetPivot().Position + Vector3.new(0, 2.0, 0)
 	efeitoForma(centro, cor, 2.2)
@@ -541,7 +549,6 @@ local function formar(s)
 		for _, q in ipairs(neons) do Tw:Create(q, TweenInfo.new(0.3), {Color = cor}):Play() end
 		task.wait(0.35)
 	end
-	d.pecas[s.arm .. "_" .. s.peca] = true
 	local A = CFG.armaduras[s.arm]
 	local comp = true; for _, peca in ipairs(CFG.ordem) do if not d.pecas[s.arm .. "_" .. peca] then comp = false end end
 	log("%s formou %s de %s (itens: %s)", s.pl.Name, s.peca, s.arm, game:GetService("HttpService"):JSONEncode(d.itens))
@@ -555,7 +562,7 @@ local function formar(s)
 			s.forma:PivotTo(cf0:Lerp(alvo, u) + Vector3.new(0, math.sin(u * math.pi) * 3, 0)); s.forma:ScaleTo(0.6 + 0.4 * u); task.wait()
 		end
 	end
-	s.forma:Destroy(); sessao = nil
+	s.forma:Destroy(); if sessao == s then sessao = nil end
 	enviar(s.pl, CFG.nomePeca[s.peca] .. " de " .. A.nome .. (s.peca == "botas" and " prontas" or " pronto") .. (comp and " — armadura completa!" or "") .. " Vista no expositor")
 	if s.pl.Character then efeitoForma((alvo or cf0).Position + Vector3.new(0, 3, 0), cor, 1.2) end
 	atualizarAtributos(s.pl)
@@ -611,8 +618,16 @@ local function colocar(pl)
 end
 
 local function construirBancada()
-	local b = CFG.bancada; local y = chaoEm(b.pos.X, b.pos.Z)
-	local base = CFrame.lookAt(Vector3.new(b.pos.X, y, b.pos.Z), Vector3.new(b.olhar.X, y, b.olhar.Z))
+	local b = CFG.bancada; local mk
+	for _, d in ipairs(workspace:GetDescendants()) do if d.Name == b.marcador and d:IsA("BasePart") then mk = d; break end end
+	if topo or not (mk or b.pos) then return end
+	local base
+	if mk then
+		mk.Transparency = 1; mk.CanCollide = false; mk.CanQuery = false; mk.CanTouch = false; mk.Anchored = true
+		local f = mk.CFrame.LookVector * Vector3.new(1, 0, 1); f = f.Magnitude > 0.05 and f.Unit or Vector3.new(0, 0, -1)
+		local p = Vector3.new(mk.Position.X, chaoEm(mk.Position.X, mk.Position.Z, mk.Position.Y), mk.Position.Z); base = CFrame.lookAt(p, p + f)
+	else local y = chaoEm(b.pos.X, b.pos.Z); base = CFrame.lookAt(Vector3.new(b.pos.X, y, b.pos.Z), Vector3.new(b.olhar.X, y, b.olhar.Z)) end
+	local y = base.Position.Y
 	local m = Instance.new("Model"); m.Name = "Bancada_Peles"
 	topo = parte(m, "Tampo", Vector3.new(7, 0.5, 3.4), base * CFrame.new(0, 3.1, 0), MADEIRA, Enum.Material.WoodPlanks)
 	for _, x in ipairs({-3.1, 3.1}) do for _, z in ipairs({-1.4, 1.4}) do parte(m, "Perna", Vector3.new(0.5, 2.9, 0.5), base * CFrame.new(x, 1.45, z), MADEIRA2, Enum.Material.Wood) end end
@@ -655,7 +670,7 @@ local function construirBancada()
 			if not tem then enviar(pl, "Faça uma peça na bancada primeiro"); return end
 			if d.vestida == arm then d.vestida = false; vestir(pl); enviar(pl, "Tirou a armadura de " .. CFG.armaduras[arm].nome)
 			else d.vestida = arm; vestir(pl); enviar(pl, "Vestiu a armadura de " .. CFG.armaduras[arm].nome) end
-			atualizarAtributos(pl)
+			J.mudou(pl.UserId); atualizarAtributos(pl)
 		end)
 		expo[arm] = {pe = pe, modelo = mq}
 	end
@@ -756,19 +771,23 @@ end
 
 -- ---------- jogadores ----------
 local function entrou(pl)
-	dadosDe(pl)
 	pl.CharacterAdded:Connect(function() task.wait(0.5); vestir(pl); enviar(pl) end)
 	pl.CharacterAppearanceLoaded:Connect(function() vestir(pl) end)   -- chapeu/cabelo chegam depois: esconder sob o capuz
+	local t = os.clock(); while not J.dados(pl.UserId) and pl.Parent and os.clock() - t < 30 do task.wait(0.2) end
+	if not pl.Parent then return end
 	if pl.Character then vestir(pl) end
-	task.delay(2, function() if pl.Parent then enviar(pl) end end)
+	task.delay(1, function() if pl.Parent then enviar(pl) end end)
 end
-for _, pl in ipairs(Players:GetPlayers()) do entrou(pl) end
+for _, pl in ipairs(Players:GetPlayers()) do task.spawn(entrou, pl) end
 Players.PlayerAdded:Connect(entrou)
-Players.PlayerRemoving:Connect(function(pl) if sessao and sessao.pl == pl then cancelar("saiu do jogo") end; dados[pl.UserId] = nil end)
+Players.PlayerRemoving:Connect(function(pl) if sessao and sessao.pl == pl then cancelar("saiu do jogo") end end)
 
 prepararMoldes()
 construirBancada()
-construirBasilisco()
+if not topo and CFG.bancada.marcador then                        -- mapa montado depois: a bancada nasce quando o marcador chegar
+	workspace.DescendantAdded:Connect(function(d) if d.Name == CFG.bancada.marcador then task.defer(construirBancada) end end)
+end
+if CFG.basilisco.ligado then construirBasilisco() end
 -- teste (so servidor, ServerStorage): ("dar", nome, item, n) da itens sem matar; ("vestirTeste", nome, arm); ("dados", nome) devolve os dados
 local teste = Instance.new("BindableFunction"); teste.Name = "PelesArmaduras_Teste"; teste.Parent = SS
 teste.OnInvoke = function(acao, nome, item, n)
@@ -782,4 +801,4 @@ teste.OnInvoke = function(acao, nome, item, n)
 	end
 	return game:GetService("HttpService"):JSONEncode(d)
 end
-log("pronto: bancada e Basilisco_Teste no mapa")
+log("pronto: bancada %s, Basilisco_Teste %s", topo and "no mapa" or "sem marcador", tostring(CFG.basilisco.ligado == true))

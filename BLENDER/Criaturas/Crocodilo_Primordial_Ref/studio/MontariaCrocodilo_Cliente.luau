@@ -7,9 +7,13 @@
 -- O servidor decide tudo (velocidade, giro, chao, agua, montar/descer). HUD responsivo (27/11): ver secao (2).
 local Players = game:GetService("Players"); local RS = game:GetService("RunService"); local UIS = game:GetService("UserInputService")
 local lp = Players.LocalPlayer
-local lab = workspace:WaitForChild("Teste_Crocodilo")
-local croc = lab:WaitForChild("Crocodilo_Primordial")
-local pasta = game:GetService("ReplicatedStorage"):WaitForChild("Crocodilo_Montaria", 30)
+-- 20/12 um crocodilo por jogador: a copia com o ObjectValue "Raiz" cuida SO daquele crocodilo (CrocodilosJogador_Cliente cria uma por
+-- crocodilo); sem "Raiz" = o de teste, como antes. SUF = nomes unicos de tela e de quadro. RETORNO: studio/versao_antes_completo_2012.
+local RAIZ_V = script:FindFirstChild("Raiz")
+local lab = RAIZ_V and RAIZ_V.Value or workspace:WaitForChild("Teste_Crocodilo")
+local SUF = RAIZ_V and "_" .. lab.Name or ""
+local croc = lab:WaitForChild("Crocodilo_Primordial", RAIZ_V and 1e6 or nil)
+local pasta = (RAIZ_V and lab or game:GetService("ReplicatedStorage")):WaitForChild("Crocodilo_Montaria", 30)
 local Cmd, Ent = pasta and pasta:WaitForChild("Comando", 10), pasta and pasta:WaitForChild("Entrada", 10)
 
 -- (1) sela segue os ossos do crocodilo ------------------------------------------------------------------------------
@@ -39,7 +43,7 @@ local function montarPares()
 	return selaPronta
 end
 local tentar = 0
-RS:BindToRenderStep("SelaCrocodilo", Enum.RenderPriority.Last.Value + 1, function(dt)
+RS:BindToRenderStep("SelaCrocodilo" .. SUF, Enum.RenderPriority.Last.Value + 1, function(dt)
 	if not selaPronta or not par[1] or not par[1].b:IsDescendantOf(workspace) then tentar += dt; if tentar >= 0.5 then tentar = 0; montarPares() end end
 	for _, p in ipairs(par) do
 		local desejado = p.u.TransformedWorldCFrame * p.rel
@@ -465,7 +469,7 @@ end
 local function construir()
 	CELULAR = ehCelular()
 	ui = {cons = {}, poderes = {}, nAviso = 0}
-	gui = novo("ScreenGui", {Name = "HUD_MontariaCrocodilo", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	gui = novo("ScreenGui", {Name = "HUD_MontariaCrocodilo" .. SUF, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5})
 	-- indicador fino (alto a esquerda): so aparece na agua/submerso/energia gasta, ou alguns segundos quando surge presa
 	local st = novo("Frame", {Name = "Status", BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.3, AutomaticSize = Enum.AutomaticSize.XY,
@@ -612,6 +616,10 @@ local function dispor()
 	local function escala(o) local u = o:FindFirstChild("Escala") or novo("UIScale", {Name = "Escala"}, o); u.Scale = s end
 	escala(ui.status); escala(ui.aviso); escala(ui.ajuda); ui.escala = s; ui.margem = M
 	ui.status.Position = UDim2.fromOffset(M, math.floor(M * 0.6))
+	do                                                          -- 20/12: abaixo da pata dos animais (a missao fixada fica ao lado dela)
+		local ma = gui.Parent and gui.Parent:FindFirstChild("MeusAnimais"); local pata = ma and ma:FindFirstChild("Btn_MeusAnimais", true)
+		if pata and pata.Visible then local q = pata.AbsolutePosition - gui.AbsolutePosition; ui.status.Position = UDim2.fromOffset(math.floor(q.X), math.floor(q.Y + pata.AbsoluteSize.Y + 8)) end
+	end
 	-- Descer/"?" no alto a direita; em telas altas descem abaixo da faixa onde o Roblox mostra notificacoes
 	local q = math.max(48, math.floor(44 * s))
 	local dW, dH = math.floor(100 * s), math.max(48, math.floor(44 * s))
@@ -870,8 +878,8 @@ local function possoDescansar()
 	return croc:GetAttribute("DonoUserId") == lp.UserId and croc:GetAttribute("ModoIA") == "dono" and (f == nil or f == "livre")
 end
 do
-	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_DescansarCrocodilo"); if velho then velho:Destroy() end
-	local g = novo("ScreenGui", {Name = "HUD_DescansarCrocodilo", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
+	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_DescansarCrocodilo" .. SUF); if velho then velho:Destroy() end
+	local g = novo("ScreenGui", {Name = "HUD_DescansarCrocodilo" .. SUF, ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
 	local b = novo("TextButton", {Name = "Btn_Descansar", Size = UDim2.fromOffset(112, 44), Position = UDim2.new(1, -124, 0, 8), BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.15,
 		TextColor3 = COR.creme, Font = Enum.Font.GothamBold, TextSize = 14, Text = "DESCANSAR", Visible = false}, g)
 	cantos(b, UDim.new(1, 0)); contorno(b, COR.turquesa, 1.5, 0.35)
@@ -886,7 +894,7 @@ do
 	RS.Heartbeat:Connect(function()
 		if not g.Parent then return end
 		b.Visible = false   -- 12/12 roda: Descansar/Levantar foi para a roda do crocodilo (RodaCrocodilo_Cliente); H continua no PC
-		local quer = croc:GetAttribute("Vida") == "Descansando" and "LEVANTAR" or "DESCANSAR"; if b.Text ~= quer then b.Text = quer end
+		local quer = croc:GetAttribute("AcaoVida") == "Descansando" and "LEVANTAR" or "DESCANSAR"; if b.Text ~= quer then b.Text = quer end
 	end)
 	script.Destroying:Connect(function() g:Destroy() end)
 end
@@ -895,15 +903,15 @@ end
 local function pedirComida(k) if Cmd and montado() then Cmd:FireServer("comida", k) end end
 local function comidaVisivel() return montado() and (croc:GetAttribute("CorpoPerto") == true or croc:GetAttribute("Carregando") == true) end
 do
-	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_ComidaCrocodilo"); if velho then velho:Destroy() end
-	local g = novo("ScreenGui", {Name = "HUD_ComidaCrocodilo", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
+	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_ComidaCrocodilo" .. SUF); if velho then velho:Destroy() end
+	local g = novo("ScreenGui", {Name = "HUD_ComidaCrocodilo" .. SUF, ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
 	local function botao(nome, x)
 		local b = novo("TextButton", {Name = nome, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 44), Position = UDim2.new(0.5, x, 0, 8), BackgroundColor3 = COR.fundo,
 			BackgroundTransparency = 0.15, TextColor3 = COR.creme, Font = Enum.Font.GothamBold, TextSize = 14, Text = "", Visible = false}, g)
 		cantos(b, UDim.new(1, 0)); contorno(b, COR.turquesa, 1.5, 0.35); return b
 	end
 	local bC, bL = botao("Btn_Comer", -66), botao("Btn_Levar", 66)
-	local t = texto(g, {Name = "Aviso", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.fromOffset(300, 22), TextSize = 13, TextStrokeTransparency = 0.4})
+	local t = texto(g, {Name = "Aviso", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.fromOffset(300, 22), TextSize = 13, TextStrokeTransparency = 0.4, Text = ""})
 	bC.Activated:Connect(function() pedirComida("comer") end)
 	bL.Activated:Connect(function() pedirComida(croc:GetAttribute("Carregando") and "soltar" or "levar") end)
 	local n = 0
@@ -987,13 +995,13 @@ task.spawn(function()
 		-- 18/12 Studio 0.751: o PlayerModule saiu de PlayerScripts (agora em StarterPlayer), ctl fica nil e o controle padrao zerava o
 		-- Move a cada quadro (andava 0). A ordem de andar agora vem DEPOIS dele no mesmo quadro. RETORNO: hum:Move(d.Unit) no laco.
 		local t0, dir = os.clock(), Vector3.zero; local melhor, tMelhor = math.huge, t0
-		RS:BindToRenderStep("CrocAproximar", Enum.RenderPriority.Character.Value + 1, function() if hum.Parent then hum:Move(dir) end end)
+		RS:BindToRenderStep("CrocAproximar" .. SUF, Enum.RenderPriority.Character.Value + 1, function() if hum.Parent then hum:Move(dir) end end)
 		while pedido == meu and os.clock() - t0 < 2.5 and hrp.Parent and not hrp.Anchored and hum.Health > 0 do
 			local d = plano(alvo) - plano(hrp.Position); if d.Magnitude < 0.1 then break end
 			if d.Magnitude < melhor - 0.01 then melhor, tMelhor = d.Magnitude, os.clock() elseif d.Magnitude < 0.35 and os.clock() - tMelhor > 0.12 then break end   -- colado no ponto e sem avancar: chegou
 			dir = d.Unit * math.clamp(d.Magnitude * 10 / math.max(hum.WalkSpeed, 1), 0.2, 1); RS.Heartbeat:Wait()   -- freia na chegada (com FPS baixo passava do ponto e oscilava)
 		end
-		RS:UnbindFromRenderStep("CrocAproximar")
+		RS:UnbindFromRenderStep("CrocAproximar" .. SUF)
 		hum:Move(Vector3.zero)
 		if pedido ~= meu then if ctl then pcall(function() ctl:Enable() end) end return end
 		local look = plano(olhar)
@@ -1029,7 +1037,7 @@ task.spawn(function()
 	end)
 end)
 do                                                               -- recusas que o servidor manda como efeito (ex.: "raso a frente")
-	local fxEv = game:GetService("ReplicatedStorage"):FindFirstChild("Crocodilo_FX")
+	local fxEv = (RAIZ_V and lab or game:GetService("ReplicatedStorage")):FindFirstChild("Crocodilo_FX")
 	if fxEv then fxEv.OnClientEvent:Connect(function(tipo, _, txt)
 		if tipo == "recusa" and ui then local t, k = classificar(txt); if t then aviso(t, k) end end
 	end) end
@@ -1068,12 +1076,14 @@ RS.Heartbeat:Connect(function(dt)
 	local on = montado(); hud(on)
 	if ui then accHud += dt; if accHud > 0.15 then accHud = 0; atualizar() end end   -- Correr/Shift e estados (barato)
 	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
-	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, not souCavaleiro()) end   -- montado: pular nao derruba
+	local sou = souCavaleiro(); local mexe = sou or script:GetAttribute("Montando") == true   -- 20/12: so a copia do crocodilo que EU monto mexe no meu personagem
+	if script:GetAttribute("Montando") ~= sou then script:SetAttribute("Montando", sou) end
+	if hum and mexe then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, not sou) end   -- montado: pular nao derruba
 	-- 08/12 refacao r2: na DESCIDA (HRP ancorada e inclinada pelo servidor) o Humanoid entrava em FallingDown em ~1,5 s
 	-- (medido no cliente A: Running->FallingDown t=1,47; GettingUp so em t=4,47) e, ao ser solto em pe, TOMBAVA e
 	-- escorregava ~4,7 na duna. Enquanto eu sou o cavaleiro (subida, sela e descida) o tombo fica desligado; volta ao soltar.
 	-- RETORNO: apagar a linha abaixo.
-	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not souCavaleiro()) end
+	if hum and mexe then hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not sou) end
 	if not on or not Ent then return end
 	acc += dt; if acc < 1 / 15 then return end; acc = 0
 	local dir = hum and hum.MoveDirection or Vector3.zero

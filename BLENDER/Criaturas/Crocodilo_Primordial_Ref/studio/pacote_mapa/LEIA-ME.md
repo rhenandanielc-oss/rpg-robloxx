@@ -1,66 +1,69 @@
-# Pacote do Crocodilo Primordial selvagem (mapa do jogo)
+# Pacote do Crocodilo Primordial (mapa do jogo)
 
-Lote "Crocodilo no mapa do jogo", 14/12/2026. A lista do lote foi aprovada pelo usuário ("Pode seguir").
-Atualizado em 16/12/2026 com o que foi feito depois: selvagem discreto (fundo/boiando), "um de cada vez", mais agressivo, morde mais e agarra o jogador, apoio no chão ao morder em encosta, som de dor e barra de vida em luta. Os módulos dessas mudanças estão em `Crocodilo_Piloto`; o pacote ganhou `BarraVidaCrocodilo_Cliente` e o `SonsCrocodilo_Cliente` novo.
-No place do Crocodilo (132737040932713), a pasta `ServerStorage.PACOTE_CrocodiloPrimordial` tem uma cópia de cada peça abaixo.
+Versão de 20/12/2026, lote "Crocodilo completo para o jogo" (lista aprovada pelo usuário: "sim prossiga").
+Substitui a versão de 18/12. A anterior está em `studio/versao_antes_completo_2012/pacote_mapa/`.
+No place do Crocodilo (132737040932713), `ServerStorage.PACOTE_CrocodiloPrimordial` tem **tudo o que é preciso**: cerca de 7 mil objetos (antes eram 162 mil).
 
-## O que faz
-- **Crocodilos selvagens nos territórios do mapa.**
-  - São 2 por marcador (decisão do usuário). O atributo `Populacao` no marcador muda esse número.
-  - Cada crocodilo tem a sua pasta em `workspace.Fauna_CrocodiloPrimordial`, com o modelo e uma `Arena` vazia.
-  - Cada um também recebe uma cópia própria dos módulos em `ServerStorage.CrocodiloMapa_Mods/<nome>`. Um não depende do outro.
-- **Jogador como alvo, igual aos bonecos** (decisão do usuário):
-  - em terra, o crocodilo avisa; quem recua não é mordido;
-  - quem insiste é atacado;
-  - na água, o crocodilo embosca sem avisar;
-  - ele só reage a quem está dentro do território: raio do marcador + 10 studs.
-- **Morte e volta.** O corpo fica 20 s, some e o crocodilo vai para o refúgio; isso já vinha do lote Morte. Depois de 180 s ele volta curado ao próprio território. É o mesmo crocodilo: nenhuma cópia nova é criada.
-- **Sono.** Sem jogador a menos de 220 studs, o crocodilo dorme e a IA fica parada. Ele acorda quando alguém chega a menos de 180 studs.
-- **Brigas com outras espécies (regra 19):** ficam para um lote depois (decisão do usuário).
-- O jogador continua sem ganhar crocodilo ao entrar.
+## O que vem no pacote
+- **Selvagens:** 2 por território, sempre em água que cobre o corpo. Usam o território todo, margens, tocas e travessias. Voltam curados em outro ponto da água 180 s depois de cair.
+- **Guarda do ninho:** se o ninho ficar fora dos territórios, nasce um crocodilo só para ele.
+- **Ninho e ovo:** 1 ovo por jogador, só com a guarda longe. O ninho volta em 30–60 min. O ovo choca em terra e nasce um crocodilo adulto.
+- **Um crocodilo por jogador:** montaria, poderes, roda, Refúgio/Chamar, vida e aparência de cada um. Ninguém ganha crocodilo ao entrar.
+- **Aparências por missão** (quantidades provisórias). A lendária fica "Em breve".
+- **Regra 19:** briga com outras espécies, defesa do dono e respeito ao PvP.
+- **Pele, bancada e armaduras** do Crocodilo e do Basilisco.
 
-Números provisórios: corpo 20 s, volta 180 s, sono 220/180 studs, raio padrão 46 studs. Os tempos ficam em `C`, no topo de `CrocodiloMapa_Servidor`.
+## Como instalar
+1. Copie o conteúdo de cada pasta do pacote para o serviço de mesmo nome:
+   - `ServerStorage`
+   - `ServerScriptService`
+   - `StarterPlayerScripts` (dentro de StarterPlayer)
+   - `ReplicatedStorage`
+2. `ReplicatedStorage.Comum` (`MenuRodaAnimal` e `PainelMeusAnimais`) é compartilhado. **Se o jogo já tiver a pasta, não copie por cima.**
+3. `MissoesCrocodilo_Servidor` se desliga sozinho quando o jogo já tem `LoboKit_Servidor` ou `MissoesJogador`. Nesse caso, junte as missões como mostra a tabela de encaixes. `MissoesJogador_Cliente` é o mesmo arquivo do Lobo: não duplique.
+4. Ponha os marcadores (peças; ficam invisíveis no jogo):
 
-## Como instalar num place
-1. **ServerStorage**
-   - `Crocodilo_Piloto`: a pasta inteira, com `Animacoes` (cerca de 162 mil objetos). Ela não vai dentro do pacote para o place não dobrar de tamanho; traga do place do Crocodilo como está.
-   - `CrocodiloPrimordial_Modelo`, que está no pacote. É o crocodilo sem sela nem assento.
-2. **ServerScriptService:** `CrocodiloMapa_Servidor`, que está no pacote.
-3. **StarterPlayer.StarterPlayerScripts:** `CrocodiloFX_Cliente`, `OlhosCrocodilo_Cliente`, `PatasNoChao_Cliente`, `SonsCrocodilo_Cliente`, `PreCargaAnimCrocodilo_Cliente`, `BarraVidaCrocodilo_Cliente` (barra só durante a luta; some 8 s depois do último golpe [PROVISÓRIO]).
-4. **ReplicatedStorage:** `CrocodiloSons`, a pasta com o módulo `SonsCrocodilo`.
-5. **Marcadores de território**, de um destes dois jeitos:
-   - peças ou modelos chamados `TerritorioCrocodilo`, em qualquer lugar do workspace;
-   - os filhos da pasta `Territorios` dentro de `.../Habitats/Crocodilo_Primordial`, que é o formato do Pântano Nebuloso no rpg_roblox.
-   - Atributos opcionais: `Raio` (studs) e `Populacao`. Ponha o marcador no meio da água do território.
+| Marcador | Para quê | Sem ele |
+|---|---|---|
+| `TerritorioCrocodilo`, ou filhos de `Habitats/Crocodilo_Primordial/Territorios` | território (atributo `Raio`; `Populacao` só se for número) | não há selvagens |
+| `Descanso_Margem`, `Tocas_Submersas`, `Emboscadas_Travessia` (pastas irmãs de `Territorios`) | rotina dos selvagens | patrulham só a água |
+| `NinhoCrocodiloPrimordial`, ou um da pasta `Ninhos_Elegiveis` | lugar do ninho | não há ninho |
+| `BancaSkinsCrocodilo` | banca das aparências (a face da frente olha para o jogador) | não há banca |
+| `BancadaPelesPantano` | bancada e expositor das armaduras (mesma regra) | não há bancada |
 
-**Não instale** o crocodilo de teste nem as peças dele:
-- `Teste_Crocodilo`;
-- os scripts de montaria, painel, roda, religar, soltar aliado e vibração;
-- `EspadaTeste_Servidor` (arma provisória só para testar o dano no place do Crocodilo).
+## Encaixes com o resto do jogo
+| Encaixe | Onde | O que o jogo faz |
+|---|---|---|
+| Dados do jogador | `ServerStorage.CrocodiloDados` | trocar `carregar` e `salvar` pela gravação real. **Hoje é só memória do servidor.** |
+| Ovo no ninho da região | `CrocodiloJogador.aoReceberOvo = function(plr, volta) return true end` | guardar o ovo no Refúgio e chamar `J.nascer(plr)` quando chocar |
+| Pele na mochila do Refúgio | `CrocodiloJogador.aoPegarItem = function(plr, item, n) return true end` | por exemplo, `darItem` |
+| Missões na aba da pata | `CrocodiloJogador.missoes(uid, nomes)` | juntar a lista à do jogo, com uma só fixada na tela |
+| Golpe de arma ou animal | `modelo.ReceberDano:Invoke(valor, elemento, quemBateu)` | mesma conta de dano, morte e PvP |
+| Golpe de script do servidor | `ServerStorage.CrocodiloMapa_Mods["<nome>"].ReceberGolpe:Fire(dano, ponto, passiva, {de = nome, agressor = personagem})` | como antes |
+| Avisos | `ServerStorage.Crocodilo_Derrotou`, `Crocodilo_DonoAtacado` e `Crocodilo_Ferido` | ouvir, se precisar |
+| PvP | `workspace:SetAttribute("PvPAtivo", true)` | sem isso, jogador não fere jogador nem animal dele |
+| Área segura | peça com a tag `ZonaSegura` | ninguém é atacado dentro dela |
 
-Esses scripts são do crocodilo de jogador, e o jogador não ganha crocodilo neste lote.
+Outro animal entra na regra 19 se for um Model com `Criatura = true`, `Vida`, `VidaMax`, `Especie`, `DonoUserId` (0 = selvagem) e, se tiver, o BindableFunction `ReceberDano`. É o contrato do kit do Lobo.
 
-## Golpe vindo do servidor
-Para causar dano, outro script do servidor usa:
-```lua
-ServerStorage.CrocodiloMapa_Mods["<nome do crocodilo>"].ReceberGolpe:Fire(dano, ponto, passiva, opcoes)
-```
-É a mesma conta de dano e morte do crocodilo (`receberGolpe`). O cliente não alcança esse evento. Passe `opcoes = {de = jogador.Name, agressor = personagem}` para o crocodilo revidar em quem bateu. As armas do jogo ainda não existem; no place do Crocodilo a `EspadaTeste_Servidor` mostra como chamar (servidor confere alcance e intervalo).
+## Animações leves
+Os 76 clipes publicados tocam pelo id. No pacote fica só o nome e a duração deles. Quatro clipes sem id (Mordida Esmagadora, Rolar da Morte, Segurar Presa e Segurar Presa na Água) vão completos. Os quadros originais continuam no place do Crocodilo e nesta pasta do repositório.
 
-## Testes feitos (place do Crocodilo, 14/12)
-| Teste | Resultado |
-|---|---|
-| Crocodilos independentes | 4 crocodilos em 2 territórios patrulham cada um por si; o que estava longe dormiu |
-| Aviso em terra | os 2 do lago avisaram; o jogador recuou; eles se acalmaram; vida continuou 100 |
-| Quem insiste | foi atacado: emboscada na água, sem aviso |
-| Pegada na água | numa rodada, pegou o jogador pelo braço e deu mordida; vida foi de 100 a 82 |
-| Morte e volta | `ReceberGolpe` com 99999: caiu, o corpo sumiu, voltou curado 179,5 s depois a cerca de 6 studs do centro do território |
-| Servidor com 22 crocodilos | dormindo: 0,8–0,96 ms por quadro; 21 acordados: 2,5 ms; 60 quadros/s nos dois |
-| Jogador perto de 21 acordados | CPU de render 4,5 ms (longe de todos: 4,2 ms); sons 0,35 ms por quadro (longe: 0,05) |
-| Cópia limpa | sem `Teste_Crocodilo` e com os scripts de fora do pacote desligados: 4 crocodilos sem erro no servidor e no jogador; sons 36/36 carregados e tocando (água, lama, estalo); olhos animados |
+## Não instale
+- `Teste_Crocodilo`, o painel, o religar e a montaria de teste do servidor;
+- `EspadaTeste_Servidor`;
+- as Configs do place de teste: use as deste pacote (`SkinsCrocodilo_Config.luau` e `PelesArmaduras_Config.luau`).
+
+## Pendente no jogo
+- Gravação real dos dados e ligação com o Refúgio (arquivos do Lobo, só com autorização).
+- Equilíbrio: a Mordida tira 10 e o crocodilo tem 950 de vida.
+
+## Testes
+Os resultados estão em `DOCS/criaturas/crocodilo-primordial.md`, seção "20/12/2026 — Lote Crocodilo completo".
 
 ## Para voltar atrás
-- Desligue `CrocodiloMapa_Servidor` (`Enabled = false`) e apague `workspace.Fauna_CrocodiloPrimordial`.
-- Versões anteriores dos scripts:
-  - neste repositório, em `studio/versao_antes_mapa_1412/`;
-  - no Studio, em `ServerStorage.Crocodilo_ANTES_Mapa_1412`.
+- Selvagens: desligue `CrocodiloMapa_Servidor` e apague `workspace.Fauna_CrocodiloPrimordial`.
+- Crocodilo do jogador: desligue `CrocodiloJogador_Servidor`, `NinhoCrocodilo_Servidor` e `MissoesCrocodilo_Servidor`.
+- Aparências: apague `SkinsCrocodilo_*`, `AuraCrocodilo_Cliente` e `ReplicatedStorage.SkinsCrocodilo`.
+- Armaduras: apague `PelesArmaduras_*` e `ReplicatedStorage.PelesArmaduras`.
+- Versões anteriores: `studio/versao_antes_completo_2012/` e, no Studio, `ServerStorage.Crocodilo_ANTES_Completo_2012`.

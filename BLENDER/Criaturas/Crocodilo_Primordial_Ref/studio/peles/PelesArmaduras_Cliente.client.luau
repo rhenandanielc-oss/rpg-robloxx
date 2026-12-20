@@ -13,7 +13,7 @@ local ev = pasta:WaitForChild("Aviso")
 local gui = Instance.new("ScreenGui"); gui.Name = "PelesArmaduras"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = false
 gui.Parent = eu:WaitForChild("PlayerGui")
 
-local aviso = Instance.new("TextLabel"); aviso.Name = "Aviso"; aviso.AnchorPoint = Vector2.new(0.5, 0)
+local aviso = Instance.new("TextLabel"); aviso.Text = ""; aviso.Name = "Aviso"; aviso.AnchorPoint = Vector2.new(0.5, 0)
 aviso.Position = UDim2.new(0.5, 0, 0.16, 0); aviso.Size = UDim2.new(0, 360, 0, 34); aviso.BackgroundColor3 = Color3.fromRGB(24, 22, 16)
 aviso.BackgroundTransparency = 1; aviso.TextTransparency = 1; aviso.TextColor3 = Color3.fromRGB(240, 228, 196)
 aviso.Font = Enum.Font.GothamMedium; aviso.TextScaled = true; aviso.Parent = gui

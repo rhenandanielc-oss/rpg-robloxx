@@ -1,6 +1,7 @@
 -- SkinsCrocodilo_Cliente (StarterPlayerScripts) — 17/12/2026 lote "Skins do Crocodilo" [PROVISORIO]
 -- Painel "Aparencias do Crocodilo": abre pela banca (RemoteEvent Abrir). Cada cartao: cores, nome, texto e um botao
--- (Comprar 459 (teste) / Usar / Em uso). Tudo e pedido ao servidor (RemoteFunction Pedido); o cliente so mostra.
+-- (Missao n/alvo, Em breve, Usar ou Em uso; no place de teste, Liberar (teste)). 20/12: aparencias por missao.
+-- Quem diz o que esta liberado e o servidor. Tudo e pedido ao servidor (RemoteFunction Pedido); o cliente so mostra.
 -- RETORNO: apagar este script.
 
 local RS = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Pedido, Abrir = pasta:WaitForChild("Pedido"), pasta:WaitForChild("Abrir")
 
 local FUNDO, CARTAO, TEXTO, APAGADO = Color3.fromRGB(24, 22, 16), Color3.fromRGB(40, 36, 26), Color3.fromRGB(240, 228, 196), Color3.fromRGB(150, 140, 118)
 local VERDE, OURO = Color3.fromRGB(62, 96, 52), Color3.fromRGB(150, 116, 52)
+local OURO_CLARO = Color3.fromRGB(214, 178, 96)
 
 local LARG = 42 + #CFG.skins * 148                          -- 18/12: cada cartao com ~138 px
 local AZUL = Color3.fromRGB(90, 190, 255)
@@ -54,7 +56,11 @@ local function botaoDe(c, s)
 	local tem, uso = estadoAtual.posse[s.id], estadoAtual.uso == s.id
 	if uso then c.botao.Text = "Em uso"; c.botao.BackgroundColor3 = CARTAO; c.botao.TextColor3 = APAGADO; c.borda.Enabled = true
 	elseif tem then c.botao.Text = "Usar"; c.botao.BackgroundColor3 = VERDE; c.botao.TextColor3 = TEXTO; c.borda.Enabled = false
-	else c.botao.Text = CFG.preco .. " (teste)"; c.botao.BackgroundColor3 = OURO; c.botao.TextColor3 = TEXTO; c.borda.Enabled = false end
+	elseif estadoAtual.compra == "teste" then c.botao.Text = "Liberar (teste)"; c.botao.BackgroundColor3 = OURO; c.botao.TextColor3 = TEXTO; c.borda.Enabled = false
+	else local p = (estadoAtual.progresso or {})[s.id]; c.botao.Text = p and p.feito and string.format("Missão %d/%d", p.feito, p.alvo) or "Em breve"
+		c.botao.BackgroundColor3 = CARTAO; c.botao.TextColor3 = OURO_CLARO; c.borda.Enabled = false end
+	-- 20/12: sem a aparencia, o texto do cartao vira a missao que a libera
+	local p = not tem and (estadoAtual.progresso or {})[s.id]; c.desc.Text = p and p.feito and string.format("%s (%d/%d).", p.texto, p.feito, p.alvo) or s.desc
 end
 local function redesenhar() for i, s in ipairs(CFG.skins) do botaoDe(cartoes[i], s) end end
 
@@ -100,7 +106,7 @@ for i, s in ipairs(CFG.skins) do
 		if estadoAtual.uso == s.id then return end
 		pedir(estadoAtual.posse[s.id] and "usar" or "comprar", s.id)
 	end)
-	cartoes[i] = {botao = b, borda = borda}
+	cartoes[i] = {botao = b, borda = borda, desc = d}
 end
 redesenhar()
 
@@ -115,16 +121,18 @@ task.spawn(function()
 	local apar, amostras = pasta:WaitForChild("Aparencias"), nil
 	while true do
 		task.wait(1)
-		local cam = workspace.CurrentCamera; local b = CFG.banca.pos
-		local perto = cam and (Vector3.new(cam.CFrame.X, 0, cam.CFrame.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude < 60
+		local cam = workspace.CurrentCamera
+		local banca = workspace:FindFirstChild("Banca_AparenciasCrocodilo"); local pp = banca and banca.PrimaryPart   -- 18/12: o lugar real da banca
+		local b = pp and pp.Position
+		local perto = cam and b and (Vector3.new(cam.CFrame.X, 0, cam.CFrame.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude < 60
 		if perto and not amostras then
-			local banca = workspace:FindFirstChild("Banca_AparenciasCrocodilo"); local corpo = workspace:FindFirstChild("Crocodilo_Corpo", true)
-			if banca and banca.PrimaryPart and corpo then
+			local corpo = pasta:FindFirstChild("CorpoAmostra")
+			if corpo then
 				amostras = Instance.new("Folder"); amostras.Name = "AmostrasAparencias"
 				for i, sa in ipairs(apar:GetChildren()) do
 					local p = corpo:Clone(); p:ClearAllChildren(); p.Name = "Amostra_" .. sa.Name; p.Anchored = true; p.Transparency = 0
 					p.CanCollide = false; p.CanQuery = false; p.CanTouch = false; p.CastShadow = false; p.Size = corpo.Size * 0.02
-					p.CFrame = banca.PrimaryPart.CFrame * CFrame.new(-2 + i * 0.6, -1, 0); sa:Clone().Parent = p; p.Parent = amostras
+					p.CFrame = pp.CFrame * CFrame.new(-2 + i * 0.6, -1, 0); sa:Clone().Parent = p; p.Parent = amostras
 				end
 				amostras.Parent = workspace
 			end

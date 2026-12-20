@@ -25,7 +25,9 @@ return {
 		pegarDist = 10,                                    -- distancia maxima conferida no servidor
 		segurar = 0.5,                                     -- segurar E para pegar
 	},
-	bancada = {pos = Vector3.new(-246, 0, -282), olhar = Vector3.new(-280, 0, -304), segurar = 0.9, dist = 10},
-	basilisco = {pos = Vector3.new(-232, 0, -330), olhar = Vector3.new(-260, 0, -320), vida = 600, voltaSeg = 60,
+	-- 20/12: lugar da bancada = peca `marcador` no workspace (posicao e frente dela); sem ela, pos/olhar; sem os dois, nao ha bancada
+	-- (a COPIA DO PACOTE nao tem pos/olhar nem o Basilisco de teste)
+	bancada = {marcador = "BancadaPelesPantano", pos = Vector3.new(-246, 0, -282), olhar = Vector3.new(-280, 0, -304), segurar = 0.9, dist = 10},
+	basilisco = {ligado = true, pos = Vector3.new(-232, 0, -330), olhar = Vector3.new(-260, 0, -320), vida = 600, voltaSeg = 60,
 		mordida = 8, mordidaIntervalo = 2.4, alcanceMordida = 11, raivaSeg = 10},
 }

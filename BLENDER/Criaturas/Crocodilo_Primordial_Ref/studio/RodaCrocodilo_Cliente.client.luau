@@ -20,12 +20,23 @@ local MENU_DIST, PERTO_DIST, CHAMAR_SEG = 12, 40, 60                   -- igual 
 local Comum = RS:WaitForChild("Comum", 60); if not Comum then warn("[RodaCrocodilo] sem ReplicatedStorage.Comum"); return end
 local Roda = require(Comum:WaitForChild("MenuRodaAnimal"))
 local Painel = require(Comum:WaitForChild("PainelMeusAnimais"))
-local Cmd = RS:WaitForChild("Crocodilo_Montaria", 60); Cmd = Cmd and Cmd:WaitForChild("Comando", 10)
-
+-- 20/12 um crocodilo por jogador: procura o MEU no mapa (pasta com DonoUserId = eu); sem ele, o de teste, como antes
+local function minhaPasta()
+	local f = workspace:FindFirstChild("Fauna_CrocodiloPrimordial"); local r = f and f:FindFirstChild("Crocodilo_J" .. eu.UserId)
+	if r then return r, r end
+	local t = workspace:FindFirstChild("Teste_Crocodilo"); return t, RS
+end
 local function meuCroc()
-	local pasta = workspace:FindFirstChild("Teste_Crocodilo"); local m = pasta and pasta:FindFirstChild("Crocodilo_Primordial")
+	local pasta = minhaPasta(); local m = pasta and pasta:FindFirstChild("Crocodilo_Primordial")
 	if m and m:GetAttribute("DonoUserId") == eu.UserId then return m end
 	return nil
+end
+local aoResponder
+local ouvindo = {}
+local function cmdAtual()                                              -- os pedidos deste crocodilo
+	local _, onde = minhaPasta(); local p = onde and onde:FindFirstChild("Crocodilo_Montaria"); local c = p and p:FindFirstChild("Comando")
+	if c and not ouvindo[c] then ouvindo[c] = true; c.OnClientEvent:Connect(function(...) aoResponder(...) end) end
+	return c
 end
 local function estadoCroc(m)
 	if m:GetAttribute("NoRefugio") then return nil end
@@ -37,7 +48,7 @@ local function distH(m)
 	local hrp = eu.Character and eu.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return math.huge end
 	return ((hrp.Position - m:GetPivot().Position) * Vector3.new(1, 0, 1)).Magnitude
 end
-local function pedir(acao) if Cmd then Cmd:FireServer(acao) end end
+local function pedir(acao) local c = cmdAtual(); if c then c:FireServer(acao) end end
 local function faltaChamar(m) return CHAMAR_SEG - (workspace:GetServerTimeNow() - (m:GetAttribute("RefugioDesde") or 0)) end
 
 local gui = Instance.new("ScreenGui"); gui.Name = "RodaCrocodilo"; gui.ResetOnSpawn = false; gui.DisplayOrder = 6
@@ -46,11 +57,11 @@ local aviso = Instance.new("TextLabel"); aviso.Name = "Recusa"; aviso.AnchorPoin
 aviso.Size = UDim2.fromOffset(320, 22); aviso.BackgroundTransparency = 1; aviso.Font = Enum.Font.Fantasy; aviso.TextSize = 15; aviso.Text = ""
 aviso.TextColor3 = Color3.fromRGB(255, 150, 120); aviso.TextStrokeTransparency = 0.4; aviso.ZIndex = 10; aviso.Parent = gui
 local nAviso = 0
-if Cmd then Cmd.OnClientEvent:Connect(function(tipo, r)                -- so recusa da roda aparece (e some em 2 s); sucesso nao mostra nada
+aoResponder = function(tipo, r)                -- so recusa da roda aparece (e some em 2 s); sucesso nao mostra nada
 	if tipo ~= "refugio" or not tostring(r):find("^recusado") then return end
 	nAviso += 1; local meu = nAviso; aviso.Text = tostring(r):gsub("^recusado: ", ""):gsub("^%l", string.upper)
 	task.delay(2, function() if nAviso == meu then aviso.Text = "" end end)
-end) end
+end
 
 Roda.novo({
 	gui = gui, nome = "MenuCrocodilo", atributoAberto = "MenuCrocodiloAberto",
@@ -66,7 +77,7 @@ Roda.novo({
 		{nome = "Btn_Montar", icone = ICONE.sela, rotulo = "Montar",
 			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Submerso") end,
 			acao = function() pedir("montar") end},
-		{nome = "Btn_Descansar", icone = ICONE.lua, rotulo = function(m) return m and m:GetAttribute("Vida") == "Descansando" and "Levantar" or "Descansar" end,
+		{nome = "Btn_Descansar", icone = ICONE.lua, rotulo = function(m) return m and m:GetAttribute("AcaoVida") == "Descansando" and "Levantar" or "Descansar" end,
 			visivel = function(_, e) return e == "pe" end,
 			acao = function() pedir("descansar") end},
 		{nome = "Btn_Refugio", icone = ICONE.fogueira, rotulo = "Refúgio",
@@ -92,7 +103,7 @@ local DEF_MOCHILA = {
 	estado = function(m)
 		if m:GetAttribute("NoRefugio") then return nil end
 		if m:GetAttribute("Incapacitado") then return "Caído" end
-		if m:GetAttribute("Vida") == "Descansando" then return "Descansando" end
+		if m:GetAttribute("AcaoVida") == "Descansando" then return "Descansando" end
 		return nil
 	end,
 	chamar = {
@@ -105,8 +116,8 @@ local DEF_MOCHILA = {
 -- Crocodilo fora do alcance (streaming) = nao sabe; o cartao fica como esta.
 local cartao = nil
 local function ehDono()
-	local pasta = workspace:FindFirstChild("Teste_Crocodilo"); local m = pasta and pasta:FindFirstChild("Crocodilo_Primordial")
-	if not m then return nil end
+	local pasta = minhaPasta(); if not pasta then return false end   -- 20/12: sem pasta minha = nao tenho crocodilo
+	local m = pasta:FindFirstChild("Crocodilo_Primordial"); if not m then return nil end
 	return m:GetAttribute("DonoUserId") == eu.UserId
 end
 task.spawn(function()
