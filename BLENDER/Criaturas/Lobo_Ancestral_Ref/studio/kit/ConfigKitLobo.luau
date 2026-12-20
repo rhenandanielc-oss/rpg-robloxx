@@ -22,7 +22,7 @@ return {
 	-- (segundos por acao; passear = a cada passeioStuds andados juntos), ate tetoDia por dia. Ficar perto parado nao adianta mais. [PROVISORIO]
 	-- medo (Filhote): nao luta; foge para tras do dono. seg = dura apos o ultimo golpe; dist = atras do dono; raio = agressor longe: passa.
 	-- acoes (nos estagios) = habilidades liberadas [A CONFIRMAR].
-	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600}, passeioStuds = 500, tetoDia = 43200,
+	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600}, passeioStuds = 500, tetoDia = 43200, passoTamanho = 0.004, passoSeg = 0.12,   -- passo: cresce no maximo 0,4% a cada 0,12 s
 		medo = {seg = 8, dist = 4, raio = 45, seguir = 2.5, parar = 1, ganido = 6},
 		ativas = {SaltoPredatorio = true, Investida = true, UivoAncestral = true},
 		estagios = {

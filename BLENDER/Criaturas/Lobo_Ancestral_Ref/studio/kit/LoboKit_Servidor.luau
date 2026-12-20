@@ -91,7 +91,7 @@ local function caixaReal(m)
 end
 local function corpoDe(m)
 	local c = cacheCorpo[m]
-	if c ~= nil then return c or nil end
+	if c == false or (c and c.esc == m:GetScale()) then return c or nil end   -- 20/12: o lobo cresce aos poucos; o raio acompanha
 	local ossos, segs = {}, {}
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("Bone") then ossos[d.Name] = d end end
 	local esc = (m.GetScale and m:GetScale()) or 1
@@ -108,7 +108,7 @@ local function corpoDe(m)
 		end
 	end
 	if #segs == 0 then cacheCorpo[m] = false; return nil end
-	cacheCorpo[m] = segs; return segs
+	segs.esc = m:GetScale(); cacheCorpo[m] = segs; return segs
 end
 local function pontoSeg(p, a, b) local ab = b - a; local t = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1); return a + ab * t end
 -- 29/11 (multiplayer): no servidor REAL os ossos ficam em repouso (a animacao so roda nos clientes). No Play de 1 jogador o

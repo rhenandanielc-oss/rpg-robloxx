@@ -125,6 +125,29 @@ function I.padraoNatural(m, nome)                                          -- co
 	s.Color = tom and Color3.new(cor.R * tom.R, cor.G * tom.G, cor.B * tom.B) or cor; s.Parent = alvo
 	m:SetAttribute("PadraoNatural", nome); return true
 end
+-- 20/12 (pedido do usuario: "cresca progressivamente, sem crescer do nada"): o tamanho sobe sem parar, do tamanho de uma idade ao da proxima, e os
+-- ossos vao do repouso de uma para o da outra. Na troca de idade o lobo ja tem a altura nova: so muda o corpo. Devolve tamanho, idade, fracao.
+function I.tamanho(s)
+	local nome, n = I.de({nasc = 0, bonus = s}, 0); local e, p = C.estagios[n], C.estagios[n + 1]
+	if not p then return e.tamanho, nome, 0 end
+	local f = math.clamp((s - e.desde) / (p.desde - e.desde), 0, 1)
+	return e.tamanho + (p.tamanho - e.tamanho) * f, nome, f
+end
+local function repousoDe(nome) local P = SS:FindFirstChild("LoboAncestral_Idades"); local g = P and P:FindFirstChild(nome); return g and g:FindFirstChild("Repouso") end
+local function porTamanho(L, s)                                                -- poe o lobo no tamanho da idade em segundos s
+	local tam, nome, f = I.tamanho(s); local m = L.modelo; if L.idade ~= nome then return end
+	L.vis = s; if math.abs(tam - m:GetScale()) < 0.0025 * tam and L.fCorpo and math.abs(f - L.fCorpo) < 0.02 then return end
+	m:ScaleTo(tam)
+	local _, n = estagio(nome); local a, b = repousoDe(nome), C.estagios[n + 1] and repousoDe(C.estagios[n + 1].nome)
+	if a and b and L.idadeMalha == nome then
+		if L.ossosDe ~= m:FindFirstChild("Lobo_Ancestral_LOW", true) then
+			L.ossosDe = m:FindFirstChild("Lobo_Ancestral_LOW", true); L.ossos = {}
+			for _, o in ipairs(m:GetDescendants()) do if o:IsA("Bone") and a:GetAttribute(o.Name) and b:GetAttribute(o.Name) then table.insert(L.ossos, o) end end
+		end
+		for _, o in ipairs(L.ossos) do local c = a:GetAttribute(o.Name):Lerp(b:GetAttribute(o.Name), f); o.CFrame = c.Rotation + c.Position * tam end
+	end
+	L.fCorpo = f; L.esc = tam; L.caixa = nil; L.chao = nil; L.assenta = true
+end
 -- poe a idade no lobo L (tamanho, vida, dano, velocidade, o que pode fazer). Usa a vida em fracao: crescer nunca cura nem fere.
 function I.aplicar(L, nome)
 	local e = estagio(nome); local m = L.modelo; if not e or not m.Parent then return false end
@@ -132,7 +155,7 @@ function I.aplicar(L, nome)
 	local piv = m:GetPivot(); local antes = m:GetScale(); local fr = L.vida / (L.vidaMax or K.CFG_Vida)
 	local temMalha = malhaDe(nome) ~= nil
 	if temMalha or (L.idadeMalha and L.idadeMalha ~= nome) then m:ScaleTo(1); if trocarMalha(L, m, temMalha and nome or "Adulto") then L.idadeMalha = nome; I.padraoNatural(m, m:GetAttribute("PadraoNatural") or C.padroes[1].nome) end end
-	m:ScaleTo(e.tamanho); m:PivotTo(piv)
+	m:ScaleTo(e.tamanho); m:PivotTo(piv); L.fCorpo = nil; L.vis = e.desde
 	L.idade = nome; L.esc = e.tamanho; L.caixa = nil; L.chao = nil; L.assenta = true
 	L.vidaMax = math.floor(K.CFG_Vida * e.vida + 0.5); L.vida = math.max(1, math.floor(L.vidaMax * math.clamp(fr, 0, 1) + 0.5))
 	L.idDano = e.dano; L.idVel = e.vel; L.idEsq = e.esquiva; L.idAcoes = e.acoes
@@ -158,15 +181,27 @@ function I.pode(L, acao) if not L.idAcoes or not C.ativas[acao] then return true
 local function regDe(uid) local r = R and R.dados[uid]; return r and r.carregado and r or nil end
 function I.doJogador(uid, forcar)                                           -- poe no lobo a idade dos dados; devolve se mudou
 	local reg, L = regDe(uid), loboDe(uid); if not (reg and L and valido(reg.d.cresc)) then return false end
-	local nome, _, falta = I.de(reg.d.cresc)
+	local real = I.segundos(reg.d.cresc); local _, _, falta = I.de(reg.d.cresc)
 	L.modelo:SetAttribute("ProximaIdadeEm", falta and agora() + falta or nil)
 	if L.modelo:GetAttribute("PadraoNatural") ~= reg.d.cresc.padrao then I.padraoNatural(L.modelo, reg.d.cresc.padrao) end
-	if L.idade == nome then return false end
 	local livre = L.estado == "Refugio" or (L.estado == "Livre" and not L.dashando and not L.virando and not L.nadando and not (L.ia and L.ia.defesa) and not L.modelo:GetAttribute("EmAtaque")
 		and (not L.mont or L.mont.fase == "livre"))
 	if not (forcar or livre) then return false end                             -- cresce quando estiver tranquilo (nunca no meio de golpe/montaria)
 	local primeira = L.idade == nil
-	I.aplicar(L, nome)
+	-- tempo que o corpo ja mostra (vis) alcanca o tempo real aos poucos: acao que adianta vira um crescimento suave, sem pulo
+	local vis = real
+	if not (forcar or primeira or L.estado == "Refugio") and L.vis and real > L.vis then
+		local t = I.tamanho(L.vis)
+		if I.tamanho(real) - t > C.passoTamanho * t then
+			local a, b = L.vis, real                                            -- maior tempo que cabe num passo
+			for _ = 1, 24 do local x = (a + b) / 2; if I.tamanho(x) - t > C.passoTamanho * t then b = x else a = x end end
+			vis = b
+		end
+	end
+	L.crescendo = vis < real or nil
+	local _, nome = I.tamanho(vis)
+	if L.idade == nome then porTamanho(L, vis); return false end
+	I.aplicar(L, nome); porTamanho(L, vis)
 	if not primeira then
 		L.modelo:SetAttribute("CresceuEm", agora())
 		local re = game:GetService("ReplicatedStorage"):FindFirstChild("LoboRefugio"); if re and L.dono then re:FireClient(L.dono, "aviso", "Seu lobo cresceu: " .. estagio(nome).rotulo) end
@@ -251,6 +286,12 @@ function I.iniciar(ctx)
 		end
 	end
 	Players.PlayerRemoving:Connect(function(p) passeio[p.UserId] = nil end)
+	task.spawn(function()                                                      -- enquanto o corpo alcanca o tempo adiantado: passos pequenos
+		while true do
+			task.wait(C.passoSeg)
+			for _, plr in ipairs(Players:GetPlayers()) do local L = loboDe(plr.UserId); if L and L.crescendo then local ok, e = pcall(I.doJogador, plr.UserId); if not ok then L.crescendo = nil; log("[IDADE] crescer: " .. tostring(e)) end end end
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(5); local ok, e = pcall(I.passo); if not ok then log("[IDADE] passo: " .. tostring(e)) end

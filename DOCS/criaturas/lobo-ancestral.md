@@ -4388,3 +4388,11 @@ Implementação e provas (rpg_roblox, 1 jogador, gaveta de teste):
 7. **Salvo:** v849 (volta v837). As versões 838–848 são do salvamento automático durante o trabalho.
 
 Itens 1–5 aprovados pelo Codex (delegado).
+
+### 20/12 — Item 3, ajuste pedido pelo usuário: crescer aos poucos
+Decisão do usuário: "quero que ele cresça progressivamente, sem crescer do nada pra jovem, mas sim ir aumentando o tamanho".
+- O tamanho sobe sem parar: 0,27 ao nascer, 0,65 ao virar Jovem, 0,85 Pré-adulto, 1,0 Adulto, 1,10 Ancião (`I.tamanho`). Os ossos vão junto do repouso de uma idade para o da outra.
+- Ação que adianta o tempo: cresce em passos de até 0,4% a cada 0,12 s (`passoTamanho`, `passoSeg`) **[PROVISÓRIO]**. Não cresce montado, nadando ou em golpe; retoma depois.
+- Medido: ombro nas trocas 3,55→3,56, 4,57→4,58, 5,33→5,35, 5,89→5,90. Montar com tamanho 1,057: ok.
+- Limite: corpo e pelo (textura) ainda trocam de uma vez na mudança de idade, já no mesmo tamanho. Vida, dano e poderes continuam por idade.
+- O raio de acerto do corpo agora acompanha o tamanho (`corpoDe`). Aprovado pelo Codex (delegado); aguarda o usuário.
