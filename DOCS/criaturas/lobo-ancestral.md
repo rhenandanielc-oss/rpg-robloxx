@@ -4439,3 +4439,4 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Aprovação.** Aprovado pelo Codex (delegado) na rodada 2: o Codex retirou o apontamento da rodada 1, de que a pose seria a de repouso, depois das medidas no cliente.
 - **Place e commit.** rpg_roblox salvo na versão 872 (para voltar: 866), com commit local.
 - **Não testado:** 2 jogadores e celular real.
+- **Usuário (20/12): "aprovo".** Corpo sólido APROVADO pelo usuário.
