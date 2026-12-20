@@ -10,7 +10,8 @@
 --   J.receberOvo(plr, volta)  guarda o ovo. Se o jogo definir J.aoReceberOvo = function(plr, volta) return true end, o ovo vai para la
 --                             (ex.: ninho da regiao "pantano" do Refugio) e o jogo chama J.nascer(plr) quando ele chocar
 --   J.aoPegarItem             se o jogo definir function(plr, item, n) return true end, a pele pega do chao vai para la (ex.: darItem do Refugio)
---   J.nascer(plr)             o jogador passa a ter o crocodilo ADULTO (nasce ao lado dele)
+--   J.nascer(plr)             o jogador passa a ter o crocodilo FILHOTE (nasce ao lado dele e cresce: modulo IdadeCrocodilo)
+--   J.porIdade(uid, chave)    (teste) poe na idade pedida
 --   J.missoes(uid)            lista no formato da aba Missoes do menu da pata (a mesma do Lobo)
 --   J.Mudou.Event(uid)        algo mudou (dados, aparencia, missao)
 -- RETORNO: desligar CrocodiloJogador_Servidor, NinhoCrocodilo_Servidor e MissoesCrocodilo_Servidor.
@@ -20,6 +21,8 @@ local CS = game:GetService("CollectionService")
 local DADOS = require(SS:WaitForChild("CrocodiloDados"))
 local PILOTO = SS:WaitForChild("Crocodilo_Piloto")
 local MOLDE = SS:WaitForChild("CrocodiloJogador_Molde")
+local IDADE = require(PILOTO:WaitForChild("IdadeCrocodilo"))   -- 20/12 lote "Idades no jogo"
+local CORPOS = SS:FindFirstChild("CrocodiloIdades")          -- um molde por idade (menos o Adulto, que e o MOLDE)
 local MODULOS = {"PoderesTeste", "TestePlayCrocodilo", "ConfigPoderes_Teste", "EncaixeBoca", "IACrocodilo"}
 local J = {}
 local ev = Instance.new("BindableEvent"); J.Mudou = ev
@@ -58,17 +61,20 @@ local function criar(plr, cf)
 	r.criando = true
 	local nome = "Crocodilo_J" .. uid
 	local velha = fauna:FindFirstChild(nome); if velha then velha:Destroy() end
-	local raiz = MOLDE:Clone(); raiz.Name = nome; raiz:SetAttribute("DonoUserId", uid)
+	if not IDADE.valido(r.d.cresc) then r.d.cresc = IDADE.legado(); r.sujo = true end   -- quem ja tinha crocodilo continua Adulto
+	local idade = IDADE.de(r.d.cresc); local corpo = CORPOS and CORPOS:FindFirstChild(idade.chave)
+	if idade.chave ~= "Adulto" and not corpo then warn("[CrocodiloJogador] sem corpo de " .. idade.chave .. ": usa o Adulto"); idade = IDADE.estagio("Adulto") end
+	local raiz = (corpo or MOLDE):Clone(); raiz.Name = nome; raiz:SetAttribute("DonoUserId", uid)
 	local m = raiz.Crocodilo_Primordial
-	m:SetAttribute("Especie", "CrocodiloPrimordial"); m:SetAttribute("DonoUserId", uid); m:SetAttribute("Idade", "Adulto")
+	m:SetAttribute("Especie", "CrocodiloPrimordial"); m:SetAttribute("DonoUserId", uid); IDADE.marcar(m, idade); m:SetAttribute("CorpoIdade", idade.chave)
 	for _, x in ipairs({m, raiz.Crocodilo_Sela}) do x.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end   -- poucos por servidor: nenhuma tela perde o crocodilo nem a sela (PerPlayer escondia a sela dos outros no teste)
 	m:PivotTo(cf); raiz.Parent = fauna; CS:AddTag(m, "CrocodiloPrimordial")
 	local pasta = Instance.new("Folder"); pasta.Name = nome
 	for _, n in ipairs(MODULOS) do PILOTO[n]:Clone().Parent = pasta end
 	local rv = Instance.new("ObjectValue"); rv.Name = "Raiz"; rv.Value = raiz; rv.Parent = pasta; pasta.Parent = mods
-	local c = {raiz = raiz, m = m, pasta = pasta}
+	local c = {raiz = raiz, m = m, pasta = pasta, idade = idade.chave}
 	local ok, e = pcall(function()
-		local CFG = require(pasta.ConfigPoderes_Teste); CFG.SoBonecos = false
+		local CFG = require(pasta.ConfigPoderes_Teste); CFG.SoBonecos = false; IDADE.ajustar(CFG, idade)
 		local M = require(pasta.PoderesTeste); c.M = M; M.vidaMax = CFG.Escamas.vida
 		M.posicionar(cf); M.contrato()
 		log("%s: montaria %s", plr.Name, tostring(M.montariaIniciar()))
@@ -88,7 +94,7 @@ local function criar(plr, cf)
 	r.croc = c
 	if r.d.refugioDesde then c.M.noRefugio(workspace:GetServerTimeNow() - (os.time() - r.d.refugioDesde)); r.d.refugioDesde = nil
 	elseif r.d.vida < 1 then m:SetAttribute("VidaTeste", c.M.vidaMax * r.d.vida); c.M.regenerar() end
-	ev:Fire(uid); log("crocodilo de %s no mundo (vida %.0f%%)", plr.Name, r.d.vida * 100)
+	ev:Fire(uid); log("crocodilo de %s no mundo (%s, vida %.0f%%)", plr.Name, idade.rotulo, r.d.vida * 100)
 	return c
 end
 local function tirar(uid)
@@ -99,9 +105,39 @@ end
 function J.nascer(plr, cf)
 	local d = J.dados(plr.UserId); local hrp = hrpDe(plr)
 	if not d or d.tem then return false end
-	d.tem = true; d.ovo = false; d.vida = 1; d.refugioDesde = nil; J.mudou(plr.UserId)
+	d.tem = true; d.cresc = IDADE.novo(); d.ovo = false; d.vida = 1; d.refugioDesde = nil; J.mudou(plr.UserId)
 	if hrp or cf then criar(plr, cf or aoLado(hrp)) end
 	return true
+end
+
+-- ------------------------------------------------------------ 20/12 crescimento: so troca de corpo com ele tranquilo (livre, sem golpe, sem cavaleiro)
+local ultPos, andouEm = {}, {}
+local function tranquilo(c)
+	local m = c.m; local f = m:GetAttribute("FaseMontaria"); local e = c.M.estado()
+	return m.Parent and (f == nil or f == "livre") and not e.poder and not m:GetAttribute("Incapacitado") and not m:GetAttribute("Defendendo") and not m:GetAttribute("Submerso")
+end
+local function crescer(uid, dt)
+	local r = reg[uid]; local c = r and r.croc; local plr = Players:GetPlayerByUserId(uid)
+	if not (c and r.ok and plr) or r.criando or not IDADE.valido(r.d.cresc) then return end
+	local hrp = hrpDe(plr)
+	if hrp then
+		if not ultPos[uid] or (ultPos[uid] - hrp.Position).Magnitude > 2 then andouEm[uid] = os.clock() end; ultPos[uid] = hrp.Position
+		if not c.m:GetAttribute("Incapacitado") and (hrp.Position - c.m:GetPivot().Position).Magnitude <= IDADE.perto and os.clock() - (andouEm[uid] or 0) <= IDADE.paradoAte then
+			r.d.cresc.bonus = (r.d.cresc.bonus or 0) + dt * IDADE.bonusJunto; r.sujo = true
+		end
+	end
+	local e, n, falta = IDADE.de(r.d.cresc); c.m:SetAttribute("ProximaIdadeEm", falta and os.time() + falta or nil)
+	local _, atual = IDADE.estagio(c.idade)
+	if n == atual or (n < atual and not r.forcar) or not tranquilo(c) then return end   -- nunca rejuvenesce
+	r.forcar = nil
+	local cf = c.m:GetPivot(); local _, yw = cf:ToOrientation(); guardar(uid); tirar(uid)
+	local novo = criar(plr, CFrame.new(cf.Position) * CFrame.Angles(0, yw, 0))
+	if novo then novo.m:SetAttribute("CresceuEm", workspace:GetServerTimeNow()); log("%s: o crocodilo cresceu -> %s", plr.Name, e.rotulo) end
+	J.mudou(uid)
+end
+function J.porIdade(uid, chave)                               -- (teste/video) poe na idade pedida, mesmo mais nova
+	local r = reg[uid]; local e = IDADE.estagio(chave); if not (r and r.ok and r.d.tem and e) then return false end
+	r.d.cresc = {nasc = os.time() - e.desde, bonus = 0}; r.forcar = true; crescer(uid, 0); return r.croc ~= nil and r.croc.idade == chave
 end
 
 -- ------------------------------------------------------------ ovo
@@ -183,6 +219,7 @@ function J.iniciar()
 	Players.PlayerAdded:Connect(entrou); for _, p in ipairs(Players:GetPlayers()) do task.spawn(entrou, p) end
 	Players.PlayerRemoving:Connect(function(plr)
 		local uid = plr.UserId; salvar(uid)
+		ultPos[uid] = nil; andouEm[uid] = nil
 		task.defer(function() tirar(uid); reg[uid] = nil end)  -- depois de a montaria soltar o cavaleiro
 	end)
 	game:BindToClose(function() for uid in pairs(reg) do salvar(uid) end end)
@@ -192,9 +229,12 @@ function J.iniciar()
 		if info.especie == "CrocodiloPrimordial" then J.contar(uid, "selvagens") elseif info.emboscada then J.contar(uid, "emboscadas") end
 	end)
 	task.spawn(function()                                       -- territorio visitado montado + gravacao de tempos em tempos
-		local tS = os.clock()
+		local tS, tC = os.clock(), os.clock()
 		while true do
 			task.wait(1)
+			if os.clock() - tC >= 5 then                         -- 20/12 crescimento
+				local dt = os.clock() - tC; tC = os.clock(); for uid in pairs(reg) do local ok, e = pcall(crescer, uid, dt); if not ok then warn("[CrocodiloJogador] crescer: " .. tostring(e)) end end
+			end
 			local ter = {}
 			for _, r in ipairs(fauna:GetChildren()) do local c = r:GetAttribute("Territorio"); if c and not r:GetAttribute("Guarda") then ter[string.format("%.0f,%.0f", c.X, c.Z)] = {c, r:GetAttribute("TerritorioRaio")} end end
 			for uid, r in pairs(reg) do

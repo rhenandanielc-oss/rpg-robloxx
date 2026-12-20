@@ -1,0 +1,38 @@
+{
+ "nome": "Crocodilo_FilhoteChamar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 85,
+ "duracao_json_s": 2.8,
+ "keyframes_gerados": 85,
+ "tempo_ultimo": 2.8,
+ "marcadores": {
+  "15": [
+   [
+    "chama",
+    "0.500"
+   ]
+  ],
+  "32": [
+   [
+    "chama2",
+    "1.050"
+   ]
+  ],
+  "48": [
+   [
+    "chama3",
+    "1.600"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "6be713abed68e8be1131de974695c14f8c00eb8948bf1dce27c832b89fbfcfc7",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "41ff251825fd2e59b82a8e911035748212d06539e3400f658832233c1b6cdef2",
+ "bytes_rbxmx": 1114392,
+ "so_cabeca": false
+}

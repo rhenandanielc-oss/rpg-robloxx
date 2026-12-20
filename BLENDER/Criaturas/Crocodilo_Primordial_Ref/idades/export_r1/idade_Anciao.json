@@ -1,0 +1,21 @@
+{
+ "idade": "Anciao",
+ "escala": 1.1,
+ "tris": 19877,
+ "ossos": 34,
+ "comprimento_jogo": 35.5,
+ "largura": 12.5,
+ "altura": 6.86,
+ "pes": {
+  "MaoE": -0.021,
+  "MaoD": -0.019,
+  "PeE": -0.017,
+  "PeD": -0.025
+ },
+ "chao": -0.023,
+ "glb_MB": 16.42,
+ "sem_peso": [
+  "Raiz"
+ ],
+ "tris_sela": 6156
+}

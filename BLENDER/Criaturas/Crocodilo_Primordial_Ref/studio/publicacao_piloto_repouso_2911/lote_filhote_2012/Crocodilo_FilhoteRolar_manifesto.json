@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_FilhoteRolar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 139,
+ "duracao_json_s": 4.6,
+ "keyframes_gerados": 139,
+ "tempo_ultimo": 4.6,
+ "marcadores": {
+  "45": [
+   [
+    "de_costas",
+    "1.500"
+   ]
+  ],
+  "93": [
+   [
+    "volta",
+    "3.100"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "fb5b5d67ca8ae7d9c39fa91bd87b19893e56c848191a4c4a36cf3821c498884e",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "e92b20659e8c840cee61dbb1185a58bf606525b0a3fab486ef3ec6e0aba98d16",
+ "bytes_rbxmx": 1794667,
+ "so_cabeca": false
+}

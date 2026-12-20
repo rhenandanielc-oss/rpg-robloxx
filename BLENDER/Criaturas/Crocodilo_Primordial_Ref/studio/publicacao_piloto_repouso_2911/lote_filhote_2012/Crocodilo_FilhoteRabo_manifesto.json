@@ -1,0 +1,32 @@
+{
+ "nome": "Crocodilo_FilhoteRabo",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 121,
+ "duracao_json_s": 4.0,
+ "keyframes_gerados": 121,
+ "tempo_ultimo": 4.0,
+ "marcadores": {
+  "43": [
+   [
+    "morde",
+    "1.420"
+   ]
+  ],
+  "73": [
+   [
+    "morde2",
+    "2.420"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "476f862132aa8d9f975f097add9e3e5acc1edeaf6699f09c2ac892e542af09c6",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "2e2ff6f8b43907c91a58a3e0f1f403714649de796e09fd957146cf2a873668cd",
+ "bytes_rbxmx": 1629665,
+ "so_cabeca": false
+}

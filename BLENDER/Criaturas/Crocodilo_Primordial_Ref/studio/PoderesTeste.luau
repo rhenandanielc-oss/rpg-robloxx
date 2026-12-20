@@ -18,6 +18,7 @@ local function ferir(alvo, valor, poder)
 	local h = alvo and M.humDe(alvo); if not h then return end
 	alvo:SetAttribute("UltimoDanoElemento", CFG.Elemento or "Fisico"); alvo:SetAttribute("UltimoDanoPoder", poder)
 	local antes = h.Health
+	if CFG.Idade then valor *= CFG.Idade.dano end            -- 20/12 lote "Idades no jogo": forca da idade
 	h:TakeDamage(valor)
 	M.aposFerir(alvo, antes, h, poder)                        -- 20/12 lote Completo: avisos (dono atacado, quem foi derrotado)
 end
@@ -377,6 +378,7 @@ end
 
 -- solta o alvo (sempre seguro de chamar): volta ao chao no ponto atual, marca liberado
 local function soltar(motivo)
+	if M.soltarCorpo then M.soltarCorpo() end                    -- 20/12: devolve a fisica da pessoa presa
 	local a = est.alvo; est.alvo = nil
 	for _, pl in ipairs(est.avisados or {}) do AVISO:FireClient(pl, "esconder") end; est.avisados = nil   -- some o botao Soltar aliado
 	if a and a.Parent then
@@ -428,7 +430,7 @@ function M.fugir(a, dir, distO, tempoO)
 			local u = (os.clock() - t0) / fugaS; u = 1 - (1 - u) * (1 - u)
 			a:PivotTo(ini:Lerp(fim, u) + Vector3.new(0, 0.8 * math.sin(math.pi * u), 0)); RS.Heartbeat:Wait()
 		end
-		if a.Parent then a:PivotTo(fim) end
+		if a.Parent then a:PivotTo(fim); local rz = a:FindFirstChild("HumanoidRootPart"); if rz then rz.AssemblyLinearVelocity = Vector3.zero; rz.AssemblyAngularVelocity = Vector3.zero end end   -- 20/12: sem a queda acumulada (pousava e tombava)
 		a:SetAttribute("Fugindo", nil)
 		log("FUGA/QUEDA: %s foi a %.1f studs em %.2f s, apoiada no chao/superficie (sem teleporte)", a.Name, fugaDist, fugaS)
 	end)
@@ -500,6 +502,9 @@ function M.cancelar(motivo)
 	return motivo
 end
 
+-- 20/12 lote "Idades no jogo": poderes desta idade (Adulto = CFG.Idade nil = todos). Sem o agarrao, a boca so morde.
+local function podeIdade(p) return CFG.Idade == nil or CFG.Idade.poderes[p] == true end
+M.podeIdade = podeIdade
 local function iniciar(poder, manterPivo)
 	if est.poder then return false end
 	if est.caido then log("%s recusado: crocodilo sem vida", poder); return false end   -- 11/12 lote Morte
@@ -528,6 +533,7 @@ end
 -- espessura (pesos do par _Boca0/_Boca1) e prende a presa ao referencial da boca; nao cabe -> so mordida; fora -> erra.
 -- Enquanto segura, revalida (espessura x vao) e registra penetracao (espessura - vao na abertura medida) e deriva.
 local E = require(MODS.EncaixeBoca)
+if CFG.Idade then E.ajustar(CFG.Idade) end                   -- 20/12 Idades
 -- 15/12 usuario ("use o agarrao" no jogador; "mira o pe ou a mao"): o avatar e mais grosso que a boca (vao max 1,06); contra
 -- JOGADOR a pegada e a aproximacao preferem as partes finas que cabem (pe, mao, antebraco), sem afrouxar o encaixe; preso, o
 -- jogador segue a regra da presa pequena (fica a sustentacao inteira, 3,5 s). So jogadores. [PROVISORIO] RETORNO: JOGADOR_PEGA.ligado = false.
@@ -643,7 +649,7 @@ local function pegarEm(g, alvo, agua, maxCorr, alvoR, sim)
 	local baseSeg, baseEsm, pose = poseDe(alvoR.p, agua)
 	tocarPar(baseSeg, 1, 0.2)                                   -- boca aberta no maximo, cabeca na pose da pegada
 	local t = 0; while t < 0.3 do t += RS.Heartbeat:Wait(); if est.gen ~= g then return {modo = "erro", motivo = "cancelado"} end end
-	local dEst = sim and sim.dPega or 3.36;   -- 07/12 P1: 4,8 x 0,70 (cabeca menor; RETORNO 4.8)
+	local dEst = sim and sim.dPega or 3.36 * (CFG.Idade and CFG.Idade.boca or 1);   -- 07/12 P1: 4,8 x 0,70 (cabeca menor; RETORNO 4.8)
 	 local andou = 0; local p0 = modelo:GetPivot().Position
 	local pR = alvoR.p
 	if agua then
@@ -759,6 +765,7 @@ end
 local function pegar(g, alvo, agua, maxCorr, preferir)
 	local sim, nao = E.escolher(modelo, alvo, 40, preferir, nil, not agua and (modelo:GetPivot().Y - C_.pivo + CFG.Agarrao.altura_lado) or nil,
 		not agua and CFG.Agarrao.peso_alto or nil)                -- 20/11: alvo em pe = morde a parte BAIXA ao alcance (perna/pata) e puxa
+	if not podeIdade("agarrao") then nao = sim or nao; sim = nil end   -- 20/12 Idades: ainda nao segura, so a mordida comum
 	if not (sim or nao) then return {modo = "erro", motivo = "nenhuma regiao ao alcance"} end
 	local base0 = modelo:GetPivot()
 	local r = sim and pegarEm(g, alvo, agua, maxCorr, sim, sim)
@@ -781,9 +788,10 @@ local function pegar(g, alvo, agua, maxCorr, preferir)
 	return r
 end
 -- prende a presa no referencial da boca (centro do vao, na abertura de contato) e vigia a pegada
-local function fixarPegada(g, alvo, r)
+local function fixarPegada(g, alvo, r, pessoa)
 	local b = E.boca(modelo); local cfB = cfBoca(b, r.dPega, r.alfa)
 	local tam = alvo:GetExtentsSize(); local grande = math.max(tam.X, tam.Y, tam.Z) > CFG.Agarrao.rigido_max
+	if pessoa and M.ehPessoa(alvo) then grande = false end                 -- 20/12: pessoa com chapeu/espada tambem vai inteira com a boca
 	est.pegada = {d = r.dPega, alfa = r.alfa, rel = cfB:Inverse() * alvo:GetPivot(), grande = grande, local_ = alvo:GetPivot():PointToObjectSpace(r.p),
 		pontoLocal = alvo:GetPivot():PointToObjectSpace(r.p), penMax = -math.huge, derMax = 0, tU = r.tU, d0 = r.d0, d1 = r.d1, base = r.baseSeg, w = r.w,
 		pose = r.pose, crava = r.crava, alfaContato = r.alfaContato}
@@ -795,6 +803,7 @@ local function fixarPegada(g, alvo, r)
 		local _, ry = pv:ToOrientation(); est.pegada.ry0 = ry
 	end
 	-- corrige o resto: o ponto agarrado vai exatamente ao centro do vao (sem atravessar: so o desvio residual medido)
+	est.pegada.rel0 = est.pegada.rel
 	if not grande then est.pegada.rel = cfB:Inverse() * (alvo:GetPivot() + (cfB.Position - r.p)) end
 	if not grande and r.puxar then                                -- 03/12 agua: a presa DESLIZA ate a boca (0,25 s), sem salto
 		est.pegada.relF = est.pegada.rel; est.pegada.rel0 = cfB:Inverse() * alvo:GetPivot(); est.pegada.rel = est.pegada.rel0; est.pegada.tPuxar = os.clock()
@@ -803,7 +812,7 @@ local function fixarPegada(g, alvo, r)
 	table.insert(est.cons, RS.Heartbeat:Connect(function(dt)
 		local pg = est.pegada; if est.gen ~= g or not pg or est.alvo ~= alvo or est.fase == "soltando" then return end
 		local b2 = E.boca(modelo); local M2 = E.pontoBoca(b2, pg.d, pg.alfa)
-		local pw = alvo:GetPivot() * pg.pontoLocal
+		local pw = pg.pontoPreso and pg.pontoPreso() or alvo:GetPivot() * pg.pontoLocal   -- 20/12: pessoa = ponto no membro mordido
 		if not est.esforco then pg.derMax = math.max(pg.derMax, (pw - M2).Magnitude) end   -- deriva do ponto agarrado no vao (fora do esforco final do escape)
 		acum += dt; if acum < CFG.Agarrao.revalidar then return end; acum = 0
 		local s = E.secao(alvo, pw, b2.F, b2.U); local aMed = alfaAtual()
@@ -886,6 +895,112 @@ local function lutaW(pg)                                      -- rotacao/puxao d
 	local pl = pg.pontoLocal
 	return CFrame.new(puxa or Vector3.zero) * CFrame.new(pl) * rot * CFrame.new(-pl)
 end
+-- 20/12 usuario ("agarra, vira a cabeca, mas o boneco fica no mesmo lugar, meio travado"): PESSOA (avatar) presa. Antes o corpo
+-- ficava em pe, com a fisica do Humanoid brigando com a boca a cada quadro. Agora, presa, a fisica dela para (raiz ancorada pelo
+-- servidor); o MEMBRO mordido fica firme nos dentes (so gira no eixo em que as arcadas fecham: a espessura no vao e a validacao da
+-- pegada nao mudam) e o corpo dobra no quadril/ombro: cai deitado para longe do crocodilo, vai junto com a cabeca e se debate.
+-- So visual: dano, tempo, alcance e quem e preso nao mudam. [PROVISORIO] numeros. RETORNO: M.PESSOA.ativo = false.
+M.PESSOA = {ativo = true, tomba = 0.45, sobe = 14, lado = 9, freq = 6.5, membro = 0.5, passo = 0.04, vira = 50}
+local JUNTAS = {"LeftHip", "RightHip", "LeftShoulder", "RightShoulder", "Neck", "Left Hip", "Right Hip", "Left Shoulder", "Right Shoulder"}
+function M.ehPessoa(a) return M.PESSOA.ativo ~= false and a:FindFirstChildOfClass("Humanoid") ~= nil and a:FindFirstChild("HumanoidRootPart") ~= nil and (a:FindFirstChild("UpperTorso") or a:FindFirstChild("Torso")) ~= nil end   -- so corpo de jogador (R15/R6)
+-- junta do avatar: Motor6D (antigo) ou AnimationConstraint (avatar novo: o "C0" e o Attachment0)
+local function juntaDe(d)
+	if d:IsA("Motor6D") and d.Part0 and d.Part1 then return {i = d, Part0 = d.Part0, Part1 = d.Part1, C1 = d.C1, c0 = d.C0, por = function(x) d.C0 = x end} end
+	if d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1 then
+		local a0, a1 = d.Attachment0, d.Attachment1; local p0, p1 = a0:FindFirstAncestorWhichIsA("BasePart"), a1:FindFirstAncestorWhichIsA("BasePart")
+		if p0 and p1 then return {i = d, Part0 = p0, Part1 = p1, C1 = p1.CFrame:ToObjectSpace(a1.WorldCFrame), c0 = a0.CFrame, por = function(x) if a0.Parent then a0.CFrame = x end end} end
+	end
+	return nil
+end
+function M.prenderCorpo(a, pg, nome)
+	local h, r = a:FindFirstChildOfClass("Humanoid"), a:FindFirstChild("HumanoidRootPart")
+	if not (h and r and M.ehPessoa(a)) then return end
+	nome = tostring(nome); local c = {r = r, a = a, anc = r.Anchored, t0 = os.clock(), tA = 0, juntas = {}, tJ = 0, ang = 0}
+	local lado = nome:match("^Left") or nome:match("^Right"); local perna = nome:find("Foot") ~= nil or nome:find("Leg") ~= nil
+	local parte = a:FindFirstChild(nome); local pv = a:GetPivot(); local bocaCF = pv * pg.rel0:Inverse()
+	for _, d in ipairs(a:GetDescendants()) do
+		local jt = juntaDe(d)
+		if jt then
+			local l = d.Name:match("^Left") or d.Name:match("^Right"); local quadril, joelho = d.Name:find("Hip") ~= nil, d.Name:find("Knee") ~= nil
+			local j
+			if table.find(JUNTAS, d.Name) then
+				if lado and parte and l == lado and quadril == perna then   -- o membro na boca: o corpo dobra nesta junta
+					c.m, c.c0, c.p0 = jt, jt.c0, pv:ToObjectSpace(jt.Part0.CFrame); c.parte = parte; c.membro = bocaCF:ToObjectSpace(parte.CFrame); c.ponto = parte.CFrame:PointToObjectSpace(pv * pg.pontoLocal)
+				else j = {m = jt, c0 = jt.c0, f = #c.juntas * 1.7, k = d.Name == "Neck" and 0.35 or 1}; if l then j.op = {0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8} end end
+			elseif joelho and l == lado and nome:find("UpperLeg") then j = {m = jt, c0 = jt.c0, f = 0, k = 0, op = {0, -0.6, -1.2}} end
+			if j then
+				local pe = j.op and a:FindFirstChild(l .. ((quadril or joelho) and "Foot" or "Hand")); if pe then j.pe = CFrame.new(jt.C1:PointToObjectSpace(jt.Part1.CFrame:PointToObjectSpace(pe.Position))); j.dobra = 0; j.abre = 0; j.joelho = joelho; j.k *= (quadril or joelho) and 0.3 or 0.6 else j.op = nil end
+				table.insert(c.juntas, j)
+			end
+		end
+	end
+	if c.m then pg.pontoPreso = function() return c.parte.CFrame * c.ponto end end   -- o ponto mordido agora vai com o membro
+	r.Anchored = true; pg.pessoa = c; est.corpo = c
+end
+function M.soltarCorpo()
+	local c = est.corpo; est.corpo = nil; if not c then return end
+	for _, j in ipairs(c.juntas) do j.m.por(j.c0) end
+	if c.m then c.m.por(c.c0) end
+	if not c.r.Parent then return end
+	if c.anc then local cf = c.a:GetPivot(); local _, ry = cf:ToOrientation(); c.a:PivotTo(CFrame.new(cf.Position) * CFrame.Angles(0, ry, 0)) end
+	c.r.Anchored = c.anc; c.r.AssemblyLinearVelocity = Vector3.zero; c.r.AssemblyAngularVelocity = Vector3.zero
+end
+function M.corpoNaBoca(pg, cfB)
+	local c, P = pg.pessoa, M.PESSOA; local tp = os.clock() - c.t0; local dt = math.min(0.1, tp - c.tA); c.tA = tp
+	local u = math.clamp(tp / P.tomba, 0, 1); u = u * u * (3 - 2 * u); local forte = est.esforco and 1.5 or 1
+	local giro = CFrame.Angles(0, math.rad(P.lado) * forte * u * math.sin(P.freq * tp), 0)
+	local mesmo = cfB                                            -- a parte mordida NAO balanca de lado (engrossaria no vao); so o corpo
+	if not c.m then c.a:PivotTo(cfB * CFrame.Angles(0, math.rad(P.lado) * forte * u * math.sin(P.freq * tp), 0) * pg.rel); return end   -- presa pelo tronco/cabeca: vai inteira com a boca
+	if not c.chao then                                          -- uma vez: altura do chao (ou da superficie)
+		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = ignorarMedicao(c.a); rp.IgnoreWater = true
+		local hit = workspace:Raycast(cfB.Position + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), rp); local s2 = medirAgua(cfB.Position)
+		c.chao = math.max(hit and hit.Position.Y or -math.huge, s2 and s2 - 1.2 or -math.huge)
+	end
+	-- 1) o membro na boca: do lugar do contato ate o ponto mordido no centro do vao; gira so no eixo das arcadas, ate o quadril
+	-- (ou ombro) ficar baixo e para longe do crocodilo, sem entrar no chao
+	local fora = ((cfB.Position - modelo:GetPivot().Position) * Vector3.new(1, 0, 1)).Unit
+	local folga = c.membro * c.ponto; local base = CFrame.new(-folga) * c.membro * c.parte.CFrame:ToObjectSpace(c.m.Part1.CFrame); local junta = base * c.m.C1.Position
+	local function custo(th)
+		local v = cfB:VectorToWorldSpace(CFrame.Angles(0, th, 0) * junta); local y = cfB.Position.Y + v.Y - c.chao
+		return 5 * math.max(0, 0.6 - y) + 3 * math.abs(th)       -- atravessado na boca, como foi mordido; gira so se a junta entraria no chao
+	end
+	local de, ate, passo = -24, 24, 5; if c.escolheu then de, ate, passo = -3, 3, 4 end
+	local melhor, ma = nil, c.ang
+	for k = de, ate do local th = (c.escolheu and c.ang or 0) + math.rad(k * passo); local x = custo(th) + math.abs(k) * 0.005; if not melhor or x < melhor then melhor = x; ma = th end end
+	if c.escolheu then c.ang += math.clamp(ma - c.ang, -2.5 * dt, 2.5 * dt) else c.ang = ma; c.escolheu = true; log("CORPO PRESO: membro gira %.0f graus nos dentes", math.deg(ma)) end
+	local W = mesmo * CFrame.new(folga * (1 - u)) * CFrame.Angles(0, c.ang * u, 0) * base
+	-- 2) o corpo, deitado a partir da junta: a ponta comprida cai ate o chao e sobe/desce se debatendo
+	local H = W * c.m.C1.Position; local praFora = (H - cfB.Position) * Vector3.new(1, 0, 1); praFora = (praFora.Magnitude > 0.05 and praFora.Unit or fora) + 1.5 * fora; praFora = praFora.Magnitude > 0.1 and praFora.Unit or fora
+	local ombro = c.m.i.Name:find("Shoulder") ~= nil; local Y = ombro and -praFora or praFora
+	local pe0 = c.a:GetPivot() * c.p0; c.zs = c.zs or ((W * c.m.C1 * c.c0:Inverse()).ZVector.Y >= 0 and 1 or -1)
+	local Z = Vector3.new(0, c.zs, 0); local comp = ombro and 4.6 or 3.2
+	local luta = math.rad(P.sobe) * forte * (0.5 - 0.5 * math.cos(P.freq * math.max(0, tp - P.tomba))) - math.asin(math.clamp((H.Y - c.chao - 0.6) / comp, -0.3, 0.6))
+	local deitado = giro * CFrame.fromAxisAngle(Y:Cross(Vector3.yAxis), (ombro and -1 or 1) * luta) * CFrame.fromMatrix(Vector3.zero, Y:Cross(Z), Y, Z)
+	-- presa pela perna: meio de lado, com a perna livre para CIMA (longe dos dentes e do chao)
+	if not ombro then local direita = c.m.i.Name:find("Right") ~= nil; local R0 = deitado.RightVector.Unit; local alvoX = direita and -1 or 1
+		c.vira = c.vira or (function() local g = math.rad(P.vira); local y1 = (CFrame.fromAxisAngle(deitado.UpVector, g) * R0).Y * alvoX; return y1 >= 0 and g or -g end)()
+		deitado = CFrame.fromAxisAngle(deitado.UpVector, c.vira) * deitado end
+	c.r0 = c.r0 or pe0.Rotation; local rot = c.r0:Lerp(deitado, u)
+	local p0 = rot + (H - rot * c.c0.Position)
+	c.a:PivotTo(p0 * c.p0:Inverse()); c.m.por(p0:Inverse() * W * c.m.C1 * c.m.i.Transform:Inverse())
+	-- 3) braco, perna livre e cabeca balancam; a perna livre e o joelho dobram (e os bracos) para nada entrar no chao
+	if tp - c.tJ >= P.passo then
+		c.tJ = tp
+		for _, j in ipairs(c.juntas) do
+			if j.op then
+				local bom, qx, qz = nil, 0, 0; local O = j.m.Part0.CFrame * j.c0; local o1 = mesmo:PointToObjectSpace(O.Position)
+				for _, x in ipairs(j.op) do for _, z in ipairs(j.joelho and {0} or {0, 0.6, -0.6}) do
+					local tip = (O * CFrame.Angles(x, 0, z) * j.pe).Position; local t1 = mesmo:PointToObjectSpace(tip); local perto = math.huge
+					for t = 0.25, 0.75, 0.25 do local q = o1:Lerp(t1, t); local fz = math.max(0, math.abs(q.Z) - 1.6); perto = math.min(perto, math.sqrt(q.X * q.X + fz * fz)) end   -- fora da boca (nao encosta no membro mordido)
+					local k = 8 * math.max(0, 0.4 + c.chao - tip.Y) + (j.joelho and 0 or 14 * math.max(0, 1.05 - perto)) + 0.25 * (math.abs(x) + math.abs(z)) + 0.15 * (math.abs(x - j.dobra) + math.abs(z - j.abre))
+					if not bom or k < bom then bom = k; qx = x; qz = z end
+				end end
+				j.dobra += math.clamp(qx - j.dobra, -0.35, 0.35); j.abre += math.clamp(qz - j.abre, -0.3, 0.3)
+			end
+			j.m.por(j.c0 * CFrame.Angles((j.dobra or 0) + u * P.membro * forte * j.k * math.sin(tp * 9 + j.f), 0, (j.abre or 0) + 0.3 * u * P.membro * j.k * math.sin(tp * 7 + j.f)))
+		end
+	end
+end
 vigiaAlvo = function(g)
 	table.insert(est.cons, RS.Heartbeat:Connect(function(dt)
 		if est.gen ~= g or not est.alvo then return end
@@ -899,6 +1014,7 @@ vigiaAlvo = function(g)
 					pg.rel = pg.rel0:Lerp(pg.relF, u); if u >= 1 then pg.rel = pg.relF; pg.relF = nil end
 				end
 				local w = (est.fase == "segurando") and lutaW(pg) or CFrame.identity
+				if pg.pessoa then return M.corpoNaBoca(pg, cfB) end   -- 20/12: pessoa presa acompanha a boca
 				est.alvo:PivotTo(cfB * pg.rel * w)
 				if est.fase == "segurando" then local L = CFG.Agarrao.luta; mexerPatas(est.alvo, est.debatendo and L.patas_forte or L.patas_rad, est.debatendo and 17 or 12) end
 				return end
@@ -1076,6 +1192,7 @@ end
 -- se a superficie do corpo do alvo esta DENTRO do vao entre as arcadas abertas, ao longo da boca (d = 2,5 ... ponta).
 -- 0 = os dentes encostam/entram no corpo. Antes era a distancia do meio da boca a caixa do alvo (dava dano a 2-4 studs).
 local D_BOCA = {1.75, 2.45, 3.15, 3.85}   -- 07/12 P1: x 0,70 (antes 2,5/3,5/4,5/5,5)
+if CFG.Idade then for i, v in ipairs(D_BOCA) do D_BOCA[i] = v * CFG.Idade.boca end end   -- 20/12 Idades: pontos da boca no tamanho dela
 local function bocaNoCorpo(alvo)
 	local b = E.boca(modelo); local melhor, mp = math.huge, nil
 	for _, d in ipairs(D_BOCA) do
@@ -1421,7 +1538,7 @@ function M.agarrao(alvo, cena, opcoes)
 			else est.pvp = nil; est.limite = nil; est.pvpFim = nil end
 			est.alvo = alvo; alvo:SetAttribute("Agarrado", true); M.travarJogador(alvo, true)   -- 15/12: jogador preso nao anda
 			if est.pvp then avisarAliados(alvo) end                -- 19/11: aparece "Soltar aliado" para os aliados
-			fixarPegada(g, alvo, r)
+			fixarPegada(g, alvo, r, true); M.prenderCorpo(alvo, est.pegada, r.nome)   -- 20/12
 			local h = alvo:FindFirstChildOfClass("Humanoid"); ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("CONTATO: prendeu %s pela %s (espessura %.2f, abertura %.1f graus, d %.2f)", alvo.Name, r.nome, r.tU, r.alfa, r.dPega)
 			est.tPega = os.clock(); est.patas = patasDe(alvo); est.alvoPatas = alvo
@@ -1487,6 +1604,7 @@ end
 -- superficie. Sem agua real: recusa. TERRA: variante separada de postura baixa (Deitar -> DescansoDeitado -> Levantar).
 -- Efeitos (ondulacao, rastro, bolhas) sao so visuais, no cliente (Crocodilo_FX / atributos Submerso e Movendo).
 function M.submersao(meio)
+	if not podeIdade("submersao") then return "idade" end
 	local g = iniciar("Submersao"); if not g then return "ocupado" end
 	local C = CFG.Submersao
 	local function seq(passos)
@@ -1640,7 +1758,11 @@ local function chaoEm(pos)
 	local r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 80, pos.Z), Vector3.new(0, -300, 0), p)
 	return r and r.Position.Y or 0
 end
+-- solas das 4 patas no pivo (20/12 Idades: medidas de cada idade)
+M.SOLAS = {Vector3.new(-4.0, -2.89, -9.6), Vector3.new(3.7, -2.89, -9.6), Vector3.new(-3.3, -2.89, -0.9), Vector3.new(3.3, -2.89, -0.9)}
+if CFG.Idade then for i, p in ipairs(CFG.Idade.patas) do M.SOLAS[i] = Vector3.new(p[1], -C_.pivo, p[2]) end end
 function M.giroEmboscada(opts)
+	if not podeIdade("emboscada") then return "idade" end
 	-- 27/11 revisao aprovada: MONTADO, o 2 no modo submerso e um bote proprio a partir dali (sem janela de emersao)
 	local doModo = opts and opts.doModo and est.poder == "Submersao" and est.emergindo ~= est.gen and montado()
 	-- 27/11 usuario ("tecla 2 vence"; agora so SEM cavaleiro): apertada durante a Submersao (antes de emergir), a Emboscada
@@ -1730,7 +1852,7 @@ function M.giroEmboscada(opts)
 			Lx = math.min(G.distancia, L + (p0 * pontaL - p1 * pontaL):Dot(frente))
 		end
 		local pose, agua = poseEm(Lx, th); local sobe = 0
-		for _, sp in ipairs({Vector3.new(-4.0, -2.89, -9.6), Vector3.new(3.7, -2.89, -9.6), Vector3.new(-3.3, -2.89, -0.9), Vector3.new(3.3, -2.89, -0.9)}) do   -- 07/12 P1 (antes x 3,6/3,2, z -7,7/-0,8, sola -2,87)
+		for _, sp in ipairs(M.SOLAS) do   -- 07/12 P1 (antes x 3,6/3,2, z -7,7/-0,8, sola -2,87)
 			local sola = pose * sp                               -- solas das 4 patas: nenhuma dentro do barranco (o corpo sobe na margem)
 			sobe = math.max(sobe, chaoEm(sola) - sola.Y)
 		end
@@ -1909,6 +2031,7 @@ local function ondaReal(c0, naAgua, jaAtingidos, dirOnda)
 end
 
 function M.caudaDeMare()
+	if not podeIdade("cauda") then return "idade" end
 	local g = iniciar("CaudaDeMare"); if not g then return "ocupado" end
 	local K = CFG.Cauda
 	local cf0 = modelo:GetPivot(); local sup, fundo = medirAgua(cf0.Position)
@@ -2194,7 +2317,7 @@ local function classePorte(m)
 	if not medida and comp then medida, fonte = comp / 2.5, "comprimento/2,5" end
 	if not medida then
 		local _, sz = m:GetBoundingBox(); medida, fonte = math.max(sz.Y, math.max(sz.X, sz.Z) / 2.5), "estimado pela caixa"
-	else medida *= (CT.tamanhoIdade[idade] or 1) end
+	else medida *= (m == modelo and CFG.Idade and CFG.Idade.S or CT.tamanhoIdade[idade] or 1) end   -- 20/12: o proprio tamanho real
 	local nome, idx = "colossal", 4
 	for i, c in ipairs(CT.classes) do if medida < c[2] then nome, idx = c[1], i; break end end
 	return {nome = nome, idx = idx, medida = medida, fonte = fonte, forca = (forca or 20) * (CT.forcaIdade[idade] or 1), idade = idade}
@@ -2455,7 +2578,9 @@ end
 -- amostrado sob as 4 patas (posicoes medidas no rig, no referencial do pivo) e o corpo assume a altura e a inclinacao
 -- (arfagem/rolagem) do plano das patas. Sem apoio sob as patas = queda com gravidade (nao "puxa" para o chao).
 local PATAS = {{3.67, -9.6}, {-4.04, -9.6}, {3.34, -0.9}, {-3.34, -0.9}}   -- MaoD, MaoE, PeD, PeE (x, z no pivo) -- 07/12 P1: medido no Repouso P1 (antes {3.5,-7.7},{-3.7,-7.7},{3.4,-0.8},{-3.0,-0.8})
-local Z_FRENTE, Z_TRAS = -9.6, -0.9   -- 07/12 P1 (antes -7,7 / -0,8)
+local PIVO_BITOLA = 7.2
+if CFG.Idade then PATAS = CFG.Idade.patas; PIVO_BITOLA = CFG.Idade.bitola end   -- 20/12 Idades
+local Z_FRENTE, Z_TRAS = PATAS[1][2], PATAS[3][2]   -- 07/12 P1 (antes -7,7 / -0,8)
 local function apoioTerreno(pos, yaw)
 	local ry = CFrame.Angles(0, yaw, 0); local h = {}
 	for i, p in ipairs(PATAS) do
@@ -2470,7 +2595,7 @@ local function apoioTerreno(pos, yaw)
 	local hF, hB = (h[1] + h[2]) / 2, (h[3] + h[4]) / 2
 	local hR, hL = (h[1] + h[3]) / 2, (h[2] + h[4]) / 2
 	local pitch = math.atan((hF - hB) / (Z_TRAS - Z_FRENTE))
-	local roll = math.atan((hR - hL) / 7.2)   -- 07/12 P1: bitola media 7,2 (antes 6,8)
+	local roll = math.atan((hR - hL) / PIVO_BITOLA)   -- 07/12 P1: bitola media 7,2 (antes 6,8)
 	local h0 = hB + (hF - hB) * (0 - Z_TRAS) / (Z_FRENTE - Z_TRAS)       -- chao do plano das patas sob o pivo
 	return h0 + C_.pivo, math.clamp(pitch, -math.rad(MC.incl_max), math.rad(MC.incl_max)), math.clamp(roll, -math.rad(MC.rolag_max), math.rad(MC.rolag_max)), h, bruto
 end
@@ -2497,6 +2622,13 @@ local function hrpDe(plr) local c = plr and plr.Character; return c and c:FindFi
 -- caminho do Blender (espaco do pivo do crocodilo), sincronizado com o clipe do crocodilo; o cliente dobra as juntas R15
 -- (pe no cotovelo, perna pela garupa, montado de pernas abertas, desce pelo flanco) e, montado, o quadril segue a Coluna2.
 local CAV = require(RepS_:WaitForChild("CavaleiroCrocodilo"))
+-- 20/12 Idades: o caminho do cavaleiro foi feito para o Adulto; no Anciao (CavEscala no modelo) acompanha o corpo mais largo e mais alto.
+-- Pes no chao = nivel do chao deste corpo; na sela = altura do dorso dele. Mesma conta no MontariaCrocodilo_Cliente (cavP).
+local function cavP(v)
+	local e = modelo:GetAttribute("CavEscala"); if typeof(e) ~= "Vector3" then return v end
+	local u = math.clamp((v.Y + 0.69) / 4.36, 0, 1); local chao = -2.89 * (e.Z - 1)
+	return Vector3.new(v.X * e.X, v.Y + chao + (e.Y - chao) * u, v.Z * e.Z)
+end
 local function cavQuadro(acao, t)                          -- CFrame local (pivo) do LowerTorso no tempo t (interpolado)
 	local a = CAV.acoes[acao]; local n = a.n
 	local x = math.clamp(t * CAV.fps, 0, n - 1); local i = math.floor(x); local u = x - i; local j = math.min(i + 1, n - 1)
@@ -2505,7 +2637,7 @@ local function cavQuadro(acao, t)                          -- CFrame local (pivo
 	local function q(k) return CFrame.new(0, 0, 0, r[4 * k + 1], r[4 * k + 2], r[4 * k + 3], r[4 * k + 4]) end
 	-- 07/12 P1: a sela P1 andou para a frente; CavDesvio (atributo do modelo, espaco do pivo) leva o caminho do Blender junto
 	local d = modelo:GetAttribute("CavDesvio"); d = typeof(d) == "Vector3" and d or Vector3.zero
-	return CFrame.new(d + p(i):Lerp(p(j), u)) * q(i):Lerp(q(j), u)
+	return CFrame.new(cavP(d + p(i):Lerp(p(j), u))) * q(i):Lerp(q(j), u)
 end
 local function hrpParaLT(plr, ltWorld)                      -- HRP tal que o LowerTorso (Root sem Transform) caia em ltWorld
 	local c = plr.Character; local root = c and c:FindFirstChild("LowerTorso") and c.LowerTorso:FindFirstChild("Root")
@@ -2549,7 +2681,7 @@ local function ajusteChaoSrv(acao, t)
 	if wR <= 0 and wT <= 0 then return nil end
 	local a = CAV.acoes[acao]; local k = montar and 0 or (a.n - 1)
 	local d = modelo:GetAttribute("CavDesvio"); d = typeof(d) == "Vector3" and d or Vector3.zero
-	local piv = modelo:GetPivot(); local Pw = piv * (d + Vector3.new(a.lt[3 * k + 1], CHAO_Y, a.lt[3 * k + 3]))
+	local piv = modelo:GetPivot(); local Pw = piv * cavP(d + Vector3.new(a.lt[3 * k + 1], CHAO_Y, a.lt[3 * k + 3]))
 	local y = chaoFirme(Pw); local Tw = (y and math.abs(y - Pw.Y) < 6) and Vector3.new(Pw.X, y, Pw.Z) or Pw
 	local Qc = CFrame.fromRotationBetweenVectors(piv.UpVector, Vector3.yAxis)
 	return CFrame.new(Pw:Lerp(Tw, wT)) * CFrame.identity:Lerp(Qc, wR) * CFrame.new(-Pw)
@@ -2637,7 +2769,7 @@ local function desmontar(motivo, imediato)
 			local p = hrp.CFrame
 			local a_ = CAV.acoes[acao]; local k_ = a_.n - 1
 			local d_ = modelo:GetAttribute("CavDesvio"); d_ = typeof(d_) == "Vector3" and d_ or Vector3.zero
-			local pv_ = modelo:GetPivot(); local Pw = pv_ * (d_ + Vector3.new(a_.lt[3 * k_ + 1], -2.89, a_.lt[3 * k_ + 3]))
+			local pv_ = modelo:GetPivot(); local Pw = pv_ * cavP(d_ + Vector3.new(a_.lt[3 * k_ + 1], -2.89, a_.lt[3 * k_ + 3]))
 			local y = chaoFirme(Pw); if y and math.abs(y - Pw.Y) >= 6 then y = nil end
 			local Qc = CFrame.fromRotationBetweenVectors(pv_.UpVector, Vector3.yAxis)
 			local look = (Qc * (p - p.Position)).LookVector; local ry = math.atan2(-look.X, -look.Z)
@@ -2653,6 +2785,7 @@ local function desmontar(motivo, imediato)
 end
 
 local function montar(plr)
+	if CFG.Idade and not CFG.Idade.montar then log("MONTAR recusado (%s): ainda novo (%s)", plr.Name, CFG.Idade.chave); return end   -- 20/12 (oficial: so desde o Adulto)
 	if mont.fase ~= "livre" then log("MONTAR recusado (%s): ja ha cavaleiro/fase %s", plr.Name, mont.fase); return end
 	if est.caido then log("MONTAR recusado (%s): crocodilo sem vida", plr.Name); return end   -- 11/12 lote Morte
 	if est.poder and M.IA and M.IA.ia.meuPoder and not modelo:GetAttribute("Submerso") then   -- 10/12 IA: ataque comecado por ele mesmo cede ao cavaleiro (mesma distancia)
@@ -2761,6 +2894,7 @@ local PASSAGENS = {
 	AndarParaRepouso = {v0 = 1.85, v1 = 0, t0 = 0, t1 = 1.0, para = "Repouso"},
 	Frenagem = {v0 = 8.75, v1 = 0, t0 = 0, t1 = 0.9, para = "Repouso"},
 }
+if CFG.Idade then for _, p in pairs(PASSAGENS) do p.v0 *= CFG.Idade.S; p.v1 *= CFG.Idade.S end end   -- 20/12 Idades: passada do tamanho do corpo
 local function velPassagem(p, t)
 	local x = math.clamp((t - p.t0) / (p.t1 - p.t0), 0, 1); return p.v0 + (p.v1 - p.v0) * x * x * (3 - 2 * x)
 end
@@ -3283,6 +3417,7 @@ function M.reagirGolpe()
 	vidaSeq("ReacaoGolpe", {{"ReacaoGolpe", 0.08}}); vida.cf = nil   -- (o recuo do golpe move o corpo: nao cancela)
 	return true
 end
+local FILHOTE = CFG.Idade ~= nil and CFG.Idade.filhote and PASTA.Animacoes:FindFirstChild("Crocodilo_FilhoteRabo") ~= nil   -- 20/12 Idades
 local function passoVida()
 	if vida.tocando then
 		local motivo
@@ -3304,7 +3439,9 @@ local function passoVida()
 	vida.visto = agora_
 	local pos = modelo:GetPivot().Position; local s, f = medirAgua(pos)
 	if s and s - f > 1 then
-		if s - f >= C_.olhos and agora_ - vida.desde >= vida.prox + VIDA.agua_min - VIDA.espera_min then vidaSeq("Bramido", {{"Bramido", 0.5}}) end
+		if s - f >= C_.olhos and agora_ - vida.desde >= vida.prox + VIDA.agua_min - VIDA.espera_min then
+			if FILHOTE then M.vidaTeste("FilhoteBrincar") else vidaSeq("Bramido", {{"Bramido", 0.5}}) end   -- 20/12: o filhote brinca na agua
+		end
 		return
 	end
 	local perto = false
@@ -3318,6 +3455,11 @@ local function passoVida()
 	vida.perto = perto
 	if agora_ - vida.desde >= vida.prox then
 		vida.vez += 1
+		if FILHOTE then                                       -- 20/12 vida do filhote: rabo, barriga, chamar o dono (se ele estiver por perto) e descanso
+			local dono = game.Players:GetPlayerByUserId(modelo:GetAttribute("DonoUserId") or 0); local h = dono and dono.Character and dono.Character:FindFirstChild("HumanoidRootPart")
+			local lista = {"FilhoteRabo", h and (h.Position - pos).Magnitude < 40 and "FilhoteChamar" or "Observar", "FilhoteRolar", "Observar", "Descanso"}
+			M.vidaTeste(lista[(vida.vez - 1) % #lista + 1]); return
+		end
 		M.vidaTeste(vida.vez % 2 == 1 and "Observar" or "Descanso")
 	end
 end
@@ -3426,7 +3568,7 @@ function M.reviver(motivo, destino, fracVida)                -- (teste) traz de 
 	est.mov = (est.mov or 0) + 1; BASE = cf; modelo:PivotTo(cf); est.naAgua = deep
 	for _, a in ipairs({"Incapacitado", "NoRefugio", "Morto", "Queda", "RefugioDesde"}) do modelo:SetAttribute(a, nil) end
 	modelo:SetAttribute("VidaTeste", CFG.Escamas.vida * (fracVida or 1))
-	for _, d in ipairs(modelo:GetDescendants()) do if d:IsA("ProximityPrompt") then d.Enabled = true end end
+	for _, d in ipairs(modelo:GetDescendants()) do if d:IsA("ProximityPrompt") then d.Enabled = not CFG.Idade or CFG.Idade.montar end end
 	T.tocar(M.clipeLivre(), 0.3, nil, 0.3)
 	if M.IA then M.IA.retomar() end
 	log("CURADO (%s): crocodilo de volta com %d%% da vida", motivo or "teste", math.floor((fracVida or 1) * 100 + 0.5))

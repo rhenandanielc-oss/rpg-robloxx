@@ -774,6 +774,86 @@ for nome_, fn_, dur_, ext_ in (
         ("MorteAgua", clipe_morte_agua, 3.0, {"eventos": {"para_de_nadar": 0.20}, "de": "NadoParado/Espreita", "para": "(fica no ultimo quadro; o jogo afunda)"})):
     CLIPES[nome_] = (boca_acompanha(fn_), dur_, False, 0.0); EXTRA[nome_] = ext_
 PES_CORPO.update({"MorteTerra": 1.0, "MorteAgua": 1.0})
+# ================================================================== 20/12 lote "Idades no jogo": vida do FILHOTE (4 clipes, so o filhote usa)
+# So visual, sem mover o modelo (o jogo toca parado, como Observar/Bramido). Conferidos no corpo do filhote (idades/ver_filhote.py).
+def _info(k): return {"pes_corpo": k, "T": Matrix.Identity(4), "apoio": ()}
+def clipe_filhote_brincar(t):
+    """brincar na agua (4,4 s): sacode o corpo de lado a lado, joga a cabeca para cima e morde a agua 3 vezes, balanca (rola) e bate a cauda"""
+    T = 1.1; r = {}; env = suave(t / 0.5) * (1 - suave((t - 3.8) / 0.6))
+    nado_corpo(r, t, T, 3.0 + 4.0 * env, 9.0 + 11.0 * env, 0.0, 2.0 + 6.0 * env)
+    rola = env * 20.0 * math.sin(2 * math.pi * t / 2.2)
+    salta = env * (0.5 - 0.5 * math.cos(2 * math.pi * t / T))
+    r["Raiz"] = list(r.get("Raiz", [])) + [(Y_, math.radians(rola)), (X_, math.radians(-7.0 * salta))]
+    soma(r, "Pescoco", X_, -8.0 * salta); soma_cab(r, X_, -9.0 * salta); soma_cab(r, Z_, 9.0 * env * math.sin(2 * math.pi * t / 2.2 + 0.8))
+    b = max(kf(t, [(a, 0), (a + 0.22, 1), (a + 0.34, 1), (a + 0.44, 0)]) for a in (0.55, 1.65, 2.75))
+    r["Mandibula"] = boca_frac(b)
+    return r, V((0, 0, 0.45 * salta)), remada(t, T), _info(1.0)
+def clipe_filhote_rabo(t):
+    """morder o proprio rabo (4,0 s): olha para tras, curva o corpo todo e chama a cauda para a frente; morde 2 vezes a ponta que foge e desiste"""
+    k = kf(t, [(0, 0), (1.0, 1), (3.1, 1), (3.9, 0)])
+    foge = k * (kf(t, [(1.15, 0), (1.35, 1), (1.75, 0)]) + kf(t, [(2.15, 0), (2.35, 1), (2.75, 0)]))      # a ponta escapa quando a boca fecha
+    r = mix(REP0, {}, 0.0)
+    soma(r, "Raiz", Z_, 6.0 * k); soma(r, "Coluna1", Z_, 11.0 * k); soma(r, "Coluna2", Z_, 13.0 * k)
+    soma(r, "Pescoco", Z_, (27.0 + 5.0 * foge) * k); soma(r, "Pescoco2", Z_, (27.0 + 4.0 * foge) * k); soma_cab(r, Z_, (24.0 + 6.0 * foge) * k)
+    soma_cab(r, Y_, -10.0 * k); soma_cab(r, X_, 3.0 * k)
+    abana = 5.0 * k * math.sin(2 * math.pi * t * 1.5)
+    for i, nm in enumerate(CAUDA): soma(r, nm, Z_, -(33.0 if i < 5 else 20.0) * k + (9.0 * foge + abana) * (i / 7))
+    b = max(kf(t, [(a, 0), (a + 0.25, 1), (a + 0.33, 1), (a + 0.42, 0)]) for a in (1.0, 2.0))
+    r["Mandibula"] = boca_frac(b)
+    pes = {}
+    for nm, t0, t1 in (("MaoD", 0.25, 3.2), ("MaoE", 0.5, 3.4)):
+        a, la = passo_lado(t, t0); c, lc = passo_lado(t, t1); pes[nm] = (V(((1.1 if nm == "MaoD" else 0.3) * (a - c), (0.8 if nm == "MaoD" else 0.0) * (a - c), la + lc)), 0.0)
+    return r, V((0.10 * k, 0, -0.22 * k)), pes
+def clipe_filhote_rolar(t):
+    """rolar de barriga para cima (4,6 s): deita, vira de costas, abana as patas no ar e volta"""
+    d = suave(t / 0.6) * (1 - suave((t - 4.0) / 0.6)); g = kf(t, [(0.5, 0), (1.5, 1), (3.1, 1), (4.1, 0)])
+    vira = g * 180.0 + 9.0 * kf(t, [(1.4, 0), (1.7, 1), (2.8, 1), (3.1, 0)]) * math.sin(2 * math.pi * (t - 1.4) / 0.8)
+    a = math.radians(vira)
+    r = mix(REP0, {}, 0.0)
+    for nm_, g_ in QUEIXO_P1: (soma_cab if nm_ == "Cabeca" else soma)(*((r, X_, 0.6 * g_ * d * (1 - g)) if nm_ == "Cabeca" else (r, nm_, X_, 0.6 * g_ * d * (1 - g))))
+    r["Raiz"] = [(Y_, a)]
+    fest = kf(t, [(1.3, 0), (1.7, 1), (2.9, 1), (3.3, 0)])
+    soma(r, "Pescoco", X_, 6.0 * g); soma(r, "Pescoco", Z_, 9.0 * fest * math.sin(2 * math.pi * t / 0.8)); soma_cab(r, Z_, 8.0 * fest * math.sin(2 * math.pi * t / 0.8 + 0.6))
+    for i, nm in enumerate(CAUDA): soma(r, nm, Z_, 5.0 * fest * math.sin(2 * math.pi * (t / 0.8 - 0.08 * i)) + 1.5 * g)
+    r["Mandibula"] = boca_frac(0.45 * fest)
+    w, h = LARG_FILHOTE, ALT_FILHOTE
+    z = math.sqrt((w * math.sin(a)) ** 2 + ((h[0] if math.cos(a) > 0 else h[1]) * math.cos(a)) ** 2)            # altura do eixo do tronco apoiado no chao
+    c0 = CENTRO_ROLAR.z; alto = (z - c0) * g_entre(g) + (-DESCE * d) * (1 - g_entre(g))
+    m_ = min(t, 4.6 - t)                                       # a pata de baixo empurra: o corpo sobe o que falta para ela nao furar o chao (medido na malha)
+    alto += kf(m_, [(0, 0), (0.2, 0.3), (0.3, 0.65), (0.4, 0.6), (0.52, 0.05), (0.7, 0.05), (0.8, 0.65), (0.9, 1.1), (1.0, 1.0), (1.1, 0.45), (1.2, 0)])
+    rel = CENTRO_ROLAR - BD["Raiz"].head_local; raiz = rel - _M.Rotation(a, 3, "Y") @ rel + V((0, 0, alto))
+    pes = {}; kk = kf(t, [(0.15, 0), (0.6, 1), (4.0, 1), (4.45, 0)]); enc = pes_recolhidos()      # patas encolhidas enquanto vira
+    for nm, (par, sx, fase) in PATAS.items():
+        rema = fest * math.sin(2 * math.pi * (t / 0.55 + fase))
+        rec = V((0.10 * sx, (0.5 if par == "dian" else 0.6) + 0.45 * rema, 1.35 + 0.35 * fest * math.cos(2 * math.pi * (t / 0.55 + fase))))
+        ar = kf(t, [(1.1, 0), (1.6, 1), (3.0, 1), (3.5, 0)]); re, ra = enc[nm][0], enc[nm][1]
+        pes[nm] = ((re * (1 - ar) + rec * ar) * kk, (ra * (1 - ar) + 45.0 * ar) * kk)
+    return r, raiz, pes, _info(kk)
+LARG_FILHOTE, ALT_FILHOTE = 2.6, (2.45, 2.35)                  # meia largura e meia altura (de pe, de costas) do tronco em volta do CENTRO_ROLAR
+def g_entre(g): return suave(g / 0.25)
+def clipe_filhote_chamar(t):
+    """chamar o dono (2,8 s): ergue a frente, 3 chamados curtos de boca aberta, abana a cauda e bate a pata da frente"""
+    k = kf(t, [(0, 0), (0.45, 1), (2.2, 1), (2.75, 0)])
+    ch = max(kf(t, [(a, 0), (a + 0.12, 1), (a + 0.28, 0.8), (a + 0.42, 0)]) for a in (0.5, 1.05, 1.6))
+    r = mix(REP0, {}, 0.0)
+    soma(r, "Coluna2", X_, -2.5 * k); soma(r, "Pescoco", X_, -11.0 * k - 3.0 * ch); soma_cab(r, X_, -9.0 * k - 5.0 * ch)
+    soma_cab(r, Y_, 9.0 * k * math.sin(2 * math.pi * t / 1.4))
+    for i, nm in enumerate(CAUDA): soma(r, nm, Z_, 9.0 * k * (0.4 + 0.6 * i / 7) * math.sin(2 * math.pi * (t / 0.55 - 0.05 * i)))
+    soma(r, "Pelve", Z_, -3.0 * k * math.sin(2 * math.pi * t / 0.55)); soma(r, "Cauda1", Z_, 3.0 * k * math.sin(2 * math.pi * t / 0.55))
+    r["Mandibula"] = boca_frac(0.75 * ch)
+    bate = max(math.sin(math.pi * max(0.0, min(1.0, (t - a) / 0.34))) for a in (0.75, 1.3))
+    return r, V((0, 0, 0.04 * k + 0.03 * ch)), {"MaoE": (V((0, -0.35 * bate, 0.75 * bate)), -12.0 * bate)}
+for nome_, fn_, dur_, ext_ in (
+        ("FilhoteBrincar", clipe_filhote_brincar, 4.4, {"de": "NadoParado/Espreita", "para": "NadoParado", "eventos": {"morde_agua": 0.99, "morde_agua2": 2.09, "morde_agua3": 3.19}}),
+        ("FilhoteRabo", clipe_filhote_rabo, 4.0, {"de": "Repouso", "para": "Repouso", "eventos": {"morde": 1.42, "morde2": 2.42}}),
+        ("FilhoteRolar", clipe_filhote_rolar, 4.6, {"de": "Repouso", "para": "Repouso", "eventos": {"de_costas": 1.5, "volta": 3.1}}),
+        ("FilhoteChamar", clipe_filhote_chamar, 2.8, {"de": "Repouso", "para": "Repouso", "eventos": {"chama": 0.5, "chama2": 1.05, "chama3": 1.6}})):
+    def _sem_cab(fn):
+        def f(t):
+            x = fn(t); x[0].pop("_cab", None); return x
+        return f
+    CLIPES[nome_] = (_sem_cab(fn_), dur_, False, 0.0); EXTRA[nome_] = ext_
+PES_CORPO["FilhoteBrincar"] = 1.0
 # ================================================================== Lote R4: margem como um crocodilo real (so animacao)
 # Referencia: Reptilis, Trishansoz, IUCN CSG - o "rastejo de barriga" e a fuga rapida para a agua: barriga e cauda deslizando,
 # patas abertas para os lados e pes virados para fora empurrando em diagonal; em barranco ingreme escorrega com as patas
@@ -1164,7 +1244,7 @@ RAIO_CAUDA = {"Cauda2": 1.43, "Cauda3": 1.32, "Cauda4": 1.11, "Cauda5": 0.92, "C
 if "proporcoes" in arm:   # P1 07/12: cauda mais grossa (medido na malha P1, mesmo metodo que reproduz os valores antigos)
     RAIO_CAUDA = {"Cauda2": 1.96, "Cauda3": 1.75, "Cauda4": 1.38, "Cauda5": 1.06, "Cauda6": 0.84, "Cauda7": 0.58, "Cauda8": 0.22}
 PELE_ALVO = {"Cauda3": 0.40, "Cauda4": 0.04, "Cauda5": 0.04, "Cauda6": 0.04, "Cauda7": 0.04, "Cauda8": 0.04}
-SEM_CHAO = ("MorteAgua", "Nado", "NadoParado", "CurvaAquaticaEsquerda", "CurvaAquaticaDireita", "Mergulho", "Emersao", "CurvaLentaEsquerda", "CurvaLentaDireita", "Espreita", "AproximacaoSubmersa", "BoteAquatico", "RolarDaMorte", "BatidaDeCabeca", "Bramido", "CaudaDeMare", "SegurarPresaAgua", "GiroSaida")
+SEM_CHAO = ("FilhoteBrincar", "FilhoteRolar", "MorteAgua", "Nado", "NadoParado", "CurvaAquaticaEsquerda", "CurvaAquaticaDireita", "Mergulho", "Emersao", "CurvaLentaEsquerda", "CurvaLentaDireita", "Espreita", "AproximacaoSubmersa", "BoteAquatico", "RolarDaMorte", "BatidaDeCabeca", "Bramido", "CaudaDeMare", "SegurarPresaAgua", "GiroSaida")
 def k_cauda(nome, t):
     if nome in SEM_CHAO: return 0.0
     if nome == "EntradaAgua": return 1.0 - suave((t - 1.0) / 0.8)
@@ -1334,6 +1414,17 @@ for nome in QUAIS:
                 prev_ap[k] = pw if k in info["apoio"] else None
         quadros.append(pose)
     if "proporcoes" in arm and nome in ESPARRAMA: quadros = esparramar(nome, quadros)   # 09/12 lote Acabamento
+    if nome in ("FilhoteBrincar", "FilhoteRolar", "FilhoteRabo", "FilhoteChamar"):   # 20/12: o IK com polo no mundo vira a pata num quadro; media movel so nas pernas
+        J = {"FilhoteBrincar": 6, "FilhoteRolar": 6}.get(nome, 2); orig = [{b: p_[b].copy() for b in OSSOS_PERNA} for p_ in quadros]
+        for qi, pose in enumerate(quadros):
+            j = min(J, qi, len(quadros) - 1 - qi)
+            for b in OSSOS_PERNA:
+                q0 = orig[qi][b].to_quaternion(); ac = Quaternion((0, 0, 0, 0)); lo_ = V((0, 0, 0)); n_ = 0.0
+                for k_ in range(-j, j + 1):
+                    q = orig[qi + k_][b].to_quaternion(); w_ = j + 1 - abs(k_)
+                    if q.dot(q0) < 0: q = -q
+                    ac = Quaternion([x + y * w_ for x, y in zip(ac, q)]); lo_ += orig[qi + k_][b].translation * w_; n_ += w_
+                pose[b] = Matrix.Translation(lo_ / n_) @ ac.normalized().to_matrix().to_4x4()
     if nome in PERNAS_INTERP:                                     # 11/12 lote Morte: o IK virava a pata num quadro (ate 110 graus);
         t0_, d_ = PERNAS_INTERP[nome]; q0_ = int(round(t0_ * FPS)); Pa, Pz = quadros[q0_], quadros[-1]   # pernas vao da pose em t0
         for qi, pose in enumerate(quadros):                        # a pose final por interpolacao direta (antes de t0 fica o IK)

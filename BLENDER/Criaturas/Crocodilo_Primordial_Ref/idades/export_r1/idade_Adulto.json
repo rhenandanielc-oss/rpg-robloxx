@@ -1,0 +1,16 @@
+{
+ "idade": "Adulto",
+ "escala": 1.0,
+ "tris": 19877,
+ "ossos": 34,
+ "comprimento_jogo": 32.0,
+ "largura": 10.8,
+ "altura": 5.78,
+ "pes": {
+  "MaoE": 0.0,
+  "MaoD": 0.0,
+  "PeE": 0.0,
+  "PeD": 0.0
+ },
+ "chao": 0.001
+}

@@ -55,12 +55,12 @@ local function ligar(m)
 	local corpo = m:FindFirstChild("Crocodilo_Corpo"); if not corpo then return end
 	local suporte = Instance.new("Part"); suporte.Name = "SuporteAura"; suporte.Anchored = true; suporte.Transparency = 1; suporte.Size = Vector3.one
 	suporte.CanCollide = false; suporte.CanQuery = false; suporte.CanTouch = false; suporte.CastShadow = false; suporte.CFrame = m:GetPivot(); suporte.Parent = pasta
-	local e = {m = m, corpo = corpo, ossos = ossos, suporte = suporte, fitas = {}, nevoas = {}, forca = 0, vel = 0, pos = m:GetPivot().Position, p = {}}
+	local e = {m = m, corpo = corpo, ossos = ossos, suporte = suporte, fitas = {}, nevoas = {}, forca = 0, vel = 0, pos = m:GetPivot().Position, p = {}, S = m:GetAttribute("Escala") or 1}   -- 20/12 Idades: aura do tamanho do corpo
 	for i = 1, N_FITAS do e.fitas[i] = novaFita(suporte) end
 	for i = 1, CELULAR and 1 or 2 do
 		local a = Instance.new("Attachment"); a.Parent = suporte
 		local n = Instance.new("ParticleEmitter"); n.Name = "Nevoa"; n.Texture = TEX; n.Color = ColorSequence.new(Color3.fromRGB(176, 214, 230))
-		n.LightEmission = 0.1; n.LightInfluence = 0.9; n.Size = seq({0, 1.6}, {1, 4.2}); n.Transparency = seq({0, 1}, {0.25, 0.74}, {1, 1})
+		n.LightEmission = 0.1; n.LightInfluence = 0.9; n.Size = seq({0, 1.6 * e.S}, {1, 4.2 * e.S}); n.Transparency = seq({0, 1}, {0.25, 0.74}, {1, 1})
 		n.Lifetime = NumberRange.new(1.4, 2.2); n.Speed = NumberRange.new(2, 4.5); n.Drag = 1.2; n.SpreadAngle = Vector2.new(180, 6)
 		n.EmissionDirection = Enum.NormalId.Front; n.Rotation = NumberRange.new(0, 360); n.RotSpeed = NumberRange.new(-20, 20); n.Rate = 0; n.Parent = a
 		e.nevoas[i] = {a = a, n = n}
@@ -88,7 +88,7 @@ local function ponto(e, s, a, folga)
 	local p0, p1 = e.p[i], e.p[i + 1]; local c = p0:Lerp(p1, u)
 	local dir = p1 - p0; dir = dir.Magnitude > 0.01 and dir.Unit or Vector3.zAxis
 	local lado = dir:Cross(Vector3.yAxis); lado = lado.Magnitude > 0.01 and lado.Unit or Vector3.xAxis
-	local rl = EIXO[i][2] + (EIXO[i + 1][2] - EIXO[i][2]) * u + folga; local rv = EIXO[i][3] + (EIXO[i + 1][3] - EIXO[i][3]) * u + folga * 0.6
+	local rl = EIXO[i][2] + (EIXO[i + 1][2] - EIXO[i][2]) * u + folga; local rv = EIXO[i][3] + (EIXO[i + 1][3] - EIXO[i][3]) * u + folga * 0.6; rl *= e.S; rv *= e.S
 	local y = math.sin(a) * rv; if y < 0 then y *= 0.55 end            -- por baixo passa rente, sem entrar no chao
 	return c + lado * (math.cos(a) * rl) + Vector3.yAxis * y
 end
@@ -130,7 +130,7 @@ RunService.RenderStepped:Connect(function(dt)
 					f.giro = math.rad(sorteio(220, 460)) * (math.random() < 0.5 and -1 or 1); f.folga = sorteio(0.5, 1.5)
 					f.a = montadoEu and math.rad(sorteio(170, 370)) or math.random() * 6.28
 					if montadoEu then f.giro = math.rad(sorteio(60, 110)) * math.sign(f.giro) end   -- quem monta: so voltas baixas, dos lados
-					f.larg = sorteio(0.6, 1.15); f.ult = -1; if f.s + f.anda > #EIXO or f.s + f.anda < 1 then f.anda = -f.anda end
+					f.larg = sorteio(0.6, 1.15) * e.S; f.ult = -1; if f.s + f.anda > #EIXO or f.s + f.anda < 1 then f.anda = -f.anda end
 					local p = ponto(e, f.s, f.a, f.folga); f.a0.WorldPosition = p; f.a1.WorldPosition = p + Vector3.yAxis * f.larg; f.b0.WorldPosition = p; f.b1.WorldPosition = p + Vector3.yAxis * f.larg
 					f.corpo:Clear(); f.crista:Clear(); f.corpo.Enabled = true; f.crista.Enabled = true
 				end
@@ -155,7 +155,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		for i, n in ipairs(e.nevoas) do
-			local q = e.p[i == 1 and 3 or 5]; n.a.WorldPosition = Vector3.new(q.X, q.Y - 1.6, q.Z)
+			local q = e.p[i == 1 and 3 or 5]; n.a.WorldPosition = Vector3.new(q.X, q.Y - 1.6 * e.S, q.Z)
 			local r = math.floor((CELULAR and 3 or 5) * f0 * visao + 0.5); if n.n.Rate ~= r then n.n.Rate = r end
 		end
 	end

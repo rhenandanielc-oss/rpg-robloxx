@@ -2909,3 +2909,29 @@ Usuário: "os espinhos estao soltos, preciso que fiquem em assincronidade com a 
 - **Medido no Play (rio do território S4, 2 crocodilos):** andando 23–28% antes (148 s) e 71–76% depois (238 s); maior parada 82 s antes e 16 s depois; no fundo 50–61% do tempo; ataque ao cervo de teste: 6 golpes, venceu; 0 erro.
 - **Evidência:** `review/completo_2012/crocodilo_passeio_rio.mp4` (gravado antes do último ajuste, que só deixou a margem mais rara). **Voltar atrás:** `PASSEIO.ligado = false`.
 - **Decisão do usuário (20/12), para depois:** o ovo vai ao Refúgio e passa por uma transformação; será feito no Refúgio do `rpg_roblox`. Chocar em 10 s ao lado do jogador é provisório até lá (encaixe: `CrocodiloJogador.aoReceberOvo`).
+
+## Idades do Crocodilo — visual em Blender (20/12/2026) [APROVADO pelo usuário em 20/12; tamanhos provisórios]
+- Usuário aprovou começar pelas imagens ("aprovo", 20/12). Nada mudou no jogo, no Studio nem no Adulto.
+- `idades/idades_croc.py`: mesma malha (19.877 tris), UV, pesos e 34 ossos do Adulto P1. Escalas propostas: Filhote 0,30 (7,5 studs), Jovem 0,60 (17,9), Pré-adulto 0,83 (25,9), Adulto 1,0 (32,0), Ancião 1,10 (35,5).
+- 10 clipes do Adulto medidos em cada idade (14 quadros por clipe): altura dos pés difere até 0,05 stud do Adulto. Ancião deitado: barriga até 0,24 stud mais baixa; corrigir ao levar ao jogo.
+- Cor do Filhote/Jovem (faixas) e do Ancião (cinza e limo) feita só sobre a pele natural; as aparências de missão ainda não foram testadas nas idades.
+- Já existia no Adulto: pontinhas da sela atravessando a manta.
+- 20/12, depois da aprovação: ancião engorda só para os lados e para cima; diferença da barriga contra o Adulto caiu de 0,24 para no máximo 0,09 (no modelo) nos 10 clipes. GLB das 4 idades em `idades/export_r1/` (34 ossos, 13–16 MB), ainda não importados no Studio. Exige Import 3D (envio de malhas e texturas), que precisa de autorização.
+- Proposta de regras = as do Lobo (`ConfigKitLobo.Idade`): tempos 2 h / 8 h / 24 h / 8 dias [PROVISÓRIO], montar só Adulto e Ancião [OFICIAL]. `Controle.tamanhoIdade` do Crocodilo (0,40/0,65/0,85) ainda difere dos tamanhos aprovados no visual (0,30/0,60/0,83); alinhar no lote.
+
+### 20/12/2026 — Lote "Idades no jogo" (7 itens; lista autorizada pelo usuário: "Sim"; 7 itens e "os novos seguem o dono" APROVADOS pelo usuário em 20/12; place salvo v297, volta v277)
+- Regras em `studio/IdadeCrocodilo.luau` [PROVISÓRIO]: jovem 2 h, pré-adulto 8 h, adulto 24 h, ancião 8 dias; perto do dono (60) conta 4x; nunca volta. Vida 285/475/713/950/1093. Mordida 3/5,5/8/10/11. Quem já tinha crocodilo = Adulto, sem nenhuma conta nova.
+- Montar: só Adulto e Ancião [OFICIAL]. Poderes: Filhote só mordida; Jovem + Cauda de Maré; Pré-adulto + Emboscada; Adulto e Ancião todos.
+- Escolha do Claude, a confirmar pelo usuário: quem ainda não leva cavaleiro SEGUE o dono (sem isso ficaria parado). `IACrocodilo`, tabela SEGUIR.
+- Corpos (asset): Filhote 105271983155454, Jovem 102891294664699, Pré-adulto 124104722882842, Ancião 118089260074718 -> `ServerStorage.CrocodiloIdades` (e no pacote). Clipes novos: Brincar 101940456338696, Rabo 138594856783499, Rolar 111850997393119, Chamar 112424306366456.
+- Corrigido nos testes: espera da IA (12 s) deixava o novo parado após crescer -> 1,5 s; pontos da boca (`D_BOCA`) não seguiam o tamanho e o Ancião errava a Emboscada.
+- Testes (Play, 1 jogador): 5 idades em terra e água sem erro de script; patas no chão; Emboscada 9 de 9; crescimento por tempo 4 trocas; 5 aparências x 5 idades. 2 jogadores: tamanho, cor, clipes e dono certos nas duas telas.
+- Não testado: celular real, servidor publicado, gravação real da idade (`CrocodiloDados` é só memória). Ovo no Refúgio: depois.
+- Vídeo: `review/idades_2012/video/crocodilo_idades_2012.mp4`. RETORNO: `studio/versao_antes_idades_2012/` e, no place, `ServerStorage.Crocodilo_ANTES_Idades_2012`; versão salva v277.
+
+### 20/12/2026 — Correção do Agarrão em pessoa (pedido do usuário: "vira a cabeça mas o boneco fica no mesmo lugar e fica meio travado"; APROVADO pelo usuário em 20/12; place salvo v297, volta v277)
+- Causa: o corpo ficava em pé com a física do Humanoid ligada, brigando com a boca a cada quadro. As juntas dos avatares novos são `AnimationConstraint`, não `Motor6D`.
+- `PoderesTeste` (repo = place = pacote, hash 404548519): só para corpo de jogador/boneco R15/R6 preso. A raiz é ancorada pelo servidor; a parte mordida fica atravessada nos dentes; o corpo dobra no quadril/ombro, cai, acompanha a cabeça e se debate; ao soltar, física e juntas voltam. Dano, tempo, alcance, conferência de encaixe e clipes não mudaram. Números visuais em `M.PESSOA` [PROVISÓRIO].
+- Testes da versão final: em terra, 9 de 9 até o fim com 1 jogador (4 Adulto, 5 Ancião) e 1 de 2 com 2 jogadores. No Ancião, a forma antiga soltava antes do fim em 6 de 6. Jogador na água: pé 2 de 2; mão 0 de 1 (soltou em 0,5 s pela conferência de encaixe). 2 jogadores: o outro vê a coxa a 4,1–4,2 da boca o tempo todo.
+- Pendente: mão ou pé do boneco entra até ~1 stud no chão por instantes; erro `TestePlayCrocodilo:134` apareceu uma vez num selvagem quando o teste levou o jogador para longe (causa não investigada).
+- Vídeo: `review/idades_2012/video/crocodilo_agarrao_2012.mp4`. RETORNO: `M.PESSOA.ativo = false` ou `studio/versao_antes_idades_2012/PoderesTeste_antes_pessoa.luau`.

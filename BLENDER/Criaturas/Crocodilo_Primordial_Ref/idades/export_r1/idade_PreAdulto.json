@@ -1,0 +1,21 @@
+{
+ "idade": "PreAdulto",
+ "escala": 0.83,
+ "tris": 19877,
+ "ossos": 34,
+ "comprimento_jogo": 25.9,
+ "largura": 8.7,
+ "altura": 4.65,
+ "pes": {
+  "MaoE": -0.002,
+  "MaoD": -0.001,
+  "PeE": 0.0,
+  "PeD": -0.002
+ },
+ "chao": -0.001,
+ "glb_MB": 13.93,
+ "sem_peso": [
+  "Raiz"
+ ],
+ "tris_sela": 0
+}

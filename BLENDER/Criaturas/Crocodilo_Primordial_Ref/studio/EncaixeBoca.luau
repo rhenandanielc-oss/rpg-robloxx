@@ -354,4 +354,13 @@ function M.desenhar(croc, alfa, pega, dur)
 		game:GetService("Debris"):AddItem(s, dur or 3) end
 	return base
 end
+-- 20/12 lote "Idades no jogo": boca desta idade (id = CFG.Idade): centros no focinho dela e tabelas na escala da cabeca. Adulto: nao e chamada.
+function M.ajustar(id)
+	local k = id.boca; local ant = {}
+	local function centro(v) return Vector3.new(v.X * k, v.Y * id.S, -id.mand + (v.Z + 11.98) * k) end
+	M.CENTRO_LOCAL = centro(M.CENTRO_LOCAL); M.CENTRO_LADO_E = centro(M.CENTRO_LADO_E); M.CENTRO_LADO_D = centro(M.CENTRO_LADO_D)
+	M.PONTA_D *= k
+	for _, t in ipairs({M.DS, M.LARG}) do for i, v in ipairs(t) do t[i] = v * k end end
+	for _, tab in ipairs({M.FOLGA, M.MEIO}) do for _, t in pairs(tab) do for i, v in ipairs(t) do t[i] = v * k end end end
+end
 return M

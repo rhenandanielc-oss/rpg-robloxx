@@ -1,0 +1,21 @@
+{
+ "idade": "Jovem",
+ "escala": 0.6,
+ "tris": 19877,
+ "ossos": 34,
+ "comprimento_jogo": 17.9,
+ "largura": 6.1,
+ "altura": 3.3,
+ "pes": {
+  "MaoE": -0.011,
+  "MaoD": -0.005,
+  "PeE": 0.0,
+  "PeD": -0.012
+ },
+ "chao": -0.011,
+ "glb_MB": 13.58,
+ "sem_peso": [
+  "Raiz"
+ ],
+ "tris_sela": 0
+}

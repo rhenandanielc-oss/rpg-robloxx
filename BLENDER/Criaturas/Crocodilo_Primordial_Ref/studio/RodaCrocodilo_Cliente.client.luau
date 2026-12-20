@@ -75,7 +75,7 @@ Roda.novo({
 	end,
 	acoes = {
 		{nome = "Btn_Montar", icone = ICONE.sela, rotulo = "Montar",
-			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Submerso") end,
+			visivel = function(m, e) return e == "pe" and not m:GetAttribute("Submerso") and m:GetAttribute("PodeMontar") ~= false end,
 			acao = function() pedir("montar") end},
 		{nome = "Btn_Descansar", icone = ICONE.lua, rotulo = function(m) return m and m:GetAttribute("AcaoVida") == "Descansando" and "Levantar" or "Descansar" end,
 			visivel = function(_, e) return e == "pe" end,
@@ -91,6 +91,12 @@ Roda.novo({
 	},
 })
 
+local function textoIdade(m)                                           -- 20/12 lote "Idades no jogo": igual ao Lobo ("Filhote (2h)")
+	local n = m:GetAttribute("IdadeNome"); if not n then return nil end
+	local p = m:GetAttribute("ProximaIdadeEm"); if not p or n == "Adulto" then return n end
+	local s = math.max(0, p - os.time()); local h, mi = s // 3600, math.ceil(s % 3600 / 60)
+	return (n == "Pré-adulto" and "Pré-ad." or n) .. " (" .. (h >= 1 and string.format("%dh", h) or string.format("%dmin", mi)) .. ")"
+end
 local DEF_MOCHILA = {
 	id = "CrocodiloPrimordial", nome = "Crocodilo Primordial", ordem = 2,
 	espaco = "guardiao",                                             -- animal de combate (decisao do lote)
@@ -101,10 +107,10 @@ local DEF_MOCHILA = {
 		return distH(m) <= PERTO_DIST and "comigo" or "mundo"         -- 40 studs [PROVISORIO], igual ao Lobo
 	end,
 	estado = function(m)
-		if m:GetAttribute("NoRefugio") then return nil end
+		if m:GetAttribute("NoRefugio") then return textoIdade(m) end
 		if m:GetAttribute("Incapacitado") then return "Caído" end
 		if m:GetAttribute("AcaoVida") == "Descansando" then return "Descansando" end
-		return nil
+		return textoIdade(m)
 	end,
 	chamar = {
 		visivel = function(m) return m:GetAttribute("NoRefugio") == true end,

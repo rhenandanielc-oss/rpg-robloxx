@@ -1,0 +1,52 @@
+{
+ "Repouso": {
+  "pe_min": -0.21,
+  "pe_max": -0.21,
+  "corpo_min": 0.02
+ },
+ "Andar": {
+  "pe_min": -0.27,
+  "pe_max": -0.03,
+  "corpo_min": 0.05
+ },
+ "Corrida": {
+  "pe_min": -0.27,
+  "pe_max": -0.03,
+  "corpo_min": 0.02
+ },
+ "VirarDireita": {
+  "pe_min": -0.22,
+  "pe_max": -0.04,
+  "corpo_min": -0.15
+ },
+ "Mordida": {
+  "pe_min": -0.24,
+  "pe_max": -0.07,
+  "corpo_min": 0.04
+ },
+ "Deitar": {
+  "pe_min": -0.28,
+  "pe_max": -0.08,
+  "corpo_min": -0.12
+ },
+ "DescansoDeitado": {
+  "pe_min": -0.08,
+  "pe_max": -0.08,
+  "corpo_min": -0.12
+ },
+ "Comer": {
+  "pe_min": -0.21,
+  "pe_max": -0.21,
+  "corpo_min": 0.03
+ },
+ "Bramido": {
+  "pe_min": -0.4,
+  "pe_max": -0.1,
+  "corpo_min": 0.48
+ },
+ "Nado": {
+  "pe_min": 1.3,
+  "pe_max": 1.36,
+  "corpo_min": 0.58
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "nome": "Crocodilo_FilhoteBrincar",
+ "fps": 30,
+ "loop": false,
+ "quadros_json": 133,
+ "duracao_json_s": 4.4,
+ "keyframes_gerados": 133,
+ "tempo_ultimo": 4.4,
+ "marcadores": {
+  "30": [
+   [
+    "morde_agua",
+    "0.990"
+   ]
+  ],
+  "63": [
+   [
+    "morde_agua2",
+    "2.090"
+   ]
+  ],
+  "96": [
+   [
+    "morde_agua3",
+    "3.190"
+   ]
+  ]
+ },
+ "ossos_json": 28,
+ "parte_topo": "Crocodilo_Corpo",
+ "convencao": "bruta",
+ "prioridade": "Action",
+ "sha256_json": "1d92cbcdbfd0f4836344f99514ccabab7a84511ab327a8300484ad001240dd41",
+ "sha256_glb": "ef8fed6e9f4261d6618258e0359ac03a85d8513e529319600e76137e5c21c6d5",
+ "sha256_rbxmx": "2b31be5824bf5b405e753e169bd5fbf7b8cd4092623081a4a9e856fe791f8fc3",
+ "bytes_rbxmx": 1814878,
+ "so_cabeca": false
+}

@@ -18,6 +18,8 @@ local PERNAS = {                                             -- osso que desloca
 }
 local PE_SOLO = 0.80                                         -- no plano, o osso do pe fica 0,80 acima do chao (Repouso medido)
 local LIM, DIST_MAX = 2.2, 160
+do local S = croc:GetAttribute("Escala") or 1                -- 20/12 lote "Idades no jogo": medidas do tamanho da idade
+	if S ~= 1 then PE_SOLO *= S; LIM *= S; for _, p in ipairs(PERNAS) do p[3] *= S end end end
 local ossos, pes, suav = {}, {}, {0, 0, 0, 0}
 local function achar()
 	for i, p in ipairs(PERNAS) do ossos[i] = croc:FindFirstChild(p[1], true); pes[i] = croc:FindFirstChild(p[2], true) end

@@ -27,6 +27,7 @@ local coluna2
 -- RETORNO: studio/versao_antes_sela_agua_1012.
 local selaPronta = false
 local function montarPares()
+	if croc:GetAttribute("PodeMontar") == false then par = {}; return true end   -- 20/12: antes do Adulto nao ha sela
 	local oc = {}
 	for _, d in ipairs(croc:GetDescendants()) do if d:IsA("Bone") then oc[d.Name] = d end end
 	coluna2 = oc.Coluna2
@@ -63,6 +64,13 @@ local function rotParte(a, parte, t)
 	local r = a.r[parte]; if not r then return nil end
 	local x = math.clamp(t * CAV.fps, 0, a.n - 1); local i = math.floor(x); local j = math.min(i + 1, a.n - 1)
 	return quat(r, i):Lerp(quat(r, j), x - i)
+end
+-- 20/12 lote "Idades no jogo": no Anciao o caminho do cavaleiro acompanha o corpo maior (mesma conta do PoderesTeste)
+local function cavP(v)
+	v += croc:GetAttribute("CavDesvio") or Vector3.zero
+	local e = croc:GetAttribute("CavEscala"); if typeof(e) ~= "Vector3" then return v end
+	local u = math.clamp((v.Y + 0.69) / 4.36, 0, 1); local chao = -2.89 * (e.Z - 1)
+	return Vector3.new(v.X * e.X, v.Y + chao + (e.Y - chao) * u, v.Z * e.Z)
 end
 local function ltLocal(a, t)
 	local x = math.clamp(t * CAV.fps, 0, a.n - 1); local i = math.floor(x); local j = math.min(i + 1, a.n - 1); local u = x - i
@@ -196,10 +204,10 @@ RS.PreSimulation:Connect(function()
 				if acao == "Sentado" then                               -- o quadril segue a coluna (posicao + rotacao)
 					-- sentado, o Humanoid zera o Root a cada quadro: o cavaleiro inteiro segue a coluna pela SOLDA do assento
 					-- (so neste cliente, visual; o servidor continua dono da regra)
-					local lt = desvio * (piv * CFrame.new(croc:GetAttribute("CavDesvio") or Vector3.zero) * ltLocal(a, 0))   -- 07/12 P1: sela andou
+					local lt = desvio * (piv * CFrame.new(cavP(ltLocal(a, 0).Position)) * ltLocal(a, 0).Rotation)   -- 07/12 P1: sela andou
 					if wAgua > 0 then                                       -- poseAgua: o quadril desce e recua um pouco, deitado
 						local s0 = ltLocal(a, 0); local u = pesoAgua("LowerTorso")
-						lt = desvio * (piv * CFrame.new(croc:GetAttribute("CavDesvio") or Vector3.zero) * CFrame.new(s0.Position:Lerp(AGUA.lt, u)) * s0.Rotation:Lerp(AGUA.r.LowerTorso, u))
+						lt = desvio * (piv * CFrame.new(cavP(s0.Position:Lerp(AGUA.lt, u))) * s0.Rotation:Lerp(AGUA.r.LowerTorso, u))
 					end
 					local seat = croc:FindFirstChild("Assento_Sela"); local w = seat and seat:FindFirstChild("SeatWeld")
 					if w and w.Part1 == hrp then w.C0 = seat.CFrame:Inverse() * (lt * C1 * C0:Inverse()); w.C1 = CFrame.identity end

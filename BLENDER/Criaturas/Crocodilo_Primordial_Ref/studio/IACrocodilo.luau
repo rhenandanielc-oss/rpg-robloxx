@@ -23,6 +23,9 @@ return function(M, I)
 		ve_parado = true,                                       -- 15/12 usuario: ve quem esta PARADO na agua. RETORNO: false
 		so_fuga = true,                                         -- 15/12 usuario: so desiste da perseguicao se o alvo FUGIR. RETORNO: false
 	}
+	-- 20/12 lote "Idades no jogo": S_ = tamanho (Adulto 1); velocidades da idade; as patas menores dao mais passos (ver anim)
+	local ID = CFG.Idade; local S_ = ID and ID.S or 1
+	if ID then for _, k in ipairs({"vel_andar", "vel_nado", "vel_corrida", "vel_ataque_agua"}) do K[k] *= ID.vel end end
 	-- 20/12 usuario: "ele deve andar mais, devagar porem ir andando pelo rio". Passeio na agua do SELVAGEM: lento, trecho atras de trecho,
 	-- quase sempre para a frente; para pouco e so descansa a cada `trechos`. Ataque/fuga/defesa usam as velocidades de sempre.
 	-- A guarda do ninho fica como estava. Numeros [PROVISORIO]. RETORNO: PASSEIO.ligado = false.
@@ -31,6 +34,7 @@ return function(M, I)
 	local function passeia() return PASSEIO.ligado and not K.guarda end
 	local function sorteia(t) return t[1] + math.random() * (t[2] - t[1]) end
 	local ia = {tok = 0, ate = os.clock() + 12, estado = "inicio", pausaAte = 0, calma = setmetatable({}, {__mode = "k"}), tentou = setmetatable({}, {__mode = "k"}), recolhido = false, n = 0}
+	if ID and not ID.montar then ia.ate = os.clock() + 1.5; K.retoma = 2 end   -- 20/12 Idades: ninguem monta, entao nao espera para seguir o dono
 	local liv = {v = 0, w = 0, pitch = 0, roll = 0}
 	-- 14/12 usuario: "quero que os crocodilos fiquem alternando entre ficar no fundo e boiando, predominando ficar no fundo da
 	-- agua, para ser discreto". Decisoes (14/12): ~75% no fundo (fundo 25-45 s, boia 8-15 s) [PROVISORIO]; patrulha na agua por
@@ -120,7 +124,7 @@ return function(M, I)
 	end
 	-- 14/12 usuario: "um crocodilo nao deve subir em cima do outro". Andando/nadando pela IA, os corpos nao se sobrepoem: cada
 	-- corpo = 2 circulos (peito e quadril, raio 3,5); encostou = desliza para longe do vizinho. [PROVISORIO] RETORNO: SEP.r = 0.
-	local SEP = {r = 3.5, pontos = {-2, 8}, vel = 8}
+	local SEP = {r = 3.5, pontos = {-2, 8}, vel = 8}              -- 20/12 Idades: medidas do Adulto; cada corpo usa o proprio tamanho (atributo Escala)
 	local CSv = game:GetService("CollectionService")
 	local function vizinhos()
 		local l, eu = {}, I.modelo()
@@ -132,16 +136,16 @@ return function(M, I)
 	local function afastar(novo, look, dt)
 		if SEP.r <= 0 then return novo end
 		for _, o in ipairs(vizinhos()) do
-			local ocf = o:GetPivot(); local ol = ocf.LookVector
+			local ocf = o:GetPivot(); local ol = ocf.LookVector; local So = o:GetAttribute("Escala") or 1; local rr = SEP.r * (S_ + So)
 			if ((ocf.Position - novo) * XZ).Magnitude < 24 then
 				local mv, md
 				for _, a in ipairs(SEP.pontos) do for _, b in ipairs(SEP.pontos) do
-					local v = ((novo + look * a) - (ocf.Position + ol * b)) * XZ; local d = v.Magnitude
+					local v = ((novo + look * a * S_) - (ocf.Position + ol * b * So)) * XZ; local d = v.Magnitude
 					if not md or d < md then md, mv = d, v end
 				end end
-				if md < 2 * SEP.r then
+				if md < rr then
 					local dirA = md > 0.05 and mv.Unit or (look:Cross(Vector3.yAxis) * XZ).Unit
-					novo += dirA * math.min(2 * SEP.r - md, SEP.vel * dt)
+					novo += dirA * math.min(rr - md, SEP.vel * dt)
 				end
 			end
 		end
@@ -202,12 +206,12 @@ return function(M, I)
 			if liv.v < 0.8 then anim("NadoParado")
 			elseif liv.curva and os.clock() - liv.curvaEm < 0.9 then anim("CurvaLenta" .. liv.curva, 1)
 			elseif math.abs(wg) > (liv.curva and 4 or 12) and liv.v < 6 then liv.curva = wg > 0 and "Esquerda" or "Direita"; liv.curvaEm = os.clock(); anim("CurvaLenta" .. liv.curva, 1)
-			else liv.curva = nil; anim("Nado", math.clamp(liv.v / MC.vel_nado, 0.6, 1.3)) end
+			else liv.curva = nil; anim("Nado", math.clamp(liv.v / MC.vel_nado, 0.6, 1.3) * (S_ < 1 and 1.3 or 1)) end
 		else
 			if liv.v < 0.3 then
 				if math.abs(wg) > 6 then anim(wg > 0 and "VirarEsquerda" or "VirarDireita", math.clamp(math.abs(wg) / 45, 0.6, 1)) else anim("Repouso") end
-			elseif liv.v <= 3.8 then anim("Andar", math.max(0.5, liv.v / MC.vel_andar_clipe))
-			else anim("Corrida", math.clamp(liv.v / MC.vel_corrida_clipe, 0.55, 1.1)) end
+			elseif liv.v <= 3.8 * S_ then anim("Andar", math.max(0.5, liv.v / MC.vel_andar_clipe))
+			else anim("Corrida", math.clamp(liv.v / MC.vel_corrida_clipe, 0.55, S_ < 1 and math.min(2.4, 1.1 / S_) or 1.1)) end
 		end
 		return parede
 	end
@@ -676,7 +680,7 @@ return function(M, I)
 					local s, f = I.medirAgua(I.modelo():GetPivot().Position)
 					if math.abs(ang) > 12 then girar(tok, a, 8, 6); if not vivo(tok) then return end end
 					c = I.centro(a); dC = c and distCabeca(c) or 99
-					if dC > 10 and s and s - f >= I.profMinSub() then
+					if dC > 10 and s and s - f >= I.profMinSub() and M.podeIdade("submersao") then
 						golpes += 1; estado("emboscada"); usar(tok, function() return M.submersao() end, 25)
 					else
 						if dC > 5 then irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_ataque_agua, 1, 5, function() local q = I.centro(a); if not q or distCabeca(q) < 4 then return "perto" end end) end
@@ -702,7 +706,7 @@ return function(M, I)
 						else return desistir(tok, a, "fora de alcance") end
 					end
 				end
-			elseif math.abs(ang) > 115 and distCorpo(c) < 9 then          -- atras: rabada
+			elseif math.abs(ang) > 115 and distCorpo(c) < 9 and M.podeIdade("cauda") then          -- atras: rabada
 				golpes += 1; usar(tok, function() return M.caudaDeMare() end, 8)
 			elseif dC <= 6 or distCorpo(c) < 6 then
 				if math.abs(ang) > 4 then girar(tok, a, 4, 3); if not vivo(tok) then return end end
@@ -949,12 +953,35 @@ return function(M, I)
 		end
 	end
 	-- ------------------------------------------------------------ 10/12 defesa do dono e DESCANSAR (tecla H / botao do celular)
+	local seguirDono
 	local function voltarDono(tok)
 		local p = game:GetService("Players"):GetPlayerByUserId(donoId())
 		local function pos() local h = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart"); return h and h.Position end
 		estado("volta ao dono"); I.log("IA: larga a briga e volta ao dono")
 		local r = pos() and irPara(tok, pos, D.vel, K.vel_ataque_agua, D.dist, 25, function() if inimigoDoDono() or agressor() then return "ameaca" end end)
 		if vivo(tok) then def.voltar = nil; if r ~= "ameaca" then parar(tok) end end
+	end
+	-- 20/12 lote "Idades no jogo" [PROVISORIO]: antes do Adulto ele nao pode ser montado, entao SEGUE o dono a pe ou nadando. Longe demais
+	-- (o dono corre mais) aparece perto dele. DESCANSAR = fica onde esta. Defesa do dono vem antes (pensar). RETORNO: SEGUIR.ligado = false.
+	local SEGUIR = {ligado = true, para = 6 + 13 * S_, anda = 12 + 16 * S_, sumiu = 80}
+	function seguirDono(tok)
+		if not SEGUIR.ligado or est.carregando or I.modelo():GetAttribute("AcaoVida") == "Descansando" then return false end
+		local p = game:GetService("Players"):GetPlayerByUserId(donoId())
+		local function pos() local h = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart"); return h and h.Position end
+		local q = pos(); if not q then return false end
+		local d = ((q - I.modelo():GetPivot().Position) * XZ).Magnitude
+		if d <= SEGUIR.anda then return false end
+		if d > SEGUIR.sumiu then
+			local h = p.Character.HumanoidRootPart; local atras = h.Position - h.CFrame.LookVector * XZ * SEGUIR.para
+			M.posicionar(CFrame.lookAt(atras, Vector3.new(h.Position.X, atras.Y, h.Position.Z))); I.log("IA: o dono sumiu de vista -> aparece perto dele"); return true
+		end
+		estado("segue o dono")
+		irPara(tok, pos, K.vel_corrida, K.vel_ataque_agua, SEGUIR.para, 30, function()
+			if inimigoDoDono() or agressor() then return "ameaca" end
+			local o = pos(); if o and ((o - I.modelo():GetPivot().Position) * XZ).Magnitude > SEGUIR.sumiu then return "longe" end
+		end)
+		if vivo(tok) then parar(tok) end
+		return true
 	end
 	-- jogador = quem apanhou; ag = modelo que bateu nele. Entram na briga: quem bateu, o jogador por tras dele e os animais desse jogador.
 	function M.IA.donoAtacado(jogador, ag)
@@ -1019,7 +1046,10 @@ return function(M, I)
 			end
 		end
 		if fnd.em and (modo() ~= "selvagem" or not est.naAgua) then limparFundo() end   -- 14/12: com dono ou fora da agua nao fica no fundo
-		if modo() ~= "selvagem" then estado("com dono: parado"); return end
+		if modo() ~= "selvagem" then
+			if ID and not ID.montar and seguirDono(tok) then return end   -- 20/12 Idades
+			estado("com dono: parado"); return
+		end
 		if FUNDO.ligado and est.naAgua and not est.carregando and not M.vidaEstado().tocando then   -- 14/12 fundo e boiando
 			if fnd.em then
 				if os.clock() >= fnd.ate then return subirFundo(tok, "tempo no fundo") end

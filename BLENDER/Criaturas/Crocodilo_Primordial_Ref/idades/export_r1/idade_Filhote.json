@@ -1,0 +1,21 @@
+{
+ "idade": "Filhote",
+ "escala": 0.3,
+ "tris": 19877,
+ "ossos": 34,
+ "comprimento_jogo": 7.5,
+ "largura": 2.9,
+ "altura": 1.64,
+ "pes": {
+  "MaoE": -0.023,
+  "MaoD": -0.016,
+  "PeE": 0.012,
+  "PeD": -0.013
+ },
+ "chao": -0.02,
+ "glb_MB": 12.88,
+ "sem_peso": [
+  "Raiz"
+ ],
+ "tris_sela": 0
+}
