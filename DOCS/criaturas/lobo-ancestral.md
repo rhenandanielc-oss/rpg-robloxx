@@ -4440,3 +4440,15 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Place e commit.** rpg_roblox salvo na versão 872 (para voltar: 866), com commit local.
 - **Não testado:** 2 jogadores e celular real.
 - **Usuário (20/12): "aprovo".** Corpo sólido APROVADO pelo usuário.
+
+## 20/12/2026 — Decisões do usuário para o próximo lote
+- **Regra (decisão do usuário, 20/12):** se um selvagem morde só o lobo do jogador (o dono não foi atacado), o lobo **revida o selvagem**. Ele continua sem começar briga e sem atacar jogador sozinho (regra 19). Ainda não implementado.
+- **Próximo lote escolhido:** "Sons do lobo r2". Lista aprovada pelo usuário ("aprovo"). Já existe: sons calmos aprovados em 10/12; passo por solo; voz mais fina no Filhote. Falta: Comer, Beber, DormirEnrolado, Espreita, PerseguirRabo e Carinho sem som; Ganido e LatidoAviso usam suspiro e rosnado no lugar.
+
+## 21/12/2026 — Lote "Sons do lobo r2" (lista aprovada pelo usuário; aguarda o ouvido dele)
+- **Sons novos, só da biblioteca grátis do Roblox:** comer (mastiga e rasga), beber (lambidas), dormir (respiração de sono), carinho (suspiro), ganido e latido de verdade, perseguir o rabo (fôlego animado) e espreitar (passo a 35% e um roçar de folhas). Volumes e tons PROVISÓRIOS.
+- **Arquivos:** `SonsLobo`, `LoboSons_Cliente` e uma linha no `CuidadoLobo` (avisa na hora que a mão parou).
+- **Testado em Play com 1 jogador (gaveta de teste):** comer e carinho pelo pedido do dono; beber na beira do rio; ganido e latido nas 5 idades; carinho interrompido (suspiro some em 0,37 s e não começa outro); acordar (respiração some em até 0,41 s); selvagem dormindo sozinho. Custo 0,05 ms por quadro.
+- **Aprovação.** Itens 1 a 6 aprovados pelo Codex (delegado). O Codex e o Claude não ouvem o som: a naturalidade e o volume dependem do usuário.
+- **Place.** rpg_roblox salvo na versão 879 (para voltar: 872). Cópia no Studio: `ServerStorage._Backup_Lobo_21dez_sons`.
+- **Não testado:** selvagem bebendo sozinho (não havia água perto), 2 jogadores e celular real.

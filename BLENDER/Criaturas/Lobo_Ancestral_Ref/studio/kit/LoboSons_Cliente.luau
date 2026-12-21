@@ -50,9 +50,10 @@ local function novo(L, nome, d, pai, i)
 end
 local function tomDe(d) return (d.tom or 1) * (1 + rng:NextNumber(-1, 1) * (d.varia or 0)) end
 local function sumir(s, t)
-	if not s.Parent or s:GetAttribute("Sai") then return end
-	s:SetAttribute("Sai", true)
-	local w = Tw:Create(s, TweenInfo.new(t or 0.2), {Volume = 0}); w.Completed:Connect(function() s:Destroy() end); w:Play()
+	t = t or 0.2; local fim = os.clock() + t
+	if not s.Parent or (s:GetAttribute("Sai") or math.huge) <= fim then return end   -- 21/12: ja saindo, so encurta a saida
+	s:SetAttribute("Sai", fim)
+	local w = Tw:Create(s, TweenInfo.new(t), {Volume = 0}); w.Completed:Connect(function(e) if e == Enum.PlaybackState.Completed then s:Destroy() end end); w:Play()
 end
 local function longe(L, d) return (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude > d.max end
 local function tocar(L, nome, pai)
@@ -82,7 +83,7 @@ local function entrar(m)
 		while not an and os.clock() < ate do task.wait(0.5); an = m:FindFirstChildWhichIsA("Animator", true) end
 		local cab, root = m:FindFirstChild("Cabeca", true), m.PrimaryPart or m:FindFirstChild("RootPart")
 		if not (an and cab and root and m.Parent) or lobos[m] then return end
-		local L = {esc0 = m:GetScale(), m = m, an = an, cab = cab, root = root, vistos = {}, patas = {}, respiraT = 0}
+		local L = {peito = m:FindFirstChild("Peito", true), esc0 = m:GetScale(), m = m, an = an, cab = cab, root = root, vistos = {}, patas = {}, respiraT = 0}
 		for i, n in ipairs(S.patas) do
 			local b = m:FindFirstChild(n, true)
 			if b and b:IsA("Bone") then
@@ -174,7 +175,7 @@ local function pisar(L, p, agora)
 		local i = (p.i - 1) % #d.ids + 1
 		c = {som = novo(L, "passo", d, p.b, i), vol = nivel(d, d.ids[i]), ini = d.ids[i][2]}; p.sons[solo] = c
 	end
-	c.som.Volume = c.vol * (0.55 + 0.8 * f); c.som.PlaybackSpeed = d.tom * (1 - 0.1 * f) * (1 + rng:NextNumber(-1, 1) * S.passo.varia)
+	c.som.Volume = c.vol * (0.55 + 0.8 * f) * (L.mudo or 1); c.som.PlaybackSpeed = d.tom * (1 - 0.1 * f) * (1 + rng:NextNumber(-1, 1) * S.passo.varia)
 	c.som.TimePosition = c.ini; c.som:Play()
 	rastro(L, p, solo, h, f)
 	registra(L, "passo_" .. solo, p.b.Name)
@@ -254,6 +255,7 @@ end
 
 local function clipes(L, agora)
 	local parado, correndo, acao = 0, 0, false
+	L.mudo = nil
 	for _, f in ipairs(L.an:GetPlayingAnimationTracks()) do
 		local nome = f.Animation and nomeDe[f.Animation.AnimationId]
 		if nome then
@@ -263,24 +265,34 @@ local function clipes(L, agora)
 				L.gotaT = agora + 0.12; gotas(L)
 			end
 			local ev = S.clipe[nome]
+			if S.laco[nome] and (w < S.laco[nome] or f.WeightTarget < 0.1) then ev = nil end   -- 21/12: acordou ou parou de espreitar
 			if ev then
 				acao = true
+				if S.mudo[nome] then L.mudo = S.mudo[nome] end
 				local c = L.vistos[f]; local t = f.TimePosition
 				if not c then
 					c = {i = 1, t = -1}; L.vistos[f] = c
 					if t > ev[#ev][1] + 0.3 then c.i = #ev + 1 end             -- ja estava no meio quando o jogador chegou
 				elseif t < c.t - 0.15 then c.i = 1 end                        -- recomecou (laco ou novo uso)
 				c.t = t; c.em = agora
-				while ev[c.i] and t >= ev[c.i][1] do tocar(L, ev[c.i][2]); c.i += 1 end
+				while ev[c.i] and t >= ev[c.i][1] do
+					local s = tocar(L, ev[c.i][2]); if s and S.som[ev[c.i][2]].preso then c.som = s end
+					c.i += 1
+				end
 			end
 		end
 	end
-	for f, c in pairs(L.vistos) do if c.em ~= agora then L.vistos[f] = nil end end
+	for f, c in pairs(L.vistos) do if c.em ~= agora then L.vistos[f] = nil; if c.som then sumir(c.som, 0.35) end end end   -- clipe parou: o som dele tambem
 	local ok = not L.m:GetAttribute("Caido") and L.m:GetAttribute("Estado") ~= "Morto"
 	-- respiracao leve
 	if parado > 0.8 and not acao and ok then
-		if L.respiraT == 0 then L.respiraT = agora + 1 elseif agora >= L.respiraT then L.respiraT = agora + S.respiraCada; tocar(L, "respira") end
+		if L.respiraT == 0 then L.respiraT = agora + 1 elseif agora >= L.respiraT then L.respiraT = agora + S.respiraCada; tocar(L, L.m:GetAttribute("Dormindo") and "dorme" or "respira") end   -- 21/12: dormindo = sono
 	else L.respiraT = 0 end
+	-- 21/12: carinho (o servidor poe o ponto AlvoCarinho no peito enquanto a mao alisa; todos os jogadores ouvem)
+	local mao = ok and L.peito and L.peito:FindFirstChild("AlvoCarinho")
+	if mao and not mao:GetAttribute("Fim") then
+		if not L.carT then L.carT = agora + S.carinho.primeiro elseif agora >= L.carT then L.carT = agora + S.carinho.cada; L.carS = tocar(L, "carinho") end
+	else L.carT = nil; if L.carS then sumir(L.carS, 0.35); L.carS = nil end end
 	-- ofego ao correr
 	if correndo > 0.5 and ok then L.corre = L.corre or agora; if agora - L.corre > S.ofegaApos then L.ofegaAte = agora + S.ofegaResto end
 	else L.corre = nil end

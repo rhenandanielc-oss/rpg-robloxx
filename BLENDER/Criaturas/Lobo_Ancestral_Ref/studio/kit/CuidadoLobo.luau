@@ -202,6 +202,7 @@ local function bracoNoLobo(L, hrp, seg, aoFim)
 		TweenService:Create(hum, TweenInfo.new(0.45), {HipHeight = h0 * 0.48}):Play()
 	end
 	local function solta()
+		a:SetAttribute("Fim", true)                                             -- 21/12: a mao parou, o suspiro para junto
 		for _, k in ipairs(iks) do TweenService:Create(k, TweenInfo.new(0.35), {Weight = 0}):Play() end
 		if e < C.carinho.ajoelha then TweenService:Create(hum, TweenInfo.new(0.35), {HipHeight = h0}):Play() end
 		for _, x in ipairs(lixo) do Deb:AddItem(x, 0.45) end
