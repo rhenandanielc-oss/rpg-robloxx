@@ -4505,4 +4505,4 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - A IA do selvagem usa a Investida até 34 studs (`IA_Lobo.investida.maxSelvagem`); a do lobo do jogador até 25.
 - Medido (Play, gaveta de teste): corrida inteira do selvagem 31,6–32 studs; lobo do jogador 22–25. Pessoa fugindo devagar a 28 studs: o selvagem acertou de 22 e 26 studs. A IA escolheu sozinha a Investida a 26 studs.
 - Teste: o Crocodilo companheiro do jogador de teste e o lobo do jogador atrapalhavam; foram guardados ou postos para descansar só no Play.
-- Vídeo: `review/investida_longa/investida_longa.mp4` (0:00 selvagem, 0:13 seu lobo). Mapa não salvo. Aguarda o usuário.
+- Vídeo: `review/investida_longa/investida_longa.mp4` (0:00 selvagem, 0:13 seu lobo). Mapa não salvo. **APROVADO PELO USUÁRIO em 22/12 ("aprovo")**; os números continuam provisórios para balanceamento.
