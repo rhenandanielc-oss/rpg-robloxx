@@ -4464,3 +4464,14 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 ## 21/12/2026 — Conferência do "lobo revida o selvagem" (só leitura e teste, nada mudado)
 - A regra já funciona: golpe do selvagem no lobo (dono sem dano) → o lobo revida em menos de 0,5 s; Descansar encerra a briga.
 - Achado: a briga entre lobos é lenta. Em 40 s, o lobo do jogador acertou 1 golpe (12) e o selvagem 2 (24). Os dois ficam colados, girando para se soltar, e a Mordida e a Garra são recusadas por ângulo ("fora do cone") ou distância. Proposta de lote enviada ao usuário; aguarda aprovação.
+
+## 21/12/2026 — Lote "Briga entre lobos" (lista aprovada pelo usuário; aguarda o olho dele)
+- **O que mudou.** Na briga a pé entre dois lobos (o do jogador e o selvagem), eles se encaram pisando no lugar, avançam, mordem e recuam um passo, um de cada vez. A cabeça acompanha a ladeira e a altura do rival. Colados, se separam em cerca de 1 s. Dano e vida iguais.
+- **Números PROVISÓRIOS** em `ConfigKitLobo.IA_Lobo.duelo`: cada lobo tenta um golpe a cada 4 a 6 s; esquiva anunciada a cada 20 s.
+- **Medido em 40 s, versão final, golpes certos (jogador/selvagem):** Jovem 6/6, Pré-adulto 8/5, Adulto 5/8, Ancião 7/4. Antes, no Adulto: 1/2. De frente um para o outro 82% a 97% do tempo.
+- **Filhote:** não briga, fica com medo e foge. Descansar, dono longe e montar encerram a briga.
+- **Contra pessoa:** código não mudou. Teste no mesmo ponto, 30 s: antigo 1 e 23 golpes; novo 2 e 22.
+- **Falha antiga achada, não corrigida (fora do lote):** o selvagem às vezes para a cerca de meio passo da pessoa parada e quase não morde (1 a 2 golpes em 30 s).
+- **Não testado:** 2 jogadores reais e celular.
+- **Aprovação.** Itens 1 a 5 aprovados pelo Codex (delegado). Aguarda o usuário.
+- **Place.** rpg_roblox salvo na versão 896 (volta 883). Cópia no Studio: `ServerStorage._Backup_Lobo_21dez_briga`.

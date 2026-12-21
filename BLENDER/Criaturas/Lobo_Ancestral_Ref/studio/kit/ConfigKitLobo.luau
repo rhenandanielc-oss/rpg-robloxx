@@ -373,6 +373,10 @@ return {
 		pressao = {arco = 35, andarAte = 9, golpesPorEntrada = 2, esperaContato = 0.55, coladoMax = 0.7,   -- r7: arcos maiores (giro/variacao)
 			abrirAng = 90, abrirRaio = 11, abrirSeg = 1.8, reentrarMin = 8, retaAte = 11, antecipa = 0.6, retaLado = 0},   -- retaLado 30 testado (r5) e descartado: precisao caiu
 		ritmoGolpes = 3,                      -- golpes basicos seguidos antes de rodear e voltar
+		-- 21/12 lote "Briga entre lobos" [PROVISORIO]: lobo x lobo a pe, um de cada vez avanca e morde; o outro encara e recua um passo.
+		-- estuda = espera antes de avancar; vezMax = passa a vez sem ter batido; intervalo = golpe em rival que olha para outro lado;
+		-- alinha = graus para avancar; encara = graus de folga parado; esquiva = segundos entre esquivas na briga; certeza = so morde com a boca este tanto mais perto; bote = folga do focinho ao morder
+		duelo = {raio = 16, estuda = {0.7, 1.3}, vezMax = 4, aposGolpe = 0.8, recuo = 0.7, velRecuo = 3, intervalo = 3.5, giro = 120, alinha = 30, encara = 12, trote = 9, esquiva = 20, certeza = 0.5, bote = 0.9, veloBote = 9},
 	},
 	Investida = {
 		largura = 5, multDano = 1.2, recarga = 6, energia = 15, alcanceMordida = 1.5,   -- 15/11: 4 mordia alvo a 10 studs (focinho ~6,5 do pivo)

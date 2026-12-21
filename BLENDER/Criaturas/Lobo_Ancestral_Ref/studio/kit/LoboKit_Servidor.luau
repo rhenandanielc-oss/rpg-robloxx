@@ -165,6 +165,9 @@ local function pontosGolpe(L, nome)
 	local r = (nome == "Garra") and patas(L) or {boca(L)}
 	local sobe = (1 - (L.esc or 1)) * 6.3
 	if sobe > 0.05 then for i = 1, #r do table.insert(r, r[i] + Vector3.new(0, sobe / 2, 0)); table.insert(r, r[i] + Vector3.new(0, sobe, 0)) end end
+	local X = L.ia and L.ia.duelo and K.lobos[L.ia.alvo]                       -- 21/12 briga de lobos: a cabeca acompanha a ladeira e a altura do rival
+	local dy = X and math.clamp(X.modelo:GetPivot().Position.Y - L.modelo:GetPivot().Position.Y, -3, 3) - ((L.esc or 1) - (X.esc or 1)) * 6.3 or 0
+	if math.abs(dy) > 0.05 then for i = 1, #r do table.insert(r, r[i] + Vector3.new(0, dy / 2, 0)); table.insert(r, r[i] + Vector3.new(0, dy, 0)) end end
 	return r
 end
 K.pontosGolpe = pontosGolpe
