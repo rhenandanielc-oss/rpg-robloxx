@@ -1641,7 +1641,17 @@ local function investida(L, dir)
 			local dt = t - ultimo; ultimo = t
 			local v = parado and 0 or velInvestida(t)
 			if v > 0 then
-				local pos = L.modelo:GetPivot().Position; local passo = dir * v * dt
+				local pos = L.modelo:GetPivot().Position
+				-- 22/12 (decisao do usuario): a Investida do SELVAGEM vira aos poucos atras do alvo (IV.persegue); a do lobo do jogador segue reta
+				local PG = IV.persegue; local aP = PG and not K.investidaReta and not L.dono and not L.montada and L.ia and L.ia.alvo   -- K.investidaReta: so teste ("flag")
+				if aP and aP.Parent and alvoValido(aP) then
+					local pA = pontoProximo(aP, pos); local qer = Vector3.new(pA.X - pos.X, 0, pA.Z - pos.Z)
+					if qer.Magnitude > 1 then
+						qer = qer.Unit; local ang = math.atan2(dir:Cross(qer).Y, dir:Dot(qer))
+						if math.abs(ang) < math.rad(PG.cone) then local mx = math.rad(PG.giro) * dt; dir = (CFrame.Angles(0, math.clamp(ang, -mx, mx), 0) * dir).Unit end
+					end
+				end
+				local passo = dir * v * dt
 				-- obstaculo: caixa da largura do lobo a frente do peito (alvos validos contam como acerto, nao como parede)
 				local cf = CFrame.lookAt(pos + Vector3.new(0, 3.5, 0), pos + Vector3.new(0, 3.5, 0) + dir)
 				local hit = workspace:Blockcast(cf, Vector3.new(IV.largura, 4, 1), dir * (passo.Magnitude + 6.5), fp)

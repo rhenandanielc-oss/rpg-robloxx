@@ -383,6 +383,7 @@ return {
 	Investida = {
 		largura = 5, multDano = 1.2, recarga = 6, energia = 15, alcanceMordida = 1.5,   -- 15/11: 4 mordia alvo a 10 studs (focinho ~6,5 do pivo)
 		clipe = "Hab_Investida", contato = 0.86,
+		persegue = {giro = 90, cone = 100},   -- 22/12 [PROVISORIO] so SELVAGEM: vira ate giro graus/s atras do alvo (alvo dentro de cone graus a frente)
 		-- avanco = curva de velocidade do proprio clipe (clipes_kit30/Investida_velocidade.json): parado ate 0,22 s, rampa ate 0,36,
 		-- galope 21,43 studs/s ate 0,78, desacelera ate 0,96 -> ~12,4 studs. A proposta antiga de 30 studs exigiria um clipe
 		-- mais longo (com 30 studs neste clipe as patas patinariam 2,4x).

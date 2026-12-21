@@ -4491,3 +4491,10 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **2 jogadores: PENDENTE.** O servidor local + 2 jogadores abriu, mas a memória livre caiu de 8 para 2,3 GB, as janelas do teste não aparecem para a ferramenta e o Bootstrap expulsa jogadores de teste. Precisa ~14 GB livres.
 - **Aprovação.** Itens 1 e 2 aprovados pelo Codex (delegado). Aguarda o usuário.
 - **Place.** Não salvei por conta própria (o mapa tem o Crocodilo sem aprovação); o Team Create pode gravar versões sozinho. Vídeo: `review/selvagem_pessoa/pessoa.mp4`.
+
+## 22/12/2026 — Investida que persegue (decisão do usuário: só os selvagens)
+- **Pedido.** "a investida persegue". O usuário respondeu "aprovo" à proposta; a opção recomendada era **só os selvagens**, e foi a aplicada. A Investida do lobo do jogador continua reta.
+- **Como ficou.** Durante a corrida, a Investida do selvagem vira até 90°/s atrás do alvo, se ele estiver até 100° à frente (`ConfigKitLobo.Investida.persegue = {giro = 90, cone = 100}` [PROVISÓRIO]; `LoboKit_Servidor.investida`). Dano igual. `K.investidaReta` (flag de teste) desliga a curva.
+- **Medido (Play, lugar limpo, 14 studs, pessoa 6 ao lado fugindo a 8):** reta 0/5, persegue 5/5; no vídeo, 0/4 contra 4/4. Fugindo a 16 (correndo), os dois erram (0/5): dá para escapar. Até 17 studs, quem só corre de lado perto da linha é pego pelas duas (6/6), porque a corrida dura ~0,5 s.
+- **Aprovação.** Aguarda o usuário (fora da lista do lote; sem conferência do Codex). Vídeo: `review/investida_persegue/investida.mp4`.
+- **Incidente de teste.** Um Play abriu sem o código novo e com a gaveta de teste desligada e ficou aberto ~70 s antes de eu fechar; pode ter gravado o registro real do jogador de teste.
