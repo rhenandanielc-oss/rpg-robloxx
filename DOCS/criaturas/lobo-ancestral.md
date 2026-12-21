@@ -4459,3 +4459,4 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Comer e beber:** uma gravação contínua e baixa (animal mastigando; água calma) no lugar de pedaços repetidos de ossos quebrando e de poça.
 - **Aprovação.** Itens 1 a 3 aprovados pelo Codex (delegado); aguarda o usuário ouvir. Testado em Play com 1 jogador, só no Adulto.
 - **Place.** rpg_roblox salvo na versão 883 (volta 879).
+- **Usuário (21/12): "aprovo".** Lote "Sons do lobo r2" APROVADO pelo usuário.
