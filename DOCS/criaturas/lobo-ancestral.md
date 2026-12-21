@@ -4481,3 +4481,13 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Medido em 40 s (lobo do jogador / selvagem):** tempo andando Jovem 88%/68%, Pré-adulto 86%/78%, Adulto 74%/70%, Ancião 84%/79%; golpes certos 6/5, 3/8, 4/4, 4/5 (o 3 do Pré-adulto ficou abaixo da meta de 4; em outra rodada deu 5).
 - **Aprovação.** Itens 1 e 2 aprovados de novo pelo Codex (delegado). **APROVADO PELO USUÁRIO em 21/12/2026 ("aprovo").**
 - **Place.** rpg_roblox salvo na versão 903 (volta 896 = briga parada; 883 = antes do lote).
+
+## 22/12/2026 — Lote "Selvagem contra pessoa e 2 jogadores" (lista aprovada pelo usuário; aguarda o olho dele)
+- **Mudança de regra pedida pelo usuário.** Em 14/12 ficou "selvagens mordem parados"; em 22/12 o usuário aprovou a lista nova: perto da pessoa (16 studs), o selvagem rodeia trotando, entra correndo, morde e sai, como na briga entre lobos. Longe, corre até ela como antes. `ConfigKitLobo.Selvagem.rodaPessoa = true`, `IA_Lobo.duelo.rodaPessoa = 1.15` (raio da roda) [PROVISÓRIO]. Dano e vida iguais.
+- **Antes:** contra a pessoa parada, 1 a 2 mordidas em 30 s (parava ~0,6 stud antes).
+- **Agora (30 s, pessoa parada):** 7 a 8 acertos (último teste: 4 Mordidas, 2 Garras, 1 Investida, todos com dano); lobo andando 83% a 88%; corpo do lobo dentro da pessoa 1% (o bote para no corpo dela). Pessoa andando devagar: 2 a 4 mordidas, lobo andando 93% a 95%.
+- **Erro corrigido:** `mordendo(nil)` quando o rival é pessoa (7 erros da IA); depois, 0.
+- **Briga entre lobos conferida de novo:** 7 e 4 golpes em 30 s, selvagem andando 79%.
+- **2 jogadores: PENDENTE.** O servidor local + 2 jogadores abriu, mas a memória livre caiu de 8 para 2,3 GB, as janelas do teste não aparecem para a ferramenta e o Bootstrap expulsa jogadores de teste. Precisa ~14 GB livres.
+- **Aprovação.** Itens 1 e 2 aprovados pelo Codex (delegado). Aguarda o usuário.
+- **Place.** Não salvei por conta própria (o mapa tem o Crocodilo sem aprovação); o Team Create pode gravar versões sozinho. Vídeo: `review/selvagem_pessoa/pessoa.mp4`.

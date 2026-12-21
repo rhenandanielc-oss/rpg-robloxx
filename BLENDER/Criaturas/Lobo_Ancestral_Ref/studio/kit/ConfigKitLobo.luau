@@ -277,7 +277,7 @@ return {
 	-- Defesa: o lobo do dono so luta com quem esta ate raio studs do dono (nao persegue longe; regra 19).
 	Defesa = {raio = 35},
 	-- Selvagem: ao ver um JOGADOR ate ataqueRaio, corre e morde, sem rosnar antes; morde PARADO (sem rodear). ligado = false: como antes.
-	Selvagem = {ligado = true, ataqueRaio = 45, mordeParado = true},
+	Selvagem = {ligado = true, ataqueRaio = 45, mordeParado = true, rodaPessoa = true},   -- 22/12: perto (duelo.raio) roda, entra e sai como na briga entre lobos
 	-- Passeio: lider da alcateia e solitarios viajam entre pontos de lobo do mapa (nomes abaixo) e voltam a toca para dormir.
 	Passeio = {ligado = true, nomes = {"Territorio_Lobos_", "Toca_Lobo_", "Ninho_Elevado_", "TerritorioLobo", "LoboSolitario"},
 		distMin = 60, distMax = 320, perna = 80, alcateiaMax = 350, voltarDist = 30},
@@ -378,7 +378,7 @@ return {
 		-- chance da resposta; raioRoda/passoRoda = circulo; folgaSai = colado, sai recuando; intervalo = rival que olha para outro lado;
 		-- alinha = graus para correr; esquiva = segundos entre esquivas; certeza = so morde com a boca este tanto mais perto; bote = folga do focinho
 		duelo = {raio = 16, raioSai = 26, estuda = {1, 1.8}, vezMax = 3, contraMax = 1.6, contra = 0.35, aposGolpe = 0.6, sai = 0.5, raioRoda = 9.5, passoRoda = 55, folgaSai = 1.5, prende = 0.4,
-			velRecuo = 6, velDefesa = 2.5, intervalo = 3, giro = 140, giroAtaque = 260, alinha = 45, encara = 12, esquiva = 20, certeza = 0.5, bote = 0.9, veloBote = 11},
+			velRecuo = 6, velDefesa = 2.5, intervalo = 3, giro = 140, giroAtaque = 260, alinha = 45, encara = 12, esquiva = 20, certeza = 0.5, bote = 0.9, veloBote = 11, rodaPessoa = 1.15},
 	},
 	Investida = {
 		largura = 5, multDano = 1.2, recarga = 6, energia = 15, alcanceMordida = 1.5,   -- 15/11: 4 mordia alvo a 10 studs (focinho ~6,5 do pivo)
