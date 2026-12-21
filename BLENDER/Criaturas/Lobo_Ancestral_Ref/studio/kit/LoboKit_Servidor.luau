@@ -1604,20 +1604,31 @@ local function velInvestida(t)        -- = clipes_kit30/Investida_velocidade.jso
 	elseif t < 0.78 then return VEL_GALOPE elseif t < 0.96 then return VEL_GALOPE * (1 - s((t - 0.78) / 0.18)) end
 	return 0
 end
+-- 22/12 (decisao do usuario): Investida mais longa, selvagem 2,5x e lobo do jogador 1,75x (IV.alonga). O trecho extra entra no meio
+-- do galope (GALOPE_DE): o clipe da Investida pausa escondido, o galope comum (Corrida, 21,43 studs/s = mesma passada) toca, e o clipe volta para o bote.
+local GALOPE_DE = 0.6
+local function velInvestidaE(t, E)
+	if E and E > 0 then if t >= GALOPE_DE + E then t = t - E elseif t >= GALOPE_DE then return VEL_GALOPE end end
+	return velInvestida(t)
+end
+local function extraInvestida(L)
+	local a = IV.alonga; local m = a and (L.dono and a.dono or a.selvagem) or 1
+	return math.max(0, (m - 1) * 12.4 / VEL_GALOPE)
+end
 -- r3 (07/12, lote corretivo; regra do usuario): o cavaleiro montado so e IGNORADO pela Investida enquanto a corrida ainda vai
 -- alcancar o lobo dele (o lobo fica mais perto a cada passo e cabe no avanco que falta + limite de contato). Se o lobo esta ao
 -- alcance, o golpe vai para o lobo (montariaPrioritaria); se o lobo esta FORA do alcance da corrida (raspao paralelo), o
 -- cavaleiro tocado e alvo valido e recebe o golpe. Antes (r2) todo cavaleiro montado era ignorado, mesmo no raspao.
-local function restanteInvestida(t)                  -- deslocamento que ainda falta na corrida (curva velInvestida), em studs
+local function restanteInvestida(t, E)               -- deslocamento que ainda falta na corrida (curva velInvestida), em studs
 	local s, x = 0, t
-	while x < 1.2 do s += velInvestida(x) * 0.02; x += 0.02 end
+	while x < 1.2 + (E or 0) do s += velInvestidaE(x, E) * 0.02; x += 0.02 end
 	return s
 end
-local function cavaleiroSegue(L, a, bc, dir, t)
+local function cavaleiroSegue(L, a, bc, dir, t, E)
 	local mont = cavaleiroComMontaria(L, a); if not mont then return false end
 	local d0 = contato(mont, {bc})
 	if d0 <= HB.contatoMordida then return false end                 -- lobo ao alcance: o golpe vai para ele
-	local resto = restanteInvestida(t); if resto <= 0.05 then return false end
+	local resto = restanteInvestida(t, E); if resto <= 0.05 then return false end
 	local d1 = contato(mont, {bc + dir * math.min(resto, 2)})
 	return d1 < d0 - 0.05 and d0 <= HB.contatoMordida + resto          -- o lobo esta a frente e a corrida chega nele
 end
@@ -1630,16 +1641,25 @@ local function investida(L, dir)
 	local p0 = L.modelo:GetPivot().Position
 	L.modelo:PivotTo(CFrame.lookAt(p0, p0 + dir))
 	L.C.acao(IV.clipe, 0.06)
-	EVENTO:FireAllClients("Investida", L.modelo, dir)
+	local E = extraInvestida(L); local fase2, base0n = nil, nil
+	EVENTO:FireAllClients("Investida", L.modelo, dir, E)
 	logc("HABILIDADE", L, "investida: inicio")
 	tarefa(L, function()
 		local t0 = os.clock(); local acertou = {}; local parado = false; local fimTipo, fimPos = "nada", nil
 		local fp = filtro(L)
 		local ultimo = 0
 		while vivo(L) do
-			local t = os.clock() - t0; if t >= 1.2 then break end
+			local t = os.clock() - t0; if t >= 1.2 + E then break end
 			local dt = t - ultimo; ultimo = t
-			local v = parado and 0 or velInvestida(t)
+			if E > 0 and not fase2 and not parado and t >= GALOPE_DE then           -- trecho extra: galope comum por baixo
+				fase2 = true; local f = L.C.faixas[IV.clipe]; if f then f:AdjustSpeed(0); f:AdjustWeight(0.01, 0.12) end
+				base0n = L.C.baseNome; L.C.base("Corrida", 0.12, 1)
+			end
+			if fase2 == true and (parado or t >= GALOPE_DE + E) then              -- volta o clipe da Investida para o bote
+				fase2 = "fim"; local f = L.C.faixas[IV.clipe]; if f then f:AdjustWeight(1, 0.12); f:AdjustSpeed(1) end
+				if base0n and base0n ~= "Corrida" then L.C.base(base0n, 0.3) end
+			end
+			local v = parado and 0 or velInvestidaE(t, E)
 			if v > 0 then
 				local pos = L.modelo:GetPivot().Position
 				-- 22/12 (decisao do usuario): a Investida do SELVAGEM vira aos poucos atras do alvo (IV.persegue); a do lobo do jogador segue reta
@@ -1662,7 +1682,7 @@ local function investida(L, dir)
 				-- 03/12 (lote PvP montado): acerta o contato MAIS PERTO (antes: o 1o da lista, que variava) + lobo montado tem prioridade
 				local melhor, md = nil, math.huge
 				for _, a in ipairs(candidatos(L, 16)) do
-					if not acertou[a] and alvoValido(a) and not protegido(L, a) and not cavaleiroSegue(L, a, bc, dir, t) then
+					if not acertou[a] and alvoValido(a) and not protegido(L, a) and not cavaleiroSegue(L, a, bc, dir, t, E) then
 						local dcB = contato(a, {bc}); if dcB <= HB.contatoMordida and dcB < md then melhor, md = a, dcB end
 					end
 				end
@@ -1673,7 +1693,7 @@ local function investida(L, dir)
 					EVENTO:FireAllClients("InvestidaFim", L.modelo, "alvo", bc)
 				end
 				for _, a in ipairs(parado and {} or candidatos(L, 16)) do
-					if not acertou[a] and alvoValido(a) and not cavaleiroSegue(L, a, bc, dir, t) then
+					if not acertou[a] and alvoValido(a) and not cavaleiroSegue(L, a, bc, dir, t, E) then
 						local dcB = contato(a, {bc})
 						if dcB <= HB.contatoMordida or contato(a, {pos + Vector3.new(0, 4.5, 0) + dir * 2}) <= HB.corpoInvestida then
 							parado = true; fimTipo, fimPos = "corpo", bc; logc("HABILIDADE", L, "investida parou encostada em " .. a.Name .. (protegido(L, a) and " (protegido, sem dano)" or " (sem mordida)"))

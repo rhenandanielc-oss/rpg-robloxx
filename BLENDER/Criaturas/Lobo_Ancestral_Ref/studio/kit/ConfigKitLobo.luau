@@ -358,7 +358,7 @@ return {
 		pressaoAte = 14, perseguirDesde = 16, corridaDesde = 18, corridaFreia = 8, previsaoMax = 0.8,
 		lembrarSeg = 8, investigarJanela = 20, farejarSeg = 4,
 		planoMin = 1.2, intervaloGolpes = 0.35, reTentar = 2.0, repeticao = 14, variacao = 8, reservaEnergia = 15,
-		investida = {min = 9, max = 17, cone = 12}, salto = {cone = 25},
+		investida = {min = 9, max = 17, maxSelvagem = 34, maxDono = 25, cone = 12}, salto = {cone = 25},   -- 22/12 investida: corrida 2,5x (selvagem) e 1,75x (dono) [PROVISORIO]
 		uivo = {vida = 0.6, distMin = 14, distSegura = 14, sobra = 15, fugaDist = 16, avancoMax = 2},   -- 19/11: so com espaco e rival sem avancar
 		flanco = {encarado = 35, aposGolpes = 2, intervalo = 6, angulo = 70, duracao = 3.5},
 		esquiva = {frente = 0.6, dist = 12, duracao = 1.5, intervalo = 4, salto = 14, angulo = 45},
@@ -383,6 +383,7 @@ return {
 	Investida = {
 		largura = 5, multDano = 1.2, recarga = 6, energia = 15, alcanceMordida = 1.5,   -- 15/11: 4 mordia alvo a 10 studs (focinho ~6,5 do pivo)
 		clipe = "Hab_Investida", contato = 0.86,
+		alonga = {selvagem = 2.5, dono = 1.75},   -- 22/12 (decisao do usuario) [PROVISORIO]: distancia da corrida x clipe (12,4 studs); galope extra com a Corrida
 		persegue = {giro = 90, cone = 100},   -- 22/12 [PROVISORIO] so SELVAGEM: vira ate giro graus/s atras do alvo (alvo dentro de cone graus a frente)
 		-- avanco = curva de velocidade do proprio clipe (clipes_kit30/Investida_velocidade.json): parado ate 0,22 s, rampa ate 0,36,
 		-- galope 21,43 studs/s ate 0,78, desacelera ate 0,96 -> ~12,4 studs. A proposta antiga de 30 studs exigiria um clipe

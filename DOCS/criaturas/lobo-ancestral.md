@@ -4498,3 +4498,11 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Medido (Play, lugar limpo, 14 studs, pessoa 6 ao lado fugindo a 8):** reta 0/5, persegue 5/5; no vídeo, 0/4 contra 4/4. Fugindo a 16 (correndo), os dois erram (0/5): dá para escapar. Até 17 studs, quem só corre de lado perto da linha é pego pelas duas (6/6), porque a corrida dura ~0,5 s.
 - **Aprovação.** Aguarda o usuário (fora da lista do lote; sem conferência do Codex). Vídeo: `review/investida_persegue/investida.mp4`.
 - **Incidente de teste.** Um Play abriu sem o código novo e com a gaveta de teste desligada e ficou aberto ~70 s antes de eu fechar; pode ter gravado o registro real do jogador de teste.
+
+## 22/12 Investida mais longa (decisão do usuário: "para selvagem o 2,5x, para o lobo domestico 1,75x")
+- A corrida da Investida ficou maior: selvagem 2,5x e lobo do jogador 1,75x a distância do clipe (12,4 studs). Números **[PROVISÓRIO]** em `ConfigKitLobo.Investida.alonga`.
+- Como: no meio do galope (0,6 s) o clipe da Investida pausa por baixo e toca a Corrida (21,43 studs/s, a mesma passada); no fim o clipe volta para o bote. Selvagem +0,87 s, jogador +0,43 s. O cliente recebe o tempo extra e estica o vento e as faixas.
+- A IA do selvagem usa a Investida até 34 studs (`IA_Lobo.investida.maxSelvagem`); a do lobo do jogador até 25.
+- Medido (Play, gaveta de teste): corrida inteira do selvagem 31,6–32 studs; lobo do jogador 22–25. Pessoa fugindo devagar a 28 studs: o selvagem acertou de 22 e 26 studs. A IA escolheu sozinha a Investida a 26 studs.
+- Teste: o Crocodilo companheiro do jogador de teste e o lobo do jogador atrapalhavam; foram guardados ou postos para descansar só no Play.
+- Vídeo: `review/investida_longa/investida_longa.mp4` (0:00 selvagem, 0:13 seu lobo). Mapa não salvo. Aguarda o usuário.

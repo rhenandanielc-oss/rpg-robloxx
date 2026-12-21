@@ -1292,9 +1292,12 @@ local function velI(t)
 	if t < 0.22 then return 0 elseif t < 0.36 then return sm((t - 0.22) / 0.14) elseif t < 0.78 then return 1 elseif t < 0.96 then return 1 - sm((t - 0.78) / 0.18) end
 	return 0
 end
-local function fxInvestida(m)
+local function fxInvestida(m, E)                         -- 22/12: E = segundos extras de galope (Investida mais longa)
 	if not perto(m) then return end
-	camada(m, "Investida", 1.3, function(t)
+	E = tonumber(E) or 0
+	local velI0 = velI
+	local function velI(t) if E > 0 then if t >= 0.6 + E then t -= E elseif t >= 0.6 then return 1 end end return velI0(t) end
+	camada(m, "Investida", 1.3 + E, function(t)
 		if t < 0.22 then return 0.12 + 0.4 * sm(t / 0.22), 0.25 * sm(t / 0.22), 0 end   -- carga: tensao nas linhas
 		return 0.32 + 0.4 * velI(t), 0.3 * velI(t), 0                                  -- arranque/galope: acompanha a velocidade
 	end)
@@ -1303,13 +1306,13 @@ local function fxInvestida(m)
 		local s = i == 1 and -1 or 1
 		fita(m, 0.24, 0.24, 0.42, 0.25, function(t) return Vector3.new(s * (2.6 - 1.0 * sm(t / 0.22)), 2.2, -3.5 + t * 6), sm(t / 0.08) end)
 	end
-	if VENTO_ESPONTANEO then task.delay(0.22, function() if m.Parent then espontaneo(m, 0.74, 3.6, function(t) return velI(t + 0.22) end, true) end end) return end
+	if VENTO_ESPONTANEO then task.delay(0.22, function() if m.Parent then espontaneo(m, 0.74 + E, 3.6, function(t) return velI(t + 0.22) end, true) end end) return end
 	task.delay(0.22, function()
 		if not m.Parent then return end
 		local pontos = {Vector3.new(-1.5, 1.3, -3.6), Vector3.new(1.5, 1.3, -3.6), Vector3.new(-1.6, 3.4, -1.0), Vector3.new(1.6, 3.4, -1.0)}
 		for i = 1, nFaixas(4) do
 			local p0 = pontos[i]
-			fita(m, 0.78, 0.26, 0.38, 0.28, function(t) return p0, velI(t + 0.22) end)
+			fita(m, 0.78 + E, 0.26, 0.38, 0.28, function(t) return p0, velI(t + 0.22) end)
 		end
 	end)
 end
@@ -1503,7 +1506,7 @@ EVENTO.OnClientEvent:Connect(function(tipo, m, a, b, c, d)
 	elseif tipo == "UivoFim" then uivoClipe[m] = nil
 	elseif tipo == "Salto" then fxSalto(m, d or {}, c)
 	elseif tipo == "SaltoPouso" then fxSaltoPouso(m, a or {})
-	elseif tipo == "Investida" then fxInvestida(m)
+	elseif tipo == "Investida" then fxInvestida(m, b)
 	elseif tipo == "InvestidaFim" then fxInvestidaFim(m, a, b)
 	elseif tipo == "Esquiva" then fxEsquiva(m, a, b, c, d)
 	elseif tipo == "Noite" then ultima = a and "Cacador Noturno ativo (noite)" or "Cacador Noturno inativo (dia)" end

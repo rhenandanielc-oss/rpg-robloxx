@@ -520,7 +520,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 	local vPresa = ehPresa(a) and not L.dono and A.velAlvo(a).Magnitude or 0     -- 11/12: presa correndo: bote longo so erra
 	do local IV = CFG.Investida; local ok, r = livre("Investida")
 		if vPresa > 7 then desc.Investida = "presa correndo"
-		elseif dist < P.investida.min or dist > P.investida.max then desc.Investida = string.format("distancia %.1f fora de %d-%d", dist, P.investida.min, P.investida.max)
+		elseif dist < P.investida.min or dist > (L.dono and P.investida.maxDono or P.investida.maxSelvagem or P.investida.max) then desc.Investida = string.format("distancia %.1f fora de %d-%d", dist, P.investida.min, L.dono and P.investida.maxDono or P.investida.maxSelvagem or P.investida.max)
 		elseif math.deg(math.abs(angAlvo)) > P.investida.cone then desc.Investida = string.format("desalinhado %.0f", math.deg(math.abs(angAlvo)))
 		elseif not ok then desc.Investida = r
 		elseif E < IV.energia + reserva then desc.Investida = string.format("energia %.0f < %.0f", E, IV.energia + reserva)
