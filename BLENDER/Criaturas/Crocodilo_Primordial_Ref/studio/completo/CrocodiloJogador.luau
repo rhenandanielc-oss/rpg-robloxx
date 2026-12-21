@@ -69,7 +69,9 @@ local function criar(plr, cf, direto, chave)                    -- 20/12 Crescer
 	local m = raiz.Crocodilo_Primordial
 	m:SetAttribute("Especie", "CrocodiloPrimordial"); m:SetAttribute("DonoUserId", uid); IDADE.marcar(m, idade); m:SetAttribute("CorpoIdade", idade.chave)
 	for _, x in ipairs({m, raiz.Crocodilo_Sela}) do x.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end   -- poucos por servidor: nenhuma tela perde o crocodilo nem a sela (PerPlayer escondia a sela dos outros no teste)
-	m:PivotTo(cf); raiz.Parent = fauna; CS:AddTag(m, "CrocodiloPrimordial")
+	local sela = raiz.Crocodilo_Sela; local relSela = m:GetPivot():ToObjectSpace(sela:GetPivot())
+	m:PivotTo(cf); sela:PivotTo(cf * relSela)                 -- 21/12: fora do mundo a solda nao leva a sela junto (ela ficava no lugar do molde e o crocodilo aparecia sem sela)
+	raiz.Parent = fauna; CS:AddTag(m, "CrocodiloPrimordial")
 	local pasta = Instance.new("Folder"); pasta.Name = nome
 	for _, n in ipairs(MODULOS) do PILOTO[n]:Clone().Parent = pasta end
 	local rv = Instance.new("ObjectValue"); rv.Name = "Raiz"; rv.Value = raiz; rv.Parent = pasta; pasta.Parent = mods

@@ -33,6 +33,14 @@ local function linha(ordem, texto, cor)
 	l.TextXAlignment = Enum.TextXAlignment.Left; l.Parent = caixa
 end
 
+-- 21/12 lote "Acabamento e sons": no celular, montado, a lista ficava em cima do botao Correr: some enquanto o jogador esta montado
+local temItens = false
+local function mostrarLista()
+	local hum = eu.Character and eu.Character:FindFirstChildOfClass("Humanoid")
+	caixa.Visible = temItens and not (hum and hum.SeatPart ~= nil and game:GetService("UserInputService").TouchEnabled)
+end
+task.spawn(function() while true do task.wait(0.3); mostrarLista() end end)
+
 local idAviso = 0
 local function mostrarAviso(t)
 	idAviso += 1; local id = idAviso
@@ -54,7 +62,7 @@ ev.OnClientEvent:Connect(function(d)
 		for peca in pairs(A.pecas) do total += 1; if d.pecas and d.pecas[arm .. "_" .. peca] then feitas += 1 end end
 		if feitas > 0 then tem = true; o += 1; linha(100 + o, "Armadura de " .. A.nome .. ": " .. feitas .. "/" .. total, Color3.fromRGB(210, 200, 150)) end
 	end
-	caixa.Visible = tem
+	temItens = tem; mostrarLista()
 end)
 
 -- Bancada e expositor (r2, 16/12): o texto do aviso vem do servidor (atributos do jogador); cada jogador ve as SUAS pecas

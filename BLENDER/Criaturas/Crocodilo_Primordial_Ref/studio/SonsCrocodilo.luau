@@ -73,6 +73,9 @@ S.clipe = {
 -- comeco-meio-fim (usuario, 11/12): todo som entra subindo (entra) e some devagar, como um eco curto (sai + cauda)
 S.cauda = {tempo = 1, nivel = -13}                        -- eco leve no grupo: o fim de cada som nao corta
 S.respiraEm, S.respiraCada = {Repouso = true}, 9          -- respiracao leve parado em terra (na agua = espreita = silencio)
+-- 21/12 lote "Acabamento e sons": voz e corpo pelo TAMANHO (atributo Escala): menor = mais agudo, mais baixo e ouvido mais de perto. O Adulto
+-- (tamanho 1) fica identico ao aprovado; tamanho^expoente. [PROVISORIO]. RETORNO: S.idade = {tom = 0, vol = 0, alcance = 0}
+S.idade = {tom = -0.35, vol = 0.45, alcance = 0.45}
 S.funda = 4.7                                             -- profundidade em que o corpo nada (Corpo.olhos)
 S.bracadaCada = 1                                         -- s entre bracadas na velocidade do clipe de nado
 S.pataSobe, S.pataBate, S.passoMin = 0.35, 0.18, 0.22

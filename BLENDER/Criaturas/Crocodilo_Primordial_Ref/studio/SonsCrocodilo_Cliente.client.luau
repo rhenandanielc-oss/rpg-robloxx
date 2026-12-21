@@ -24,6 +24,9 @@ end
 local linhas, custo, quadros = {}, 0, 0
 local CS_L = {}                                              -- 14/12 lote mapa: todos os crocodilos perto (modelo -> estado)
 local function donoDe(pai) local m = pai:FindFirstAncestorOfClass("Model"); return m and CS_L[m] end
+-- 21/12: tamanho deste crocodilo (Filhote 0,30 ... Adulto 1 ... Anciao 1,10; cresce aos poucos) e o som na proporcao dele
+local function tamDe(m) local e = m and m:GetAttribute("Escala"); return type(e) == "number" and e > 0 and e or 1 end
+local function porTam(m, q) return tamDe(m) ^ (S.idade and S.idade[q] or 0) end
 local function registra(nome, extra)
 	if not workspace:GetAttribute("CrocSonsDebug") then return end
 	table.insert(linhas, string.format("%.3f %s %s", workspace:GetServerTimeNow() % 10000, nome, extra or ""))
@@ -42,9 +45,10 @@ end
 local function tocar(nome, pai, forca)
 	local d = S.som[nome]; local agora = os.clock()
 	if not d or not pai or not pai.Parent then return end
-	local C = d.canal and donoDe(pai) or nil                   -- 14/12 lote mapa: a voz e de cada crocodilo
+	local dono = donoDe(pai); local mT = dono and dono.m; local kAlc = porTam(mT, "alcance")
+	local C = d.canal and dono or nil                   -- 14/12 lote mapa: a voz e de cada crocodilo
 	local onde = pai:IsA("Bone") and pai.WorldPosition or pai.Position
-	if (onde - workspace.CurrentCamera.CFrame.Position).Magnitude > d.max then return end
+	if (onde - workspace.CurrentCamera.CFrame.Position).Magnitude > d.max * kAlc then return end
 	if d.cada and agora - (ultimo[nome] or -99) < d.cada then return end
 	ultimo[nome] = agora
 	if d.canal and C and C.voz then sumir(C.voz, 0.5) end
@@ -52,9 +56,9 @@ local function tocar(nome, pai, forca)
 	if #d.ids > 2 and d.antes == i then i = i % #d.ids + 1 end; d.antes = i                  -- nao repete o mesmo em seguida
 	local x = d.ids[i]
 	local s = Instance.new("Sound"); s.Name = "Croc_" .. nome; s.SoundId = id(x[1]); s.TimePosition = x[2]
-	local vol = d.vol * math.clamp(S.altura / x[3], 0.2, d.ganho or S.ganhoMax) * (forca or 1)
-	s.PlaybackSpeed = (d.tom or 1) * (1 + rng:NextNumber(-1, 1) * (d.varia or 0))
-	s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = d.min; s.RollOffMaxDistance = d.max
+	local vol = d.vol * math.clamp(S.altura / x[3], 0.2, d.ganho or S.ganhoMax) * (forca or 1) * porTam(mT, "vol")
+	s.PlaybackSpeed = (d.tom or 1) * porTam(mT, "tom") * (1 + rng:NextNumber(-1, 1) * (d.varia or 0))
+	s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = d.min * kAlc; s.RollOffMaxDistance = d.max * kAlc
 	s.SoundGroup = normal
 	if d.abafa then local q = Instance.new("EqualizerSoundEffect"); q.HighGain = d.abafa; q.MidGain = d.medio or 0; q.LowGain = 0; q.Parent = s end
 	s.Volume = d.entra and 0 or vol; s.Parent = pai
@@ -62,7 +66,7 @@ local function tocar(nome, pai, forca)
 	if d.canal and C then C.voz = s end
 	vivos[s] = true; s.Destroying:Once(function() vivos[s] = nil end)
 	s.Ended:Once(function() if not s:GetAttribute("Sai") then s:Destroy() end end)
-	s:Play(); registra(nome, abafado and "(submerso)" or "")
+	s:Play(); registra(nome, (abafado and "(submerso)" or "") .. (mT and string.format(" tam %.2f tom %.2f vol %.2f", tamDe(mT), s.PlaybackSpeed, vol) or ""))
 	if d.dur then task.delay(d.dur, sumir, s, d.sai) end
 	Debris:AddItem(s, 8)                                    -- garantia: nenhum som fica preso
 	return s
@@ -91,7 +95,7 @@ local function entrar(m)
 		while os.clock() < ate and not (m:FindFirstChildWhichIsA("Animator", true) and m:FindFirstChild("Cabeca", true) and m:FindFirstChild("PeE", true)) do task.wait(0.3) end
 		local an, cab = m:FindFirstChildWhichIsA("Animator", true), m:FindFirstChild("Cabeca", true)
 		if not an or not cab or not m:IsDescendantOf(workspace) then return end
-		local L = {m = m, an = an, cab = cab, meio = m:FindFirstChild("Coluna1", true) or cab, cauda = m:FindFirstChild("Cauda6", true) or cab,
+		local L = {m = m, tam0 = tamDe(m), an = an, cab = cab, meio = m:FindFirstChild("Coluna1", true) or cab, cauda = m:FindFirstChild("Cauda6", true) or cab,
 			vistos = {}, patas = {}, respiraT = 0, aguaT = 0, v = 0, prof = 0, calmaAte = os.clock() + 2}
 		for _, n in ipairs(PATAS) do
 			local b = m:FindFirstChild(n, true)
@@ -120,7 +124,7 @@ local DE_ONDE = {esguicho = "meio", caudaTerra = "cauda", pouso = "meio", pousoL
 local function tocarDoClipe(L, nome, clipe)
 	local onde, x = nome:match("^(%a+):([%a_]+)$")
 	if onde then
-		local molhado = L.sup ~= nil and L.prof > 0.8
+		local molhado = L.sup ~= nil and L.prof > 0.8 * tamDe(L.m)
 		if (onde == "agua") ~= molhado then return end
 		nome = x
 	end
@@ -181,8 +185,8 @@ local function soloDe(L, b, agora)                         -- 14/12 lote mapa: f
 		chao.FilterDescendantsInstances = fora
 	end
 	local p = b.TransformedWorldCFrame.Position
-	if L.prof > 0.8 then return "agua" end
-	local _, fundo = agua(p); if fundo > 0.3 then return "agua" end
+	if L.prof > 0.8 * tamDe(L.m) then return "agua" end
+	local _, fundo = agua(p); if fundo > 0.3 * tamDe(L.m) then return "agua" end
 	local h = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -9, 0), chao)
 	if not h then return S.soloPadrao end
 	local n = h.Material.Name
@@ -199,8 +203,8 @@ local function aguaSom(L, dt)
 	if not L.agua then                                       -- dois lacos desencontrados: um some enquanto o outro sobe (a volta do laco nao aparece)
 		L.agua, L.aguaV = {}, 0; local ini = rng:NextNumber()
 		for k = 1, 2 do
-		local s = Instance.new("Sound"); s.Name = "Croc_agua"; s.SoundId = id(x[1]); s.Volume = 0; s.PlaybackSpeed = A.tom; s.Looped = true
-		s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = A.min; s.RollOffMaxDistance = A.max; s.SoundGroup = normal
+		local s = Instance.new("Sound"); s.Name = "Croc_agua"; s.SoundId = id(x[1]); s.Volume = 0; s.PlaybackSpeed = A.tom * porTam(L.m, "tom"); s.Looped = true
+		s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = A.min * porTam(L.m, "alcance"); s.RollOffMaxDistance = A.max * porTam(L.m, "alcance"); s.SoundGroup = normal
 		s.PlaybackRegionsEnabled = true; s.PlaybackRegion = NumberRange.new(x[2], x[4]); s.LoopRegion = NumberRange.new(x[2], x[4]); s.TimePosition = x[2] + (x[4] - x[2]) * ((ini + k * 0.5) % 1)
 		local q = Instance.new("EqualizerSoundEffect"); q.HighGain = A.abafa; q.MidGain = A.medio; q.LowGain = 0; q.Parent = s
 		vivos[s] = true; s.Destroying:Once(function() vivos[s] = nil end)
@@ -208,12 +212,13 @@ local function aguaSom(L, dt)
 		end
 	end
 	L.aguaV += (alvo - L.aguaV) * (1 - math.exp(-dt / (alvo > L.aguaV and A.sobe or A.cai)))
-	for _, s in ipairs(L.agua) do s.Volume = L.aguaV * A.vol * math.clamp(S.altura / x[3], 0.2, S.ganhoMax) * math.abs(math.sin(math.pi * math.clamp((s.TimePosition - x[2]) / (x[4] - x[2]), 0, 1))) end
+	local vT = porTam(L.m, "vol")
+	for _, s in ipairs(L.agua) do s.Volume = L.aguaV * A.vol * vT * math.clamp(S.altura / x[3], 0.2, S.ganhoMax) * math.abs(math.sin(math.pi * math.clamp((s.TimePosition - x[2]) / (x[4] - x[2]), 0, 1))) end
 	if alvo == 0 and L.aguaV < 0.003 then soltaAgua(L) end
 end
 
 local function corpo(L, agora, dt)
-	local piv = L.m:GetPivot()
+	local piv = L.m:GetPivot(); local tam = tamDe(L.m)          -- 21/12: alturas e profundidades na medida deste corpo
 	local v = L.pAnt and dt > 0 and ((piv.Position - L.pAnt) * Vector3.new(1, 0, 1)).Magnitude / dt or 0
 	L.pAnt = piv.Position; L.v += ((v < 60 and v or 0) - L.v) * math.min(1, dt * 8)
 	local lk = piv.LookVector; local g = L.lk and dt > 0 and math.deg(math.acos(math.clamp(lk:Dot(L.lk), -1, 1))) / dt or 0
@@ -222,7 +227,7 @@ local function corpo(L, agora, dt)
 		L.aguaT = agora + 0.12
 		local s, p = agua(piv.Position); if s and piv.Position.Y - s > 5 then s, p = nil, 0 end   -- no ar, acima da agua
 		L.sup, L.prof = s, p
-		local funda = s ~= nil and p >= (L.funda and S.funda - 0.6 or S.funda)
+		local funda = s ~= nil and p >= (L.funda and S.funda - 0.6 or S.funda) * tam
 		if funda ~= L.funda then
 			if L.funda ~= nil and agora > L.calmaAte and not L.m:GetAttribute("NoAr") then L.onda = math.max(L.onda or 0, funda and S.agua.onda.entra or S.agua.onda.sai) end
 			L.funda = funda
@@ -240,7 +245,7 @@ local function corpo(L, agora, dt)
 	local anda = not L.funda and not L.m:GetAttribute("NoAr") and (L.v > 0.25 or L.giro > 4)   -- so quando ele anda ou vira de verdade
 	L.andaT = math.clamp((L.andaT or 0) + (anda and dt or -dt * 2), 0, 1)                      -- os primeiros passos crescem
 	for _, p in ipairs(L.patas) do
-		local h = piv:PointToObjectSpace(p.b.TransformedWorldCFrame.Position).Y - p.h0
+		local h = piv:PointToObjectSpace(p.b.TransformedWorldCFrame.Position).Y / tam - p.h0 / L.tam0
 		if h > S.pataSobe then p.no = true
 		elseif p.no and h < S.pataBate then
 			p.no = false

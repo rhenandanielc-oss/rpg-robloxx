@@ -917,10 +917,28 @@ end
 -- 20/12 lote "Gravacao e acertos": junta entre a parte mordida e o corpo (mordido na mao: punho e cotovelo; no pe: tornozelo e joelho)
 local function quadrilDe(n) return n:find("Knee") ~= nil or n:find("Ankle") ~= nil end
 local function entre(n, parte) local ponta = parte:find("Hand") or parte:find("Foot"); return (n:find("Elbow") or n:find("Knee")) and (ponta or parte:find("Lower")) ~= nil or (n:find("Wrist") or n:find("Ankle")) and ponta ~= nil or false end
+-- 21/12 lote "Acabamento e sons": parte do MESMO membro que esta de verdade no ponto mordido. Antes valia o nome da regiao escolhida (pe,
+-- mao), mas a boca desliza ate 0,6 e podia fechar no joelho/punho: o membro esticava e o que estava entre os dentes engrossava = soltava
+-- aos 0,5 s. RETORNO: return nome.
+function M.parteNaBoca(a, nome, p)
+	local lado = nome:match("^Left") or nome:match("^Right"); if not lado then return nome end
+	local perna = nome:find("Foot") ~= nil or nome:find("Leg") ~= nil; local melhor, dm = nome, math.huge
+	for _, n in ipairs(perna and {"Foot", "LowerLeg", "UpperLeg"} or {"Hand", "LowerArm", "UpperArm"}) do
+		local q = a:FindFirstChild(lado .. n)
+		if q and q:IsA("BasePart") then
+			local l, m = q.CFrame:PointToObjectSpace(p), q.Size / 2
+			local d = Vector3.new(math.max(0, math.abs(l.X) - m.X), math.max(0, math.abs(l.Y) - m.Y), math.max(0, math.abs(l.Z) - m.Z)).Magnitude
+			if q.Name == nome then d -= 0.02 end
+			if d < dm then melhor, dm = q.Name, d end
+		end
+	end
+	return melhor
+end
 function M.prenderCorpo(a, pg, nome)
 	local h, r = a:FindFirstChildOfClass("Humanoid"), a:FindFirstChild("HumanoidRootPart")
 	if not (h and r and M.ehPessoa(a)) then return end
-	nome = tostring(nome); local c = {r = r, a = a, anc = r.Anchored, t0 = os.clock(), tA = 0, juntas = {}, fixas = {}, tJ = 0, ang = 0}
+	nome = M.parteNaBoca(a, tostring(nome), a:GetPivot() * pg.pontoLocal)   -- 21/12: o ponto pode ter deslizado do pe/mao para a canela/braco
+	local c = {r = r, a = a, anc = r.Anchored, t0 = os.clock(), tA = 0, juntas = {}, fixas = {}, tJ = 0, ang = 0}
 	local lado = nome:match("^Left") or nome:match("^Right"); local perna = nome:find("Foot") ~= nil or nome:find("Leg") ~= nil
 	local parte = a:FindFirstChild(nome); local pv = a:GetPivot(); local bocaCF = pv * pg.rel0:Inverse()
 	for _, d in ipairs(a:GetDescendants()) do
@@ -932,7 +950,7 @@ function M.prenderCorpo(a, pg, nome)
 				if lado and parte and l == lado and quadril == perna then   -- o membro na boca: o corpo dobra nesta junta
 					c.m, c.c0, c.p0 = jt, jt.c0, pv:ToObjectSpace(jt.Part0.CFrame); c.parte = parte; c.membro = bocaCF:ToObjectSpace(parte.CFrame); c.relM = parte.CFrame:ToObjectSpace(jt.Part1.CFrame); local pt = a:FindFirstChild(lado .. (perna and "Foot" or "Hand")); c.ponta = pt and jt.Part1.CFrame:PointToObjectSpace(pt.Position); c.ponto = parte.CFrame:PointToObjectSpace(pv * pg.pontoLocal)
 				else j = {m = jt, c0 = jt.c0, f = #c.juntas * 1.7, k = d.Name == "Neck" and 0.35 or 1}; if l then j.op = quadril and {0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8} or perna and {3, 2.4, 1.8, 3.8} or {0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, 3} end end   -- presa pela perna: os bracos vao para longe da boca
-			elseif joelho and l == lado and nome:find("UpperLeg") then j = {m = jt, c0 = jt.c0, f = 0, k = 0, op = {0, -0.5}}
+			elseif joelho and l == lado and nome:find("UpperLeg") then j = {m = jt, c0 = jt.c0, f = 0, k = 0, op = {0, -0.5, -1, -1.5}}
 			elseif l and l == lado and quadrilDe(d.Name) == perna and entre(d.Name, nome) then table.insert(c.fixas, {m = jt, c0 = jt.c0, t0 = jt.i.Transform}) end   -- joelho/cotovelo entre a boca e o corpo: a animacao nao dobra mais
 			if j then
 				local pe = j.op and a:FindFirstChild(l .. ((quadril or joelho) and "Foot" or "Hand")); if pe then j.pe = CFrame.new(jt.C1:PointToObjectSpace(jt.Part1.CFrame:PointToObjectSpace(pe.Position))); j.dobra = 0; j.abre = 0; j.joelho = joelho; j.k *= (quadril or joelho) and 0.3 or 0.6 else j.op = nil end
@@ -958,12 +976,14 @@ function M.corpoNaBoca(pg, cfB)
 	local u = math.clamp(tp / P.tomba, 0, 1); u = u * u * (3 - 2 * u); local forte = est.esforco and 1.5 or 1
 	local giro = CFrame.Angles(0, math.rad(P.lado) * forte * u * math.sin(P.freq * tp), 0)
 	local mesmo = cfB                                            -- a parte mordida NAO balanca de lado (engrossaria no vao); so o corpo
-	if not c.m then c.a:PivotTo(cfB * CFrame.Angles(0, math.rad(P.lado) * forte * u * math.sin(P.freq * tp), 0) * pg.rel); return end   -- presa pelo tronco/cabeca: vai inteira com a boca
 	if not c.chao then                                          -- uma vez: altura do chao (ou da superficie)
 		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = ignorarMedicao(c.a); rp.IgnoreWater = true
 		local hit = workspace:Raycast(cfB.Position + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), rp); local s2 = medirAgua(cfB.Position)
 		c.chao = math.max(hit and hit.Position.Y or -math.huge, s2 and s2 - 1.2 or -math.huge)
 	end
+	local final                                                  -- para onde vai a parte de que saem bracos e pernas
+	if not c.m then c.a:PivotTo(cfB * giro * pg.rel)             -- presa pelo tronco/cabeca: vai inteira com a boca (21/12: pernas e bracos tambem saem do chao)
+	else
 	-- 1) o membro na boca: do lugar do contato ate o ponto mordido no centro do vao; gira so no eixo das arcadas, ate o quadril
 	-- (ou ombro) ficar baixo e para longe do crocodilo, sem entrar no chao
 	if #c.fixas > 0 then                                         -- o membro preso estica (cotovelo/joelho retos), como quem e puxado
@@ -977,7 +997,7 @@ function M.corpoNaBoca(pg, cfB)
 		local v = cfB:VectorToWorldSpace(CFrame.Angles(0, th, 0) * junta); local y = cfB.Position.Y + v.Y - c.chao
 		local vp = c.ponta and cfB:VectorToWorldSpace(CFrame.Angles(0, th, 0) * (base * c.ponta)).Y + cfB.Position.Y - c.chao or 1   -- 20/12: o pe da perna mordida tambem
 		if c.m.i.Name:find("Shoulder") then local d = v * Vector3.new(1, 0, 1); return 5 * math.max(0, 0.6 - y) + 4 * (1 - (d.Magnitude > 0.05 and d.Unit:Dot(fora) or 1)) + 0.3 * math.abs(th) end   -- presa pela mao: o braco sai para a frente da boca (a cabeca nao cai nos dentes)
-		return 5 * math.max(0, 0.6 - y) + 6 * math.max(0, 0.3 - vp) + 2 * math.abs(th)       -- atravessado na boca, como foi mordido; gira so se a junta entraria no chao
+		return 5 * math.max(0, 0.6 - y) + 10 * math.max(0, 0.6 - vp) + 2 * math.abs(th)       -- atravessado na boca, como foi mordido; gira so se a junta entraria no chao
 	end
 	local de, ate, passo = -24, 24, 5; if c.escolheu then de, ate, passo = -3, 3, 4 end
 	local melhor, ma = nil, c.ang
@@ -998,23 +1018,33 @@ function M.corpoNaBoca(pg, cfB)
 	c.r0 = c.r0 or pe0.Rotation; local rot = c.r0:Lerp(deitado, u)
 	local p0 = rot + (H - rot * c.c0.Position)
 	c.a:PivotTo(p0 * c.p0:Inverse()); c.m.por(p0:Inverse() * W * c.m.C1 * c.m.i.Transform:Inverse())
+	final = deitado + (H - deitado * c.c0.Position)
+	end
 	-- 3) braco, perna livre e cabeca balancam; a perna livre e o joelho dobram (e os bracos) para nada entrar no chao
 	if tp - c.tJ >= P.passo then
-		c.tJ = tp; local final = deitado + (H - deitado * c.c0.Position); local agora0 = c.a:GetPivot() * c.p0   -- escolhe olhando para onde o corpo vai parar
+		c.tJ = tp; local agora0 = final and c.a:GetPivot() * c.p0   -- escolhe olhando para onde o corpo vai parar
 		for _, j in ipairs(c.juntas) do
 			if j.op then
-				local bom, qx, qz = nil, 0, 0; local O = (j.joelho and j.m.Part0.CFrame or final * agora0:ToObjectSpace(j.m.Part0.CFrame)) * j.c0; local pe = j.m.i.Transform * j.pe; local o1 = mesmo:PointToObjectSpace(O.Position)
+				local bom, qx, qz = nil, 0, 0; local O0 = j.m.Part0.CFrame * j.c0; local O = (j.joelho or not final) and O0 or final * agora0:ToObjectSpace(j.m.Part0.CFrame) * j.c0; local pe = j.m.i.Transform * j.pe; local o1 = mesmo:PointToObjectSpace(O.Position)
 				for _, x in ipairs(j.op) do for _, z in ipairs(j.joelho and {0} or {0, 0.6, -0.6}) do
-					local tip = (O * CFrame.Angles(x, 0, z) * pe).Position; local t1 = mesmo:PointToObjectSpace(tip); local perto = math.huge
+					local tip = (O * CFrame.Angles(x, 0, z) * pe).Position; local yJa = u < 1 and (O0 * CFrame.Angles(x, 0, z) * pe).Position.Y or tip.Y   -- 21/12: na queda, o pe/mao tambem nao entra no chao no caminho
+					local t1 = mesmo:PointToObjectSpace(tip); local perto = math.huge
 					for t = j.joelho and 0.5 or 0.25, 1, 0.25 do local q = o1:Lerp(t1, t); local fz = math.max(0, math.abs(q.Z) - 1.6); perto = math.min(perto, math.sqrt(q.X * q.X + fz * fz)) end   -- fora da boca (nao encosta no membro mordido)
-					local k = 8 * math.max(0, 0.9 + c.chao - tip.Y) + 25 * math.max(0, (j.joelho and 0.9 or 1.25) - perto) + 0.25 * (math.abs(x) + math.abs(z)) + 0.15 * (math.abs(x - j.dobra) + math.abs(z - j.abre))
+					local k = 8 * math.max(0, 0.9 + c.chao - math.min(tip.Y, yJa)) + 25 * math.max(0, (j.joelho and 0.9 or 1.25) - perto) + 0.25 * (math.abs(x) + math.abs(z)) + 0.15 * (math.abs(x - j.dobra) + math.abs(z - j.abre))
 					if not bom or k < bom then bom = k; qx = x; qz = z end
 				end end
 				j.dobra += math.clamp(qx - j.dobra, -0.5, 0.5); j.abre += math.clamp(qz - j.abre, -0.4, 0.4)
 			end
 			local bx, bz = u * P.membro * forte * j.k * math.sin(tp * 9 + j.f), 0.3 * u * P.membro * j.k * math.sin(tp * 7 + j.f)
 			if j.op and (j.m.Part0.CFrame * j.c0 * CFrame.Angles(j.dobra + bx, 0, j.abre + bz) * j.m.i.Transform * j.pe).Position.Y < c.chao + 0.7 then bx = 0; bz = 0 end   -- o balanco nao enfia mao nem pe no chao
-			j.m.por(j.c0 * CFrame.Angles((j.dobra or 0) + bx, 0, (j.abre or 0) + bz))
+			local X, Z = (j.dobra or 0) + bx, (j.abre or 0) + bz
+			if j.op then                                         -- 21/12: ultima conferencia: mao ou pe abaixo do chao agora = dobra o minimo que o tira de la
+				local b0 = j.m.Part0.CFrame * j.c0; local pe = j.m.i.Transform * j.pe; local function y(x) return (b0 * CFrame.Angles(x, 0, Z) * pe).Position.Y - c.chao end
+				local yb = y(X); if yb < 0.5 then local x0 = X
+					for k = 1, 9 do for _, sg in ipairs(j.joelho and {-1} or {1, -1}) do local x = x0 + sg * k * 0.35; if (not j.joelho or x > -2) and yb < 0.6 then local yx = y(x); if yx > yb then X = x; yb = yx end end end end
+					j.dobra = X - bx end
+			end
+			j.m.por(j.c0 * CFrame.Angles(X, 0, Z))
 		end
 	end
 end
