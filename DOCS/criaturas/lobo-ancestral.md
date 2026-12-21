@@ -4452,3 +4452,10 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Aprovação.** Itens 1 a 6 aprovados pelo Codex (delegado). O Codex e o Claude não ouvem o som: a naturalidade e o volume dependem do usuário.
 - **Place.** rpg_roblox salvo na versão 879 (para voltar: 872). Cópia no Studio: `ServerStorage._Backup_Lobo_21dez_sons`.
 - **Não testado:** selvagem bebendo sozinho (não havia água perto), 2 jogadores e celular real.
+
+### 21/12/2026 — Correção dos sons (pedido do usuário)
+- **Usuário:** "sem som de dormir e de carinho, e o som de comer e beber estao muito forcados".
+- **Dormir e carinho:** sem som do lobo (nem a respiração comum, nem o cheirinho logo depois do carinho).
+- **Comer e beber:** uma gravação contínua e baixa (animal mastigando; água calma) no lugar de pedaços repetidos de ossos quebrando e de poça.
+- **Aprovação.** Itens 1 a 3 aprovados pelo Codex (delegado); aguarda o usuário ouvir. Testado em Play com 1 jogador, só no Adulto.
+- **Place.** rpg_roblox salvo na versão 883 (volta 879).

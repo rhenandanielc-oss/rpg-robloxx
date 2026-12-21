@@ -266,6 +266,7 @@ local function clipes(L, agora)
 			end
 			local ev = S.clipe[nome]
 			if S.laco[nome] and (w < S.laco[nome] or f.WeightTarget < 0.1) then ev = nil end   -- 21/12: acordou ou parou de espreitar
+			if nome == "Saudacao" and agora - (L.maoEm or -99) < 6 then ev = nil end   -- 21/12: o cheirinho depois do carinho tambem fica mudo
 			if ev then
 				acao = true
 				if S.mudo[nome] then L.mudo = S.mudo[nome] end
@@ -285,14 +286,11 @@ local function clipes(L, agora)
 	for f, c in pairs(L.vistos) do if c.em ~= agora then L.vistos[f] = nil; if c.som then sumir(c.som, 0.35) end end end   -- clipe parou: o som dele tambem
 	local ok = not L.m:GetAttribute("Caido") and L.m:GetAttribute("Estado") ~= "Morto"
 	-- respiracao leve
-	if parado > 0.8 and not acao and ok then
-		if L.respiraT == 0 then L.respiraT = agora + 1 elseif agora >= L.respiraT then L.respiraT = agora + S.respiraCada; tocar(L, L.m:GetAttribute("Dormindo") and "dorme" or "respira") end   -- 21/12: dormindo = sono
+	local mao = L.peito and L.peito:FindFirstChild("AlvoCarinho"); if mao then L.maoEm = agora end
+	if L.folego and (mao or L.m:GetAttribute("Dormindo")) then sumir(L.folego, 0.2); L.folego = nil end
+	if parado > 0.8 and not acao and ok and not mao and not L.m:GetAttribute("Dormindo") then   -- 21/12 (usuario): dormindo e no carinho, sem som
+		if L.respiraT == 0 then L.respiraT = agora + 1 elseif agora >= L.respiraT then L.respiraT = agora + S.respiraCada; L.folego = tocar(L, "respira") end
 	else L.respiraT = 0 end
-	-- 21/12: carinho (o servidor poe o ponto AlvoCarinho no peito enquanto a mao alisa; todos os jogadores ouvem)
-	local mao = ok and L.peito and L.peito:FindFirstChild("AlvoCarinho")
-	if mao and not mao:GetAttribute("Fim") then
-		if not L.carT then L.carT = agora + S.carinho.primeiro elseif agora >= L.carT then L.carT = agora + S.carinho.cada; L.carS = tocar(L, "carinho") end
-	else L.carT = nil; if L.carS then sumir(L.carS, 0.35); L.carS = nil end end
 	-- ofego ao correr
 	if correndo > 0.5 and ok then L.corre = L.corre or agora; if agora - L.corre > S.ofegaApos then L.ofegaAte = agora + S.ofegaResto end
 	else L.corre = nil end

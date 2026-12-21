@@ -23,12 +23,9 @@ S.som = {
 	-- 21/12 lote "Sons do lobo r2" [PROVISORIO]: ids com o 4o numero = fim do trecho; preso = some junto com o clipe
 	ganido = {ids = {{9113951479, 0.7, 108, 1.7}, {9113951565, 1.05, 102, 1.95}}, vol = 0.34, tom = 0.85, varia = 0.05, min = 8, max = 70, dur = 0.75, entra = 0.12, sai = 0.35, agudo = -14, medio = -3, canal = "voz", preso = true},
 	latido = {ids = {{9113955372, 0, 27, 0.4}, {9113955728, 0, 28, 0.25}, {9113956187, 0, 25, 0.25}}, vol = 0.3, tom = 0.62, varia = 0.05, min = 14, max = 140, agudo = -14, medio = -3, canal = "voz"},
-	mastiga = {ids = {{9119560554, 0.3, 75, 0.65}, {9119560554, 1.28, 65, 1.6}, {9119560554, 2.02, 63, 2.3}, {9119560554, 2.38, 65, 2.68}}, vol = 0.26, tom = 0.85, varia = 0.08, min = 6, max = 40, dur = 0.28, sai = 0.14, agudo = -22, medio = -5, preso = true},
-	rasga = {ids = {{9119560554, 0.4, 75, 1.2}, {9119560554, 4.8, 68, 5.4}}, vol = 0.3, tom = 0.75, varia = 0.05, min = 6, max = 45, dur = 0.4, entra = 0.05, sai = 0.25, agudo = -22, medio = -4, preso = true},
-	lambe = {ids = {{9117943741, 0, 28, 0.26}, {9117943741, 0.24, 24, 0.55}, {9117943826, 0, 32, 0.4}}, vol = 0.55, tom = 1.05, varia = 0.08, min = 5, max = 35, dur = 0.2, sai = 0.12, agudo = -16, medio = -5, preso = true},
-	dorme = {ids = {{9113586144, 0.05, 11}}, vol = 0.2, tom = 0.55, varia = 0.03, min = 5, max = 32, fim = 0.8, dur = 0.7, entra = 0.4, sai = 0.7, agudo = -26, medio = -5, preso = true},
-	dormeSolta = {ids = {{9113585946, 0.1, 9}}, vol = 0.22, tom = 0.6, varia = 0.03, min = 5, max = 32, fim = 1, dur = 0.8, entra = 0.4, sai = 0.8, agudo = -26, medio = -5, preso = true},
-	carinho = {ids = {{9113585946, 0.1, 9}}, vol = 0.28, tom = 0.68, varia = 0.04, min = 6, max = 35, fim = 1, dur = 0.7, entra = 0.25, sai = 0.7, agudo = -22, medio = -4, canal = "voz"},
+	-- 21/12 (usuario: comer e beber estavam forcados; dormir e carinho sem som): uma gravacao continua e baixa no lugar de pedacos repetidos
+	come = {ids = {{9114623595, 0.1, 109, 6.9}}, vol = 0.32, tom = 0.8, varia = 0.04, min = 5, max = 28, dur = 4.9, entra = 0.5, sai = 0.8, agudo = -20, medio = -6, preso = true},
+	bebe = {ids = {{9118729636, 1.5, 24, 7.4}}, vol = 0.16, tom = 1.2, varia = 0.05, min = 5, max = 28, dur = 2.1, entra = 0.25, sai = 0.5, agudo = -12, medio = -4, preso = true},
 	animado = {ids = {{9113586144, 0.05, 11}}, vol = 0.22, tom = 1.05, varia = 0.08, min = 5, max = 40, fim = 0.8, dur = 0.24, entra = 0.06, sai = 0.22, agudo = -18, medio = -4, preso = true},
 	rocar = {ids = {{9114518077, 0.1, 43}}, vol = 0.12, tom = 0.8, varia = 0.08, min = 5, max = 30, fim = 1.35, dur = 0.45, entra = 0.25, sai = 0.5, agudo = -14, medio = -4, preso = true},
 	-- combate
@@ -115,9 +112,8 @@ S.clipe = {
 	RosnadoAmeaca = {{0.4, "rosna"}}, UivoEmPe = {{1.5, "uivo"}}, UivoSentado = {{1.5, "uivo"}}, Uivo = {{0.8, "uivo"}},
 	Cavar = {{0.6, "folhas"}, {1.6, "folhas"}, {2.6, "folhas"}}, Saudacao = {{0.5, "fareja"}, {2, "fareja"}}, Ganido = {{0.6, "ganido"}, {1.9, "ganido"}}, LatidoAviso = {{0.75, "latido"}, {1.3, "latido"}},
 	-- 21/12: tempos lidos na propria animacao (mordida, puxao, mandibula que fecha, lingua)
-	Comer = {{1.2, "mastiga"}, {1.45, "rasga"}, {2.5, "mastiga"}, {2.75, "rasga"}, {3.98, "mastiga"}, {4.43, "mastiga"}, {4.85, "mastiga"}, {5.34, "mastiga"}, {5.8, "mastiga"}, {6.25, "mastiga"}},
-	Beber = {{1.1, "lambe"}, {1.43, "lambe"}, {1.77, "lambe"}, {2.1, "lambe"}, {2.43, "lambe"}, {2.77, "lambe"}, {3.1, "lambe"}, {4.6, "lambe"}, {4.93, "lambe"}, {5.27, "lambe"}, {5.6, "lambe"}, {5.9, "lambe"}},
-	DormirEnrolado = {{0.3, "dorme"}, {3.1, "dormeSolta"}},
+	Comer = {{1.2, "come"}},
+	Beber = {{1.1, "bebe"}, {4.6, "bebe"}},
 	PerseguirRabo = {{0.3, "animado"}, {0.75, "animado"}, {1.2, "animado"}, {1.65, "animado"}, {2.1, "animado"}, {2.55, "animado"}, {3, "animado"}},
 	Espreita = {{0.1, "rocar"}},
 	Bote = {{1.2, "vento"}}, PulinhoBrincar = {{0.4, "respira"}, {1.05, "respira"}}, ConviteBrincar = {{0.5, "respira"}}, RolarBarriga = {{1.6, "folhas"}, {3.2, "suspira"}}, Deitar = {{2, "suspira"}},
@@ -135,9 +131,8 @@ S.clipe = {
 }
 S.repouso = {Repouso = true, RepousoVivo = true, Deitado = true, Descanso = true}          -- respiracao leve parado
 S.respiraCada = 4
-S.laco = {DormirEnrolado = 0.5, Espreita = 0.5}           -- 21/12: clipes em laco so soam quando mandam no corpo (peso minimo)
+S.laco = {Espreita = 0.5}           -- 21/12: clipes em laco so soam quando mandam no corpo (peso minimo)
 S.mudo = {Espreita = 0.35}                                -- espreitando: passo quase mudo (vezes o volume)
-S.carinho = {primeiro = 0.7, cada = 2.4}                  -- s: suspiro calmo enquanto a mao esta no pelo
 S.ofegaApos, S.ofegaResto = 2, 2.5                        -- s correndo para ofegar; s de ofego depois de parar
 -- passos: a pata "bate" quando desce ate perto da altura de apoio depois de ter subido (altura no espaco do lobo, studs)
 S.patas = {"DedosE", "DedosD", "PeE", "PeD"}
