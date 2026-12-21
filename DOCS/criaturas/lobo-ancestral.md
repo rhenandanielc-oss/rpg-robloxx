@@ -4442,7 +4442,7 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Usuário (20/12): "aprovo".** Corpo sólido APROVADO pelo usuário.
 
 ## 20/12/2026 — Decisões do usuário para o próximo lote
-- **Regra (decisão do usuário, 20/12):** se um selvagem morde só o lobo do jogador (o dono não foi atacado), o lobo **revida o selvagem**. Ele continua sem começar briga e sem atacar jogador sozinho (regra 19). Ainda não implementado.
+- **Regra (decisão do usuário, 20/12):** se um selvagem morde só o lobo do jogador (o dono não foi atacado), o lobo **revida o selvagem**. Ele continua sem começar briga e sem atacar jogador sozinho (regra 19). Correção de 21/12: já estava implementado desde 20/12 (lote "Lobo companheiro", item 1).
 - **Próximo lote escolhido:** "Sons do lobo r2". Lista aprovada pelo usuário ("aprovo"). Já existe: sons calmos aprovados em 10/12; passo por solo; voz mais fina no Filhote. Falta: Comer, Beber, DormirEnrolado, Espreita, PerseguirRabo e Carinho sem som; Ganido e LatidoAviso usam suspiro e rosnado no lugar.
 
 ## 21/12/2026 — Lote "Sons do lobo r2" (lista aprovada pelo usuário; aguarda o ouvido dele)
@@ -4460,3 +4460,7 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Aprovação.** Itens 1 a 3 aprovados pelo Codex (delegado); aguarda o usuário ouvir. Testado em Play com 1 jogador, só no Adulto.
 - **Place.** rpg_roblox salvo na versão 883 (volta 879).
 - **Usuário (21/12): "aprovo".** Lote "Sons do lobo r2" APROVADO pelo usuário.
+
+## 21/12/2026 — Conferência do "lobo revida o selvagem" (só leitura e teste, nada mudado)
+- A regra já funciona: golpe do selvagem no lobo (dono sem dano) → o lobo revida em menos de 0,5 s; Descansar encerra a briga.
+- Achado: a briga entre lobos é lenta. Em 40 s, o lobo do jogador acertou 1 golpe (12) e o selvagem 2 (24). Os dois ficam colados, girando para se soltar, e a Mordida e a Garra são recusadas por ângulo ("fora do cone") ou distância. Proposta de lote enviada ao usuário; aguarda aprovação.
