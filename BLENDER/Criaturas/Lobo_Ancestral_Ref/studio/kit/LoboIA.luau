@@ -215,11 +215,15 @@ end
 M.pararMov = pararMov
 -- 21/12 lote "Briga entre lobos": passo da briga lobo x lobo. O corpo fica virado para o rival (mov.ponto): gira pisando no lugar, avanca
 -- reto (mov.v > 0) ou recua de frente (mov.v < 0, passada ao contrario). Nunca entra na silhueta do rival: tenta girar abrindo espaco.
+local function mordendo(Y)                -- do comeco da mordida ate o contato (~0,5 s); depois o corpo ja pode sair, a boca termina o clipe andando
+	local t = Y.ia and Y.ia.ultimoGolpe and Y.ia.ultimoGolpe.t
+	return Y.basicoAte and os.clock() < Y.basicoAte and (not t or os.clock() - t < P.duelo.sai + 0.06)
+end
 local function passoDuelo(L, I, dt, mov, piv)
 	local D = P.duelo; local fr = flat(piv.LookVector).Unit
 	local ang = angAssinado(fr, flat(mov.ponto - piv.Position)); local graus = math.deg(math.abs(ang))
 	mov.gira = graus > (mov.gira and 4 or D.encara)
-	local giro = (mov.gira or mov.v ~= 0) and math.clamp(ang, -math.rad(D.giro) * dt, math.rad(D.giro) * dt) or 0
+	local giro = (mov.gira or mov.v ~= 0) and math.clamp(ang, -math.rad(mov.rapido and D.giroAtaque or D.giro) * dt, math.rad(mov.rapido and D.giroAtaque or D.giro) * dt) or 0
 	if (L.basicoAte and os.clock() < L.basicoAte) and graus > 60 then giro = 0 end
 	local a = I.alvo; local x = a and A.lobos[a]
 	local eA, eB = L.esc or 1, x and x.esc or 1; local cfB = x and a:GetPivot()
@@ -228,12 +232,14 @@ local function passoDuelo(L, I, dt, mov, piv)
 	local passo = P.velocidades.Andar * L.velMult * dt
 	local cf, foi
 	-- mordendo: da o bote ate a boca encostar no pelo (antes freava ou recuava no meio e errava por 0,1 a 0,4)
-	local bote = L.basicoAte and os.clock() < L.basicoAte and x
+	local bote = mordendo(L) and x
 	if bote then piso = -D.bote * math.max(eA, eB) - 1 + math.min(1, eA, eB); 
 		local dc = A.contato(a, A.pontosGolpe(L, I.ultimoGolpe and I.ultimoGolpe.nome or "Mordida"))
 		mov.v = math.clamp((dc - 0.3) * 8, 0, D.veloBote)
 	end
-	for _, o in ipairs(bote and {{1, mov.v * L.velMult * dt}, {1, 0}} or {{1, mov.v * L.velMult * dt}, {1, -passo}, {0, -passo}, {1, passo}, {0, passo}}) do
+	local vAnda = mov.v; if not bote and vAnda > 0 and antes < 9 then vAnda = math.min(vAnda, math.max(P.velocidades.Andar * 1.4, antes * 5)) end    -- freia antes de encostar
+	if vAnda < 0 and x and mordendo(x) then vAnda = 0 end                    -- o rival esta mordendo: aguenta no lugar
+	for _, o in ipairs(bote and {{1, mov.v * L.velMult * dt}, {1, 0}} or {{1, vAnda * L.velMult * dt}, {1, -passo}, {0, -passo}, {1, passo}, {0, passo}}) do
 		if o[2] == 0 or not bloqueado(L, piv.Position, fr * math.sign(o[2]), 3) then
 			local t = piv * O_CURVA * CFrame.Angles(0, giro * o[1], 0) * O_CURVA:Inverse()
 			t = t + flat(t.LookVector).Unit * o[2]
@@ -259,10 +265,12 @@ local function passoDuelo(L, I, dt, mov, piv)
 		return
 	end
 	local vel = foi / dt
-	if vel > P.velocidades.Andar * L.velMult * 1.5 then
+	if vel > P.velocidades.Trote * L.velMult * 1.5 then
+		A.pararCurvas(L, 0.2); L.C.base("Corrida", 0.15, vel / P.velocidades.Corrida); I.marcha = "Corrida"
+	elseif vel > P.velocidades.Andar * L.velMult * 1.5 then
 		A.pararCurvas(L, 0.2); L.C.base("Trote", 0.2, vel / P.velocidades.Trote); I.marcha = "Trote"
 	else
-		L.C.base("Andar", 0.2, (vel < 0 and -1 or 1) * L.velMult * (foi == 0 and 1.2 or 1)); I.marcha = "Andar"
+		L.C.base("Andar", 0.2, (vel < 0 and -1 or 1) * L.velMult * (foi == 0 and (mov.rapido and 2 or 1.2) or math.max(1, math.abs(vel) / P.velocidades.Andar))); I.marcha = "Andar"
 		if vel < 0 then A.pararCurvas(L, 0.2)
 		else
 			local pc = math.abs(giro) > 1e-4 and math.clamp(ang / math.rad(30), -1, 1) or 0
@@ -490,7 +498,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 			local pts = A.pontosGolpe(L, n)
 			local dc = A.contato(a, pts)
 			-- so o avanco EM DIRECAO ao alvo conta (arco lateral nao aproxima), menos o quanto o alvo se afasta
-			local vel = I.andando and (I.duelo and math.clamp(I.dueloV or 0, 0, P.velocidades.Andar * 1.4) or (P.velocidades[I.marcha] or 0) * L.velMult) or 0
+			local vel = I.andando and (I.duelo and math.clamp(I.dueloV or 0, 0, P.velocidades.Andar * 2) or (P.velocidades[I.marcha] or 0) * L.velMult) or 0
 			local paraAlvo = flat(c - L.modelo:GetPivot().Position); paraAlvo = paraAlvo.Magnitude > 0.1 and paraAlvo.Unit or flat(L.modelo:GetPivot().LookVector).Unit
 			local fecha = vel * math.max(0, math.cos(angAlvo)) - A.velAlvo(a):Dot(paraAlvo)
 			local lim = ((n == "Garra") and HBc.preverGarra or HBc.preverMordida) + math.max(0, fecha) * HBc.tContato - (I.duelo and P.duelo.certeza or 0)
@@ -777,25 +785,37 @@ local function decidirQueda(L, I, a, agora, piv, c, dist, angAlvo)
 		irPara(L, I, noTerritorio(I, c + fora * F.vigiarDist), "Andar", 0.8, nil, true)
 	elseif I.mov then pararMov(L, I, "Repouso") end
 end
--- 21/12 lote "Briga entre lobos": vez da briga. X = o rival (lobo a pe com IA). Devolve true quando e a vez deste lobo.
+-- 21/12 lote "Briga entre lobos" r2 (usuario: "ta mto parado"): a briga anda em rodadas. X = o rival (lobo a pe com IA).
+--   rodear: os dois trotam em volta um do outro; atacar: um entra correndo e morde; contra: as vezes o outro responde na hora; e volta a rodear.
+-- Devolve a fase e se e a vez deste lobo.
 local function vezDoDuelo(L, I, X, agora)
 	local D = P.duelo; local XI = X.ia; local ult = I.ultimoGolpe and I.ultimoGolpe.t or 0
-	if XI.alvo ~= L.modelo or not XI.v2 or (L.dono == nil and X.dono == nil) then          -- o rival olha para outro: sem vez, so o intervalo
-		I.vez = nil
-		if ult ~= I.golpeVisto then I.golpeVisto = ult; I.recuaAte = agora + D.aposGolpe + D.recuo; I.recuaDesde = agora + D.aposGolpe end
-		return agora - ult >= D.intervalo
+	if XI.alvo ~= L.modelo or not XI.v2 or (L.dono == nil and X.dono == nil) then          -- o rival olha para outro: roda em volta dele e ataca no intervalo
+		I.vez = nil; I.giroRoda = I.giroRoda or (math.random() < 0.5 and -1 or 1)
+		if agora - ult >= D.intervalo then return "atacar", true end
+		return agora - ult < D.aposGolpe and "atacar" or "rodear", false
 	end
 	local V = I.vez
 	if not V or V ~= XI.vez or (V.a ~= L and V.b ~= L) then
-		V = {a = L, b = X, de = math.random() < 0.5 and L or X, desde = agora, espera = entre2(D.estuda)}; I.vez = V; XI.vez = V
+		V = {a = L, b = X, de = math.random() < 0.5 and L or X, fase = "rodear", desde = agora, espera = entre2(D.estuda), giro = math.random() < 0.5 and -1 or 1, c0 = (L.modelo:GetPivot().Position + X.modelo:GetPivot().Position) / 2}; I.vez = V; XI.vez = V
 	end
-	local dono, di = V.de, V.de.ia; local ug = di and di.ultimoGolpe and di.ultimoGolpe.t or 0
-	local bateu = ug > V.desde and agora - ug > D.aposGolpe and dono.estado == "Livre"
-	if bateu or agora - V.desde > V.espera + D.vezMax or not (dono.estado == "Livre" or ug > V.desde) and agora - V.desde > 0.5 then
-		if bateu then di.recuaDesde = agora; di.recuaAte = agora + D.recuo end
-		V.de = dono == V.a and V.b or V.a; V.desde = agora; V.espera = entre2(D.estuda)
+	local de = V.de; local ug = de.ia and de.ia.ultimoGolpe and de.ia.ultimoGolpe.t or 0
+	if V.fase == "rodear" then
+		if agora - V.desde > V.espera and de.estado == "Livre" then V.fase = "atacar"; V.desde = agora end
+	else
+		local bateu = ug > V.desde and agora - ug > D.aposGolpe and de.estado == "Livre"
+		local passou = agora - V.desde > (V.fase == "contra" and D.contraMax or D.vezMax) + (ug > V.desde and 2 or 0)
+		if bateu or passou then
+			local outro = de == V.a and V.b or V.a
+			if bateu and V.fase == "atacar" and math.random() < D.contra then V.fase = "contra"; V.de = outro
+			else
+				if V.fase == "atacar" then V.de = outro end                           -- quem respondeu tambem comeca a proxima
+				V.fase = "rodear"; V.espera = entre2(D.estuda); if math.random() < 0.5 then V.giro = -V.giro end
+			end
+			V.desde = agora
+		end
 	end
-	return V.de == L and agora - V.desde >= V.espera
+	return V.fase, V.de == L
 end
 local function decidirCombate(L, I, a, agora, piv)
 	local c, dist = A.pontoProximo(a, piv.Position)
@@ -821,14 +841,15 @@ local function decidirCombate(L, I, a, agora, piv)
 	local anun = ataqueAnunciado(L, a, dist)
 	-- 21/12: briga lobo x lobo a pe (selvagem x lobo do jogador): encara, um de cada vez (P.duelo). Jogador, montado e presa: como antes.
 	local X = A.lobos[a]
-	local duelo = P.duelo and X and X.ia and not X.montada and not L.montada and not L.nadando and not X.nadando and dist <= P.duelo.raio
+	local duelo = P.duelo and X and X.ia and not X.montada and not L.montada and not L.nadando and not X.nadando and dist <= (I.duelo and P.duelo.raioSai or P.duelo.raio)
 	if duelo then
 		local para = flat(c - piv.Position)
 		local bl, por = bloqueado(L, piv.Position, para.Magnitude > 0.1 and para.Unit or fr.Unit, math.min(P.sonda, dist))
 		if bl and por ~= "corpo do alvo" then duelo = false end
 	end
 	I.duelo = duelo or nil
-	local minhaVez = duelo and vezDoDuelo(L, I, X, agora)
+	local faseD, minhaVez; if duelo then faseD, minhaVez = vezDoDuelo(L, I, X, agora) end
+	minhaVez = minhaVez and faseD ~= "rodear"
 	if not duelo then I.vez = nil end
 	if I.vidaAnt and L.vida < I.vidaAnt then I.golpesTrocados += 1 end      -- golpe recebido tambem conta como troca
 	I.vidaAnt = L.vida
@@ -887,12 +908,37 @@ local function decidirCombate(L, I, a, agora, piv)
 	elseif plano == "Pressionar" and duelo then
 		local D, esc = P.duelo, L.esc or 1
 		I.fase = nil; I.abrir = nil; I.posHab = nil; I.encostou = nil
-		local alinhado = math.deg(math.abs(angAlvo)) <= D.alinha
-		local v = 0
-		if I.recuaAte and agora >= I.recuaDesde and agora < I.recuaAte or dist < distMin(L) - 1.2 * esc and not minhaVez then v = -D.velRecuo
-		elseif minhaVez and alinhado and dist > distMin(L) + 0.1 then v = dist > D.trote * esc and P.velocidades.Trote or P.velocidades.Andar * 1.4 end
-		local m = I.mov
-		if m and m.duelo then m.ponto = c; m.v = v else I.mov = {duelo = true, ponto = c, v = v} end
+		local graus = math.deg(math.abs(angAlvo)); local folga = folgaCapsulas(piv, alvoCf, esc, X.esc or 1)
+		local alvoP, v, rapido = c, 0, false
+		if faseD == "rodear" then
+			local V = I.vez
+			local meuM = piv.Position + fr.Unit * 2.196 * esc; local delM = alvoCf.Position + flat(alvoCf.LookVector).Unit * 2.196 * (X.esc or 1)
+			local centro = V and ((meuM + delM) / 2):Lerp(V.c0, D.prende) or delM       -- c0: a briga nao sai andando pelo mapa
+			local rel = flat(meuM - centro); if rel.Magnitude < 0.1 then rel = -fr end
+			if I.travadoDesde and agora - I.travadoDesde > 0.25 and agora - (I.virouRoda or 0) > 1 then    -- arvore ou borda no caminho: roda para o outro lado
+				I.virouRoda = agora; if V then V.giro = -V.giro else I.giroRoda = -(I.giroRoda or 1) end
+			end
+			local s = V and V.giro or I.giroRoda or 1
+			local p = centro + girar(rel.Unit, math.rad(D.passoRoda * s)) * D.raioRoda * math.clamp((esc + (X.esc or 1)) / 2, 0.75, 1.25) * (V and 1 or 1.4)
+			p = noTerritorio(I, p)
+			if folga >= D.folgaSai then
+				if I.mov and I.mov.duelo then I.mov = nil end
+				irPara(L, I, p, "Trote", 0.5, nil, true); alvoP = nil
+			else                                                                    -- colado: sai recuando e virando para o lado
+				alvoP = p; rapido = true
+				v = math.deg(math.abs(angAssinado(fr.Unit, flat(p - piv.Position)))) < 60 and P.velocidades.Trote or -D.velRecuo
+			end
+		elseif faseD == "contra" and not minhaVez or minhaVez and I.vez and (I.ultimoGolpe and I.ultimoGolpe.t or 0) > I.vez.desde and agora - I.ultimoGolpe.t > D.sai then
+			if folga < 6 then v = -D.velRecuo; rapido = true end                          -- ja mordeu: sai recuando de frente; quem responde vai atras
+		elseif minhaVez then
+			rapido = true
+			if graus <= D.alinha then v = folga > 5 and P.velocidades.Corrida or folga > 1.5 and P.velocidades.Trote or dist > distMin(L) + 0.1 and P.velocidades.Andar * 1.4 or 0
+			elseif folga > 3 and graus < 110 then v = P.velocidades.Trote * 0.6 end       -- vira ja andando
+		elseif folga > 1.2 and folga < 5 and not mordendo(X) then v = -D.velDefesa end    -- o outro vem: cede um passo de frente para ele
+		if alvoP then
+			local m = I.mov
+			if m and m.duelo then m.ponto = alvoP; m.v = v; m.rapido = rapido else I.mov = {duelo = true, ponto = alvoP, v = v, rapido = rapido} end
+		end
 	elseif plano == "Pressionar" then
 		-- 19/11 (duelo "parado"): pressao em CICLOS de entrar e abrir, sem estacionar na faixa de alcance.
 		--   ENTRAR: arco curto ate a distancia de contato, de um lado (P.pressao.arco), mordendo/arranhando ANDANDO (r7).

@@ -373,10 +373,12 @@ return {
 		pressao = {arco = 35, andarAte = 9, golpesPorEntrada = 2, esperaContato = 0.55, coladoMax = 0.7,   -- r7: arcos maiores (giro/variacao)
 			abrirAng = 90, abrirRaio = 11, abrirSeg = 1.8, reentrarMin = 8, retaAte = 11, antecipa = 0.6, retaLado = 0},   -- retaLado 30 testado (r5) e descartado: precisao caiu
 		ritmoGolpes = 3,                      -- golpes basicos seguidos antes de rodear e voltar
-		-- 21/12 lote "Briga entre lobos" [PROVISORIO]: lobo x lobo a pe, um de cada vez avanca e morde; o outro encara e recua um passo.
-		-- estuda = espera antes de avancar; vezMax = passa a vez sem ter batido; intervalo = golpe em rival que olha para outro lado;
-		-- alinha = graus para avancar; encara = graus de folga parado; esquiva = segundos entre esquivas na briga; certeza = so morde com a boca este tanto mais perto; bote = folga do focinho ao morder
-		duelo = {raio = 16, estuda = {0.7, 1.3}, vezMax = 4, aposGolpe = 0.8, recuo = 0.7, velRecuo = 3, intervalo = 3.5, giro = 120, alinha = 30, encara = 12, trote = 9, esquiva = 20, certeza = 0.5, bote = 0.9, veloBote = 9},
+		-- 21/12 lote "Briga entre lobos" r2 [PROVISORIO]: lobo x lobo a pe, em rodadas: os dois trotam em volta um do outro, um entra correndo e
+		-- morde, as vezes o outro responde na hora, e voltam a rodear. estuda = segundos rodeando; vezMax/contraMax = desiste do ataque; contra =
+		-- chance da resposta; raioRoda/passoRoda = circulo; folgaSai = colado, sai recuando; intervalo = rival que olha para outro lado;
+		-- alinha = graus para correr; esquiva = segundos entre esquivas; certeza = so morde com a boca este tanto mais perto; bote = folga do focinho
+		duelo = {raio = 16, raioSai = 26, estuda = {1, 1.8}, vezMax = 3, contraMax = 1.6, contra = 0.35, aposGolpe = 0.6, sai = 0.5, raioRoda = 9.5, passoRoda = 55, folgaSai = 1.5, prende = 0.4,
+			velRecuo = 6, velDefesa = 2.5, intervalo = 3, giro = 140, giroAtaque = 260, alinha = 45, encara = 12, esquiva = 20, certeza = 0.5, bote = 0.9, veloBote = 11},
 	},
 	Investida = {
 		largura = 5, multDano = 1.2, recarga = 6, energia = 15, alcanceMordida = 1.5,   -- 15/11: 4 mordia alvo a 10 studs (focinho ~6,5 do pivo)

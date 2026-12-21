@@ -4475,3 +4475,9 @@ Limitações: só se caça montado (Adulto/Ancião), então lobo novo depende de
 - **Não testado:** 2 jogadores reais e celular.
 - **Aprovação.** Itens 1 a 5 aprovados pelo Codex (delegado). Aguarda o usuário.
 - **Place.** rpg_roblox salvo na versão 896 (volta 883). Cópia no Studio: `ServerStorage._Backup_Lobo_21dez_briga`.
+
+### 21/12/2026 — Briga entre lobos r2 (usuário reprovou a primeira: "ta mto parado essas brigas")
+- **Agora em rodadas:** os dois trotam em volta um do outro (1 a 1,8 s), um entra correndo e morde, às vezes o outro responde na hora (35%), e os dois saem e voltam a rodear. A roda fica presa perto de onde a briga começou. Dano e vida iguais. Números PROVISÓRIOS.
+- **Medido em 40 s (lobo do jogador / selvagem):** tempo andando Jovem 88%/68%, Pré-adulto 86%/78%, Adulto 74%/70%, Ancião 84%/79%; golpes certos 6/5, 3/8, 4/4, 4/5 (o 3 do Pré-adulto ficou abaixo da meta de 4; em outra rodada deu 5).
+- **Aprovação.** Itens 1 e 2 aprovados de novo pelo Codex (delegado). Aguarda o usuário.
+- **Place.** rpg_roblox salvo na versão 903 (volta 896 = briga parada; 883 = antes do lote).
