@@ -3114,4 +3114,9 @@ Visto no teste, não mudado: Submersão que "não chega" (fundo acaba à frente,
 - Play: bancada forma a malha no manequim (1/3, 2/3, 3/3); no fundo a malha aparece na cabeça; aro e rebites 149,134,97/50,56,46 com a de Crocodilo e 98,30,122 com a de Basilisco.
 - Vídeo dos dois lotes: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/lotes_2212_tarde.mp4` (72,7 s; capítulos em `capitulos_lotes_2212.txt`). Codex vídeo 2/3: 1–3 "parece bom"; 4 "ajustar" (o visor fica encoberto: deitado de bruços, o rosto fica virado para o crocodilo) — fica para o usuário.
 - **Place salvo v346 (volta v343).**
-- Não feito: "Nascimento do filhote" — o place não tem marcador de ninho e o jogador de teste já tem crocodilo; precisa de teste com 2 jogadores (o 2º sem crocodilo) e marcador temporário.
+
+## 22/12 — Lote "Nascimento do filhote" (só teste, nada mudado; aprovado pelo Codex (delegado) no vídeo)
+- Teste com servidor local + 1 jogador (`ExecuteMultiplayerTestAsync(1)`), roteiros temporários `TESTE_Ovo`/`TESTE_OvoCli` (apagados depois): marcador `NinhoCrocodiloPrimordial` só no Play (o place não tem ninho); o jogador -1 tinha crocodilo gravado de testes antigos, então o roteiro zerou `tem`/`ovo` só nesta sessão; guardas do ninho paradas.
+- Resultado (log): "Player1 pegou o ovo" → `OvoCrocodilo=true` → chocar → `OvoCrocodiloAte` (10 s, "Chocando… 10…1") → "crocodilo de Player1 no mundo (Filhote)" → "nasceu o crocodilo de Player1"; Filhote escala 0,30, a 10 studs do dono, nivelado no chão plano (vídeo). Os 35,5° medidos no pivô são o eixo de referência do modelo (iguais em chão plano e na borda do ninho), não o corpo.
+- Visto: se o jogador choca colado ao ninho, o filhote nasce em cima da borda do ninho (corpo acompanha a borda). Não mudado; no jogo o ovo vai ser chocado no Refúgio (decisão do usuário).
+- Vídeo: capítulo 5 de `review/rpg_2112/video/lotes_2212_tarde.mp4` (105,5 s). Codex vídeo 1/3: "parece bom".
