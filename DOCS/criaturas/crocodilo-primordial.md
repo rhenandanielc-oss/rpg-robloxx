@@ -3133,3 +3133,4 @@ Resultado (22/12, aguarda o usuário; opinião do Codex não é aprovação):
 3. Agarrão/mão no chão — 2 rodadas de 120 s logo após iniciar o Play, jogador na beira junto de um selvagem: o selvagem não agarrou o jogador (0 agarrões), então não reproduziu; sem causa achada, nada mudado. Codex vídeo: "não dá para ver" (só cartão).
 - Teste do nascimento: 1 rodada caiu porque o DataStore do Roblox respondeu 503 e expulsou o jogador de teste; repetida.
 - Vídeo: `review/rpg_2112/video/acertos_finos_2212.mp4` (50 s). **Place salvo v351 (volta v346).**
+- **22/12: usuário aprovou o lote "Acertos finos"** ("aprovo") — visor com brilho, filhote longe do ninho, Agarrão investigado sem mudança.
