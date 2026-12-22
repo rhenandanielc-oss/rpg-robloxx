@@ -62,6 +62,9 @@ ev.OnClientEvent:Connect(function(d)
 		for peca in pairs(A.pecas) do total += 1; if d.pecas and d.pecas[arm .. "_" .. peca] then feitas += 1 end end
 		if feitas > 0 then tem = true; o += 1; linha(100 + o, "Armadura de " .. A.nome .. ": " .. feitas .. "/" .. total, Color3.fromRGB(210, 200, 150)) end
 	end
+	for _, e in ipairs(CFG.extras or {}) do                       -- 22/12 capacete aquatico
+		if d.pecas and d.pecas[e.arm .. "_" .. e.peca] then tem = true; o += 1; linha(200 + o, e.nome, Color3.fromRGB(150, 220, 190)) end
+	end
 	temItens = tem; mostrarLista()
 end)
 

@@ -1068,6 +1068,86 @@ lab.ChildAdded:Connect(function(c)
 		selaM = c; sela = c:FindFirstChildWhichIsA("MeshPart") or c:WaitForChild("CR_Croc_Sela", 5); par = {}
 	end
 end)
+-- 22/12 lote "Mergulho fundo e capacete aquatico" (decisoes do usuario): com o Capacete Aquatico, montado na agua, SUBIR e DESCER
+-- (segurando; Espaco e C no PC) afundam o crocodilo inteiro com o cavaleiro; barra de AR no alto (o servidor conta e decide).
+-- Sem o capacete os botoes nao aparecem (C so recebe o aviso do servidor). So visual e intencao. RETORNO: apagar este bloco.
+do
+	local pg = lp:WaitForChild("PlayerGui"); local velho = pg:FindFirstChild("HUD_FundoCrocodilo" .. SUF); if velho then velho:Destroy() end
+	local g = novo("ScreenGui", {Name = "HUD_FundoCrocodilo" .. SUF, ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5}, pg)
+	local segura = {subir = false, descer = false}; local teclaSub, teclaDes = false, false
+	local function botao(nome, rotulo)
+		local b = novo("TextButton", {Name = nome, Size = UDim2.fromOffset(104, 48), BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.15, AutoButtonColor = false,
+			TextColor3 = COR.creme, Font = Enum.Font.GothamBold, TextSize = 14, Text = rotulo, Visible = false}, g)
+		cantos(b, UDim.new(1, 0)); local st = contorno(b, COR.turquesa, 1.5, 0.35)
+		b.InputBegan:Connect(function(io)
+			if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then segura[nome] = true; st.Transparency = 0 end
+		end)
+		b.InputEnded:Connect(function(io)
+			if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then segura[nome] = false; st.Transparency = 0.35 end
+		end)
+		return b
+	end
+	local bS, bD = botao("subir", "SUBIR"), botao("descer", "AFUNDAR")
+	-- barra de ar (alto, no meio) + aviso curto embaixo dela
+	local barra = novo("Frame", {Name = "Ar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(220, 14),
+		BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.25, BorderSizePixel = 0, Visible = false}, g)
+	cantos(barra, UDim.new(1, 0)); contorno(barra, COR.turquesa, 1.2, 0.4)
+	local enche = novo("Frame", {Name = "Enche", Size = UDim2.fromScale(1, 1), BackgroundColor3 = COR.turquesa, BorderSizePixel = 0}, barra)
+	cantos(enche, UDim.new(1, 0))
+	texto(barra, {Name = "Rotulo", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -6, 0.5, 0), Size = UDim2.fromOffset(30, 16), TextSize = 12,
+		Font = Enum.Font.GothamBlack, Text = "AR", TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.4})
+	local aviso = texto(g, {Name = "Aviso", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(360, 22), TextSize = 14,
+		TextStrokeTransparency = 0.4, Text = ""})
+	local nAv = 0
+	croc:GetAttributeChangedSignal("AvisoFundo"):Connect(function()
+		if not souCavaleiro() then return end
+		local txt = tostring(croc:GetAttribute("AvisoFundo") or ""):match("^(.-)|") or ""
+		nAv += 1; local meu = nAv; aviso.Text = txt
+		task.delay(2.5, function() if nAv == meu then aviso.Text = "" end end)
+	end)
+	UIS.InputBegan:Connect(function(io, gp)
+		if UIS:GetFocusedTextBox() then return end   -- Espaco vem como 'processado' (o pulo e do PlayerModule): so ignora digitando
+		if io.KeyCode == Enum.KeyCode.Space then teclaSub = true elseif io.KeyCode == Enum.KeyCode.C then teclaDes = true end
+	end)
+	UIS.InputEnded:Connect(function(io)
+		if io.KeyCode == Enum.KeyCode.Space then teclaSub = false elseif io.KeyCode == Enum.KeyCode.C then teclaDes = false end
+	end)
+	local ultN, ultEnvio = 0, 0
+	RS.Heartbeat:Connect(function()
+		if not g.Parent then return end
+		local sou = montado() and souCavaleiro(); local agua = croc:GetAttribute("EstadoChao") == "agua"
+		local tem = lp:GetAttribute("CapaceteAquatico") == true
+		local vis = sou and agua and tem
+		bS.Visible = vis; bD.Visible = vis
+		if vis then
+			local cel = ehCelular()
+			local ts, td = cel and "SUBIR" or "SUBIR [Espaço]", cel and "AFUNDAR" or "AFUNDAR [C]"   -- "Descer" ja e o botao de sair da sela
+			if bS.Text ~= ts then bS.Text = ts end; if bD.Text ~= td then bD.Text = td end
+			local w = cel and 104 or 140; bS.Size = UDim2.fromOffset(w, 48); bD.Size = UDim2.fromOffset(w, 48)
+			-- acima do Correr (lado direito), lado a lado; sem o HUD, no meio da direita
+			local cr = ui and ui.correr and ui.correr.b
+			local o = g.AbsolutePosition; local W = g.AbsoluteSize.X
+			local xr, y = W - 12, g.AbsoluteSize.Y * 0.4
+			if cr and cr.AbsoluteSize.X > 0 then xr = cr.AbsolutePosition.X - o.X + cr.AbsoluteSize.X; y = cr.AbsolutePosition.Y - o.Y - 10 - 48 end
+			bD.Position = UDim2.fromOffset(xr - w, y); bS.Position = UDim2.fromOffset(xr - 2 * w - 8, y)
+		end
+		-- comando: -1 descer, 1 subir, 0 parado; repete enquanto segura (o servidor solta sozinho em 0,6 s)
+		local n = 0
+		if sou and agua then
+			if segura.subir or teclaSub then n = 1 elseif segura.descer or teclaDes then n = -1 end
+		end
+		if Cmd and sou and (n ~= ultN or (n ~= 0 and os.clock() - ultEnvio > 0.3)) then Cmd:FireServer("fundo", n); ultN = n; ultEnvio = os.clock() end
+		if not sou then ultN = 0 end
+		-- ar
+		local ar, mx = croc:GetAttribute("ArCavaleiro"), croc:GetAttribute("ArMax") or 60
+		barra.Visible = sou and ar ~= nil
+		if barra.Visible then
+			local f = math.clamp(ar / mx, 0, 1); enche.Size = UDim2.fromScale(f, 1)
+			enche.BackgroundColor3 = f < 0.25 and Color3.fromRGB(235, 90, 70) or COR.turquesa
+		end
+	end)
+	script.Destroying:Connect(function() g:Destroy() end)
+end
 -- direcao pelo teclado relativa a camera (quando o Humanoid sentado nao da MoveDirection, ex.: place sem PlayerModule)
 local K = Enum.KeyCode
 local function dirTeclado()

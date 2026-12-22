@@ -3069,3 +3069,29 @@ Hashes (repositório = Studio): PoderesTeste 698918778, IACrocodilo 57397493, Ni
 Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/acertos_do_crocodilo.mp4` (96,8 s; capítulos em `capitulos_acertos.txt`).
 Achado no teste: a área do lago neste place é toda irregular (não há trecho plano); o ponto (-200, -305) fica na beira de um barranco de 12,3 → 4. Os testes finais usaram um piso plano temporário no Play.
 Falta: levar ao `rpg_roblox` (chat do Lobo usa o place); conferir lá a Submersão repetida.
+
+## 22/12 — Lote "Mergulho fundo e capacete aquático": decisões do usuário (antes de construir)
+- **Capacete:** só para o mergulho fundo. Qualquer um monta; sem o capacete, o mergulho montado continua raso, e com ele o crocodilo afunda inteiro com o cavaleiro.
+- **Como conseguir:** na bancada do Pântano (o mesmo sistema das peles e armaduras). Receita PROVISÓRIA: 2 peles de Crocodilo + 1 de Basilisco.
+- **Ar:** barra de ar com o capacete, cerca de 60 s (PROVISÓRIO). Quando acaba, o crocodilo sobe sozinho; na superfície o ar volta.
+- **Controle:** tecla e botão no celular para Descer e para Subir; no fundo ele nada livre.
+- **Cabeça:** o capacete fica guardado e aparece na cabeça só no fundo. Ao subir, o Capuz volta.
+- **Visual:** elmo fechado de placas de metal escuro (estilo das armaduras do Pântano), com visor de vidro esverdeado.
+
+## 22/12 — Lote "Mergulho fundo e capacete aquático": APROVADO pelo usuário 22/12 (sem salvar o place; malha do capacete não enviada)
+| Item | O que foi feito | Evidência |
+|---|---|---|
+| 1. Capacete no Blender | `BLENDER/Equipamentos/Armaduras_Pantano/scripts/construir_capacete_aquatico.py` (r3: casco arredondado de metal escuro, visor de vidro verde com grade, respiros laterais com brilho, gola, crista, rebites de bronze; 7.036 tris). GLB em `export/aquatico_r3/Capacete_Aquatico.glb` (136 KB). **Não enviado ao Roblox** (precisa de autorização); no jogo aparece uma versão PROVISÓRIA de partes | folha `review/aquatico_r3.jpg` |
+| 2. Bancada | Config `extras` (peça avulsa, não entra no expositor). Servidor: aviso próprio "Fazer Capacete Aquático" (F, separado do aviso da bancada), receita com mais de um item (fila 2 Crocodilo + 1 Basilisco), gasta tudo junto ao formar; atributo `CapaceteAquatico` no jogador. Cliente: "Capacete Aquático" na lista | 3 toques → "Capacete Aquático pronto"; peles 5→3 e 2→1 |
+| 3. Afundar/Subir | `PoderesTeste` (`M.fundoPasso`, comando `fundo` −1/0/1, vale 0,6 s): afunda 4 studs/s até 1 stud acima do fundo, segue o fundo; poder montado recusado no fundo [PROVISÓRIO]. `MontariaCrocodilo_Cliente`: botões SUBIR / AFUNDAR (Espaço / C no PC; "AFUNDAR" porque "Descer" já é sair da sela), só montado, na água e com o capacete | piscina 26 de fundo: 28,6 → 3,9/7,9 em ~6 s; sem capacete: aviso e fica em 28,6 |
+| 4. Troca na cabeça | atributo `NoFundo` (profundidade > 0,3) → servidor das peles veste o capacete no lugar do Capuz; zera ao subir, ao sair da água e ao desmontar | Capuz na superfície, capacete no fundo, Capuz de volta |
+| 5. Barra de ar | 60 s com a cabeça do cavaleiro 0,3 abaixo da água; recarga 20/s; < 25% fica vermelha; acabou → "Sem ar: subindo" e sobe sozinho [PROVISÓRIO] | ar acabou a 24,7 abaixo do nado e o crocodilo subiu |
+| 6. Câmera e segurança | câmera do jogo (sem mudança) ficou ≥ 10 studs acima do chão nadando para a rampa e virando; desmontar no fundo: cavaleiro nadando, chegou a 29,3 (superfície 30) | vídeo cap. 6 |
+
+Hashes (repositório = Studio, solto e pacote): PoderesTeste 658437978, MontariaCrocodilo_Cliente 734695802, PelesArmaduras_Servidor 780715071 (inclui `tirarTeste` no BindableFunction de teste), PelesArmaduras_Cliente 623771969, Config 435938689 (pacote 280739518).
+Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/mergulho_fundo.mp4` (139,8 s; capítulos em `capitulos_mergulho.txt`). Piscina funda só no Play (o lago do place tem 8 studs e embaixo há um Baseplate em y 0).
+Limites conhecidos: o aviso "Fazer Capacete Aquático" continua na bancada depois de feito (responde "Você já tem"); um teste isolado parou a 10 studs do fundo uma vez e não se repetiu; parede vertical faz o crocodilo subir por ela (regra antiga da beira do lago).
+- **22/12, decisão do usuário ("1"):** o aro do visor e os rebites do Capacete Aquático ficam **na cor da armadura vestida**: roxo das cristas com a de Basilisco; com a de Crocodilo ou sem armadura, como no Blender (aro de metal escuro, rebites de bronze). Servidor das peles: ao vestir o capacete com `vestida == "basilisco"`, partes `_aro` / `_acento` recebem `TEMA.basilisco.crista` (hash 186722428, solto e pacote). Play: aro 98,30,122 com a de Basilisco. Imagem do Blender: `BLENDER/Equipamentos/Armaduras_Pantano/review/combina/combina_capacete_armaduras_r2.jpg` (script `render_capacete_com_armaduras.py`). A versão provisória de partes não tem rebites; eles chegam com a malha.
+
+## 22/12 — Modo sem aprovação (decisão do usuário neste chat)
+Palavras do usuário (22/12): "Quero que faca diversos lotes agora, sem minha aprovacao, pois terei de sair, lhe dou qualquer permissao que precisar, quero que trabalhe por mais de uma-duas horas, sem minha aprovacao, prossiga continuamente". Próximo lote escolhido por ele: "Pontas soltas". Aplicado como o modo automático de 12/12: Claude faz, testa e o "ok" do Codex aprova o item ("aprovado pelo Codex (delegado)"); salvar só no place do Crocodilo; commits só dos arquivos deste chat; sem push; nada no `rpg_roblox` nem em arquivos de outras criaturas; nenhuma regra de jogo nova (fica pendente para o usuário). Envio do capacete do Blender ao Roblox: coberto por "qualquer permissão".

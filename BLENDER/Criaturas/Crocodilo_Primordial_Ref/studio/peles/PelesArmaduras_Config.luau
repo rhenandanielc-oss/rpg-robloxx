@@ -15,6 +15,12 @@ return {
 		basilisco = {nome = "Basilisco", item = "peleBasilisco",
 			pecas = {capuz = {peleBasilisco = 1}, botas = {peleBasilisco = 2}, peitoral = {peleBasilisco = 3}}},
 	},
+	-- 22/12 lote "Mergulho fundo e capacete aquatico": pecas avulsas (nao entram no expositor; feitas depois das armaduras).
+	-- Capacete Aquatico: deixa o cavaleiro afundar com o crocodilo; aparece na cabeca so no fundo. Receita [PROVISORIO].
+	extras = {
+		{arm = "aquatico", peca = "capacete", nome = "Capacete Aquático", receita = {{"peleCrocodilo", 2}, {"peleBasilisco", 1}},
+			pronto = "Capacete Aquático pronto: ele aparece quando você mergulhar fundo montado no crocodilo"},
+	},
 	ordem = {"capuz", "botas", "peitoral"},             -- a bancada faz a primeira peca que falta e que da para pagar
 	nomePeca = {capuz = "Capuz", botas = "Botas", peitoral = "Peitoral"},
 	pele = {

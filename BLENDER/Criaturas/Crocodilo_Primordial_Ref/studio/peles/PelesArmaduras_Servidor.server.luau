@@ -67,9 +67,24 @@ local TEMA = {
 	basilisco = {couro = Color3.fromRGB(24, 28, 30), duro = Color3.fromRGB(34, 50, 38), escama = Color3.fromRGB(30, 64, 40), escama2 = Color3.fromRGB(60, 94, 50),
 		osso = Color3.fromRGB(164, 154, 120), ferro = Color3.fromRGB(62, 44, 30), musgo = Color3.fromRGB(48, 70, 32), brilho = Color3.fromRGB(196, 255, 40), crista = Color3.fromRGB(98, 30, 122)},
 }
+TEMA.aquatico = {couro = Color3.fromRGB(30, 26, 20), ferro = Color3.fromRGB(56, 64, 50), acento = Color3.fromRGB(149, 134, 97),   -- 22/12 capacete aquatico
+	brilho = Color3.fromRGB(60, 240, 170), vidro = Color3.fromRGB(70, 150, 110)}
+local EXTRA = {}                                                 -- 22/12: pecas avulsas por "<arm>_<peca>"
+for _, e in ipairs(CFG.extras or {}) do EXTRA[e.arm .. "_" .. e.peca] = e end
+local function nomeDe(arm, peca)                                 -- "Capuz de Crocodilo" / "Capacete Aquático"
+	local e = EXTRA[arm .. "_" .. peca]; if e then return e.nome end
+	return CFG.nomePeca[peca] .. " de " .. CFG.armaduras[arm].nome
+end
 -- material/cor por camada (vale para as partes provisorias e para estilizar as malhas)
 local function estilo(arm, camada)
 	local T = TEMA[arm]; local c = camada:gsub("_[ED]$", "")
+	if arm == "aquatico" then                                    -- 22/12: metal escuro, couro no queixo, rebites de bronze, visor de vidro verde
+		if c == "vidro" then return Enum.Material.Glass, T.vidro, 0 end
+		if c == "couro" then return Enum.Material.Leather, T.couro, 0 end
+		if c == "acento" then return Enum.Material.Metal, T.acento, 0 end
+		if c == "brilho" then return Enum.Material.Neon, T.brilho, 0 end
+		return Enum.Material.Metal, T.ferro, 0
+	end
 	if c == "couro" or c == "cano" then return Enum.Material.Leather, T.couro, 0
 	elseif c == "duro" or c == "ombreira" then return Enum.Material.Leather, T.duro, 0
 	elseif c == "escamas" or c == "placas" then return Enum.Material.Slate, T.escama, 0
@@ -95,7 +110,16 @@ local function construirMolde(arm, peca)
 	end
 	local function C(x, y, z) return CFrame.new(x, y, z) end
 	local A = CFrame.Angles; local r = math.rad
-	if peca == "capuz" then
+	if peca == "capacete" then
+		-- 22/12 PROVISORIO de partes (vale ate a malha do Blender ser enviada): casco redondo, visor de vidro verde, aro, gola, crista
+		P(1, "ferro", Vector3.new(1.66, 1.62, 1.68), C(0, 4.92, 0.02), "bola")
+		P(2, "aro", Vector3.new(0.12, 0.92, 1.08), C(0, 4.94, -0.74) * A(0, r(90), 0), "cilindro")
+		P(2, "vidro", Vector3.new(0.13, 0.7, 0.88), C(0, 4.94, -0.81) * A(0, r(90), 0), "cilindro").Transparency = 0.45
+		P(3, "gola", Vector3.new(0.26, 1.9, 1.9), C(0, 4.27, 0.02) * A(0, 0, r(90)), "cilindro")
+		for _, sx in ipairs({-1, 1}) do P(3, "gola", Vector3.new(0.18, 0.42, 0.42), C(sx * 0.82, 4.9, 0.05), "cilindro") end
+		P(4, "crista", Vector3.new(0.08, 0.26, 1.5), C(0, 5.75, 0.1))
+		for _, sx in ipairs({-1, 1}) do P(5, "brilho", Vector3.new(0.04, 0.18, 0.18), C(sx * 0.92, 4.9, 0.05), "cilindro") end
+	elseif peca == "capuz" then
 		-- E1 capuz de couro (rosto livre) + manto curto nos ombros
 		P(1, "couro", Vector3.new(1.52, 0.3, 1.54), C(0, 5.6, 0.04))
 		P(1, "couro", Vector3.new(1.52, 1.3, 0.3), C(0, 4.98, 0.66))
@@ -238,6 +262,11 @@ local function prepararMoldes()
 			local mm = construirMolde(arm, peca); mm:SetAttribute("Provisorio", true); mm.Parent = pastaMoldes; n += 1
 		end
 	end end
+	for nome, e in pairs(EXTRA) do                              -- 22/12 capacete aquatico (provisorio de partes ate a malha chegar)
+		if not (pastaMoldes:FindFirstChild(nome) and pastaMoldes[nome].PrimaryPart) then
+			local mm = construirMolde(e.arm, e.peca); mm:SetAttribute("Provisorio", true); mm.Parent = pastaMoldes; n += 1
+		end
+	end
 	log("moldes: %d provisorios de partes, %d no total", n, #pastaMoldes:GetChildren())
 end
 local function molde(arm, peca) return pastaMoldes and pastaMoldes:FindFirstChild(arm .. "_" .. peca) end
@@ -258,7 +287,7 @@ local function medirRepouso()
 	rig:Destroy(); repouso = r; return r
 end
 local function membro(peca, q, R0)
-	if peca == "capuz" then return "Head" end
+	if peca == "capuz" or peca == "capacete" then return "Head" end
 	local lado = q.Name:gsub("%.%d+$", ""):match("_([ED])$")
 	if peca == "botas" then
 		if lado then return lado == "E" and "LeftLowerLeg" or "RightLowerLeg" end
@@ -292,15 +321,28 @@ local function vestir(pl)
 	local velho = ch:FindFirstChild("ArmaduraPele"); if velho then velho:Destroy() end
 	local d = dadosDe(pl); local arm = d.vestida
 	local capuz = false
+	-- 22/12 lote "Mergulho fundo": no fundo (NoFundo, posto pelo crocodilo no servidor) o Capacete Aquatico entra no lugar do Capuz
+	local fundo = pl:GetAttribute("NoFundo") == true and d.pecas["aquatico_capacete"] == true
+	local lista = {}
 	if arm and CFG.armaduras[arm] then
+		for _, peca in ipairs(CFG.ordem) do if d.pecas[arm .. "_" .. peca] and not (fundo and peca == "capuz") then table.insert(lista, {arm, peca}) end end
+	end
+	if fundo then table.insert(lista, {"aquatico", "capacete"}) end
+	if #lista > 0 then
 		local hum = ch:FindFirstChildOfClass("Humanoid")
 		local R0 = hum and hum.RigType == Enum.HumanoidRigType.R15 and medirRepouso()
 		if R0 then
 			local f = Instance.new("Folder"); f.Name = "ArmaduraPele"
-			for _, peca in ipairs(CFG.ordem) do
-				local mo = d.pecas[arm .. "_" .. peca] and molde(arm, peca)
+			for _, ap in ipairs(lista) do
+				local arm, peca = ap[1], ap[2]
+				local mo = molde(arm, peca)
 				if mo and mo.PrimaryPart then
 					local c = mo:Clone(); c:PivotTo(CFrame.identity)
+					if peca == "capacete" and d.vestida == "basilisco" then   -- 22/12 usuario: aro do visor e rebites na cor da armadura vestida (Basilisco = roxo; Crocodilo/sem = bronze)
+						for _, q in ipairs(c:GetDescendants()) do
+							if q:IsA("BasePart") and (q.Name:match("_aro$") or q.Name:match("_acento")) then q.Color = TEMA.basilisco.crista end
+						end
+					end
 					local origem = c.PrimaryPart; c.PrimaryPart = nil; origem:Destroy()
 					for _, q in ipairs(c:GetChildren()) do
 						if q:IsA("BasePart") then
@@ -313,7 +355,7 @@ local function vestir(pl)
 							else q:Destroy() end
 						end
 					end
-					c.Parent = f; if peca == "capuz" then capuz = true end
+					c.Parent = f; if peca == "capuz" or peca == "capacete" then capuz = true end
 				end
 			end
 			f.Parent = ch
@@ -468,26 +510,41 @@ local function manequim(pai, pe, s, nome)
 	return m
 end
 local function nomeItem(item) return CFG.itens[item].nome end
-local function proximaPeca(d)                          -- primeira peca que falta e que da para pagar (ordem: conjunto, depois capuz/botas/peitoral)
-	local falta
-	for _, arm in ipairs({"crocodilo", "basilisco"}) do
+local function filaDe(item, n) local f = {}; for _ = 1, n do table.insert(f, item) end; return f end
+local function proximaPeca(d, so)                      -- primeira peca que falta e que da para pagar (ordem: conjunto, depois capuz/botas/peitoral)
+	local falta                                          -- 22/12: so = "<arm>_<peca>" de uma peca avulsa (botao proprio na bancada)
+	for _, arm in ipairs(so and {} or {"crocodilo", "basilisco"}) do
 		local A = CFG.armaduras[arm]
 		for _, peca in ipairs(CFG.ordem) do
 			if not d.pecas[arm .. "_" .. peca] then
 				local item, n = next(A.pecas[peca])
-				if (d.itens[item] or 0) >= n then return arm, peca, item, n end
+				if (d.itens[item] or 0) >= n then return arm, peca, item, n, filaDe(item, n) end
 				local tem = (d.itens[item] or 0) > 0
 				if not falta or (tem and not falta.tem) then falta = {arm = arm, peca = peca, item = item, n = n - (d.itens[item] or 0), tem = tem} end
 			end
 		end
 	end
+	for _, e in ipairs(CFG.extras or {}) do                       -- 22/12 pecas avulsas (capacete aquatico), receita com mais de um item
+		if not d.pecas[e.arm .. "_" .. e.peca] and (not so or so == e.arm .. "_" .. e.peca) then
+			local fila, ok = {}, true
+			for _, r in ipairs(e.receita) do
+				for _ = 1, r[2] do table.insert(fila, r[1]) end
+				if (d.itens[r[1]] or 0) < r[2] then
+					ok = false
+					if not falta then falta = {arm = e.arm, peca = e.peca, item = r[1], n = r[2] - (d.itens[r[1]] or 0), tem = false} end
+				end
+			end
+			if ok then return e.arm, e.peca, fila[1], #fila, fila end
+		end
+	end
 	return nil, falta
 end
+local function usado(s, k) local c = 0; for i = 1, k do if s.fila[i] == s.fila[k] then c += 1 end end; return c end   -- quantos deste item ate a k-esima
 local function textoBancada(pl)
 	local d = dadosDe(pl)
 	if sessao and sessao.pl == pl then
 		if sessao.formando then return "Formando a peça..." end
-		return string.format("Colocar %s (%d/%d)", nomeItem(sessao.item), sessao.i + 1, sessao.N)
+		return string.format("Colocar %s (%d/%d)", nomeItem(sessao.fila[sessao.i + 1] or sessao.item), sessao.i + 1, sessao.N)
 	end
 	local arm, peca, item = proximaPeca(d)
 	if arm then return "Colocar " .. nomeItem(item) end
@@ -502,6 +559,7 @@ atualizarAtributos = function(pl)
 	pl:SetAttribute("PelesVestida", d.vestida or "")
 	pl:SetAttribute("PelesBancada", textoBancada(pl))
 	pl:SetAttribute("PelesBancadaDe", sessao and sessao.pl.Name or "")
+	pl:SetAttribute("CapaceteAquatico", d.pecas["aquatico_capacete"] == true or nil)   -- 22/12: o crocodilo le (servidor) para o mergulho fundo
 end
 local function revelar(s, ate)                          -- mostra as camadas da forma ate a etapa 'ate'
 	for _, q in ipairs(s.forma:GetDescendants()) do
@@ -534,8 +592,10 @@ local function voarItem(pl, item, ate)                  -- um rolo de pele sai d
 end
 local function formar(s)
 	local d = dadosDe(s.pl)
-	if (d.itens[s.item] or 0) < s.N then cancelar("material mudou"); return end   -- confere de novo e so entao gasta
-	d.itens[s.item] -= s.N; d.pecas[s.arm .. "_" .. s.peca] = true; J.mudou(s.pl.UserId)   -- 20/12: gasta e entrega juntos; sair no meio da animacao nao perde a peca
+	local conta = {}; for _, it in ipairs(s.fila) do conta[it] = (conta[it] or 0) + 1 end   -- 22/12: receita pode ter mais de um item
+	for it, n in pairs(conta) do if (d.itens[it] or 0) < n then cancelar("material mudou"); return end end   -- confere de novo e so entao gasta
+	for it, n in pairs(conta) do d.itens[it] -= n end
+	d.pecas[s.arm .. "_" .. s.peca] = true; J.mudou(s.pl.UserId)   -- 20/12: gasta e entrega juntos; sair no meio da animacao nao perde a peca
 	local cor = TEMA[s.arm].brilho
 	local centro = s.forma:GetPivot().Position + Vector3.new(0, 2.0, 0)
 	efeitoForma(centro, cor, 2.2)
@@ -548,8 +608,8 @@ local function formar(s)
 		for _, q in ipairs(neons) do Tw:Create(q, TweenInfo.new(0.3), {Color = cor}):Play() end
 		task.wait(0.35)
 	end
-	local A = CFG.armaduras[s.arm]
-	local comp = true; for _, peca in ipairs(CFG.ordem) do if not d.pecas[s.arm .. "_" .. peca] then comp = false end end
+	local A = CFG.armaduras[s.arm]; local ex = EXTRA[s.arm .. "_" .. s.peca]
+	local comp = A ~= nil; if A then for _, peca in ipairs(CFG.ordem) do if not d.pecas[s.arm .. "_" .. peca] then comp = false end end end
 	log("%s formou %s de %s (itens: %s)", s.pl.Name, s.peca, s.arm, game:GetService("HttpService"):JSONEncode(d.itens))
 	-- a peca sobe e vai para o expositor (some aqui, aparece la)
 	local alvo = expo[s.arm] and expo[s.arm].pe
@@ -562,13 +622,14 @@ local function formar(s)
 		end
 	end
 	s.forma:Destroy(); if sessao == s then sessao = nil end
-	enviar(s.pl, CFG.nomePeca[s.peca] .. " de " .. A.nome .. (s.peca == "botas" and " prontas" or " pronto") .. (comp and " — armadura completa!" or "") .. " Vista no expositor")
+	if ex then enviar(s.pl, ex.pronto or (ex.nome .. " pronto"))
+	else enviar(s.pl, CFG.nomePeca[s.peca] .. " de " .. A.nome .. (s.peca == "botas" and " prontas" or " pronto") .. (comp and " — armadura completa!" or "") .. " Vista no expositor") end
 	if s.pl.Character then efeitoForma((alvo or cf0).Position + Vector3.new(0, 3, 0), cor, 1.2) end
 	atualizarAtributos(s.pl)
 	if d.vestida == s.arm then vestir(s.pl) end           -- ja usava este conjunto: a peca nova entra no corpo
 	for _, p in ipairs(Players:GetPlayers()) do if p ~= s.pl then atualizarAtributos(p) end end
 end
-local function colocar(pl)
+local function colocar(pl, so)
 	local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
 	if not hrp or not topo or (hrp.Position - topo.Position).Magnitude > CFG.bancada.dist + 2 then return "longe" end
 	if sessao and sessao.pl ~= pl then
@@ -578,10 +639,11 @@ local function colocar(pl)
 	local d = dadosDe(pl)
 	if sessao and sessao.formando then return "formando" end
 	if not sessao then
-		local arm, peca, item, n = proximaPeca(d)
+		if so and d.pecas[so] then enviar(pl, "Você já tem o " .. nomeDe(EXTRA[so].arm, EXTRA[so].peca)); return "ja tem" end
+		local arm, peca, item, n, fila = proximaPeca(d, so)
 		if not arm then
 			local falta = peca
-			if falta then enviar(pl, string.format("%s de %s: faltam %d %s", CFG.nomePeca[falta.peca], CFG.armaduras[falta.arm].nome, falta.n, nomeItem(falta.item)))
+			if falta then enviar(pl, string.format("%s: faltam %d %s", nomeDe(falta.arm, falta.peca), falta.n, nomeItem(falta.item)))
 			else enviar(pl, "Você já fez todas as peças") end
 			return "falta"
 		end
@@ -595,18 +657,19 @@ local function colocar(pl)
 			end
 		end
 		forma:ScaleTo(0.6); forma:PivotTo(pesBancada); forma.Parent = workspace
-		sessao = {pl = pl, arm = arm, peca = peca, item = item, N = n, i = 0, forma = forma, G = G, ult = os.clock()}
+		sessao = {pl = pl, arm = arm, peca = peca, item = item, N = n, fila = fila, i = 0, forma = forma, G = G, ult = os.clock()}
 		log("bancada: %s comecou %s de %s (%d %s, %d camadas)", pl.Name, peca, arm, n, item, G)
 		for _, p in ipairs(Players:GetPlayers()) do if p ~= pl then atualizarAtributos(p) end end
 	end
 	local s = sessao
-	if (d.itens[s.item] or 0) < s.i + 1 then cancelar("material mudou"); return "mudou" end
+	s.item = s.fila[s.i + 1]                                      -- 22/12: o item desta vez (receita com mais de um item)
+	if (d.itens[s.item] or 0) < usado(s, s.i + 1) then cancelar("material mudou"); return "mudou" end
 	s.i += 1; s.ult = os.clock()
 	voarItem(pl, s.item, pesBancada.Position + Vector3.new(0, 2.0, 0))
 	if sessao ~= s then return "cancelado" end
 	if s.i < s.N then
 		revelar(s, math.ceil(s.i * (s.G - 1) / s.N))
-		enviar(pl, string.format("%s de %s: %d/%d", CFG.nomePeca[s.peca], CFG.armaduras[s.arm].nome, s.i, s.N))
+		enviar(pl, string.format("%s: %d/%d", nomeDe(s.arm, s.peca), s.i, s.N))
 		atualizarAtributos(pl)
 		return "colocou"
 	end
@@ -647,6 +710,16 @@ local function construirBancada()
 	pp.HoldDuration = CFG.bancada.segurar; pp.MaxActivationDistance = CFG.bancada.dist - 1; pp.RequiresLineOfSight = false
 	pp.KeyboardKeyCode = Enum.KeyCode.E; pp.Parent = a
 	pp.Triggered:Connect(function(pl) local ok, e = pcall(colocar, pl); if not ok then log("colocar: %s", tostring(e)); if sessao and sessao.pl == pl then cancelar("erro") end end end)
+	for nome, e in pairs(EXTRA) do                              -- 22/12 lote "Mergulho fundo": botao proprio para a peca avulsa (escolhe o capacete)
+		local a2 = Instance.new("Attachment"); a2.Name = "Aviso_" .. nome; a2.Position = Vector3.new(2.6, 1.5, 0); a2.Parent = topo
+		local p2 = Instance.new("ProximityPrompt"); p2.Name = "Fazer_" .. nome; p2.ActionText = "Fazer " .. e.nome; p2.ObjectText = "Bancada do Pântano"
+		p2.HoldDuration = CFG.bancada.segurar; p2.MaxActivationDistance = CFG.bancada.dist - 1; p2.RequiresLineOfSight = false
+		p2.KeyboardKeyCode = Enum.KeyCode.F; p2.UIOffset = Vector2.new(0, 72); p2.Parent = a2   -- separado do aviso da bancada
+		p2.Triggered:Connect(function(pl)
+			local alvo = (sessao and sessao.pl == pl) and nil or nome       -- ja comecou: continua a mesma peca
+			local ok, er = pcall(colocar, pl, alvo); if not ok then log("colocar: %s", tostring(er)); if sessao and sessao.pl == pl then cancelar("erro") end end
+		end)
+	end
 	-- expositor: dois manequins em tamanho real ao lado da bancada; cada jogador ve as SUAS pecas neles (o cliente monta)
 	for i, arm in ipairs({"crocodilo", "basilisco"}) do
 		local x = i == 1 and -10 or 10                          -- longe o bastante para o aviso da bancada e o do manequim nao disputarem
@@ -772,6 +845,7 @@ end
 local function entrou(pl)
 	pl.CharacterAdded:Connect(function() task.wait(0.5); vestir(pl); enviar(pl) end)
 	pl.CharacterAppearanceLoaded:Connect(function() vestir(pl) end)   -- chapeu/cabelo chegam depois: esconder sob o capuz
+	pl:GetAttributeChangedSignal("NoFundo"):Connect(function() vestir(pl) end)   -- 22/12: capacete aquatico so no fundo
 	local t = os.clock(); while not J.dados(pl.UserId) and pl.Parent and os.clock() - t < 30 do task.wait(0.2) end
 	if not pl.Parent then return end
 	if pl.Character then vestir(pl) end
@@ -798,6 +872,7 @@ teste.OnInvoke = function(acao, nome, item, n)
 		for _, peca in ipairs(CFG.ordem) do d.pecas[item .. "_" .. peca] = true end
 		d.vestida = item; J.mudou(pl.UserId); vestir(pl); enviar(pl, "")
 	end
+	if acao == "tirarTeste" and type(item) == "string" then d.pecas[item] = nil; J.mudou(pl.UserId); atualizarAtributos(pl); vestir(pl) end   -- 22/12: refazer a peca no teste
 	return game:GetService("HttpService"):JSONEncode(d)
 end
 log("pronto: bancada %s, Basilisco_Teste %s", topo and "no mapa" or "sem marcador", tostring(CFG.basilisco.ligado == true))

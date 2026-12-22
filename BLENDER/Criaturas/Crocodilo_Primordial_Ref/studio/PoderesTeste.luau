@@ -2865,6 +2865,8 @@ local function desmontar(motivo, imediato)
 	if est.carregando and M.IA and M.IA.soltarCarregado then pcall(M.IA.soltarCarregado, "desmontou") end   -- 11/12 lote "Depois do agarrao"
 	local w = seat and seat:FindFirstChild("SeatWeld"); if w then w:Destroy() end
 	if hum then hum.Sit = false end
+	if (mont.prof or 0) > 0 then log("DESMONTAR no fundo (%.1f abaixo do nado): o cavaleiro sai nadando", mont.prof) end
+	M.fundoZerar(plr)                                          -- 22/12 lote "Mergulho fundo": capacete sai, ar e profundidade zeram
 	log("DESMONTAR (%s): %s pelo lado %s", motivo, plr and plr.Name or "?", lado)
 	-- 09/12 lote "visivel para todos": sair da sela com o crocodilo DEITADO encerra a Submersao em terra (o corpo ja se levanta para
 	-- a descida; antes o poder seguia e tocava Levantar ~3 s depois, com o corpo em pe). RETORNO: apagar a linha abaixo.
@@ -3137,15 +3139,18 @@ local function passoMont(dt)
 	if naAgua then
 		local s2 = select(1, medirAgua(novo)) or sup
 		y = yEspreita(s2) + MC.nado_extra
+		y, pAlvo = M.fundoPasso(dt, plr, novo, s2, y)               -- 22/12 lote "Mergulho fundo" (sem capacete: prof 0 = como antes)
 		-- 01/12 BEIRA DO LAGO: na agua rasa o fundo sobe acima da altura de flutuacao e as patas atravessavam o barranco
 		-- (medido: ate 3,4 studs). So quando o PISO das patas passa da flutuacao o corpo apoia nele (e inclina como em terra);
 		-- em agua funda o piso fica abaixo e nada muda (sem grudar no fundo).
 		local subir = MC.subida_agua
 		do local ya2, pt2, _, h2 = apoioTerreno(novo, yaw)
 			if ya2 and h2 then local piso = alturaPivo(h2, mont.pitch or 0); if piso > y then y = piso; pAlvo = pt2 or 0; subir = math.max(MC.subida_agua, MC.subida_s) end end end
-		y = pos.Y + math.clamp(y - pos.Y, -MC.subida_agua * dt, subir * dt)   -- 23/11: volta da submersao rasa sem salto
+		local vz = M.fundoVel()                                    -- 22/12: Descer/Subir mais rapido que a volta da submersao rasa
+		y = pos.Y + math.clamp(y - pos.Y, -math.max(MC.subida_agua, vz) * dt, math.max(subir, vz) * dt)   -- 23/11: volta da submersao rasa sem salto
 		mont.vy = 0; mont.caindo = false
 	else
+		if (mont.prof or 0) > 0 or mont.semAr then M.fundoZerar(plr) end   -- 22/12: saiu da agua = sem fundo
 		-- 27/11: altura e inclinacao pelo chao sob as 4 patas; parede/degrau alto a frente = para; sem apoio = queda
 		local ya, pt, rl, _, bN = apoioTerreno(novo, yaw)
 		local _, _, _, _, bA = apoioTerreno(pos, yaw)
@@ -3253,6 +3258,59 @@ function M.vincular(novo)                                   -- crocodilo NOVO (p
 	log("CROCODILO VINCULADO: %s", novo:GetFullName())
 	return "ok"
 end
+-- 22/12/2026 lote "Mergulho fundo e capacete aquatico" (decisoes do usuario): so com o Capacete Aquatico (feito na bancada do
+-- Pantano; atributo CapaceteAquatico no jogador, posto pelo servidor das peles) o cavaleiro afunda o crocodilo inteiro com
+-- Descer/Subir (segurando; C/Espaco ou botoes). Barra de ar ~60 s com a cabeca do cavaleiro debaixo d'agua; acabou = sobe
+-- sozinho; na superficie o ar volta. NoFundo (no jogador) = o capacete troca o Capuz enquanto estiver no fundo.
+-- Sem capacete: Descer so avisa e o nado fica como antes. Tudo [PROVISORIO]. RETORNO: MC.fundo = false.
+local FUNDO_PADRAO = {vel = 4, ar = 60, recarga = 20, capacete_em = 0.3, incl = 12}
+local function Fcfg() local f = MC.fundo; if f == false then return nil end return f or FUNDO_PADRAO end
+function M.fundoAviso(txt)
+	if mont.avisoFundo == txt and os.clock() - (mont.tAvisoFundo or -9) < 2 then return end
+	mont.avisoFundo, mont.tAvisoFundo = txt, os.clock(); mont.nAviso = (mont.nAviso or 0) + 1
+	modelo:SetAttribute("AvisoFundo", txt .. "|" .. mont.nAviso); log("FUNDO: %s", txt)
+end
+function M.fundoCmd(plr, n)
+	if plr ~= mont.plr or mont.fase ~= "montado" then return end
+	if n ~= -1 and n ~= 0 and n ~= 1 then return end
+	mont.fundoCmd = n; mont.tFundo = os.clock()
+end
+function M.fundoVel() local F = Fcfg(); return (F and ((mont.prof or 0) > 0 or (mont.profAntes or 0) > 0)) and F.vel + 1 or 0 end
+function M.fundoZerar(plr)
+	mont.prof = 0; mont.profAntes = 0; mont.semAr = false; mont.fundoCmd = nil; mont.ar = nil
+	if plr and plr.Parent then plr:SetAttribute("NoFundo", nil) end
+	modelo:SetAttribute("ArCavaleiro", nil); modelo:SetAttribute("NoFundo", nil)
+end
+function M.fundoPasso(dt, plr, novo, s2, yNado)
+	local F = Fcfg(); if not F then return yNado, 0 end
+	local cmd = (mont.fundoCmd and os.clock() - (mont.tFundo or 0) < 0.6) and mont.fundoCmd or 0
+	if mont.semAr then cmd = 1 end
+	if cmd < 0 and not (plr and plr:GetAttribute("CapaceteAquatico") == true) then
+		cmd = 0; M.fundoAviso("Precisa do Capacete Aquático (bancada do Pântano)")
+	end
+	if est.poder then cmd = 0 end
+	local _, fu = medirAgua(novo)
+	local maxP = math.max(0, yNado - (fu + C_.pivo + CFG.Submersao.folga_fundo))
+	if cmd < 0 and (mont.prof or 0) >= maxP - 0.05 and maxP > 0.5 then M.fundoAviso("Fundo do lago") end
+	mont.profAntes = mont.prof or 0
+	mont.prof = math.clamp(mont.profAntes - cmd * F.vel * dt, 0, maxP)
+	-- ar: conta so com a cabeca do cavaleiro debaixo d'agua
+	local cab = plr and plr.Character and plr.Character:FindFirstChild("Head")
+	local sob = cab ~= nil and s2 ~= nil and cab.Position.Y + 0.3 < s2
+	local ar = mont.ar or F.ar
+	if sob then ar = math.max(0, ar - dt) else ar = math.min(F.ar, ar + F.recarga * dt) end
+	mont.ar = ar
+	if ar <= 0 and not mont.semAr then mont.semAr = true; M.fundoAviso("Sem ar: subindo"); log("FUNDO: ar acabou a %.1f abaixo do nado -> sobe", mont.prof) end
+	if mont.semAr and mont.prof <= 0 then mont.semAr = false end
+	local fundo = mont.prof > F.capacete_em
+	if plr and plr:GetAttribute("NoFundo") ~= (fundo or nil) then plr:SetAttribute("NoFundo", fundo or nil) end
+	if modelo:GetAttribute("NoFundo") ~= (fundo or nil) then modelo:SetAttribute("NoFundo", fundo or nil) end
+	local arR = math.floor(ar * 10 + 0.5) / 10
+	if ar >= F.ar and not fundo then arR = nil end
+	if modelo:GetAttribute("ArCavaleiro") ~= arR then modelo:SetAttribute("ArCavaleiro", arR); modelo:SetAttribute("ArMax", F.ar) end
+	local mexeu = math.abs(mont.prof - mont.profAntes) > 1e-3
+	return yNado - mont.prof, mexeu and cmd * math.rad(F.incl) or 0   -- descendo = focinho para baixo
+end
 function M.montariaIniciar()
 	if mont.ligada then return "ja ligada" end
 	local seat = modelo:FindFirstChild("Assento_Sela"); if not seat then return "sem Assento_Sela (rodar a instalacao)" end
@@ -3260,6 +3318,7 @@ function M.montariaIniciar()
 	local Cmd, Ent = remotoMont("Comando", "RemoteEvent"), remotoMont("Entrada", "UnreliableRemoteEvent")
 	ligarModelo(modelo)                                       -- 27/11: botao da sela + vigia de remocao, por modelo
 	Cmd.OnServerEvent:Connect(function(plr, acao, nome)
+		if acao == "fundo" then M.fundoCmd(plr, nome); return end   -- 22/12 lote "Mergulho fundo": Descer/Subir (segurando)
 		if acao == "poder" then                                    -- 23/11 poderes montado (o servidor valida tudo)
 			local ok, r = pcall(M.poderMontado, plr, nome)
 			r = ok and tostring(r) or ("erro: " .. tostring(r)); log("PODER MONTADO (%s): %s", plr.Name, r)
@@ -3341,6 +3400,7 @@ function M.poderMontado(plr, nome)
 	if type(nome) ~= "string" or not NOMES_PODER[nome] then return "poder desconhecido" end
 	if plr ~= mont.plr or mont.fase ~= "montado" then return "recusado: so o cavaleiro montado" end
 	if est.carregando then return "recusado: solte o corpo primeiro" end   -- 11/12 lote "Depois do agarrao"
+	if (mont.prof or 0) > 0.5 then M.fundoAviso("No fundo: suba para usar os poderes"); return "recusado: no fundo" end   -- 22/12 [PROVISORIO]
 	local modoSub = est.poder == "Submersao" and est.emergindo ~= est.gen
 	if est.poder and not modoSub then return "ocupado: " .. est.poder end
 	if mont.ultimoPoder and os.clock() - mont.ultimoPoder < 0.3 then return "aguarde" end

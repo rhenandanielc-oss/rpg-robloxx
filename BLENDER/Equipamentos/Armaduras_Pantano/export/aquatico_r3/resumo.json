@@ -1,0 +1,38 @@
+{
+ "aquatico_capacete_E1_ferro": {
+  "tris": 2392,
+  "material": "aquatico_Ferro"
+ },
+ "aquatico_capacete_E1_placa": {
+  "tris": 960,
+  "material": "aquatico_Ferro"
+ },
+ "aquatico_capacete_E2_aro": {
+  "tris": 664,
+  "material": "aquatico_Ferro"
+ },
+ "aquatico_capacete_E2_vidro": {
+  "tris": 188,
+  "material": "aquatico_Vidro"
+ },
+ "aquatico_capacete_E3_couro": {
+  "tris": 108,
+  "material": "aquatico_Couro"
+ },
+ "aquatico_capacete_E3_gola": {
+  "tris": 888,
+  "material": "aquatico_Ferro"
+ },
+ "aquatico_capacete_E4_acento": {
+  "tris": 792,
+  "material": "aquatico_Acento"
+ },
+ "aquatico_capacete_E4_crista": {
+  "tris": 916,
+  "material": "aquatico_Ferro"
+ },
+ "aquatico_capacete_E5_brilho": {
+  "tris": 128,
+  "material": "aquatico_Brilho"
+ }
+}
