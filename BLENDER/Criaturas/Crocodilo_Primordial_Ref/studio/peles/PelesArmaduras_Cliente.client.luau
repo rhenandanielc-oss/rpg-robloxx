@@ -105,6 +105,11 @@ task.spawn(function()
 				local de = eu:GetAttribute("PelesBancadaDe") or ""
 				pp.ActionText = (de ~= "" and de ~= eu.Name) and ("Em uso por " .. de) or (eu:GetAttribute("PelesBancada") or "Colocar pele")
 			end
+			local minhas = "," .. (eu:GetAttribute("PelesPecas") or "") .. ","
+			for _, av in ipairs(topo and topo:GetChildren() or {}) do   -- 22/12 pontas soltas: peca avulsa ja feita some da bancada para quem a tem
+				local nome = av.Name:match("^Aviso_(.+)$"); local pf = nome and av:FindFirstChild("Fazer_" .. nome)
+				if pf then pf.Enabled = string.find(minhas, "," .. nome .. ",", 1, true) == nil end
+			end
 			for _, mq in ipairs(b:GetChildren()) do
 				local arm = mq:GetAttribute("Armadura")
 				if arm then

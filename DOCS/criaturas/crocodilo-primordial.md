@@ -3095,3 +3095,23 @@ Limites conhecidos: o aviso "Fazer Capacete Aquático" continua na bancada depoi
 
 ## 22/12 — Modo sem aprovação (decisão do usuário neste chat)
 Palavras do usuário (22/12): "Quero que faca diversos lotes agora, sem minha aprovacao, pois terei de sair, lhe dou qualquer permissao que precisar, quero que trabalhe por mais de uma-duas horas, sem minha aprovacao, prossiga continuamente". Próximo lote escolhido por ele: "Pontas soltas". Aplicado como o modo automático de 12/12: Claude faz, testa e o "ok" do Codex aprova o item ("aprovado pelo Codex (delegado)"); salvar só no place do Crocodilo; commits só dos arquivos deste chat; sem push; nada no `rpg_roblox` nem em arquivos de outras criaturas; nenhuma regra de jogo nova (fica pendente para o usuário). Envio do capacete do Blender ao Roblox: coberto por "qualquer permissão".
+- Mergulho fundo: place salvo **v343** (volta v340) + commit 5b43a9d (autorizado pelo modo sem aprovação).
+
+## 22/12 — Lote "Pontas soltas" (modo sem aprovação; itens 1–3, 5, 6 ok pelo Codex (delegado); item 4 intermitente)
+| Item | Feito | Medido |
+|---|---|---|
+| 1. Aviso "Fazer Capacete" na bancada | `PelesArmaduras_Cliente` (294224808, solto + PACOTE): o botão de peça avulsa some para quem já tem a peça | com capacete: só "Todas as peças prontas"; tirado (teste): "Fazer Capacete" volta |
+| 2. Mordida em alvo imune/colossal | já corrigido em 10/12 ("Mordida justa", `encosta()` antes de ferir) | conferido no código |
+| 3. Mordida mirava a armadura (achado novo) | `EncaixeBoca` (779817425, solto + PACOTE): partes dentro de `ArmaduraPele` contam como acessório do jogador; muda só onde a boca mira, não o dano | jogador com armadura de Basilisco: antes "tenta a mais perto (basilisco_botas_E4_crista_E)" e errava; agora prendeu pela RightHand, penetração −0,11, sustentação 3,5 s |
+| 4. Mão/pé no chão no Agarrão em pessoa | nada mudado | 4 rodadas válidas: 0 de ~1.260 quadros presos abaixo de −0,3; 1 rodada (logo após iniciar o Play) teve 111/867 medidas abaixo, pior cabeça −3,9, sem causa achada e não repetiu (intermitente) |
+| 5. Poderes entrando em tronco | nada mudado | 14 troncos em volta do jogador na beira, 7 selvagens, 120 s em 2 rodadas: 0 amostras com o corpo >0,5 dentro (a 1ª rodada foi inválida: troncos nasceram sobre os crocodilos) |
+| 6. Erro `TestePlayCrocodilo:134` | já corrigido em 20/12 (`animator()` usa "SemCorpo") | conferido no código |
+Visto no teste, não mudado: Submersão que "não chega" (fundo acaba à frente, andou 0) se repete a cada ~11 s na beira (espera de 8 s funcionando); com armadura de Basilisco a bota fica grossa demais para a boca (só mordida) — ela agora mira a mão.
+
+## 22/12 — Lote "Capacete do Blender" (modo sem aprovação; envio coberto por "qualquer permissão")
+- Asset **90285725189151** (Model, Approved) = `export/aquatico_r3/Capacete_Aquatico.glb` (normais conferidas: 0 viradas). Registro: `export/aquatico_r3/upload.json`.
+- Montagem: `Armaduras_Pantano/scripts/montar_capacete_aquatico.luau` → `RS.PelesArmaduras.Armaduras.aquatico_capacete` (solto + PACOTE), 9 malhas, Origem (0,0,0), cores lisas do Blender (metal escuro 50,56,46; bronze 149,134,97; vidro 89,153,124 a 0,45; brilho baixo por causa do Bloom). Rodar depois de `montar_no_studio.luau` (que recria a pasta).
+- Play: bancada forma a malha no manequim (1/3, 2/3, 3/3); no fundo a malha aparece na cabeça; aro e rebites 149,134,97/50,56,46 com a de Crocodilo e 98,30,122 com a de Basilisco.
+- Vídeo dos dois lotes: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/lotes_2212_tarde.mp4` (72,7 s; capítulos em `capitulos_lotes_2212.txt`). Codex vídeo 2/3: 1–3 "parece bom"; 4 "ajustar" (o visor fica encoberto: deitado de bruços, o rosto fica virado para o crocodilo) — fica para o usuário.
+- **Place salvo v346 (volta v343).**
+- Não feito: "Nascimento do filhote" — o place não tem marcador de ninho e o jogador de teste já tem crocodilo; precisa de teste com 2 jogadores (o 2º sem crocodilo) e marcador temporário.

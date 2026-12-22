@@ -90,7 +90,7 @@ M.SO_CORPO_JOGADOR = true
 local PlayersE = game:GetService("Players")
 local function foraDoCorpo(presa, d)
 	if not M.SO_CORPO_JOGADOR or not PlayersE:GetPlayerFromCharacter(presa) then return false end
-	return d.Name == "HumanoidRootPart" or d:FindFirstAncestorWhichIsA("Accessory") ~= nil
+	return d.Name == "HumanoidRootPart" or d:FindFirstAncestorWhichIsA("Accessory") ~= nil or d:FindFirstAncestor("ArmaduraPele") ~= nil   -- 22/12: armadura do Pantano vestida conta como acessorio (a boca mira o membro, nao a crista da bota)
 end
 local function partesDe(presa) local t = {} for _, d in ipairs(presa:GetDescendants()) do if d:IsA("BasePart") and not foraDoCorpo(presa, d) then table.insert(t, d) end end return t end
 local function entradas(origem, dir, partes)
