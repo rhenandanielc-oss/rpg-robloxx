@@ -4566,3 +4566,4 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
   - Medidas (robô de teste montado): parado antes 28–95% do tempo; depois 11–40%. Urso: os 3 atacam, 11 golpes em 30 s, desistem juntos na borda e voltam.
   - `VidaLoboSelvagem` 35 → **40** [PROVISÓRIO]: com mais movimento a 35 deu 37–57 s; a 40 uma gravação passou de 80 s (último selvagem recuou para fora do território).
   - Vídeo: `review/alcateia_equilibrio/alcateia_equilibrio_r2.mp4`. Mapa não salvo.
+- **23/12 — APROVADO PELO USUÁRIO** ("aprovo"): lote "Alcateia: equilíbrio, 2 jogadores e outras espécies" com a correção r2 (luta com mais movimento, urso atacado pela alcateia, vida selvagem 40 [PROVISÓRIO]). Item 4 (2 jogadores) segue PENDENTE por memória do PC. Mapa não salvo.
