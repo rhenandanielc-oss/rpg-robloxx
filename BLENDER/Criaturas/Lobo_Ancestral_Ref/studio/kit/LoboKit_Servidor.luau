@@ -1196,7 +1196,7 @@ local function basico(L, nome, alvoMira)
 				local presa = K.cuidado and K.cuidado.presas[a]                  -- 20/12: cervo/javali sao baixos: o lobo abaixa a cabeca/pata
 				local dc = contato(a, presa and K.cuidado.abaixar(pontos) or pontos) - (presa and CFG.Cuidado.caca.folga or 0)
 				local naCaca = not L.dono and K.IA2 and K.IA2.ehPresa(a)         -- 11/12: lobo selvagem cacando: a presa correndo e alcancada com folga
-				if dc <= lim + (naCaca and CFG.Alcateia.tolPresa or 0) and dc < md and linhaDeVisao(L, a, naCaca and lobosModelos()) then melhor, md = a, dc end
+				if dc <= lim + (naCaca and CFG.Alcateia.tolPresa or 0) and dc < md and (dc <= lim * 0.5 or linhaDeVisao(L, a, naCaca and lobosModelos())) then melhor, md = a, dc end   -- 23/12 r2: boca/pata ENCOSTADA acerta sem a linha peito->meio (um tronco ao lado tapava e a mordida encostada dava "sem alvo")
 			end
 		end
 		if melhor then melhor, md = montariaPrioritaria(L, melhor, md, pontos, lim) end   -- 03/12 lote PvP montado
@@ -1231,6 +1231,7 @@ local function filtroChao(L)
 	for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(lista, pl.Character) end end
 	for _, x in pairs(K.lobos) do table.insert(lista, x.modelo) end
 	if not K.lobos[L.modelo] then table.insert(lista, L.modelo) end
+	local ia = L.ia; if ia and ia.alvo and ia.alvo.Parent then table.insert(lista, ia.alvo) end   -- 23/12: o corpo do alvo (urso etc.) nao e chao (antes: "passo recusado: degrau 27")
 	p.FilterDescendantsInstances = lista; p.IgnoreWater = true; return p      -- 10/12: o chao e o FUNDO (antes a superficie da agua)
 end
 -- 10/12 lote "Lobo na agua": o chao do lobo e o fundo; onde a agua passa do calado, o corpo flutua (superficie - calado). A
@@ -1329,7 +1330,14 @@ do
 	end)
 end
 local function chaoY(L, pos)
-	local h = workspace:Raycast(Vector3.new(pos.X, pos.Y + 30, pos.Z), Vector3.new(0, -120, 0), filtroChao(L))
+	local fp = filtroChao(L)
+	local h = workspace:Raycast(Vector3.new(pos.X, pos.Y + 30, pos.Z), Vector3.new(0, -120, 0), fp)
+	-- 23/12 r2: parte solida bem ACIMA do lobo (colisor de tronco/galho em que o golpe o empurrou) nao e chao: mede de novo por baixo dela
+	-- (antes o lobo encostado no Carvalho lia o topo do colisor, 19 acima, e ficava parado: "passo recusado: degrau 19.6")
+	if h and h.Position.Y > pos.Y + 6 and not h.Instance:IsA("Terrain") then
+		local h2 = workspace:Raycast(Vector3.new(pos.X, pos.Y + 2, pos.Z), Vector3.new(0, -60, 0), fp)
+		if h2 then h = h2 end
+	end
 	return K.agua.ajusta(pos, h and h.Position.Y or nil, L)
 end
 K.chaoY = chaoY

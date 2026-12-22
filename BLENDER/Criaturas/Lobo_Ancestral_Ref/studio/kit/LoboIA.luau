@@ -81,7 +81,7 @@ local function ameacaDe(L, I, a, agora, piv)
 	if SV and SV.ligado and not L.dono and dist <= SV.ataqueRaio and Players:GetPlayerFromCharacter(a) then return 2, string.format("viu jogador a %.1f", dist), c, dist end
 	-- 23/12 (decisao do usuario, regra 19): animal de OUTRA especie no territorio e atacado como uma pessoa (selvagem ou de jogador;
 	-- lobos e presas ja sairam acima)
-	if SV and SV.ligado and not L.dono and dist <= SV.ataqueRaio and a:GetAttribute("Criatura") == true and not A.ehLobo(a) then return 2, string.format("viu %s (outra especie) a %.1f", tostring(a:GetAttribute("Especie") or a.Name), dist), c, dist end
+	if SV and SV.ligado and not L.dono and dist <= SV.ataqueRaio and a:GetAttribute("Criatura") == true and not A.ehLobo(a) then return 2, string.format("viu %s (outra especie) a %.1f", tostring(a:GetAttribute("Especie") or a.Name), dist), c, dist, true end   -- 23/12 r2: PESSOAL = a alcateia toda ajuda e nao esquece enquanto estiver no territorio (antes so 1 lobo lutava e "sumiu" em 8 s)
 	if dist <= G.raioAmeaca then return 2, string.format("perto %.1f", dist), c, dist end
 	if dist <= G.raioAlerta and aprox >= G.aproximacao then return 2, string.format("aproximando %.1f studs/s a %.1f", aprox, dist), c, dist end
 	if dist <= G.raioAlerta then return 1, string.format("observado a %.1f", dist), c, dist end
@@ -239,18 +239,20 @@ local function separarAlcateia(dt)
 end
 local function folgaAlvo(cfA, a, eA)       -- 22/12 lote "Selvagem contra pessoa": pessoa = coluna de raio 1; lobo = capsula
 	local x = A.lobos[a]; if x then return folgaCapsulas(cfA, a:GetPivot(), eA, x.esc or 1) end
+	local m = montariaDoCav(a); local xm = m and A.lobos[m]; if xm then return folgaCapsulas(cfA, m:GetPivot(), eA, xm.esc or 1) end   -- 23/12 r2: montado = o corpo do lobo dele
 	local a0, a1 = segCorpo(cfA, eA); return distPS(flat(a:GetPivot().Position), a0, a1) - eA * P.capsula.raio - 1
 end
 local function bloqueado(L, pos, dir, alcance)
 	local o = pos + Vector3.new(0, L.nadando and CFG.Nado.calado + 1 or 3.2, 0)      -- 10/12: nadando olha por cima da agua
-	local hit = workspace:Raycast(o, dir * alcance, A.filtroMov(L, (L.ia and L.ia.alvo) and {L.ia.alvo} or nil))   -- o alvo nao e obstaculo
+	local alvoM = L.ia and L.ia.alvo; local montM = alvoM and montariaDoCav(alvoM)    -- 23/12 r2: o lobo em que o alvo esta montado tambem e "corpo do alvo" (antes travava a roda e o selvagem mordia parado)
+	local hit = workspace:Raycast(o, dir * alcance, A.filtroMov(L, alvoM and (montM and {alvoM, montM} or {alvoM}) or nil))   -- o alvo nao e obstaculo
 	if hit then return true, hit.Instance.Name end
 	-- o proprio alvo tambem e obstaculo, mas so a curta distancia (sonda menor que distMin): o lobo encosta o focinho
 	-- e nao atravessa o corpo ao contornar/flanquear
 	local alvo = L.ia and L.ia.alvo
 	-- 19/11: a sonda do corpo do alvo so vale indo NA DIRECAO dele (antes travava ate as saidas: impasse encostado)
 	if alvo and alvo.Parent and not (not L.dono and ehPresa(alvo) and A.velAlvo(alvo).Magnitude > 3) and dir:Dot(flat(alvo:GetPivot().Position - pos).Unit) > 0.2 then
-		local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Include; p.FilterDescendantsInstances = {alvo}
+		local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Include; p.FilterDescendantsInstances = montM and {alvo, montM} or {alvo}
 		local h2 = workspace:Raycast(o, dir * math.min(alcance, P.sondaAlvo), p)
 		if h2 then return true, "corpo do alvo" end
 	end
@@ -352,6 +354,22 @@ local function passoDuelo(L, I, dt, mov, piv)
 	I.andando = true; I.dueloV = vel
 	L.modelo:PivotTo(cf)
 end
+-- 23/12 r2 (usuario: "a luta esta muito parada"): na luta, travado numa borda/desnivel (ex.: barranco de ~20 perto da toca),
+-- o lobo pede um caminho ao PathfindingService e contorna por ele (antes ficava parado na borda esperando)
+local PFS = game:GetService("PathfindingService")
+local function pedirDesvio(L, I, de, ate)
+	if I.desvioPedido then return end
+	I.desvioPedido = true
+	task.spawn(function()
+		local path = PFS:CreatePath({AgentRadius = 2, AgentHeight = 4, AgentCanJump = false, WaypointSpacing = 4})
+		local ok = pcall(function() path:ComputeAsync(de, ate) end)
+		I.desvioPedido = nil
+		if ok and path.Status == Enum.PathStatus.Success then
+			local wp = path:GetWaypoints()
+			if #wp >= 2 then I.desvio = {pts = wp, i = 2, ate = os.clock() + 6, destino = ate}; logIA(L, string.format("desvio: contorna o obstaculo por %d pontos", #wp)) end
+		else logIA(L, "desvio: sem caminho (" .. (ok and tostring(path.Status) or "erro") .. ")") end
+	end)
+end
 local function passoMov(L, I, dt)
 	local mov = I.mov
 	if not mov or not livreMov(L) or L.virando or L.dashando or (L.sacodeAte and os.clock() < L.sacodeAte) then
@@ -360,6 +378,13 @@ local function passoMov(L, I, dt)
 	end
 	local piv = L.modelo:GetPivot(); local pos = piv.Position
 	local d = flat(mov.ponto - pos); local dist = d.Magnitude
+	local dv = I.desvio                                                    -- 23/12 r2: seguindo um desvio de borda
+	if dv and (os.clock() > dv.ate or not mov.combate or mov.duelo or flat(dv.destino - mov.ponto).Magnitude > 14) then I.desvio = nil; dv = nil end
+	if dv then
+		local w = dv.pts[dv.i]
+		while w and flat(w.Position - pos).Magnitude < 2.5 do dv.i += 1; w = dv.pts[dv.i] end
+		if not w then I.desvio = nil else d = flat(w.Position - pos); dist = math.max(d.Magnitude, (mov.parar or 1.5) + 0.1) end
+	end
 	if mov.duelo then return passoDuelo(L, I, dt, mov, piv) end
 	if dist <= (mov.parar or 1.5) then
 		if I.andando then I.andando = false; A.pararCurvas(L, 0.3); L.C.base(mov.base or "Repouso", 0.35) end
@@ -394,6 +419,7 @@ local function passoMov(L, I, dt)
 	if not livre then
 		I.travadoDesde = I.travadoDesde or os.clock()
 		if not I.logTravado then I.logTravado = true; logIA(L, "caminho bloqueado (" .. tostring(por) .. ")") end
+		if mov.combate and os.clock() - I.travadoDesde > 0.8 and os.clock() > (I.desvioProx or 0) then I.desvioProx = os.clock() + 1.5; pedirDesvio(L, I, pos, mov.ponto) end   -- 23/12 r2
 		if I.andando then I.andando = false; A.pararCurvas(L, 0.2); L.C.base("Repouso", 0.3) end
 		return
 	end
@@ -445,10 +471,11 @@ local function passoMov(L, I, dt)
 		local dy = yAlvo - piv.Position.Y
 		if dy > (L.nadando and CFG.Nado.calado + CFG.Nado.degrauMargem or P.degrauMax) or -dy > CFG.SaltoPredatorio.desnivelMax then
 			if not I.logDegrau then I.logDegrau = true; logIA(L, string.format("passo recusado: degrau %.1f", yAlvo - piv.Position.Y)) end
+			if mov.combate then I.degrauDesde = I.degrauDesde or os.clock(); if os.clock() - I.degrauDesde > 0.8 and os.clock() > (I.desvioProx or 0) then I.desvioProx = os.clock() + 1.5; pedirDesvio(L, I, piv.Position, mov.ponto) end end   -- 23/12 r2
 			if I.andando then I.andando = false; A.pararCurvas(L, 0.2); L.C.base("Repouso", 0.3) end
 			return
 		end
-		I.logDegrau = nil
+		I.logDegrau = nil; I.degrauDesde = nil
 		local y = cf.Position.Y + math.clamp(yAlvo - cf.Position.Y, -CFG.SaltoPredatorio.desnivelMax, P.degrauMax) * math.min(1, dt * 10)
 		cf = CFrame.lookAt(Vector3.new(cf.Position.X, y, cf.Position.Z), Vector3.new(cf.Position.X, y, cf.Position.Z) + flat(cf.LookVector))
 	end
@@ -592,6 +619,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 			local HBc = CFG.Hitbox
 			local pts = A.pontosGolpe(L, n)
 			local dc = A.contato(a, pts)
+			do local mt = montariaDoCav(a); if mt then dc = math.min(dc, A.contato(mt, pts)) end end   -- 23/12 r2: montado: a boca pode pegar o lobo dele (o servidor ja aceita; antes parava encostado sem morder)
 			-- so o avanco EM DIRECAO ao alvo conta (arco lateral nao aproxima), menos o quanto o alvo se afasta
 			local vel = I.andando and (I.duelo and math.clamp(I.dueloV or 0, 0, P.velocidades.Andar * 2) or (P.velocidades[I.marcha] or 0) * L.velMult) or 0
 			local paraAlvo = flat(c - L.modelo:GetPivot().Position); paraAlvo = paraAlvo.Magnitude > 0.1 and paraAlvo.Unit or flat(L.modelo:GetPivot().LookVector).Unit
@@ -946,6 +974,7 @@ local function faixaAlcateia(L, I, a, pred, vA)
 end
 local function decidirCombate(L, I, a, agora, piv)
 	local c, dist = A.pontoProximo(a, piv.Position)
+	do local mt = montariaDoCav(a); if mt then local c2, d2 = A.pontoProximo(mt, piv.Position); if d2 and d2 < dist then c, dist = c2, d2 end end end   -- 23/12 r2: montado = distancia ate o corpo do lobo dele (antes "perseguia" o cavaleiro parado atras do lobo)
 	local fr = flat(piv.LookVector)
 	local angAlvo = angAssinado(fr, flat(c - piv.Position))
 	if I.bando and AL.ligado and not ehPresa(a) and L.vida / (L.vidaMax or CFG.Vida) > P.desistirVida and not M.temVaga(L, I, agora) then return M.cercar(L, I, a, agora, piv, angAlvo, dist) end   -- 11/12 (vale tambem para finalizar)
@@ -1700,6 +1729,7 @@ local function alcateiaPasso(L, I, agora, piv)
 	-- ajuda: inimigo de um (atacou ou ignorou o aviso) = inimigo dos tres
 	local inimigo = false
 	local ag = L.atacadoPor and agora < L.atacadoPor.ate and L.atacadoPor.alvo
+	if ag then ag = cavaleiroDe(ag) end      -- 23/12 r2: golpe do lobo montado = o cavaleiro (antes a alcateia mirava o lobo e so depois passava ao cavaleiro)
 	if ag and ag.Parent and ag ~= I.avisouAtaque and A.alvoPermitido(L, ag) then      -- levou um golpe: os tres reagem, mesmo sem ver quem foi
 		I.avisouAtaque = ag
 		local e = I.ameacas[ag] or {inicio = agora}; I.ameacas[ag] = e
@@ -2135,7 +2165,7 @@ function M.info(L)
 		marcha = I.andando and I.marcha or "parado", golpes = I.contagem, planos = I.contPlanos, pos = L.modelo:GetPivot().Position,
 		decisoes = I.contDecisao, queda = I.queda and {alvo = I.queda.alvo.Name, fin = I.queda.fin, motivo = I.queda.motivo, fase = I.queda.fase,
 			spot = I.queda.flanco and I.queda.flanco.spot, n = I.queda.flanco and I.queda.flanco.n, tentou = I.queda.tentou} or nil,
-		movPonto = I.mov and I.mov.ponto}
+		movPonto = I.mov and I.mov.ponto, duelo = I.duelo, mordeParado = I.mordeParado, fase = I.fase}
 end
 -- 10/12 (pedido do usuario: na beira da agua a pata da frente flutuava): o lobo sem dono, calmo, inclina o corpo no declive
 -- pelas 4 patas (mesma assentar do lobo do dono). Brigando volta a ficar reto, aos poucos, como antes.

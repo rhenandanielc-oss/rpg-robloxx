@@ -9,7 +9,7 @@ return {
 	Elementos = {"Natureza", "Ar"},
 	Energia = {max = 100, regenPorS = 5},
 	Vida = 400,
-	VidaLoboSelvagem = 35,  -- 23/12 [PROVISORIO] lobo SEM dono (alcateia): decisao do usuario = luta de ~1 min contra os 3, so a vida dos selvagens muda (dano e PvP iguais)
+	VidaLoboSelvagem = 40,  -- 23/12 r2: 35 -> 40 (luta com mais movimento ficou 37-57 s; alvo 45-75 s). 23/12 [PROVISORIO] lobo SEM dono (alcateia): decisao do usuario = luta de ~1 min contra os 3, so a vida dos selvagens muda (dano e PvP iguais)
 	Basico = {               -- fora dos slots (alcance >= ombro ~6, regra §0d)
 		Mordida = {dano = 10, alcance = 7, cone = 70, recarga = 1.0, clipe = "Mordida", marcador = "Contato"},
 		Garra   = {dano = 8,  alcance = 5.3, cone = 80, recarga = 0.9, clipe = "Garra",   marcador = "Contato"},

@@ -4555,3 +4555,14 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - **Item 3, outra espécie no território.** O ataque já existia por "perto/aproximando"; agora, como a uma pessoa, o selvagem ataca qualquer **Criatura que não seja lobo** vista a até 45 studs dentro do território (`SV.ataqueRaio`), selvagem ou de jogador. Lobo Ártico conta como a mesma espécie; presas continuam só caçadas. Teste com urso só de teste (sem gravar no mapa): visto a 37 studs, Salto/Investida/Mordida; ao sair, os 3 desistem com 0,8 s de diferença e voltam à toca. Urso de jogador também é atacado (regra 19). A IA dos lobos pausa sem jogador a menos de 300 studs (desempenho, já existia). Aprovado pelo Codex (delegado) na rodada 2.
 - **Item 4, 2 jogadores: PENDENTE.** Servidor local + 2 jogadores: a memória livre caiu de 8,3 GB para 1,0 GB em 42 s (precisa ~14 GB). Parei e fechei só os processos do teste.
 - Vídeo: `review/alcateia_equilibrio/alcateia_equilibrio.mp4` (87 s, 2 capítulos). Mapa não salvo.
+
+- **23/12 r2 — usuário: "por que o urso ta andando parado, e nao foi atacado, e tambem a luta esta muito parada"** (itens 2 e 3 reabertos). Causas e correções:
+  - Urso de teste: era um boneco sem animação; agora anda e reage com os clipes do próprio urso (Andar/Corrida/ReacaoImpacto), só no teste.
+  - Só 1 lobo lutava com outra espécie e esquecia em 8 s: a ameaça de outra espécie agora é "pessoal" (a alcateia toda ajuda; só desiste na borda).
+  - Corpo do alvo (urso) contava como chão ("passo recusado: degrau 27"): o alvo saiu do raio do chão.
+  - Mordida encostada (-0,2 do focinho) dava "sem alvo" porque o tronco ao lado tapava a linha peito→meio: boca/pata encostada (≤ metade do limite) acerta sem essa linha.
+  - Luta montado parada: contra cavaleiro o selvagem caía no "morde parado" e media a distância só até o cavaleiro; agora mede o corpo do lobo dele, roda/entra/sai como contra pessoa, e a boca pode pegar o lobo (o servidor já aceitava). O golpe do lobo montado vira ameaça do cavaleiro também na ajuda da alcateia.
+  - Lobo empurrado contra o colisor de um Carvalho lia o topo do tronco (19 acima) como chão e travava: parte sólida bem acima do lobo não conta como chão. Travado numa borda na luta, o lobo pede um caminho ao PathfindingService e contorna.
+  - Medidas (robô de teste montado): parado antes 28–95% do tempo; depois 11–40%. Urso: os 3 atacam, 11 golpes em 30 s, desistem juntos na borda e voltam.
+  - `VidaLoboSelvagem` 35 → **40** [PROVISÓRIO]: com mais movimento a 35 deu 37–57 s; a 40 uma gravação passou de 80 s (último selvagem recuou para fora do território).
+  - Vídeo: `review/alcateia_equilibrio/alcateia_equilibrio_r2.mp4`. Mapa não salvo.
