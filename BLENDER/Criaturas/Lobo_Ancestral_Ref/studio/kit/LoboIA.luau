@@ -82,6 +82,20 @@ local function ameacaDe(L, I, a, agora, piv)
 	if dist <= G.raioAlerta then return 1, string.format("observado a %.1f", dist), c, dist end
 	return nil
 end
+-- 23/12 lote "Alcateia contra quem esta montado": cavaleiro + lobo montado = UM alvo so (o cavaleiro). Antes cada selvagem
+-- trocava de alvo entre os dois (viu/perdeu alternando) e a alcateia nao se coordenava. O golpe continua indo no lobo
+-- montado quando ele esta ao alcance (regra aprovada em 07/12: montariaPrioritaria no servidor).
+local function cavaleiroDe(a)
+	if not A.lobos[a] then return a end
+	local f = a:GetAttribute("FaseMontaria"); if f ~= "montado" and f ~= "subindo" then return a end
+	local plr = Players:GetPlayerByUserId(a:GetAttribute("CavaleiroUserId") or 0)
+	local ch = plr and plr.Character
+	return (ch and ch.Parent and ch:FindFirstChildOfClass("Humanoid")) and ch or a
+end
+local function montariaDoCav(a)            -- personagem montado -> o lobo em que ele esta (corpo de verdade do alvo)
+	local plr = a and Players:GetPlayerFromCharacter(a); if not plr then return nil end
+	for m in pairs(A.lobos) do if m:GetAttribute("CavaleiroUserId") == plr.UserId and cavaleiroDe(m) == a then return m end end
+end
 local function atualizarAmeacas(L, I, agora, piv)
 	-- atacante fora da percepcao (atras): vira ALERTA na posicao dele (investiga), nao ataque cego
 	if L.atacadoPor and agora < L.atacadoPor.ate and L.atacadoPor.alvo and L.atacadoPor.alvo.Parent and not L.percebidos[L.atacadoPor.alvo] then
@@ -93,7 +107,11 @@ local function atualizarAmeacas(L, I, agora, piv)
 			if e.nivel < 1 or agora - (e.t or 0) > 1 then e.nivel = math.max(e.nivel, 1); e.motivo = "atacou fora da visao"; e.t = agora end
 		end
 	end
-	for a in pairs(L.percebidos) do
+	local vistosC = {}
+	for a0 in pairs(L.percebidos) do
+		local a = cavaleiroDe(a0)
+		if vistosC[a] then continue end
+		vistosC[a] = true
 		local nivel, motivo, c, dist, pessoal = ameacaDe(L, I, a, agora, piv)
 		if nivel then
 			local e = I.ameacas[a]
@@ -114,9 +132,11 @@ local function atualizarAmeacas(L, I, agora, piv)
 			local pr = A.protegido(L, a); if pr then motivo = "protegido (" .. pr .. ")" end
 			local _, dPosto = A.pontoProximo(a, I.posto)                 -- coleira medida ate a SUPERFICIE (alvo grande)
 			if not motivo and dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then motivo = "saiu da coleira" end
+			if not motivo and cavaleiroDe(a) ~= a then motivo = "montado: o alvo e o cavaleiro" end
 			-- 23/12 lote "Alcateia contra quem foge": o que um da alcateia ve, os outros sabem (quem corta pela frente fica de costas)
 			if not motivo and I.bando and AL and AL.ligado and agora - (e.t or 0) > 1 then
-				for _, x in ipairs(I.bando.m) do if x ~= L and A.vivo(x) and x.percebidos and x.percebidos[a] then e.t = agora; e.ultimaPos = A.centro(a) or e.ultimaPos; break end end
+				local mont = montariaDoCav(a)
+				for _, x in ipairs(I.bando.m) do if x ~= L and A.vivo(x) and x.percebidos and (x.percebidos[a] or mont and x.percebidos[mont]) then e.t = agora; e.ultimaPos = A.centro(a) or e.ultimaPos; break end end
 			end
 			if not motivo and agora - (e.t or 0) > P.lembrarSeg then motivo = "sumiu (sem ver ha " .. P.lembrarSeg .. " s)" end
 		end
@@ -246,6 +266,8 @@ local function pararMov(L, I, base)
 	L.C.base(base or "Repouso", 0.35)
 end
 M.pararMov = pararMov
+M.folgaCapsulas = function(a, b, eA, eB) return folgaCapsulas(a, b, eA, eB) end      -- 23/12: a montaria usa a mesma silhueta (nada entra em nada)
+M.pisoCorpo = function() return P.folgaCorpo - P.folgaPiso end
 -- 21/12 lote "Briga entre lobos": passo da briga lobo x lobo. O corpo fica virado para o rival (mov.ponto): gira pisando no lugar, avanca
 -- reto (mov.v > 0) ou recua de frente (mov.v < 0, passada ao contrario). Nunca entra na silhueta do rival: tenta girar abrindo espaco.
 local function mordendo(Y)                -- do comeco da mordida ate o contato (~0,5 s); depois o corpo ja pode sair, a boca termina o clipe andando
@@ -259,7 +281,8 @@ local function passoDuelo(L, I, dt, mov, piv)
 	mov.gira = graus > (mov.gira and 4 or D.encara)
 	local giro = (mov.gira or mov.v ~= 0) and math.clamp(ang, -math.rad(mov.rapido and D.giroAtaque or D.giro) * dt, math.rad(mov.rapido and D.giroAtaque or D.giro) * dt) or 0
 	if (L.basicoAte and os.clock() < L.basicoAte) and graus > 60 then giro = 0 end
-	local a = I.alvo; local x = a and A.lobos[a]
+	local a = I.alvo; a = a and montariaDoCav(a) or a          -- 23/12: alvo montado = o corpo e o do lobo (antes media so o cavaleiro e entrava no lobo)
+	local x = a and A.lobos[a]
 	local eA, eB = L.esc or 1, x and x.esc or 1; local cfB = a and a:GetPivot()
 	local antes = cfB and folgaAlvo(piv, a, eA) or 9
 	local piso = P.folgaCorpo - P.folgaPiso

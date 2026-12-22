@@ -439,6 +439,30 @@ function M.iniciar(H)
 			rollAlvo = math.clamp(math.atan(mt.v * mt.w / workspace.Gravity) * MC.inclina_fator, -math.rad(MC.inclina_max), math.rad(MC.inclina_max))
 		end
 		mt.roll = (mt.roll or 0) + (rollAlvo - (mt.roll or 0)) * math.min(1, dt * 6)
+		-- 23/12 lote "Alcateia contra quem esta montado": montado NAO entra em outro lobo (regra "nada entra em nada"). Antes o passo
+		-- montado so olhava chao/parede e o lobo do jogador atravessava os selvagens. Passo que deixa a silhueta (anca->focinho, a
+		-- mesma da IA) abaixo do piso E pior que antes: desliza ao longo do outro; sem saida, fica no lugar e perde a velocidade
+		if K.IA2 and K.IA2.folgaCapsulas and (novo - pos).Magnitude > 0.005 then
+			local piso, eA = K.IA2.pisoCorpo(), L.esc or 1
+			local cfA = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+			for m, x in pairs(K.lobos) do
+				if x ~= L and m.Parent and not m:GetAttribute("Caido") then
+					local cB, eB = m:GetPivot(), x.esc or 1
+					local fA = K.IA2.folgaCapsulas(cfA, cB, eA, eB)
+					local fN = K.IA2.folgaCapsulas(CFrame.new(novo) * CFrame.Angles(0, yawN, 0), cB, eA, eB)
+					if fN < piso and fN < fA then
+						local sep = Vector3.new(pos.X - cB.Position.X, 0, pos.Z - cB.Position.Z)
+						local d = Vector3.new(novo.X - pos.X, 0, novo.Z - pos.Z)
+						if sep.Magnitude > 0.1 then sep = sep.Unit; d = d - sep * math.min(0, d:Dot(sep)) end
+						local tenta = Vector3.new(pos.X + d.X, novo.Y, pos.Z + d.Z)
+						if K.IA2.folgaCapsulas(CFrame.new(tenta) * CFrame.Angles(0, yawN, 0), cB, eA, eB) >= math.min(fA, piso) then novo = tenta
+						else novo = Vector3.new(pos.X, novo.Y, pos.Z) end
+						mt.v = math.min(mt.v, MC.vel_andar)
+						if not mt.logCorpo or os.clock() - mt.logCorpo > 2 then mt.logCorpo = os.clock(); logc("MONTARIA", L, string.format("montado encostou em %s (folga %.2f): desliza/para, sem entrar", m.Name, fN)) end
+					end
+				end
+			end
+		end
 		local O = CFrame.new(0, MC.inclina_altura, 0)
 		L.modelo:PivotTo(CFrame.new(novo.X, y, novo.Z) * CFrame.Angles(0, yawN, 0) * O * CFrame.Angles(0, 0, mt.roll) * O:Inverse())
 		-- animacao (patas casadas com a velocidade do clipe)
