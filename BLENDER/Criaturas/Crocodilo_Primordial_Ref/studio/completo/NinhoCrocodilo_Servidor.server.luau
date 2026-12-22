@@ -106,12 +106,25 @@ RE.OnServerEvent:Connect(function(plr, acao)
 	local f = hrp.CFrame.LookVector * XZ; f = f.Magnitude > 0.05 and f.Unit or Vector3.zAxis; local p = hrp.Position + f * 10
 	-- 22/12 lote "Acertos do Crocodilo": na beira do ninho o ponto a frente caia no barranco e o filhote nascia empinado.
 	-- Procura, a 10 studs do jogador (frente primeiro, depois os lados), o chao mais plano fora da agua. RETORNO: apagar o bloco.
+	-- 22/12 lote "Acertos finos": o filhote (~10 studs de comprimento) nao nasce em cima do ninho nem de outro objeto:
+	-- so vale ponto com a caixa do corpo livre (fora terreno e personagens); 10 studs primeiro, depois 14. RETORNO: tirar livre() e o laco de distancia.
+	local function livre(q)
+		local op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Exclude; op.RespectCanCollide = true
+		local ex = {workspace.Terrain}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
+		op.FilterDescendantsInstances = ex
+		for _, n in ipairs(workspace:GetChildren()) do                -- o ninho e decoracao sem colisao/consulta: longe da borda dele pela metade do corpo
+			if n:IsA("Model") and n.Name == "Ninho_CrocodiloPrimordial" then
+				local cn, sz = n:GetBoundingBox(); if ((q - cn.Position) * XZ).Magnitude < math.max(sz.X, sz.Z) / 2 + 5 then return false end
+			end
+		end
+		return #workspace:GetPartBoundsInBox(CFrame.new(q.X, chaoTudo(q) + 1.8, q.Z), Vector3.new(10, 2.8, 10), op) == 0
+	end
 	do local melhor, mInc
-		for i = 0, 7 do
-			local ang = (i % 2 == 0 and 1 or -1) * math.ceil(i / 2) * math.rad(45)
-			local q = hrp.Position + CFrame.Angles(0, ang, 0):VectorToWorldSpace(f) * 10
+		for i = 0, 15 do
+			local ang = (i % 8 % 2 == 0 and 1 or -1) * math.ceil(i % 8 / 2) * math.rad(45)
+			local q = hrp.Position + CFrame.Angles(0, ang, 0):VectorToWorldSpace(f) * (i < 8 and 10 or 14)
 			local sq = workspace:Raycast(q + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), soTer)
-			if not (sq and sq.Material == Enum.Material.Water) then
+			if not (sq and sq.Material == Enum.Material.Water) and livre(q) then
 				local hs = {chaoTudo(q + Vector3.new(2.5, 0, 0)), chaoTudo(q - Vector3.new(2.5, 0, 0)), chaoTudo(q + Vector3.new(0, 0, 2.5)), chaoTudo(q - Vector3.new(0, 0, 2.5))}
 				local inc = math.max(math.abs(hs[1] - hs[2]), math.abs(hs[3] - hs[4])) / 5
 				if not mInc or inc < mInc - 0.02 then melhor, mInc = q, inc end

@@ -343,6 +343,14 @@ local function vestir(pl)
 							if q:IsA("BasePart") and (q.Name:match("_aro$") or q.Name:match("_acento")) then q.Color = TEMA.basilisco.crista end
 						end
 					end
+					if arm == "aquatico" then                             -- 22/12 lote "Acertos finos" (usuario: brilho no visor): no fundo o vidro clareia, o respiro brilha mais
+						for _, q in ipairs(c:GetDescendants()) do         -- e uma luz verde fraca sai do visor, para ele aparecer com o cavaleiro deitado. RETORNO: apagar o bloco.
+							if q:IsA("BasePart") and q.Name:match("_vidro$") then
+								q.Color = Color3.fromRGB(125, 205, 165); q.Transparency = 0.3
+								local l = Instance.new("PointLight"); l.Color = Color3.fromRGB(90, 230, 170); l.Brightness = 1.4; l.Range = 7; l.Shadows = false; l.Parent = q
+							elseif q:IsA("BasePart") and q.Name:match("_brilho$") then q.Color = Color3.fromRGB(80, 220, 160) end
+						end
+					end
 					local origem = c.PrimaryPart; c.PrimaryPart = nil; origem:Destroy()
 					for _, q in ipairs(c:GetChildren()) do
 						if q:IsA("BasePart") then

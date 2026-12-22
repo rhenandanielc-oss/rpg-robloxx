@@ -3121,3 +3121,15 @@ Visto no teste, não mudado: Submersão que "não chega" (fundo acaba à frente,
 - Visto: se o jogador choca colado ao ninho, o filhote nasce em cima da borda do ninho (corpo acompanha a borda). Não mudado; no jogo o ovo vai ser chocado no Refúgio (decisão do usuário).
 - Vídeo: capítulo 5 de `review/rpg_2112/video/lotes_2212_tarde.mp4` (105,5 s). Codex vídeo 1/3: "parece bom".
 - **22/12: usuário aprovou os 5 itens do vídeo** ("Aprovo") — aviso do capacete, cores por armadura, bancada, capacete no fundo e nascimento do filhote. Lotes "Pontas soltas", "Capacete do Blender" e "Nascimento do filhote" APROVADOS pelo usuário.
+
+## 22/12 — Lote "Acertos finos" (lista aprovada pelo usuário: "Pode seguir")
+1. Visor: o vidro e a luz verde do capacete aquático brilham um pouco mais só debaixo d'água (pose do cavaleiro não muda) — decisão do usuário.
+2. Agarrão que às vezes afunda a mão no chão: investigar; corrigir só se a causa for achada.
+3. Filhote nasce num lugar livre ao lado do dono, nunca em cima do ninho ou de outro objeto.
+Fim: vídeo com capítulos, salvar o place do Crocodilo e commit.
+Resultado (22/12, aguarda o usuário; opinião do Codex não é aprovação):
+1. Visor — `PelesArmaduras_Servidor` (793491618, solto + PACOTE): no fundo o vidro do capacete aquático vai a 125,205,165 / transparência 0,30, o respiro a 80,220,160, e uma PointLight verde (brilho 1,4, alcance 7, sem sombra) sai do vidro. Na bancada nada muda. Conferido no Play (peças com essas cores e a luz). Codex vídeo: "ajustar" — de frente aparece, de lado/de cima fica discreto.
+2. Filhote — `NinhoCrocodilo_Servidor` (330557513, solto + PACOTE): `livre()` aceita só ponto com a caixa de 10×2,8×10 sem peças com colisão e longe do ninho (metade do tamanho dele + 5); tenta a 10 studs e depois a 14. O ninho é decoração sem colisão/consulta, por isso a 1ª versão (só a caixa) ainda nascia na borda (4,0 do centro). Final: chocando colado ao ninho (dono a 6,0 do centro), filhote a 11,7 do centro, 0 partes tocando o ninho. Codex vídeo: "parece bom".
+3. Agarrão/mão no chão — 2 rodadas de 120 s logo após iniciar o Play, jogador na beira junto de um selvagem: o selvagem não agarrou o jogador (0 agarrões), então não reproduziu; sem causa achada, nada mudado. Codex vídeo: "não dá para ver" (só cartão).
+- Teste do nascimento: 1 rodada caiu porque o DataStore do Roblox respondeu 503 e expulsou o jogador de teste; repetida.
+- Vídeo: `review/rpg_2112/video/acertos_finos_2212.mp4` (50 s). **Place salvo v351 (volta v346).**
