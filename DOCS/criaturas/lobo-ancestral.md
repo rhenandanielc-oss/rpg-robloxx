@@ -4590,3 +4590,13 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - **Para quando o dono manda:** "Descansar" encerra a defesa; 0 golpes depois. Sem mudança de código.
 - Medidas: `review/outra_especie/medidas_23-12.txt`; vídeo `review/outra_especie/outra_especie.mp4`. Itens 1–3 aprovados pelo Codex (delegado). Mapa não salvo.
 - **23/12 — APROVADO PELO USUÁRIO** ("aprovo"): lote "Lobo do jogador contra outra espécie" (commit 3923272). Mapa não salvo.
+
+## 22/12/2026 — Lote "Testes com 2 jogadores" (FEITO; aguarda o usuário)
+- Servidor + 2 clientes reais no place leve Testes-loboancestral, com o kit atual (hashes = repo). Medidas: `review/dois_jogadores/medidas_22-12.txt`; vídeo `review/dois_jogadores/dois_jogadores.mp4`.
+- **Mesmo lobo / skin / idade / sons:** iguais nos dois clientes (posição até 0,4 stud correndo; nenhum clipe vazio; aura desenhada nos dois; sons com até 0,1 s de diferença, um passo com 0,5 s). O áudio gravado saiu de um cliente só; no outro a prova é o evento Played.
+- **Dois companheiros juntos: FALHAVA** (74/313 amostras um dentro do outro, até 1,5 stud; o seguir só via o próprio dono). Correção: `desviaVizinho` + `separarCompanheiros` (`LoboKit_Servidor`), `Movimento.vizinhoDesde/Peso/Vel` [PROVISÓRIO]. Depois: 0 amostras dentro, inclusive em briga.
+- **Alcateia contra os dois:** cada lobo defende só o próprio dono (20 de 22 s e 23 de 25 s); o outro fica parado (regra 19). 1 lobo contra 3 acerta pouco (1–4 golpes em 22–25 s); nada mudado nisso.
+- Opinião do Codex sobre o vídeo: itens 1, 2, 4 e 6 "parece bom"; sons e a briga do jogador 2 "não dá para ver nos quadros". Não é aprovação.
+- **Desempenho (só medição):** lobo no servidor ~1,5% de um núcleo (8 lobos). O gargalo do cliente é `Floresta_Vento` (compartilhado): percorre ~66 mil plantas a cada 0,6 s (~49 ms de uma vez = a "travada a cada 0,61 s" de 27/11) e 7,8 mil árvores 20x/s. Proposta com grade, mesmo visual: `review/desempenho/Floresta_Vento_V4_PROPOSTA.luau` (compila; protótipo com a mesma conta medido em Play: 214 → 21 ms/s; quadros acima de 40 ms 16 → 3 em 10 s e 21/22 → 5 em 12 s). NÃO aplicada.
+- `ReplicatedStorage.Animacoes_LoboArtico` = 210 mil instâncias baixadas por cada jogador (109 mil em 20/11): publicar os clipes (chat do Lobo Ártico).
+- Salvamento automático do Team Create durante o trabalho: rpg_roblox v975 → v978; Testes-loboancestral v282 → v287. Ninguém mandou salvar; para voltar, v975 e v282.

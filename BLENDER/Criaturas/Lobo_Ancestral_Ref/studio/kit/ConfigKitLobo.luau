@@ -128,7 +128,8 @@ return {
 	-- 19/11: esquiva VISIVEL (ativa da IA e passiva sorteada): pequeno "teleporte" lateral validado no servidor [A TESTAR]
 	EsquivaVisual = {dist = 5, dur = 0.12, intervalo = 0.7, desnivel = 2.5, largura = 3.2, comprimento = 10,
 		diagonal = 0.8, distCurta = 3.5},   -- 19/11: diagonais afastando do atacante e lateral curta antes de desistir [A TESTAR]
-	Movimento = {andar = 3.02, trote = 7.67, corrida = 21.43, distSeguir = 9, distParar = 6, -- velocidades = as dos clipes (sem patinar)
+	Movimento = {vizinhoDesde = 3, vizinhoPeso = 1.1, vizinhoVel = 6,   -- 22/12 [PROVISORIO] dois companheiros juntos: abre para o lado e desencosta (nada entra em nada)
+		andar = 3.02, trote = 7.67, corrida = 21.43, distSeguir = 9, distParar = 6, -- velocidades = as dos clipes (sem patinar)
 		-- 08/12 [PROVISORIO] lote "lobo acompanha o dono em curvas": marcha escolhida pela folga (com histerese) e pelo angulo
 		-- ate o dono; Trote/Corrida andam so para a frente com giro limitado (mesmos tetos da IA: 110 e 75 graus/s), passada no
 		-- ritmo da velocidade real (sem patinar). Andar -> Trote: folga > troteDesde, ou dono a mais de troteAng graus com folga

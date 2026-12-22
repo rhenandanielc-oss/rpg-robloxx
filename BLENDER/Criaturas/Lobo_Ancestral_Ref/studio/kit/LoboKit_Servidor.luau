@@ -2371,7 +2371,54 @@ local function repousoVivo(L, parado)
 	if b == "Repouso" and parado and donoVivo and CFG.RepousoVivo.ligado then L.C.base("RepousoVivo", CFG.RepousoVivo.fade)
 	elseif b == "RepousoVivo" and not donoVivo then L.C.base("Repouso", CFG.RepousoVivo.fade) end
 end
+-- 22/12 teste com 2 jogadores: os lobos de dois donos andando juntos ficavam um dentro do outro (o seguir so via o dono).
+local function lado(piv, eA, pB, eB, desempate)                             -- lado (unitario, horizontal) para longe do corpo do outro
+	local fr = plano(piv.LookVector).Unit; local dir = fr:Cross(Vector3.yAxis)
+	local s = plano(piv.Position + fr * 2.6 * eA - pB.Position) - plano(pB.LookVector).Unit * 2.6 * eB
+	local x = s:Dot(dir); if math.abs(x) < 0.3 then x = desempate and 1 or -1 end
+	return dir * math.sign(x)
+end
+local function desviaVizinho(L, piv, dir)                                   -- seguindo: abre a rota quando outro lobo com dono corre colado
+	local mv = CFG.Movimento; if not (K.IA2 and K.IA2.folgaCapsulas) then return dir end
+	for m, x in pairs(K.lobos) do
+		if x ~= L and x.dono and m.Parent then
+			local pB = m:GetPivot()
+			if plano(pB.Position - piv.Position).Magnitude < 16 then
+				local eA, eB = L.esc or 1, x.esc or 1; local f = K.IA2.folgaCapsulas(piv, pB, eA, eB)
+				if f < mv.vizinhoDesde then dir = (dir + lado(piv, eA, pB, eB, L.donoUid < (x.donoUid or 0)) * mv.vizinhoPeso * math.clamp(1 - f / mv.vizinhoDesde, 0, 1)).Unit end
+			end
+		end
+	end
+	return dir
+end
+local function solto(L) return vivo(L) and L.estado == "Livre" and L.dono and not L.montada and not L.dashando and not L.ordemFin and not L.deitado and not (L.ia and L.ia.defesa) end
+local function desencosta(L, d)                                             -- nao empurra para dentro de parede
+	local piv = L.modelo:GetPivot(); local fr = plano(piv.LookVector).Unit
+	for _, k in ipairs({0.5, 5}) do if workspace:Raycast(piv.Position + fr * k * (L.esc or 1) + Vector3.new(0, 3 * (L.esc or 1), 0), d.Unit * (1.8 * (L.esc or 1) + d.Magnitude), filtroSeg(L)) then return end end
+	L.modelo:PivotTo(piv + d); L.assenta = true; L.chao = nil
+end
+local function separarCompanheiros(dt)
+	local F = K.IA2 and K.IA2.folgaCapsulas; if not F then return end
+	for m, L in pairs(K.lobos) do
+		if solto(L) then
+			for n, x in pairs(K.lobos) do
+				local xs = x ~= L and x.dono and n.Parent and solto(x)
+				if x ~= L and x.dono and n.Parent and (not xs or L.donoUid < x.donoUid) then      -- par de soltos: uma vez; montado/lutando: so este sai
+					local cA, cB = m:GetPivot(), n:GetPivot()
+					if plano(cA.Position - cB.Position).Magnitude < 16 then
+						local eA, eB = L.esc or 1, x.esc or 1; local f = F(cA, cB, eA, eB)
+						if f < -0.1 then
+							local d = lado(cA, eA, cB, eB, true) * math.min(-f + 0.05, CFG.Movimento.vizinhoVel * dt)
+							desencosta(L, d); if xs then desencosta(x, -d) end
+						end
+					end
+				end
+			end
+		end
+	end
+end
 RS.Heartbeat:Connect(function(dt)
+	separarCompanheiros(dt)
 	for _, L in pairs(K.lobos) do
 		local pode = vivo(L) and L.estado == "Livre" and L.dono and L.dono.Character and L.dono.Character.PrimaryPart and not L.virando and not L.dashando and not L.montada and not L.ordemFin
 			and not L.deitado and not (L.ia and (L.ia.defesa or L.ia.descanso))       -- 10/12: defendendo ou descansando
@@ -2406,6 +2453,7 @@ RS.Heartbeat:Connect(function(dt)
 			if (folga > segEm + extra and not L.esperaPos) or (L.seguindo and not fim) then
 				L.licenca = nil; L.licT = nil
 				local dir = (dirRota and dirRota.Magnitude > 0.1) and dirRota.Unit or d.Unit
+				if L.seguindo then dir = desviaVizinho(L, piv, dir) end                       -- 22/12: outro companheiro colado
 				local fr = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z).Unit
 				local ang = math.atan2(fr:Cross(dir).Y, fr:Dot(dir))       -- + = dono a esquerda
 				if not L.seguindo and not medo and math.abs(ang) > VIRAR_ANG and vdH.Magnitude < mv.virarDonoAte and not L.nadando then
