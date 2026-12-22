@@ -91,7 +91,10 @@ task.spawn(function()
 		local por = g and "guardado por " .. g.Parent.Name or (not hrp or (hrp.Position - ovo.Position).Magnitude > N.pegarDist + 3) and "longe" or J.bloqueioOvo(plr)
 		if por then log("%s nao pegou: %s", plr.Name, por); return end
 		local volta = os.time() + math.floor(N.voltaSeg[1] + math.random() * (N.voltaSeg[2] - N.voltaSeg[1]))
-		if J.receberOvo(plr, volta) then log("%s pegou o ovo (o ninho volta para ele em %.0f min)", plr.Name, (volta - os.time()) / 60) end
+		if J.receberOvo(plr, volta) then
+			log("%s pegou o ovo (o ninho volta para ele em %.0f min)", plr.Name, (volta - os.time()) / 60)
+			local al = SS:FindFirstChild("CrocodiloOvoAlarme"); if al and plr.Character then al:Fire(plr.Character, p) end   -- 21/12: os crocodilos perto acordam e perseguem
+		end
 	end)
 end)
 -- chocar: o ovo aparece na frente do jogador, treme cada vez mais e racha; nasce o crocodilo adulto. O ovo so e gasto quando nasce.
@@ -101,6 +104,22 @@ RE.OnServerEvent:Connect(function(plr, acao)
 	local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"); local hum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
 	if acao ~= "chocar" or not d or not d.ovo or d.tem or chocando[uid] or not hrp or not hum or hum.Health <= 0 or hum.Sit then return end
 	local f = hrp.CFrame.LookVector * XZ; f = f.Magnitude > 0.05 and f.Unit or Vector3.zAxis; local p = hrp.Position + f * 10
+	-- 22/12 lote "Acertos do Crocodilo": na beira do ninho o ponto a frente caia no barranco e o filhote nascia empinado.
+	-- Procura, a 10 studs do jogador (frente primeiro, depois os lados), o chao mais plano fora da agua. RETORNO: apagar o bloco.
+	do local melhor, mInc
+		for i = 0, 7 do
+			local ang = (i % 2 == 0 and 1 or -1) * math.ceil(i / 2) * math.rad(45)
+			local q = hrp.Position + CFrame.Angles(0, ang, 0):VectorToWorldSpace(f) * 10
+			local sq = workspace:Raycast(q + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), soTer)
+			if not (sq and sq.Material == Enum.Material.Water) then
+				local hs = {chaoTudo(q + Vector3.new(2.5, 0, 0)), chaoTudo(q - Vector3.new(2.5, 0, 0)), chaoTudo(q + Vector3.new(0, 0, 2.5)), chaoTudo(q - Vector3.new(0, 0, 2.5))}
+				local inc = math.max(math.abs(hs[1] - hs[2]), math.abs(hs[3] - hs[4])) / 5
+				if not mInc or inc < mInc - 0.02 then melhor, mInc = q, inc end
+				if inc <= math.tan(math.rad(10)) then break end
+			end
+		end
+		if melhor then p = melhor end
+	end
 	local s = workspace:Raycast(p + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), soTer)
 	if s and s.Material == Enum.Material.Water then RE:FireClient(plr, "agua"); return end      -- choca em terra
 	chocando[uid] = true; plr:SetAttribute("OvoCrocodilo", nil); plr:SetAttribute("OvoCrocodiloAte", workspace:GetServerTimeNow() + N.chocarSeg)

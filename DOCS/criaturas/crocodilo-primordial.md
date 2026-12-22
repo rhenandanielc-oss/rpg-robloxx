@@ -2966,3 +2966,106 @@ Decisões do usuário (20/12, perguntas): tamanho igual ao Lobo (sobe sem parar 
 - Hashes (repo = place = pacote): PoderesTeste 769612673, CrocodiloJogador 45427298, SonsCrocodilo 816113267, SonsCrocodilo_Cliente 59820973, PelesArmaduras_Cliente 410456401. Os 2 `Config` do pacote diferem de propósito (compra e basilisco de teste desligados).
 - Não testado: celular de verdade, 2 jogadores nesta versão, servidor publicado.
 - Vídeo: `review/final_2112/video/crocodilo_acabamento_sons.mp4`. RETORNO: `studio/versao_antes_final_2112/`; versão salva v308.
+
+## 21/12/2026 — Lote "Crocodilo no jogo" (rpg_roblox) — ENTREGUE, aguarda o usuário (não aprovado)
+Lista de 7 itens aprovada pelo usuário ("ok aprov"): instalar no `rpg_roblox` sem salvar e juntar as missões às do Lobo. Volta: v883.
+
+- **Instalado em Edit (10:49):** 31 partes do pacote, sem conflito de nome. Scripts em `studio/no_jogo_2112/`.
+- **Bancas:** marcadores em `Pantano_Nebuloso.Bancas_Crocodilo`, em (4200, -78) e (4200, -32), de frente para a Floresta. Ainda não vistas no jogo.
+- **Missões:** `LoboKit_Servidor.MissoesMenu` junta `CrocodiloJogador.missoes`. Original em `ServerStorage.MissoesMenu_antes_croc_2112`. Ainda não testado.
+- **Visto no primeiro Play:** 22 selvagens em 11 territórios, 1 guarda e o ninho criado.
+- **Registro do servidor (`PoderesTeste` 224795801):** no jogo não escreve mais cada bramido, e o histórico guarda só os últimos 400. Está no repositório, no place do Crocodilo e no pacote (sem salvar). Falta levar ao `rpg_roblox`.
+- **Pausado:** o chat do Lobo está testando no mesmo place. Roteiro dos testes em `studio/no_jogo_2112/testes/ROTEIRO.md`.
+- **Salvo sem aprovação (11:48):** o chat do Lobo salvou o `rpg_roblox` na v896 com o Crocodilo já instalado. O aviso deste chat para não salvar ficou na fila e não foi lido. Causa: a instalação foi feita depois de este chat ter liberado o place, sem confirmar de novo. Todos os scripts do Crocodilo estão ligados nessa versão. Volta sem o Crocodilo: v883, que também perde a briga entre lobos.
+- **Testado no `rpg_roblox` (12:13–12:18, Play de 1 jogador):** sem erro de script do Crocodilo; servidor a ~58 fps com os 23 crocodilos; as duas bancas montadas na clareira; 4 missões do Crocodilo na lista, junto das do Lobo; missão fixada aparece na tela e passou de 0 para 1/5 sozinha; jogador entra sem ganhar crocodilo; ninho com a guarda perto fica bloqueado. `PoderesTeste` 224795801 levado para o jogo (sem salvar).
+- **Observado uma vez:** tela toda branca no Play, sumiu ao reabrir. Causa não encontrada; na mesma hora o chat do Lobo usava o mesmo Studio.
+- **Interrompido:** o chat do Lobo voltou a testar no mesmo Play. Falta pegar e chocar o ovo, crocodilo do jogador, bancas em uso, brigas, 2 jogadores e celular.
+- **Tarde de 21/12, testes completados (Play de 1 jogador, emulador de celular; nada salvo por este chat):**
+  - Selvagens: notou um jogador em movimento a cerca de 56 studs, veio escondido, saltou, mordeu, agarrou e arrastou. Quem fica parado na margem 14 s não foi atacado (em terra ele só vê movimento). Servidor de 57 a 59 fps com 24 crocodilos.
+  - Ovo: um por jogador, o segundo é recusado; chocou em 10 s, Filhote 0,30. Idades: Jovem 0,60, Pré-adulto 0,83, Adulto 1,00, Ancião 1,10.
+  - Montaria em terra e na água, poderes, roda, mochila, Refúgio/Chamar pelo servidor; sair e voltar devolve o crocodilo. Bancada de skins (Marrom Aluvial), bancada de armadura (Botas, 2/3), 4 missões na aba do Lobo com fixar.
+  - Crocodilo contra crocodilo: os dois perdem vida (1093 para 1059 e 950 para 871). Defesa do dono contra o lobo: 19 mordidas em cerca de 32 s, lobo de 400 para 210, dono sem perder vida.
+- **Defeitos achados no mapa e corrigidos** (repositório = `rpg_roblox` = place do Crocodilo e pacote; PoderesTeste 535915434, IACrocodilo 78560696, CrocodiloJogador 638923257):
+  - Não revidava nem defendia o dono; mordia o ar contra outro crocodilo na água; perseguia inimigo longe com um lobo mordendo o dono.
+  - Subia no topo de árvores sem colisão: os raios de chão agora usam `RespectCanCollide`.
+  - Mordida no lobo era anulada pelo chão (o centro do lobo fica nos pés). Só mudou para terreno a menos de 2 studs do centro de um animal.
+  - Aviso vermelho aparecia quando a IA agia sozinha; agora só para quem comanda.
+  - Câmera entrava na cabeça do cavaleiro: a sela é um modelo separado e virava obstáculo. A sela recebe um `AnimationController` (`MarcaCriatura`); o script comum da câmera não mudou. Depois: mínimo 12,5 studs, 0 de 1.030 quadros perto demais.
+- **Limites:** Lobo e Crocodilo lutam colados e quase parados, e o lobo quase não revida; filhote chocado na borda do ninho nasce inclinado; a defesa do dono não tem limite de distância (para com "Descansar"); a bancada de skins só atualiza o progresso ao reabrir; o console mostra 1 aviso de som não autorizado (`96905790908554`, dono não identificado).
+- **Em aberto (usuário):** a mochila só mostra "Chamar" para o animal na vaga de Guardião. Quem tem Lobo e Crocodilo não chama o Crocodilo de volta. É arquivo compartilhado.
+- **NÃO testado:** 2 jogadores no `rpg_roblox` (memória do PC não basta), celular de verdade, regressão do Lobo (montar, roda e luta), PvP desligado, chocar o ovo na água.
+- **Salvo de novo sem aprovação:** o chat do Lobo salvou a v903 com o Crocodilo dentro. As correções da tarde podem não estar nela.
+- **Vídeo:** `review/rpg_2112/video/crocodilo_no_jogo.mp4` (9 capítulos, 2 min 34 s). RETORNO: `studio/versao_antes_rpg_2112/`; missões originais em `ServerStorage.MissoesMenu_antes_croc_2112`.
+- **Opinião do Codex sobre o vídeo (1/3, não é aprovação):** parece bom em 1, 4a, 4b e 5; ajustar em 2 (filhote inclinado na borda do ninho) e 3c (faixas brancas encobrem a montaria no mergulho); não deu para ver em 3a e 3b; o 6 ficou sem quadros (limite de 8 capítulos). Consultas ao Codex: nenhuma.
+
+## 21/12/2026 — Lote "Crocodilo mais perigoso" — ENTREGUE, aguarda o usuário (itens 3 e 5 parados; sem salvar)
+Pedido do usuário: "ele pode usar os poderes contra o lobo, principalmente o agarrão; o ovo deve ser muito mais difícil de pegar, além de ter que chocar no Refúgio após liberar o Pântano; e o crocodilo selvagem deve usar os poderes".
+Decisões do usuário (21/12): Agarrão no lobo = "Só lobos pequenos" (Filhote e Jovem; o adulto só leva mordida); ovo = "Guarda e ninho perigoso"; selvagem = "Todos, mais vezes"; Refúgio = "Já foi decidido no chat do Lobo".
+
+- **1. Poderes mais vezes (`IACrocodilo` 184381615, tabela `POD` [PROVISÓRIO]):**
+  - Submersão: a partir de 7 studs, e também de perto (30%, a cada 8 s).
+  - Cauda de Maré: também na água e de lado (40% dos golpes de perto, a cada 5 s).
+  - Emboscada: também na água rasa.
+  - Para voltar: `POD.ligado = false` NÃO volta tudo (revisão do Codex, 21/12): desligado, a Submersão de longe também some, porque `podPronto` dá falso. Antes valia acima de 10 studs. Por isso a medição "desligado" subestima a Submersão. Correção pendente (precisa do Studio). Volta completa: `studio/versao_antes_perigoso_2112/`.
+  - Medido em 45 s, jogador andando:
+
+    | Onde | Submersão | Cauda | Agarrão | POD |
+    |---|---|---|---|---|
+    | Água | 7 | 4 | 4 | ligado |
+    | Água (50 s) | 2 | 0 | 20 | desligado |
+    | Terra | 5 | 2 | 7 | ligado |
+    | Terra | 2 | 2 | 1 | desligado |
+
+- **4. Ninho perigoso (`CrocodiloMapa_Servidor` 780516137, `NinhoCrocodilo_Servidor` 463055998):**
+  - Sempre 3 guardas (`Crocodilo_Ninho`, `_2`, `_3`). O primeiro é a mãe (`MaeDoNinho`) e sempre volta ao ovo.
+  - Enquanto há guarda a 40 studs, o ovo não sai ("O crocodilo protege o ovo").
+  - Pegar o ovo dispara `ServerStorage.CrocodiloOvoAlarme`: todos a até 130 studs acordam e perseguem por até 90 s, sem limite de golpes nem de vez, até a pessoa se afastar 130 studs.
+  - Medido: 5 perseguiram e usaram 10 Agarrões e 6 Caudas; a 135 studs voltaram para a água.
+- **Defeito achado e corrigido (`PoderesTeste` 234950229):** com dois crocodilos segurando o mesmo jogador, ao soltar o jogador ficava travado (ancorado). Agora o script conta quantos seguram. Testado: 0 vezes travado sem estar preso em 50 s.
+- **5. Ovo no Refúgio: PARADO (arquivo compartilhado e regra que falta).**
+  - Regra do chat do Lobo (14/12 e 15/12): ovo de região trancada fica guardado e só choca quando a região abre (`LoboRefugio.guardados`).
+  - Hoje `LoboRefugio.receberOvo` grava sempre `regiao = "floresta"`.
+  - Só o lobo choca de verdade no Refúgio.
+  - `regioes.pantano` não tem missão, então nunca abre.
+  - Falta decidir a missão que abre o Pântano, e o chat do Lobo precisa mudar o `LoboRefugio` (arquivo dele).
+- **2. Defesa do dono contra o lobo (rpg_roblox, 19:03):** o crocodilo do jogador usou 4 Caudas de Maré e 4 Agarrões em 45 s; no segundo teste, 7 Caudas em 38 s (lobo de 310 para 210). O dono não perdeu vida.
+- **3. Agarrão no lobo pequeno: PARADO (arquivo compartilhado).**
+  - Medido no rpg_roblox, com o lobo do jogo encolhido para cada idade:
+    - Filhote 0,27 (corpo 1,0 × 2,6 × 3,6): os dentes ficaram a 0,81 do corpo e não houve dano.
+    - Jovem 0,65 (2,4 × 6,2 × 8,7): mordida sem prender.
+  - Causa: desde 20/12, animal de outro sistema leva só mordida (`M.ehAnimal`), porque o corpo do lobo é movido pelo script do Lobo. Esse script não conhece o estado "preso" (só `LentidaoAte`).
+  - Para prender o lobo, o kit do Lobo (`LoboIA`/`LoboKit_Servidor`) precisa parar o lobo enquanto ele estiver preso. São arquivos do chat do Lobo.
+  - O Filhote é baixo demais para os dentes. A tolerância não foi aumentada; resolver isso mudaria a pose da boca, que está aprovada.
+- **Vídeo:** `review/rpg_2112/video/crocodilo_mais_perigoso.mp4` (5 capítulos, 3 min 15 s). Cenas 1 a 4 no place do Crocodilo; cena 5 no rpg_roblox.
+- **Aplicado:** repositório, place do Crocodilo (scripts soltos e pacote, Edit, sem salvar) e `rpg_roblox` (Edit, sem salvar, 18:45; o chat do Lobo foi avisado).
+- Original de tudo em `studio/versao_antes_perigoso_2112/`.
+
+## 21/12 lote "Colisão e chacoalhão" — APROVADO pelo usuário 21/12 ("aprovo", os 3 itens como estão; sem salvar)
+Pedido do usuário: "nenhum animal entra dentro do outro, ou de qualquer objeto ou obstaculo [...] caso o player suba em cima do crocodilo, adicione um extra [...] ele chacoalha seu corpo e o player cai". Respostas: selvagem e do jogador; movimento por script; cai com dano leve; só o Crocodilo agora.
+
+| Item | Feito | Medido (place do Crocodilo, 7 selvagens na água) |
+|---|---|---|
+| 1. Colisão | `SEP.corpo` (9 círculos no corpo todo); desvio de jogadores e animais `Fauna_*`; separação parado; lugar livre para quem espera a vez (sem lugar: fica onde está); `moverSeguro` (malha real contra sólidos); `entrouSolido` no ajuste do Agarrão, na aproximação da mordida, no nado após o bote, no bote aquático, no salto da Emboscada e na travessia da Submersão (outros crocodilos contam como sólido, menos o alvo) | croc dentro de croc: antes 230/230 amostras; agora 19 a 30 em ~390 (pior 4,4), quase tudo "espera a vez" e Submersão. Troncos: andando 0 entradas; ainda 2 a 5 entradas em 30–45 s vindas de poderes (estados "suspensa", "avisa", "emboscada", ex. giro da Cauda de Maré, não tratado). Lobo x croc no `rpg_roblox` (1ª versão): 0 contatos em 40 s com 4 Agarrões; num teste o lobo andou para dentro do croc (script do Lobo: pedido em `DOCS/pedidos/2026-12-21-lobo-ancestral-colisao-corpos.md`) |
+| 2. Chacoalhão | `CHAC` em PoderesTeste [PROVISÓRIO: espera 1,2 s, 0,9 s de sacudida, ±24°, dano 8; crocodilo de jogador só fere com PvP] | cai 1,6–1,7 s depois de subir, a ~7,6 do centro, vida 100 → 92 (place do Crocodilo e `rpg_roblox`) |
+| 3. Submersão com a regra desligada | sem pausa própria na Submersão de longe | desligado: Agarrão 5, Cauda 3, Submersão 4 (45 s); ligado varia muito (Submersão 3 a 17) |
+
+Desempenho `rpg_roblox` (26 crocodilos, 1ª versão): servidor 17,3 ms por quadro em média, p95 19,0 ms.
+Scripts: IACrocodilo 505120800, PoderesTeste 803972542 (place do Crocodilo solto + PACOTE, Edit, sem salvar). `rpg_roblox`: versão final aplicada 21/12 (Edit, sem salvar); Play de 30 s sem erros, servidor 18,8 ms médio (p95 38 ms). Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/colisao_chacoalhao.mp4`.
+Observado e não mudado: no `rpg_roblox`, a Submersão de longe se repete a cada ~3 s quando a pessoa fica fora d'água a ~40 studs.
+
+## 22/12 — Lote "Acertos do Crocodilo" (APROVADO pelo usuário, os 6 itens: "aprovo", 22/12)
+Place do Crocodilo (scripts soltos + `PACOTE_CrocodiloPrimordial`, Edit). **Place salvo v340 em 22/12 (volta v311) + commit (autorizado: "pode")**. Alcance, dano, energia, tempos, animações aprovadas, HUD e mapa não mudaram.
+
+| Item | O que mudou | Medido |
+|---|---|---|
+| 1. Poderes não entram em obstáculos | `PoderesTeste`: giro da Cauda, sacudida do Agarrão, arremesso e chacoalhão passam por `girarSeguro` (desfaz o passo que entraria em sólido); a aproximação (`aproximarPara`) e o giro para a presa (`virarPara`) param no obstáculo; o apoio no chão no fim de qualquer poder não tomba o corpo para dentro de obstáculo; o raio da pata ignora topo de objeto (não terreno) mais de 3 studs acima do pivô (topo de tronco não vira chão; o teste de parede da montaria segue com o 1º toque) | troncos colados dos dois lados e à frente, piso plano de teste: 0 de 906 amostras em 6 rodadas (3 Agarrões + 3 Caudas) e 0 de 555 na gravação; campo aberto: Cauda gira ~38°, Agarrão em campo aberto igual ao de antes (só mordida na presa pequena) |
+| 2. Submersão que não chega | `IACrocodilo`: `sub_falhou_dist = 15`, `sub_falhou_cd = 8` — Submersão de longe que termina a mais de 15 studs do alvo (ou andou < 4) espera 8 s | anel de troncos no lago: tentativas a 15 s uma da outra (antes ~3 s no `rpg_roblox`) |
+| 3. Chave desligada | nada novo: com `POD.ligado = false` a condição da Submersão de longe é a antiga (`dC > 10`, sem espera) | conferido no código; sem imagem |
+| 4. Filhote nivelado | `NinhoCrocodilo_Servidor`: o ovo procura, a 10 studs (frente, depois os lados de 45° em 45°), o chão mais plano fora da água | barrancos do lago: 39°→4°, 33°→7°, 20°→1°, 12°→2°; em 2 pontos sem lugar melhor ficou 12° e 16°. Nascimento real não gravado (exige ovo nos dados) |
+| 5. Mergulho montado | `CrocodiloFX_Cliente`: para o próprio cavaleiro (ou câmera a menos de 3 studs da superfície) a esteira fica só com a marola da cabeça, sem os braços claros do V; de fora o V continua | 3 s: cavaleiro 0 braços, de fora 10–14 |
+| 6. Bancada de skins | `SkinsCrocodilo_Cliente`: com o painel aberto pede o estado a cada 2 s; o botão espera 0,3 s depois de um pedido automático (o servidor recusa 2 pedidos em 0,25 s) | redesenha em ≤ 2,1 s; com o evento real `Crocodilo_Derrotou`, "8/25" virou "9/25" 0,5 s depois, sem reabrir (os dados de teste `_TESTE` ficaram com +1 crocodilo derrotado) |
+
+Hashes (repositório = Studio): PoderesTeste 698918778, IACrocodilo 57397493, NinhoCrocodilo_Servidor 646447905, SkinsCrocodilo_Cliente 264225874, CrocodiloFX_Cliente 816454284. Cópias anteriores no scratchpad do chat (PT_803972542, IA_505120800, Ninho_463055998, SkinsCli_442516947, FX_orig).
+Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/acertos_do_crocodilo.mp4` (96,8 s; capítulos em `capitulos_acertos.txt`).
+Achado no teste: a área do lago neste place é toda irregular (não há trecho plano); o ponto (-200, -305) fica na beira de um barranco de 12,3 → 4. Os testes finais usaram um piso plano temporário no Play.
+Falta: levar ao `rpg_roblox` (chat do Lobo usa o place); conferir lá a Submersão repetida.

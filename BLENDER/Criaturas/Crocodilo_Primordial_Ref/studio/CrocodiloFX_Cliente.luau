@@ -157,11 +157,11 @@ local function risco(pos, dir, comp, alfa, fora)                    -- um braco 
 	TS:Create(p, ti, {Size = Vector3.new(1.3, 0.05, comp * 1.6), CFrame = CFrame.lookAt(pos + fora * 2.5, pos + fora * 2.5 + dir)}):Play()
 	Debris:AddItem(p, 2.3)
 end
-local function esteiraV(cabeca, frente, sup, fade)
+local function esteiraV(cabeca, frente, sup, fade, soAnel)
 	local f = Vector3.new(frente.X, 0, frente.Z); if f.Magnitude < 0.1 then return end; f = f.Unit
 	local base = Vector3.new(cabeca.X, sup + 0.14, cabeca.Z) + f * 2.5   -- ponta do focinho; acima da crista das ondas do terreno
 	local alfa = 0.2 + 0.55 * fade                              -- de perto se ve; de 25 a 40 studs vai sumindo
-	for _, s in ipairs({-1, 1}) do
+	for _, s in ipairs(soAnel and {} or {-1, 1}) do
 		local dir = (CFrame.Angles(0, math.rad(145 * s), 0):VectorToWorldSpace(f))   -- para tras, abrindo 35 graus
 		local fora = Vector3.new(dir.Z, 0, -dir.X); if fora:Dot(dir - (-f)) < 0 then fora = -fora end   -- lateral do proprio braco, para fora do V
 		risco(base + dir * 3, dir, 5, alfa, fora)
@@ -186,7 +186,11 @@ _liga(RS.Heartbeat, function(dt)
 			bolha(fonte.TransformedWorldCFrame.Position + Vector3.new(0, 1, 0), sup)
 		end
 		accE += dt; proxBolha = esperaBolha()                    -- andando: a espera recomeca; a 1a bolha parado so sai 3-6 s depois de parar
-		if accE >= 0.25 / ESCALA then accE = 0; esteiraV(pc, croc:GetPivot().LookVector, sup, fade) end
+		-- 22/12 lote "Acertos do Crocodilo": montado no mergulho a camera do cavaleiro fica rente a agua, atras da cabeca, e os
+		-- bracos claros do V viravam faixas brancas enormes por cima da montaria. Para o proprio cavaleiro (ou camera rente a
+		-- agua) fica so a marola da cabeca, sem os bracos; quem esta de fora ve o V inteiro. RETORNO: tirar o "semV".
+		local semV = croc:GetAttribute("CavaleiroUserId") == game:GetService("Players").LocalPlayer.UserId or cam.CFrame.Position.Y < sup + 3
+		if accE >= 0.25 / ESCALA then accE = 0; esteiraV(pc, croc:GetPivot().LookVector, sup, fade, semV) end
 	else
 		proxBolha -= dt
 		if proxBolha <= 0 then

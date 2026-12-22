@@ -64,6 +64,7 @@ local function botaoDe(c, s)
 end
 local function redesenhar() for i, s in ipairs(CFG.skins) do botaoDe(cartoes[i], s) end end
 
+local ultAuto = -9                                           -- 22/12: hora do ultimo pedido automatico de estado
 local function pedir(acao, id)
 	if ocupado then return end; ocupado = true
 	local ok, r = pcall(function() return Pedido:InvokeServer(acao, id) end)
@@ -104,6 +105,7 @@ for i, s in ipairs(CFG.skins) do
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
 	b.Activated:Connect(function()
 		if estadoAtual.uso == s.id then return end
+		local falta = 0.3 - (os.clock() - ultAuto); if falta > 0 then task.wait(falta) end   -- 22/12: o servidor recusa 2 pedidos em 0,25 s
 		pedir(estadoAtual.posse[s.id] and "usar" or "comprar", s.id)
 	end)
 	cartoes[i] = {botao = b, borda = borda, desc = d}
@@ -114,6 +116,10 @@ fechar.Activated:Connect(function() gui.Enabled = false end)
 Abrir.OnClientEvent:Connect(function()
 	aviso.Text = "Só aparência: não muda vida, dano nem velocidade."; aviso.TextColor3 = APAGADO
 	gui.Enabled = true; pedir("estado")
+end)
+-- 22/12 lote "Acertos do Crocodilo": com a bancada aberta o progresso das missoes se atualiza sozinho (antes so ao reabrir).
+task.spawn(function()
+	while true do task.wait(2); if gui.Enabled and not ocupado then ultAuto = os.clock(); pedir("estado") end end
 end)
 -- 18/12: aquecimento. Na 1a troca o corpo ficava branco ~0,8 s (o Roblox so monta a textura quando ela aparece numa peca).
 -- Perto da banca (60 studs), amostras minusculas do corpo com cada aparencia ficam dentro do balcao; longe, sao apagadas.

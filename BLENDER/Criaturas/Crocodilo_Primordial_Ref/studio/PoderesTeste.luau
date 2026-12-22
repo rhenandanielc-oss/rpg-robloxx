@@ -157,13 +157,15 @@ local FX = PAI_FX:FindFirstChild("Crocodilo_FX") or Instance.new("RemoteEvent") 
 FX.Name = "Crocodilo_FX"; FX.Parent = PAI_FX
 local AVISO = RepS:FindFirstChild("Crocodilo_SoltarAliado") or Instance.new("RemoteEvent")   -- 19/11: opcao "Soltar aliado" (cliente mostra o botao)
 AVISO.Name = "Crocodilo_SoltarAliado"; AVISO.Parent = RepS
-local function fx(tipo, ...) FX:FireAllClients(tipo, ...) end
+local function fx(tipo, ...) if tipo == "recusa" and M.IA and M.IA.ia.meuPoder then return end FX:FireAllClients(tipo, ...) end   -- 21/12: o aviso vermelho e so para quem comanda (a IA tentando sozinha nao avisa)
 local est = {poder = nil, alvo = nil, cons = {}, gen = 0, t0 = 0}
 local avisarAliados                                          -- (definida na secao Soltar aliado)
 
+-- 21/12 lote rpg_roblox: no jogo nao escreve no registro (so no place de teste ou com workspace.CrocodiloLog = true); M.log guarda os ultimos 400
+local function mostrar(s) if workspace:GetAttribute("CrocodiloLog") or workspace:FindFirstChild("Teste_Crocodilo") then print("[PoderesTeste] " .. s) end end
 local function log(...)
 	local s = string.format("%.2f ", os.clock() - est.t0) .. string.format(...)
-	table.insert(M.log, s); print("[PoderesTeste] " .. s)
+	table.insert(M.log, s); if #M.log > 400 then table.remove(M.log, 1) end; mostrar(s)
 end
 local function osso(n) return modelo:FindFirstChild(n, true) end
 local function limparCons() for _, c in ipairs(est.cons) do c:Disconnect() end; est.cons = {} end
@@ -188,6 +190,43 @@ local function moverPivo(destino, dur)
 		end
 	end)
 end
+-- 21/12 lote "Colisao e chacoalhao": os poderes que levam o corpo para a frente (ajuste do Agarrao, nadar depois do bote, travessia
+-- da Submersao) tambem nao entram em arvore/pedra/objeto solido. Chamado logo depois do passo: se a malha do corpo ficou dentro de
+-- algo solido (nao terreno, nao animal, nao pessoa), o passo e desfeito. RETORNO: SOLIDO.ligado = false.
+local SOLIDO = {ligado = true}
+local solidoP = OverlapParams.new(); solidoP.FilterType = Enum.RaycastFilterType.Exclude; solidoP.RespectCanCollide = true
+local function entrouSolido(cfAntes)                   -- true = desfez o passo (voltou para cfAntes)
+	if not SOLIDO.ligado or not cfAntes then return false end
+	local corpo = modelo:FindFirstChild("Crocodilo_Corpo"); if not corpo then return false end
+	solidoP.FilterDescendantsInstances = {modelo, workspace.Terrain}
+	local cf = modelo:GetPivot()
+	local temSolido = #workspace:GetPartBoundsInRadius(cf.Position, 20 * (modelo:GetAttribute("Escala") or 1), solidoP) > 0
+	for _, x in ipairs(temSolido and workspace:GetPartsInPart(corpo, solidoP) or {}) do
+		local mo = x:FindFirstAncestorOfClass("Model")
+		local vivo = mo and (mo:GetAttribute("Criatura") ~= nil or mo:FindFirstChildOfClass("Humanoid") ~= nil or mo:FindFirstAncestorOfClass("Model") and mo:FindFirstAncestorOfClass("Model"):GetAttribute("Criatura") ~= nil)
+		if not vivo and not (x.Parent and x.Parent:IsA("Folder") and string.sub(x.Parent.Name, 1, 6) == "Fauna_") then
+			modelo:PivotTo(cfAntes); return true
+		end
+	end
+	-- outros crocodilos tambem sao corpo solido para o poder (menos o alvo do golpe); quem ja estava encostado pode sair
+	local pasta = modelo.Parent and modelo.Parent.Parent
+	if pasta and pasta.Name == "Fauna_CrocodiloPrimordial" then
+		local alvoM = est.alvo or est.presa; local lst = {}
+		for _, r in ipairs(pasta:GetChildren()) do
+			local m = r:FindFirstChild("Crocodilo_Primordial"); local c = m and m ~= modelo and m:FindFirstChild("Crocodilo_Corpo")
+			if c and m ~= alvoM and r ~= alvoM and not m:GetAttribute("Incapacitado") and ((m:GetPivot().Position - cf.Position) * Vector3.new(1, 0, 1)).Magnitude < 40 then table.insert(lst, c) end
+		end
+		if #lst > 0 then
+			local op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Include; op.FilterDescendantsInstances = lst
+			if #workspace:GetPartsInPart(corpo, op) > 0 then
+				modelo:PivotTo(cfAntes); local antes = #workspace:GetPartsInPart(corpo, op) > 0
+				if antes then modelo:PivotTo(cf); return false end
+				return true
+			end
+		end
+	end
+	return false
+end
 -- ================================================================ P4: agua REAL (Terrain Water) medida no servidor
 -- superficie = 1o impacto com agua; fundo = 1o solido ignorando a agua. A placa Agua_Teste (vidro) nao conta como agua.
 -- 26/11: medicoes de agua/chao ignoram o proprio crocodilo, as presas de teste, a SELA e TODOS os personagens de jogador
@@ -210,7 +249,7 @@ local function ignorarMedicao(...)
 	return l
 end
 local function medirAgua(pos)
-	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude
+	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.RespectCanCollide = true   -- 21/12: peca sem colisao (galho, raiz e copa das arvores do Pantano) nao e chao nem esconde a agua: o crocodilo subia na copa ao atacar
 	p.FilterDescendantsInstances = ignorarMedicao()
 	local o = Vector3.new(pos.X, pos.Y + 60, pos.Z); local d = Vector3.new(0, -240, 0)
 	local r1 = workspace:Raycast(o, d, p); p.IgnoreWater = true; local r2 = workspace:Raycast(o, d, p)
@@ -386,7 +425,7 @@ local function soltar(motivo)
 	if a and a.Parent then
 		local p = centro(a)
 		if p and not est.ponto and not est.pegada then   -- 26/11: chao REAL sob a presa (antes y fixo 2,5 = dentro do fundo do lago)
-			local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = ignorarMedicao(a); rp.IgnoreWater = true
+			local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.RespectCanCollide = true; rp.FilterDescendantsInstances = ignorarMedicao(a); rp.IgnoreWater = true
 			local hit = workspace:Raycast(p + Vector3.new(0, 6, 0), Vector3.new(0, -60, 0), rp)
 			local cfA, tam = a:GetBoundingBox(); local meia = p.Y - (cfA.Position.Y - tam.Y / 2)
 			if hit then local cf = a:GetPivot(); a:PivotTo(cf + Vector3.new(0, hit.Position.Y + meia - p.Y, 0)) end
@@ -420,7 +459,7 @@ function M.fugir(a, dir, distO, tempoO)
 	task.spawn(function()
 		local ini = a:GetPivot(); local _, ry = ini:ToOrientation()
 		local alvoP = ini.Position + dir * fugaDist
-		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = ignorarMedicao(a); rp.IgnoreWater = true
+		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.RespectCanCollide = true; rp.FilterDescendantsInstances = ignorarMedicao(a); rp.IgnoreWater = true
 		local cfA, tam = a:GetBoundingBox(); local meia = ini.Position.Y - (cfA.Position.Y - tam.Y / 2)
 		local hit = workspace:Raycast(alvoP + Vector3.new(0, 8, 0), Vector3.new(0, -60, 0), rp)
 		local y = hit and (hit.Position.Y + meia) or ini.Position.Y
@@ -487,6 +526,8 @@ function M.cancelar(motivo)
 		-- 15/12 usuario ("inclinado assim fica meio bugado voando"): o fim de QUALQUER poder em terra (mordida, Agarrao) tambem
 		-- apoia nas 4 patas; antes so a Emboscada, e o corpo arfado/deslocado no ajuste da boca ficava no ar. RETORNO: apagar a linha.
 		if not emTerra and not modelo:GetAttribute("NoAr") and not nadaEm(BASE.Position) then BASE = M.apoiado(BASE) end
+		do local atual = modelo:GetPivot(); modelo:PivotTo(BASE)       -- 22/12 lote "Acertos": o apoio no chao inclinado nao tomba o corpo para dentro de obstaculo
+			if entrouSolido(atual) then BASE = atual; log("FIM: apoio no chao entraria em obstaculo, fica como esta") else modelo:PivotTo(atual) end end
 		local dy = (modelo:GetPivot().Position - BASE.Position).Magnitude
 		moverPivo(BASE, dy > 0.05 and 0.4 or 0)               -- volta a altura normal sem salto
 	end
@@ -730,12 +771,15 @@ local function pegarEm(g, alvo, agua, maxCorr, alvoR, sim)
 			if liq > maxCorr then
 				return {modo = "erro", motivo = string.format("fora de alcance: o corpo precisaria se ajustar %.2f (max %.1f)", liq, maxCorr), p = pR, nome = alvoR.nome, pose = pose}
 			end
+			local cfAntesS = modelo:GetPivot()
 			andou = liq; BASE = modelo:GetPivot() + hz
 			if not agua and M.apoioTerreno then                       -- 15/12: em terra o ajuste segue o chao (ladeira: antes andava reto e ficava no ar)
 				local px, yw = BASE:ToOrientation(); local _, _, _, hT = M.apoioTerreno(BASE.Position, yw)
 				if hT then BASE = BASE + Vector3.new(0, M.alturaPivo(hT, px) - BASE.Y, 0) end
 			end
-			modelo:PivotTo(BASE); RS.Heartbeat:Wait()
+			modelo:PivotTo(BASE)
+			if entrouSolido(cfAntesS) then BASE = cfAntesS; return {modo = "erro", motivo = "obstaculo solido no caminho"} end   -- 21/12
+			RS.Heartbeat:Wait()
 			if est.gen ~= g then return {modo = "erro", motivo = "cancelado"} end   -- 09/12: cancelado/removido durante o ajuste (antes seguia mexendo no modelo)
 		end
 		if volta == 2 then break end
@@ -798,7 +842,7 @@ local function fixarPegada(g, alvo, r, pessoa)
 		pontoLocal = alvo:GetPivot():PointToObjectSpace(r.p), penMax = -math.huge, derMax = 0, tU = r.tU, d0 = r.d0, d1 = r.d1, base = r.baseSeg, w = r.w,
 		pose = r.pose, crava = r.crava, alfaContato = r.alfaContato}
 	do                                                             -- r2 arremesso: altura do pivo sobre o chao e rumo da presa em pe
-		local pv = alvo:GetPivot(); local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+		local pv = alvo:GetPivot(); local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.RespectCanCollide = true
 		rp.FilterDescendantsInstances = ignorarMedicao(alvo)
 		local hit = workspace:Raycast(pv.Position + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), rp)
 		est.pegada.altChao = pv.Y - (hit and hit.Position.Y or (modelo:GetPivot().Y - C_.pivo))
@@ -938,7 +982,12 @@ function M.prenderCorpo(a, pg, nome)
 	local h, r = a:FindFirstChildOfClass("Humanoid"), a:FindFirstChild("HumanoidRootPart")
 	if not (h and r and M.ehPessoa(a)) then return end
 	nome = M.parteNaBoca(a, tostring(nome), a:GetPivot() * pg.pontoLocal)   -- 21/12: o ponto pode ter deslizado do pe/mao para a canela/braco
-	local c = {r = r, a = a, anc = r.Anchored, t0 = os.clock(), tA = 0, juntas = {}, fixas = {}, tJ = 0, ang = 0}
+	-- 21/12 lote "Crocodilo mais perigoso": com o alarme do ovo dois crocodilos podem prender o mesmo jogador; o segundo guardava
+	-- "ja travado" e, ao soltar, travava o jogador de novo (ficou ancorado no teste). Guarda o estado original so no primeiro.
+	local presos = r:GetAttribute("PresoPorCroc") or 0
+	if presos == 0 then r:SetAttribute("AncOriginalCroc", r.Anchored) end
+	r:SetAttribute("PresoPorCroc", presos + 1)
+	local c = {r = r, a = a, anc = r:GetAttribute("AncOriginalCroc") == true, t0 = os.clock(), tA = 0, juntas = {}, fixas = {}, tJ = 0, ang = 0}
 	local lado = nome:match("^Left") or nome:match("^Right"); local perna = nome:find("Foot") ~= nil or nome:find("Leg") ~= nil
 	local parte = a:FindFirstChild(nome); local pv = a:GetPivot(); local bocaCF = pv * pg.rel0:Inverse()
 	for _, d in ipairs(a:GetDescendants()) do
@@ -968,6 +1017,9 @@ function M.soltarCorpo()
 	for _, j in ipairs(c.fixas) do j.m.por(j.c0) end
 	if c.m then c.m.por(c.c0) end
 	if not c.r.Parent then return end
+	local n = math.max(0, (c.r:GetAttribute("PresoPorCroc") or 1) - 1)   -- 21/12: outro crocodilo ainda segura = nao mexe na trava
+	c.r:SetAttribute("PresoPorCroc", n > 0 and n or nil); if n > 0 then return end
+	c.r:SetAttribute("AncOriginalCroc", nil)
 	if c.anc then local cf = c.a:GetPivot(); local _, ry = cf:ToOrientation(); c.a:PivotTo(CFrame.new(cf.Position) * CFrame.Angles(0, ry, 0)) end
 	c.r.Anchored = c.anc; c.r.AssemblyLinearVelocity = Vector3.zero; c.r.AssemblyAngularVelocity = Vector3.zero
 end
@@ -977,7 +1029,7 @@ function M.corpoNaBoca(pg, cfB)
 	local giro = CFrame.Angles(0, math.rad(P.lado) * forte * u * math.sin(P.freq * tp), 0)
 	local mesmo = cfB                                            -- a parte mordida NAO balanca de lado (engrossaria no vao); so o corpo
 	if not c.chao then                                          -- uma vez: altura do chao (ou da superficie)
-		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = ignorarMedicao(c.a); rp.IgnoreWater = true
+		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.RespectCanCollide = true; rp.FilterDescendantsInstances = ignorarMedicao(c.a); rp.IgnoreWater = true
 		local hit = workspace:Raycast(cfB.Position + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), rp); local s2 = medirAgua(cfB.Position)
 		c.chao = math.max(hit and hit.Position.Y or -math.huge, s2 and s2 - 1.2 or -math.huge)
 	end
@@ -1103,7 +1155,7 @@ end
 -- Presa ancorada (bonecos) = arco por script; presa com fisica = velocidade balistica no servidor.
 local aplicarQueda                                         -- (definida mais abaixo, no controle por porte)
 local function chaoEm(p, ignorar)
-	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = ignorarMedicao(table.unpack(ignorar or {}))
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.RespectCanCollide = true; rp.FilterDescendantsInstances = ignorarMedicao(table.unpack(ignorar or {}))
 	local hit = workspace:Raycast(p + Vector3.new(0, 15, 0), Vector3.new(0, -60, 0), rp)
 	return hit and hit.Position.Y or (modelo:GetPivot().Y - C_.pivo)
 end
@@ -1159,6 +1211,15 @@ local function temClipeArr(lado)
 	return PASTA.Animacoes:FindFirstChild(n .. "_Boca0") and PASTA.Animacoes:FindFirstChild(n .. "_Boca1") and n
 end
 local function antecedenciaArr() return temClipeArr(1) and CFG.Arremesso.solta_clipe or CFG.Arremesso.giro_dur end
+-- 22/12 lote "Acertos do Crocodilo": giros no lugar (Cauda de Mare, sacudida/arremesso do Agarrao, luta na pegada, chacoalhao)
+-- tambem nao entram em obstaculo solido. Tenta o novo giro; se a malha entrar em algo solido, fica na ultima pose boa (o giro
+-- volta a andar quando sair do obstaculo). RETORNO: GIRO_SOLIDO = false.
+local GIRO_SOLIDO = true
+local function girarSeguro(cfNovo)
+	local antes = modelo:GetPivot(); modelo:PivotTo(cfNovo)
+	if GIRO_SOLIDO and entrouSolido(antes) then return false end
+	return true
+end
 -- sacudida + soltura + lancamento; devolve true se arremessou (ja soltou a presa), false se so deve soltar como antes;
 -- 2o retorno = faixa do clipe de arremesso (quem chama espera ela terminar em vez de tocar SoltarPresa)
 local function arremessar(g, cena)
@@ -1178,7 +1239,7 @@ local function arremessar(g, cena)
 			t += RS.Heartbeat:Wait()
 			if est.gen ~= g or est.mov ~= tok or est.alvo ~= a then con:Disconnect(); return est.alvo ~= a end
 			local u = math.clamp((f1.TimePosition - 0.30) / math.max(0.05, A.solta_clipe - 0.30), 0, 1)
-			modelo:PivotTo(base * CFrame.Angles(0, -lado * ang * u * u, 0))
+			girarSeguro(base * CFrame.Angles(0, -lado * ang * u * u, 0))   -- 22/12: era PivotTo
 		end
 		con:Disconnect()
 		soltar("arremesso"); lancar(a, pg, lado, pvp)
@@ -1191,7 +1252,7 @@ local function arremessar(g, cena)
 		t += RS.Heartbeat:Wait()
 		if est.gen ~= g or est.mov ~= tok or est.alvo ~= a then return est.alvo ~= a end
 		local u = math.min(1, t / A.giro_dur)
-		modelo:PivotTo(base * CFrame.Angles(0, -lado * ang * u * u, 0))
+		girarSeguro(base * CFrame.Angles(0, -lado * ang * u * u, 0))   -- 22/12: era PivotTo
 	end
 	soltar("arremesso")
 	lancar(a, pg, lado, pvp)
@@ -1231,7 +1292,10 @@ local function nadarAdiante(g, v0, dur, motivo)       -- P4b: errou o bote = con
 		naCurva += dt
 		local sAqui = medirAgua(cf.Position) or s2 or cf.Y
 		local alvoY = yEspreita(sAqui); local yy = cf.Y + (alvoY - cf.Y) * math.min(1, dt * 3)      -- assenta na espreita sem salto
-		cf = naAltura(cf + cf.LookVector * v * dt, yy); modelo:PivotTo(cf); BASE = naAltura(cf, alvoY)
+		local cfAntesS = cf
+		cf = naAltura(cf + cf.LookVector * v * dt, yy); modelo:PivotTo(cf)
+		if entrouSolido(cfAntesS) then cf = cfAntesS; v = 0 end           -- 21/12: para no obstaculo solido
+		BASE = naAltura(cf, alvoY)
 	end
 	if est.gen == g then M.cancelar(motivo) end
 end
@@ -1268,14 +1332,19 @@ local function encostarBoca(g, alvo, agua, maxCorr)
 		if dd <= CFG.Agarrao.contato_raio then return dd, "encostou" end
 		local c = centro(alvo); if not c then return dd, "sem_alvo" end
 		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = {workspace.Terrain}; rp.IgnoreWater = true
-		if workspace:Raycast(mp, c - mp, rp) then return dd, "obstaculo" end
+		local ob = workspace:Raycast(mp, c - mp, rp)
+		if ob and M.ehAnimal(alvo) and (ob.Position - c).Magnitude < 2 then ob = nil end   -- 21/12: o centro do lobo fica nos pes: o chao embaixo dele nao e obstaculo (a mordida era anulada sem fim)
+		if ob then return dd, "obstaculo" end
 		local v = c - mp; if not agua then v = v * Vector3.new(1, 0, 1) end
 		if v.Magnitude < 0.05 then return dd, "sem_direcao" end
 		local passo = v.Unit * math.min(dd + 0.05, 0.35)
 		if agua then local py = math.clamp(passo.Y, -0.35, math.max(0, CFG.Agarrao.subir_agua - subiu)); passo = Vector3.new(passo.X, py, passo.Z); subiu += math.max(0, py) end
 		local novo = modelo:GetPivot().Position + passo
 		if ((novo - p0) * Vector3.new(1, 0, 1)).Magnitude > maxCorr then return dd, "longe" end
-		BASE = modelo:GetPivot() + passo; modelo:PivotTo(BASE); RS.Heartbeat:Wait()
+		local cfAntesS = modelo:GetPivot()
+		BASE = modelo:GetPivot() + passo; modelo:PivotTo(BASE)
+		if entrouSolido(cfAntesS) then BASE = cfAntesS; return dd, "obstaculo" end   -- 21/12: corpo nao entra em solido
+		RS.Heartbeat:Wait()
 		if est.gen ~= g then return math.huge, "cancelado" end
 	end
 	local dd = bocaNoCorpo(alvo); return dd, dd <= CFG.Agarrao.contato_raio and "encostou" or "longe"
@@ -1390,7 +1459,9 @@ function M.agarrao(alvo, cena, opcoes)
 				local rot = CFrame.Angles(0, giro * u, 0) * ini.Rotation
 				local s2, f2 = medirAgua(alvoXZ); s2 = s2 or sup
 				local yy = math.max(modelo:GetPivot().Y, f2 + C_.pivo)          -- nunca abaixo do fundo
+				local cfAntesS = modelo:GetPivot()
 				modelo:PivotTo(naAltura(rot + alvoXZ, yy)); BASE = naAltura(rot + alvoXZ, math.max(yEspreita(s2), f2 + C_.pivo))
+				if entrouSolido(cfAntesS) then BASE = naAltura(cfAntesS, math.max(yEspreita(s2), f2 + C_.pivo)); log("BOTE: obstaculo solido, para antes"); break end   -- 21/12
 				est.yBote = yy
 			end
 		end)
@@ -1440,7 +1511,7 @@ function M.agarrao(alvo, cena, opcoes)
 				local amp = math.rad(est.debatendo and L.croc_forte_graus or L.croc_graus)
 				est.baseLuta = est.baseLuta or modelo:GetPivot()
 				if est.arrastando then amp = 0 end                 -- 14/12 usuario ("esta se tremendo"): arrastando, o corpo fica firme
-				modelo:PivotTo(est.baseLuta * CFrame.Angles(0, amp * math.sin(t * 6.5), amp * 0.4 * math.sin(t * 9.1))) end
+				girarSeguro(est.baseLuta * CFrame.Angles(0, amp * math.sin(t * 6.5), amp * 0.4 * math.sin(t * 9.1))) end   -- 22/12: era PivotTo
 			if escapeEm and t >= escapeEm then
 				local a = est.alvo; log("PRESA ESCAPOU: %s (porte %s) se soltou aos %.2f s da captura (esforco final nos ultimos %.1f s)", a.Name, porteP.nome, t, CFG.Agarrao.luta.esforco_s)
 				a:SetAttribute("EscapouEm", agora())
@@ -1747,7 +1818,9 @@ function M.submersao(meio)
 				end
 				local passo = anda and (mont_ and C.velocidade * dt or math.min(C.velocidade * dt, C.distancia - andou)) or 0
 				local sAqui = mont_ and (medirAgua(cf.Position)) or s2
+				local cfAntesS = cf
 				cf = naAltura(cf + cf.LookVector * passo, ySubmerso(sAqui or s2 or sup)); modelo:PivotTo(cf); andou += passo
+				if entrouSolido(cfAntesS) then cf = cfAntesS end              -- 21/12: nao atravessa obstaculo solido
 				BASE = naAltura(cf, yEspreita(sAqui or s2 or sup))  -- cancelar aqui = sobe no lugar, sem voltar
 				if mont_ and trSub then trSub:AdjustSpeed(anda and C.vel_clipe or 0.25) end
 				-- 12/12 pistas: parado submerso (montado sem tecla) = sem esteira, so bolhas raras; so conta parado depois de 0,6 s sem andar
@@ -1800,7 +1873,7 @@ end
 -- trajetoria, mordida, dano (Agua), derrubada e limpeza; o cliente so desenha (agua explodindo, escorrendo, respingo).
 -- (chaves internas continuam "GiroEmboscada" na config e no contrato de porte, so por compatibilidade)
 local function chaoEm(pos)
-	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.IgnoreWater = true
+	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.RespectCanCollide = true; p.IgnoreWater = true
 	p.FilterDescendantsInstances = ignorarMedicao()
 	local r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 80, pos.Z), Vector3.new(0, -300, 0), p)
 	return r and r.Position.Y or 0
@@ -1835,7 +1908,7 @@ function M.giroEmboscada(opts)
 	elseif sup and (sup - fundo) < profMin() then modo, mult, bonus = "raso", G.mult_raso, 1.0
 	else
 		local motivo = sup and "fora_da_janela" or "fora_da_agua"
-		fx("recusa", cf0.Position, sup and "Emboscada: só até 1,5 s após emergir (ou no raso)" or "Emboscada: precisa sair da água")
+		if not (M.IA and M.IA.ia.meuPoder) then fx("recusa", cf0.Position, sup and "Emboscada: só até 1,5 s após emergir (ou no raso)" or "Emboscada: precisa sair da água") end   -- 21/12: a IA tentando sozinha nao mostra aviso
 		log("EMBOSCADA RECUSADA: %s", motivo); return motivo
 	end
 	-- 26/11: valida ALVO e POUSO antes de iniciar. Alvo = presa mais perto num cone a frente da ponta do focinho, cuja
@@ -1959,7 +2032,13 @@ function M.giroEmboscada(opts)
 			local dt = RS.Heartbeat:Wait(); if est.gen ~= g then return end; t = math.min(G.voo, t + dt)
 			local u = t / G.voo
 			local pos = ini.Position:Lerp(destino.Position, u) + Vector3.new(0, 4 * G.altura * u * (1 - u), 0)
+			local cfAntesS = modelo:GetPivot()
 			modelo:PivotTo(ini.Rotation:Lerp(destino.Rotation, u) + pos)   -- 27/11: arfa junto (pouso no barranco)
+			if entrouSolido(cfAntesS) then                       -- 21/12: bateu em obstaculo solido no salto = cai ali mesmo
+				destino = CFrame.new(cfAntesS.X, destino.Y, cfAntesS.Z) * destino.Rotation; BASE = destino
+				local cfQ = modelo:GetPivot(); modelo:PivotTo(destino); if entrouSolido(cfQ) then destino = cfQ; BASE = cfQ end
+				log("EMBOSCADA: obstaculo solido no salto, pousa antes"); break
+			end
 		end
 		if est.gen ~= g then return end
 		-- pouso com peso: impacto em area (servidor), derruba; o cliente mostra o impacto
@@ -2122,7 +2201,7 @@ function M.caudaDeMare()
 	table.insert(est.cons, RS.Heartbeat:Connect(function()
 		if est.gen ~= g or not f.IsPlaying then return end
 		local y = yawEm(f.TimePosition)
-		modelo:PivotTo(CFrame.new(Pf) * CFrame.Angles(0, y, 0) * CFrame.new(-Pf) * cf0)
+		girarSeguro(CFrame.new(Pf) * CFrame.Angles(0, y, 0) * CFrame.new(-Pf) * cf0)   -- 22/12: era PivotTo
 	end))
 	table.insert(est.cons, RS.Heartbeat:Connect(function()
 		if est.gen ~= g then return end
@@ -2209,7 +2288,7 @@ function M.receberGolpe(dano, ponto, passiva, opcoes)
 	if passiva then fx("escamas_pulso", ponto) end
 	if vida > 0 and final > 0 and M.reagirGolpe then M.reagirGolpe() end    -- 10/12: so visual (11/12 lote Morte: nao com vida zerada)
 	table.insert(M.log, string.format("GOLPE %s em %s: %.0f -> %.0f de dano (%s), recuo %.1f, vida %.0f", passiva and "COM Escamas" or "SEM Escamas", naAgua and "agua" or "terra", dano, final, passiva and "-15%" or "cheio", recuo, vida))
-	print("[PoderesTeste] " .. M.log[#M.log])
+	mostrar(M.log[#M.log])
 	if vida <= 0 and M.cair then M.cair(opcoes.de or "golpe") end   -- 11/12 lote Morte: vida zerada = cai incapacitado
 	return final, recuo
 end
@@ -2612,13 +2691,21 @@ local function faseMont(f)
 	if f ~= "montado" then T.pararLoco(0.2); mont.corpo = false; mont.tr = nil; mont.alvoN = nil; mont.wGiro = 0 end
 	modelo:SetAttribute("FaseMontaria", f); modelo:SetAttribute("Montado", f == "montado" or f == "subindo" or f == "descendo")
 end
-local function chaoMont(pos)
-	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.IgnoreWater = true
+local function chaoMont(pos, yMax)
+	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.RespectCanCollide = true; p.IgnoreWater = true
 	local ign = outrosCrocs({modelo, RAIZ:FindFirstChild("Arena"), RAIZ:FindFirstChild("Crocodilo_Sela")})   -- 14/12: + outros crocodilos
 	for _, pl in ipairs(Players_:GetPlayers()) do if pl.Character then table.insert(ign, pl.Character) end end
 	p.FilterDescendantsInstances = ign
 	local r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 12, pos.Z), Vector3.new(0, -80, 0), p)
-	return r and r.Position.Y
+	local yBruto = r and r.Position.Y                                    -- 22/12: o teste de parede da montaria continua com o 1o toque
+	-- 22/12 lote "Acertos do Crocodilo": topo de objeto (nao terreno) mais alto que o crocodilo sobe num passo nao e chao para a
+	-- pata (o raio da pata batia no topo de um tronco ao lado e o corpo tombava ~11 graus para dentro dele). RETORNO: yMax = nil.
+	local n = 0
+	while yMax and r and r.Instance ~= workspace.Terrain and r.Position.Y > yMax and n < 3 do
+		n += 1; table.insert(ign, r.Instance); p.FilterDescendantsInstances = ign
+		r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 12, pos.Z), Vector3.new(0, -80, 0), p)
+	end
+	return r and r.Position.Y, yBruto
 end
 -- 27/11 APOIO NO TERRENO (usuario: "ao descer montanhas o crocodilo flutua"): antes, um raio so no centro e o corpo
 -- sempre na horizontal -> na descida as patas da frente ficavam no ar e as de tras dentro do chao. Agora o chao e
@@ -2629,13 +2716,13 @@ local PIVO_BITOLA = 7.2
 if CFG.Idade then PATAS = CFG.Idade.patas; PIVO_BITOLA = CFG.Idade.bitola end   -- 20/12 Idades
 local Z_FRENTE, Z_TRAS = PATAS[1][2], PATAS[3][2]   -- 07/12 P1 (antes -7,7 / -0,8)
 local function apoioTerreno(pos, yaw)
-	local ry = CFrame.Angles(0, yaw, 0); local h = {}
+	local ry = CFrame.Angles(0, yaw, 0); local h, hb = {}, {}
 	for i, p in ipairs(PATAS) do
 		local w = pos + ry:VectorToWorldSpace(Vector3.new(p[1], 0, p[2]))
-		h[i] = chaoMont(Vector3.new(w.X, pos.Y + 8, w.Z))
+		h[i], hb[i] = chaoMont(Vector3.new(w.X, pos.Y + 8, w.Z), pos.Y + 3)   -- 22/12: + yMax (pivo + 3); hb = 1o toque (parede)
 		if not h[i] then return nil end
 	end
-	local bruto = {h[1], h[2], h[3], h[4]}                              -- (o teste de parede usa o chao real de cada pata)
+	local bruto = {hb[1], hb[2], hb[3], hb[4]}                              -- (o teste de parede usa o chao real de cada pata)
 	-- precipicio: chao muito abaixo sob um par de patas = sem apoio ali; o corpo fica pelo par apoiado (nao "espia" 35 graus)
 	if (h[1] + h[2]) / 2 < (h[3] + h[4]) / 2 - MC.precipicio then h[1], h[2] = h[3], h[4]
 	elseif (h[3] + h[4]) / 2 < (h[1] + h[2]) / 2 - MC.precipicio then h[3], h[4] = h[1], h[2] end
@@ -2704,7 +2791,7 @@ local CHAO_Y = -2.89
 -- 08/12 refacao r2: chao FIRME para o ajuste (o raio do chaoMont acertava a Presa_Viva/bonecos, que nascem em lugar
 -- aleatorio: o cavaleiro subia 2,9 no meio da subida pela esquerda). Ignora modelos com Humanoid e pecas sem colisao.
 local function chaoFirme(pos)
-	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.IgnoreWater = true
+	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.RespectCanCollide = true; p.IgnoreWater = true
 	local ign = outrosCrocs({modelo, RAIZ:FindFirstChild("Arena"), RAIZ:FindFirstChild("Crocodilo_Sela")})   -- 14/12: + outros crocodilos
 	for _, pl in ipairs(Players_:GetPlayers()) do if pl.Character then table.insert(ign, pl.Character) end end
 	for _ = 1, 8 do
@@ -3345,6 +3432,7 @@ function M.virarPara(alvo, tol, maxS)
 		BASE = CFrame.new(cf.Position) * CFrame.Angles(0, passo, 0) * cf.Rotation
 		do local s3, f3 = medirAgua(cf.Position); if not (s3 and s3 - f3 >= C_.olhos) then BASE = M.noChao(BASE, dt) end end   -- 10/12: girando em ladeira
 		modelo:PivotTo(BASE)
+		if entrouSolido(cf) then BASE = cf; log("VIRAR: obstaculo solido no giro, para"); break end   -- 22/12: nao gira para dentro de obstaculo
 		if t > (maxS or 6) then break end
 	end
 	modelo:SetAttribute("Virando", false)
@@ -3395,7 +3483,9 @@ function M.aproximarPara(alvo, maxDist)
 			local px0 = cf:ToOrientation(); y = alturaPivo(hN, px0 + (pt - px0) * math.min(1, dt * MCf.incl_suave)) end
 		y = cf.Y + math.clamp(y - cf.Y, -MCf.desce_s * dt, MCf.subida_s * dt)
 		local px, _, pz = cf:ToOrientation(); local kk = math.min(1, dt * MCf.incl_suave)
-		BASE = CFrame.new(novo.X, y, novo.Z) * CFrame.fromOrientation(px + (pt - px) * kk, yawA, pz + (rl - pz) * kk); modelo:PivotTo(BASE); andou += passo
+		BASE = CFrame.new(novo.X, y, novo.Z) * CFrame.fromOrientation(px + (pt - px) * kk, yawA, pz + (rl - pz) * kk); modelo:PivotTo(BASE)
+		if entrouSolido(cf) then BASE = cf; log("APROXIMACAO: obstaculo solido a frente, para"); break end   -- 22/12: nao entra em obstaculo
+		andou += passo
 		est.naAgua = s2 ~= nil and (s2 - f2) > 1
 	end
 	if est.virar == tok then modelo:SetAttribute("Virando", false) end
@@ -3672,6 +3762,61 @@ function M.ligarIA()
 			mont = function() return mont end, travarMont = function() T.pararLoco(0.35); mont.corpo = true; T.parcial = false; mont.v = 0; mont.anim = nil; BASE = modelo:GetPivot() end})
 	end)
 	if not ok then warn("[PoderesTeste] IA: " .. tostring(e)) end
+end
+
+-- 21/12 lote "Colisao e chacoalhao" (usuario: "caso o player suba em cima do crocodilo, adicione um extra onde ele chacoalha seu
+-- corpo e o player cai"; "Selvagem e do jogador"; "Movimento por script"; "Cai com dano leve"): quem fica em pe sobre o corpo
+-- (sem montar) por CHAC.espera s e derrubado: o corpo sacode de lado (giro no proprio eixo, sem clipe novo) e a pessoa cai para o
+-- lado com dano leve (de crocodilo de jogador, so com PvP ligado). O dono nao e derrubado (pode montar). [PROVISORIO]
+-- RETORNO: CHAC.ligado = false.
+local CHAC = {ligado = true, espera = 1.2, dur = 0.9, giro = 24, voltas = 3, dano = 8, empurra = 3}
+do
+	local emCima = {}; local chacoalhando = false
+	local raioP = RaycastParams.new(); raioP.FilterType = Enum.RaycastFilterType.Include
+	local function derrubar(ch, cf0)
+		local h = ch:FindFirstChild("HumanoidRootPart"); local hum = ch:FindFirstChildOfClass("Humanoid"); if not h or not hum then return end
+		local lado = (h.Position - cf0.Position):Dot(cf0.RightVector) >= 0 and 1 or -1
+		local ok, e = pcall(modelo.GetExtentsSize, modelo); local meia = ok and math.min(e.X, e.Z) / 2 or 3
+		local destino = h.Position + cf0.RightVector * lado * (meia + CHAC.empurra) * 0.9
+		ch:PivotTo(CFrame.new(destino) * (h.CFrame - h.CFrame.Position)); hum.Sit = false
+		local dono = modelo:GetAttribute("DonoUserId") or 0
+		if dono == 0 or workspace:GetAttribute("PvPAtivo") == true then ferir(ch, CHAC.dano, "Chacoalhao") end
+		log("CHACOALHAO: %s caiu para o lado (dano %s)", ch.Name, (dono == 0 or workspace:GetAttribute("PvPAtivo") == true) and tostring(CHAC.dano) or "0, PvP desligado")
+	end
+	local function chacoalhar(lista)
+		chacoalhando = true
+		if M.IA then M.IA.suspender(CHAC.dur + 1.5, "chacoalhao") end
+		local cf0 = modelo:GetPivot(); est.mov = (est.mov or 0) + 1
+		local t0 = os.clock(); local jogou = false
+		log("CHACOALHAO: sacode o corpo (%d em cima)", #lista)
+		while os.clock() - t0 < CHAC.dur and modelo:IsDescendantOf(workspace) do
+			local u = (os.clock() - t0) / CHAC.dur
+			girarSeguro(cf0 * CFrame.Angles(0, 0, math.sin(u * math.pi * 2 * CHAC.voltas) * math.rad(CHAC.giro) * (1 - u * 0.6)))   -- 22/12: era PivotTo
+			if not jogou and u > 0.3 then jogou = true; for _, ch in ipairs(lista) do if ch.Parent then derrubar(ch, cf0) end end end
+			RS.Heartbeat:Wait()
+		end
+		if modelo:IsDescendantOf(workspace) then modelo:PivotTo(cf0); BASE = cf0 end
+		chacoalhando = false
+	end
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			if not modelo:IsDescendantOf(game) then break end
+			if not CHAC.ligado or chacoalhando or est.caido or est.poder or montado() or modelo:GetAttribute("Incapacitado") or not modelo:IsDescendantOf(workspace) then table.clear(emCima); continue end
+			raioP.FilterDescendantsInstances = {modelo}
+			local agora_ = os.clock(); local prontos = {}; local dono = modelo:GetAttribute("DonoUserId") or 0; local pc = modelo:GetPivot().Position
+			for _, p in ipairs(Players_A:GetPlayers()) do
+				local ch = p.Character; local h = ch and ch:FindFirstChild("HumanoidRootPart"); local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+				local sobre = false
+				if h and hum and hum.Health > 0 and not hum.SeatPart and p.UserId ~= dono and ((h.Position - pc) * Vector3.new(1, 0, 1)).Magnitude < 25 then
+					sobre = workspace:Raycast(h.Position, Vector3.new(0, -(hum.HipHeight + h.Size.Y / 2 + 1.5), 0), raioP) ~= nil
+				end
+				if sobre then emCima[ch] = emCima[ch] or agora_; if agora_ - emCima[ch] >= CHAC.espera then table.insert(prontos, ch) end
+				elseif ch then emCima[ch] = nil end
+			end
+			if #prontos > 0 then table.clear(emCima); chacoalhar(prontos) end
+		end
+	end)
 end
 
 -- 20/12 lote "Crocodilo completo": crocodilo de jogador que sai e volta. noRefugio = ja nasce guardado (o Chamar traz); encerrar = para tudo.

@@ -29,6 +29,8 @@ local C = {
 	fundo_bom = 11.5,       -- profundidade procurada ao nascer (cobre o corpo todo); sem ela, a mais funda do territorio
 	longe_croc = 40, longe_jogador = 60,
 	raio_ninho = 110,
+	guardas_ninho = 3,      -- 21/12: a mae + 2 guardas [PROVISORIO]
+	alarme = 130, alarme_seg = 90,   -- 21/12: raio do alarme do ovo e quanto tempo perseguem [PROVISORIO]
 }
 local PILOTO = SS:WaitForChild("Crocodilo_Piloto")
 local MODELO = SS:WaitForChild("CrocodiloPrimordial_Modelo")
@@ -90,8 +92,8 @@ local function marcasPerto(marc, nome, centro, raio)                -- Vector3 d
 	end
 	return l
 end
-local function criar(marc, i, n, idx, guarda)
-	local nome = guarda and "Crocodilo_Ninho" or string.format("Crocodilo_T%02d_%d", idx, i)   -- territorio idx (ordem dos marcadores), crocodilo i
+local function criar(marc, i, n, idx, guarda, mae)
+	local nome = guarda and (i == 1 and "Crocodilo_Ninho" or "Crocodilo_Ninho_" .. i) or string.format("Crocodilo_T%02d_%d", idx, i)   -- territorio idx (ordem dos marcadores), crocodilo i
 	local k = 1; while fauna:FindFirstChild(nome) do k += 1; nome = string.format("Crocodilo_T%02d_%d_%d", idx, i, k) end
 	local centro = posDe(marc); local raio = marc:GetAttribute("Raio") or C.raio
 	local p, sup = pontoAgua(centro, raio)
@@ -103,6 +105,7 @@ local function criar(marc, i, n, idx, guarda)
 	m:SetAttribute("Especie", "CrocodiloPrimordial"); m:SetAttribute("DonoUserId", 0)
 	raiz:SetAttribute("Territorio", centro); raiz:SetAttribute("TerritorioRaio", raio); raiz:SetAttribute("Marcador", marc:GetFullName())
 	if guarda then raiz:SetAttribute("Guarda", true) end
+	if mae then raiz:SetAttribute("MaeDoNinho", true) end
 	local rumo = CFrame.new(p) * CFrame.Angles(0, math.random() * 2 * math.pi, 0)
 	m:PivotTo(rumo)
 	m.Parent = raiz; raiz.Parent = fauna
@@ -119,7 +122,7 @@ local function criar(marc, i, n, idx, guarda)
 		if M.IA and M.IA.K then M.IA.K.centro = centro; M.IA.K.raio = raio; M.IA.K.agua = p * Vector3.new(1, 0, 1)
 			M.IA.K.mapa = true; M.IA.K.superficie = sup
 			M.IA.K.descanso = marcasPerto(marc, "Descanso_Margem", centro, raio); M.IA.K.tocas = marcasPerto(marc, "Tocas_Submersas", centro, raio)
-			M.IA.K.travessias = marcasPerto(marc, "Emboscadas_Travessia", centro, raio); M.IA.K.guarda = guarda
+			M.IA.K.travessias = marcasPerto(marc, "Emboscadas_Travessia", centro, raio); M.IA.K.guarda = guarda; M.IA.K.mae = mae
 		end
 		crocs[m] = {M = M, raiz = raiz, pasta = pasta, marc = marc, centro = centro, raio = raio, dorme = false}
 		-- golpe vindo de outro script do SERVIDOR (armas do jogo, testes): pasta.ReceberGolpe:Fire(dano, ponto, passiva, opcoes).
@@ -177,14 +180,28 @@ local function passo()
 end
 
 iniciar()
--- 20/12: o ninho (NinhoCrocodilo_Servidor) tem guarda. Dentro de um territorio, os dois de la ja descansam nele; fora, nasce UM guarda so do
--- ninho, na agua mais perto (raio C.raio_ninho), que volta como os outros.
+-- 20/12: o ninho (NinhoCrocodilo_Servidor) tem guarda. 21/12 lote "Crocodilo mais perigoso" (usuario: "Guarda e ninho perigoso"):
+-- sempre nascem C.guardas_ninho guardas so do ninho, na agua mais perto (raio C.raio_ninho), alem dos do territorio; o primeiro e a MAE,
+-- que fica no ninho. Pegar o ovo = alarme (CrocodiloOvoAlarme): todos a menos de C.alarme do ninho acordam e perseguem o ladrao.
+-- [PROVISORIO]. RETORNO: C.guardas_ninho = 1 e apagar o alarme (ou studio/versao_antes_perigoso_2112).
 local function guardaDoNinho()
 	local p, n = workspace:GetAttribute("NinhoCrocodiloPos"), workspace:FindFirstChild("Ninho_CrocodiloPrimordial"); local pt = n and n.PrimaryPart
 	if not p or not pt or fauna:FindFirstChild("Crocodilo_Ninho") then return end
-	for _, c in pairs(crocs) do if ((p - c.centro) * Vector3.new(1, 0, 1)).Magnitude < c.raio then return end end
-	pt:SetAttribute("Raio", C.raio_ninho); criar(pt, 1, 1, 0, true)
+	pt:SetAttribute("Raio", C.raio_ninho)
+	for i = 1, C.guardas_ninho do criar(pt, i, C.guardas_ninho, 0, true, i == 1) end
 end
+local alarme = SS:FindFirstChild("CrocodiloOvoAlarme") or Instance.new("BindableEvent"); alarme.Name = "CrocodiloOvoAlarme"; alarme.Parent = SS
+alarme.Event:Connect(function(personagem, ninho)
+	if typeof(personagem) ~= "Instance" or typeof(ninho) ~= "Vector3" then return end
+	local n = 0
+	for m, c in pairs(crocs) do
+		if m.Parent and not m:GetAttribute("Incapacitado") and ((m:GetPivot().Position - ninho) * Vector3.new(1, 0, 1)).Magnitude <= C.alarme and c.M.IA and c.M.IA.alarme then
+			if c.dorme then c.dorme = false; m:SetAttribute("Dormindo", nil); c.M.IA.retomar() end
+			if c.M.IA.alarme(personagem, ninho, C.alarme_seg) == "ok" then n += 1 end
+		end
+	end
+	print(string.format("[CrocodiloMapa] ALARME do ovo: %d crocodilos perseguem %s", n, personagem.Name))
+end)
 workspace:GetAttributeChangedSignal("NinhoCrocodiloPos"):Connect(guardaDoNinho); guardaDoNinho()
 task.spawn(function()
 	while true do

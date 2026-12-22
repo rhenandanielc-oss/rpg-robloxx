@@ -69,6 +69,7 @@ local function criar(plr, cf, direto, chave)                    -- 20/12 Crescer
 	local m = raiz.Crocodilo_Primordial
 	m:SetAttribute("Especie", "CrocodiloPrimordial"); m:SetAttribute("DonoUserId", uid); IDADE.marcar(m, idade); m:SetAttribute("CorpoIdade", idade.chave)
 	for _, x in ipairs({m, raiz.Crocodilo_Sela}) do x.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end   -- poucos por servidor: nenhuma tela perde o crocodilo nem a sela (PerPlayer escondia a sela dos outros no teste)
+	Instance.new("AnimationController", raiz.Crocodilo_Sela).Name = "MarcaCriatura"   -- 21/12: a camera do jogo so ignora criaturas; a sela contava como cenario e a camera entrava na cabeca do cavaleiro
 	local sela = raiz.Crocodilo_Sela; local relSela = m:GetPivot():ToObjectSpace(sela:GetPivot())
 	m:PivotTo(cf); sela:PivotTo(cf * relSela)                 -- 21/12: fora do mundo a solda nao leva a sela junto (ela ficava no lugar do molde e o crocodilo aparecia sem sela)
 	raiz.Parent = fauna; CS:AddTag(m, "CrocodiloPrimordial")
@@ -224,7 +225,28 @@ local function salvarPend(uid)                                -- quem saiu: cont
 	r.saindo = true; local ok = salvar(uid, r); r.saindo = nil
 	if ok and pend[uid] == r then pend[uid] = nil end
 end
+-- 21/12 lote rpg_roblox: o crocodilo tambem defende o dono de animais que nao avisam (o Lobo so avisa os lobos). O golpe dos animais do jogo
+-- poe o mesmo UltimoCombate em quem bateu e em quem apanhou: se o dono acabou de perder vida, quem tem a mesma marca e o agressor.
+local function vigiarDono(plr, ch)
+	local h = ch:WaitForChild("Humanoid", 15); if not h then return end
+	local vida, perdeu, avisou = h.Health, -9, -9
+	h.HealthChanged:Connect(function(v) if v < vida then perdeu = os.clock() end; vida = v end)
+	ch:GetAttributeChangedSignal("UltimoCombate"):Connect(function()
+		local t = ch:GetAttribute("UltimoCombate"); local agora = os.clock()
+		if not t or agora - perdeu > 0.5 or agora - avisou < 1 or not J.crocDe(plr.UserId) then return end
+		for _, f in ipairs(workspace:GetChildren()) do
+			if f:IsA("Folder") and f.Name:sub(1, 6) == "Fauna_" then
+				for _, x in ipairs(f:GetChildren()) do
+					if x:IsA("Model") and x:GetAttribute("Criatura") and x:GetAttribute("UltimoCombate") == t then
+						avisou = agora; local e = SS:FindFirstChild("Crocodilo_DonoAtacado"); if e then e:Fire(plr, x) end; return
+					end
+				end
+			end
+		end
+	end)
+end
 local function comPersonagem(plr, ch)
+	task.spawn(vigiarDono, plr, ch)
 	local hrp = ch:WaitForChild("HumanoidRootPart", 15); if not hrp then return end
 	task.wait(1); local uid = plr.UserId; local r = reg[uid]
 	local t = os.clock(); while r and not r.pronto and os.clock() - t < 20 do task.wait(0.2) end
