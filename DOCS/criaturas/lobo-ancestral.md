@@ -4525,5 +4525,6 @@ Teste: os 3 lobos da Alcateia1 contra uma pessoa invulnerável que corre (movida
 - Todos os números novos **[PROVISÓRIO]**: `Alcateia.leque = {vel 6, lado 9, frente2 4, corte 10, tMax 2,5, perto 9, fixa 3}`.
 - Contra pessoa parada (lote aprovado antes) nada piorou: 7–8 acertos em 20 s, encosto 0–1,3%.
 - Consulta ao Codex (dúvida): recomendou faixas mais largas com lado estável antes de mexer na regra de morder parado. Feito.
-- Vídeo: `review/alcateia_foge/alcateia_foge.mp4` (36 s, 3 capítulos). Aviso de 20 min: `review/alcateia_foge/aviso1.mp4`.
+- Vídeo: `review/alcateia_foge/alcateia_foge.mp4` (36 s, 3 capítulos; os capítulos 1 e 2 foram regravados com a versão final do commit 4bf4904). Aviso de 20 min: `review/alcateia_foge/aviso1.mp4`.
+- **Situação:** itens 1, 3 e 4 aprovados pelo Codex (delegado); item 2 pendente (decisão do usuário sobre morder andando contra quem foge). Mapa não salvo. Aguarda o usuário.
 - Fica de fora: 2 jogadores; jogador montado no próprio lobo. Mapa não salvo.
