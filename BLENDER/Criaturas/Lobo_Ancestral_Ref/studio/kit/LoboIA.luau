@@ -174,6 +174,31 @@ folgaCapsulas = function(cfA, cfB, eA, eB)
 	for i = 0, 6 do local u = i / 6; m = math.min(m, distPS(a0:Lerp(a1, u), b0, b1), distPS(b0:Lerp(b1, u), a0, a1)) end
 	return m - (eA + eB) * P.capsula.raio
 end
+-- 23/12 lote "Alcateia contra pessoa": dois da mesma alcateia EM BRIGA um dentro do outro (parado rosnando, girando, golpe):
+-- afasta os dois pela metade a cada quadro (fora do bote); antes um entrava no outro e ficavam ate 3 s assim
+local function separarAlcateia(dt)
+	for _, L in pairs(A.lobos) do
+		local I = L.ia; local B = I and I.bando
+		if B and I.alvo and not L.dono and not L.montada and A.vivo(L) then
+			local iL = table.find(B.m, L) or 0
+			local boteL = L.estado == "Investida" or L.estado == "SaltoPredatorio"
+			for k, x in ipairs(B.m) do
+				local boteX = x.estado == "Investida" or x.estado == "SaltoPredatorio"
+				if k > iL and A.vivo(x) and x.ia and x.ia.alvo and not (boteL and boteX) then      -- no bote: so o OUTRO sai do caminho
+					local cA, cB = L.modelo:GetPivot(), x.modelo:GetPivot(); local eA, eB = L.esc or 1, x.esc or 1
+					local f = folgaCapsulas(cA, cB, eA, eB)
+					if f < -P.folgaPiso then
+						local sep = flat(cA.Position + flat(cA.LookVector).Unit * 2.6 * eA - cB.Position - flat(cB.LookVector).Unit * 2.6 * eB)
+						if sep.Magnitude < 0.1 then sep = Vector3.new(-cA.LookVector.Z, 0, cA.LookVector.X) end
+						local d = sep.Unit * math.min(-f / 2 + 0.05, AL.separaVel * dt)
+						if boteX then d *= 2; L.modelo:PivotTo(cA + d) elseif boteL then d *= 2; x.modelo:PivotTo(cB - d)
+						else L.modelo:PivotTo(cA + d); x.modelo:PivotTo(cB - d) end
+					end
+				end
+			end
+		end
+	end
+end
 local function folgaAlvo(cfA, a, eA)       -- 22/12 lote "Selvagem contra pessoa": pessoa = coluna de raio 1; lobo = capsula
 	local x = A.lobos[a]; if x then return folgaCapsulas(cfA, a:GetPivot(), eA, x.esc or 1) end
 	local a0, a1 = segCorpo(cfA, eA); return distPS(flat(a:GetPivot().Position), a0, a1) - eA * P.capsula.raio - 1
@@ -408,7 +433,15 @@ local function passoMov(L, I, dt)
 				if fNovo >= piso + 0.2 then if I.preso == x then I.preso = nil end
 				elseif fNovo < piso and fNovo < fAntes then
 					if I.preso ~= x then I.preso = x; I.presoEm = os.clock() end
-					passa = os.clock() - I.presoEm > 1.5 and (table.find(I.bando.m, L) or 9) < (table.find(I.bando.m, x) or 0)
+					passa = mov.vida and os.clock() - I.presoEm > 1.5 and (table.find(I.bando.m, L) or 9) < (table.find(I.bando.m, x) or 0)   -- 23/12: so fora da briga (Codex)
+				end
+				-- 23/12 lote "Alcateia contra pessoa": JA enroscado com o companheiro na briga: desliza para fora dele em vez de travar
+				-- (antes os dois ficavam ate 3 s um dentro do outro, virando no lugar)
+				if not mov.vida and fAntes < piso and fNovo < piso and fNovo < fAntes + 0.05 then
+					local cB = m:GetPivot(); local sep = flat(piv.Position + flat(piv.LookVector).Unit * 2.6 * eA - (cB.Position + flat(cB.LookVector).Unit * 2.6 * eB))
+					if sep.Magnitude < 0.1 then sep = Vector3.new(-piv.LookVector.Z, 0, piv.LookVector.X) end
+					local novo = piv + sep.Unit * math.min(piso - fAntes + 0.1, (AL.separaVel or 5) * dt)
+					if folgaCapsulas(novo, cB, eA, eB) > fAntes then cf = novo; passa = true; I.preso = nil end
 				end
 			end
 			if fNovo < piso and fNovo < fAntes and not passa and not (abordando and I.ordem) then
@@ -475,6 +508,21 @@ local function golpe(L, I, nome, dados, motivo)
 	return ok, por
 end
 -- candidatos por condicoes reais; devolve o melhor e a lista de descartes (motivo)
+-- 23/12 lote "Alcateia contra pessoa": outro da alcateia ja saltando/investindo no mesmo alvo, ou no corredor do bote -> nao salta junto
+-- (antes dois pulavam juntos e caiam um dentro do outro)
+local function companheiroNoBote(L, I, a)
+	local B = I.bando; if not B or L.dono then return nil end
+	local piv = L.modelo:GetPivot().Position; local c = A.pontoProximo(a, piv); local d = flat(c - piv); local n = d.Magnitude
+	if n < 0.5 then return nil end
+	d = d / n
+	for _, x in ipairs(B.m) do
+		if x ~= L and A.vivo(x) then
+			if (x.estado == "Investida" or x.estado == "SaltoPredatorio") and x.ia and x.ia.alvo == a then return x.modelo.Name .. " ja esta no bote" end
+			local cf = x.modelo:GetPivot(); local p = flat(cf.Position + flat(cf.LookVector).Unit * 2.6 * (x.esc or 1) - piv); local t = p:Dot(d)
+			if t > 0 and t < n + 3 and (p - d * t).Magnitude < (AL.corredorLado or 3.2) then return x.modelo.Name .. " no caminho" end
+		end
+	end
+end
 local function escolherGolpe(L, I, a, c, dist, angAlvo)
 	local agora = os.clock()
 	local E = L.energia
@@ -518,11 +566,13 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 	end
 	-- Investida: distancia que o clipe cobre (~12,4 + mordida 1,5), de frente e com corredor livre
 	local vPresa = ehPresa(a) and not L.dono and A.velAlvo(a).Magnitude or 0     -- 11/12: presa correndo: bote longo so erra
+	local cmp = I.bando and AL.ligado and companheiroNoBote(L, I, a)
 	do local IV = CFG.Investida; local ok, r = livre("Investida")
 		if vPresa > 7 then desc.Investida = "presa correndo"
 		elseif dist < P.investida.min or dist > (L.dono and P.investida.maxDono or P.investida.maxSelvagem or P.investida.max) then desc.Investida = string.format("distancia %.1f fora de %d-%d", dist, P.investida.min, L.dono and P.investida.maxDono or P.investida.maxSelvagem or P.investida.max)
 		elseif math.deg(math.abs(angAlvo)) > P.investida.cone then desc.Investida = string.format("desalinhado %.0f", math.deg(math.abs(angAlvo)))
 		elseif not ok then desc.Investida = r
+		elseif cmp then desc.Investida = cmp
 		elseif E < IV.energia + reserva then desc.Investida = string.format("energia %.0f < %.0f", E, IV.energia + reserva)
 		else
 			local cl, por = corredorLivre(L, a, dist)
@@ -536,6 +586,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 		elseif math.deg(math.abs(angAlvo)) > P.salto.cone then desc.SaltoPredatorio = string.format("desalinhado %.0f", math.deg(math.abs(angAlvo)))
 		elseif not visto then desc.SaltoPredatorio = "sem linha de visao"
 		elseif not ok then desc.SaltoPredatorio = r
+		elseif cmp then desc.SaltoPredatorio = cmp
 		elseif E < SP.energia + reserva then desc.SaltoPredatorio = string.format("energia %.0f < %.0f", E, SP.energia + reserva)
 		else
 			local foge = A.velAlvo(a):Dot(flat(c - L.modelo:GetPivot().Position).Unit) > 2
@@ -927,6 +978,14 @@ local function decidirCombate(L, I, a, agora, piv)
 				I.virouRoda = agora; if V then V.giro = -V.giro else I.giroRoda = -(I.giroRoda or 1) end
 			end
 			local s = V and V.giro or I.giroRoda or 1
+			-- 23/12 lote "Alcateia contra pessoa": em grupo contra a pessoa, roda para o lado VAZIO do cerco (longe do companheiro mais perto)
+			if pessoa and I.bando and AL.ligado and not V and agora - (I.virouRoda or 0) > 1 then
+				local dP
+				for _, x in ipairs(I.bando.m) do
+					if x ~= L and A.vivo(x) then local r2 = flat(x.modelo:GetPivot().Position - centro); if r2.Magnitude > 0.5 and r2.Magnitude < 30 then local an = angAssinado(rel, r2); if not dP or math.abs(an) < math.abs(dP) then dP = an end end end
+				end
+				if dP and math.abs(dP) < math.rad(AL.cercoAfasta or 100) then s = dP > 0 and -1 or 1; I.giroRoda = s end
+			end
 			local p = centro + girar(rel.Unit, math.rad(D.passoRoda * s)) * D.raioRoda * math.clamp((esc + (X and X.esc or esc)) / 2, 0.75, 1.25) * (V and 1 or X and 1.4 or D.rodaPessoa)
 			p = noTerritorio(I, p)
 			if folga >= D.folgaSai then
@@ -1511,6 +1570,14 @@ function M.cercar(L, I, a, agora, piv, angAlvo, dist)
 		return
 	end
 	I.cercando = nil
+	-- 23/12 lote "Alcateia contra pessoa": espera a vez andando de um lado para o outro no seu lugar do cerco (nao fica parado)
+	local CP = AL.cercoPasso
+	if CP and I.cercoAte and agora < I.cercoAte and I.mov then return end
+	if CP and agora >= (I.cercoPassoEm or 0) and L.estado == "Livre" and not L.virando then
+		I.cercoPassoEm = agora + CP[2] + math.random() * CP[3]; I.cercoLado = -(I.cercoLado or 1); I.cercoAte = agora + CP[2]
+		irPara(L, I, noTerritorio(I, ctr + girar(raio.Unit, math.rad(CP[1] * I.cercoLado)) * R), "Andar", 1.2, nil, true)
+		return
+	end
 	if I.mov then pararMov(L, I, "Repouso") end
 	if L.estado ~= "Livre" or L.virando then return end
 	if math.abs(angAlvo) > math.rad(P.virarParado) then A.virarNoLugar(L, angAlvo > 0 and 1 or -1)
@@ -2073,6 +2140,7 @@ function M.iniciar(api)
 				pcall(patasNoChao, L, I, dt)
 			end
 		end
+		if AL and AL.ligado and AL.separaVel then local ok, err = pcall(separarAlcateia, dt); if not ok then A.logc("IA_ERRO", nil, "separar alcateia: " .. tostring(err)) end end
 		custo += os.clock() - c0; quadros += 1
 		if quadros >= 120 then game:GetService("ServerStorage"):SetAttribute("LoboIAMs", custo / quadros * 1000); custo, quadros = 0, 0 end
 	end)
