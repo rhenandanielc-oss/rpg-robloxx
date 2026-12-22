@@ -59,9 +59,11 @@ local function ehLoboSelvagem(m) local x = A.lobos[m]; return x ~= nil and x.don
 local PRESAS = {Cervo = true, CervoDoBosque = true, Lebre = true, JavaliSilvestre = true}
 local function ehPresa(m) return m:GetAttribute("Presa") == true or (PRESAS[m:GetAttribute("Especie") or ""] == true and (m:GetAttribute("DonoUserId") or 0) == 0) end
 M.ehPresa = ehPresa
+local cavaleiroDe                         -- 23/12: definida mais abaixo (lote montado)
 local function ameacaDe(L, I, a, agora, piv)
 	if not A.alvoPermitido(L, a) then return nil end
-	local atacou = L.atacadoPor and L.atacadoPor.alvo == a and agora < L.atacadoPor.ate
+	-- 23/12 lote equilibrio: o golpe do lobo montado conta como ataque do CAVALEIRO (antes o selvagem mordido "desistia")
+	local atacou = L.atacadoPor and (L.atacadoPor.alvo == a or (L.atacadoPor.alvo and cavaleiroDe(L.atacadoPor.alvo) == a)) and agora < L.atacadoPor.ate
 	-- ameaca PESSOAL (quem atacou o lobo): continua inimiga enquanto for vista e estiver no territorio (como "pessoal" no
 	-- Cerebro dos dragoes); antes expirava 6 s apos o ultimo golpe e o lobo "esquecia" um rival a 4 studs (duelo 19/11)
 	local pessoal = I.ameacas[a] and I.ameacas[a].pessoal
@@ -77,6 +79,9 @@ local function ameacaDe(L, I, a, agora, piv)
 	if pessoal then return 3, "rival em luta", c, dist, true end
 	-- 14/12 (decisao do usuario): selvagem ve um JOGADOR ate ataqueRaio -> corre e morde, sem aviso
 	if SV and SV.ligado and not L.dono and dist <= SV.ataqueRaio and Players:GetPlayerFromCharacter(a) then return 2, string.format("viu jogador a %.1f", dist), c, dist end
+	-- 23/12 (decisao do usuario, regra 19): animal de OUTRA especie no territorio e atacado como uma pessoa (selvagem ou de jogador;
+	-- lobos e presas ja sairam acima)
+	if SV and SV.ligado and not L.dono and dist <= SV.ataqueRaio and a:GetAttribute("Criatura") == true and not A.ehLobo(a) then return 2, string.format("viu %s (outra especie) a %.1f", tostring(a:GetAttribute("Especie") or a.Name), dist), c, dist end
 	if dist <= G.raioAmeaca then return 2, string.format("perto %.1f", dist), c, dist end
 	if dist <= G.raioAlerta and aprox >= G.aproximacao then return 2, string.format("aproximando %.1f studs/s a %.1f", aprox, dist), c, dist end
 	if dist <= G.raioAlerta then return 1, string.format("observado a %.1f", dist), c, dist end
@@ -85,7 +90,7 @@ end
 -- 23/12 lote "Alcateia contra quem esta montado": cavaleiro + lobo montado = UM alvo so (o cavaleiro). Antes cada selvagem
 -- trocava de alvo entre os dois (viu/perdeu alternando) e a alcateia nao se coordenava. O golpe continua indo no lobo
 -- montado quando ele esta ao alcance (regra aprovada em 07/12: montariaPrioritaria no servidor).
-local function cavaleiroDe(a)
+cavaleiroDe = function(a)
 	if not A.lobos[a] then return a end
 	local f = a:GetAttribute("FaseMontaria"); if f ~= "montado" and f ~= "subindo" then return a end
 	local plr = Players:GetPlayerByUserId(a:GetAttribute("CavaleiroUserId") or 0)
@@ -98,8 +103,8 @@ local function montariaDoCav(a)            -- personagem montado -> o lobo em qu
 end
 local function atualizarAmeacas(L, I, agora, piv)
 	-- atacante fora da percepcao (atras): vira ALERTA na posicao dele (investiga), nao ataque cego
-	if L.atacadoPor and agora < L.atacadoPor.ate and L.atacadoPor.alvo and L.atacadoPor.alvo.Parent and not L.percebidos[L.atacadoPor.alvo] then
-		local a = L.atacadoPor.alvo
+	if L.atacadoPor and agora < L.atacadoPor.ate and L.atacadoPor.alvo and L.atacadoPor.alvo.Parent and not L.percebidos[L.atacadoPor.alvo] and not L.percebidos[cavaleiroDe(L.atacadoPor.alvo)] then
+		local a = cavaleiroDe(L.atacadoPor.alvo)   -- 23/12: lobo montado -> o cavaleiro
 		if A.alvoPermitido(L, a) then
 			local c = A.centro(a)
 			local e = I.ameacas[a] or {nivel = 0, inicio = agora}; I.ameacas[a] = e
@@ -125,6 +130,7 @@ local function atualizarAmeacas(L, I, agora, piv)
 		end
 	end
 	-- esquecimento / invalidacao
+	local passar = {}                       -- 23/12: ameaca no lobo montado passa para o cavaleiro (antes: esquecia e desistia)
 	for a, e in pairs(I.ameacas) do
 		local motivo = nil
 		if not a.Parent or not A.alvoValido(a) then motivo = "morto/removido"
@@ -132,7 +138,7 @@ local function atualizarAmeacas(L, I, agora, piv)
 			local pr = A.protegido(L, a); if pr then motivo = "protegido (" .. pr .. ")" end
 			local _, dPosto = A.pontoProximo(a, I.posto)                 -- coleira medida ate a SUPERFICIE (alvo grande)
 			if not motivo and dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then motivo = "saiu da coleira" end
-			if not motivo and cavaleiroDe(a) ~= a then motivo = "montado: o alvo e o cavaleiro" end
+			if not motivo and cavaleiroDe(a) ~= a then table.insert(passar, {a, e}); continue end
 			-- 23/12 lote "Alcateia contra quem foge": o que um da alcateia ve, os outros sabem (quem corta pela frente fica de costas)
 			if not motivo and I.bando and AL and AL.ligado and agora - (e.t or 0) > 1 then
 				local mont = montariaDoCav(a)
@@ -146,6 +152,14 @@ local function atualizarAmeacas(L, I, agora, piv)
 			if motivo:find("sumiu") and e.ultimaPos and e.nivel >= 1 then I.investigar = {pos = e.ultimaPos, ate = agora + P.investigarJanela, nome = a.Name} end
 			if I.alvo == a then I.alvo = nil; I.perdeuPor = motivo end
 		end
+	end
+	for _, p in ipairs(passar) do
+		local a, e = p[1], p[2]; local cav = cavaleiroDe(a); I.ameacas[a] = nil
+		local ec = I.ameacas[cav]
+		if ec then ec.nivel = math.max(ec.nivel, e.nivel); ec.pessoal = ec.pessoal or e.pessoal; ec.t = math.max(ec.t or 0, e.t or 0); ec.ultimaPos = ec.ultimaPos or e.ultimaPos
+		else I.ameacas[cav] = e end
+		if I.alvo == a then I.alvo = cav end
+		logIA(L, string.format("ameaca em %s passa para o cavaleiro %s (nivel %d)", a.Name, cav.Name, e.nivel))
 	end
 end
 -- alvo = maior nivel; empate -> mais perto. Histerese: so troca com vantagem (nivel maior ou 6 studs mais perto).

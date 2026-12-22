@@ -387,11 +387,12 @@ K.recalcular = recalcular; K.setMod = setMod; K.CFG_Vida = CFG.Vida; K.CFG_Forca
 -- ------------------------------------------------------------------ lobo
 local function vivo(L) return L.ativo and L.modelo.Parent ~= nil and L.vida > 0 end
 local function registrar(modelo, dono)
+	local vidaIni = dono and CFG.Vida or (CFG.VidaLoboSelvagem or CFG.Vida)    -- 23/12: selvagem tem vida propria (lobo de jogador = CFG.Vida + idade)
 	local L = {modelo = modelo, dono = dono, C = LA.preparar(modelo), mods = {}, recargas = {}, estado = "Livre",
-		energia = CFG.Energia.max, vida = CFG.Vida, ativo = true, tarefas = {}, noite = false, rastros = {}, percebidos = {}}
+		energia = CFG.Energia.max, vida = vidaIni, ativo = true, tarefas = {}, noite = false, rastros = {}, percebidos = {}}
 	modelo:SetAttribute("DonoUserId", dono and dono.UserId or 0); modelo:SetAttribute("Especie", "LoboAncestral"); L.donoUid = dono and dono.UserId or nil
 	-- r8: contrato de criatura (mesmo do Lobo Artico): Criatura, Vida/VidaMax e ReceberDano(valor, elemento, fonte)
-	modelo:SetAttribute("Criatura", true); modelo:SetAttribute("VidaMax", CFG.Vida); modelo:SetAttribute("Vida", CFG.Vida)
+	modelo:SetAttribute("Criatura", true); modelo:SetAttribute("VidaMax", vidaIni); modelo:SetAttribute("Vida", vidaIni)
 	-- 08/12: partes INVISIVEIS do lobo (ex.: Lobo_Ancestral_Sela, transparencia 1) nao respondem a raios: antes o toque no braco
 	-- visivel de um jogador ao lado do lobo batia na sela invisivel e selecionava o lobo. A parte-raiz fica como estava.
 	for _, p in ipairs(modelo:GetDescendants()) do
@@ -403,7 +404,7 @@ local function registrar(modelo, dono)
 		local res = K.receberDano(L, valor, fonte)
 		return res == "acertou" and valor or 0, res
 	end
-	K.lobos[modelo] = L; L.vidaMax = CFG.Vida
+	K.lobos[modelo] = L; L.vidaMax = vidaIni
 	if K.idade then K.idade.prender(L) end                                    -- 20/12: passada no ritmo do tamanho
 	K.agua.prepararC(L)                                                       -- 10/12: lobo na agua
 	recalcular(L)

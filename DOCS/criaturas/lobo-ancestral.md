@@ -4540,3 +4540,18 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - **Sem regressão a pé:** parado na toca 20 s, 6 acertos, IA_ERRO 0.
 - **Decisão do usuário (23/12, opção 1):** montado, os selvagens usam os poderes também no seu lobo. Quando a vida do lobo chega a zero com você montado, **o lobo cai e vai ao Refúgio (não morre, regra de 11/12) e você é arremessado e continua a pé**; você só morre se a sua própria vida acabar. Já era assim no código; conferido em Play: lobo com 15 de vida perto da alcateia, duas mordidas, "DESMONTAR imediato (queda do lobo)" + "INCAPACITADO (vida zerada)", jogador em pé a 7,3 studs, vida própria intacta. Nada mudado no código.
 - Vídeo: `review/alcateia_montado/alcateia_montado.mp4` (81 s, 5 capítulos). Aviso de 20 min: `review/alcateia_montado/mont12.mp4`. Mapa não salvo.
+
+## 23/12/2026 — Decisões do usuário para o próximo lote ("os 3")
+- Lote com os 3 assuntos: equilíbrio da luta contra a alcateia, teste com 2 jogadores, alcateia contra outras espécies.
+- **Tempo da luta:** um jogador sozinho, com o lobo Adulto, vence os 3 selvagens em **cerca de 1 minuto**.
+- **O que muda:** **só a vida dos selvagens** (o dano dos poderes e o PvP ficam iguais).
+- **2 jogadores:** tentar com tudo aberto; se a memória cair demais, parar sozinho e avisar, sem fechar nada do usuário.
+- **Outra espécie no território** (urso, javali-do-brejo selvagens): a alcateia **ataca como a uma pessoa** (cerca e morde quem entra; para na borda). Regra 19: presas continuam só fugindo.
+
+### 23/12/2026 — Lote "Alcateia: equilíbrio, 2 jogadores e outras espécies" (lista aprovada pelo usuário: "aprovo"; modo delegado ao Codex)
+- **Item 1, medir a luta.** Antes, todos os lobos tinham vida 400. Montado, com os poderes: o seu lobo caiu em 171 s, e os 3 selvagens perderam 295 de 1.200. A pé (o seu lobo defendendo): ele caiu em 119 s, depois de tirar só 38. Aprovado pelo Codex (delegado).
+- **Item 2, vida dos selvagens.** `ConfigKitLobo.VidaLoboSelvagem = 35` **[PROVISÓRIO]**; `registrar` usa essa vida para lobo sem dono; lobo de jogador continua 400 + idade; dano e PvP iguais. Medidas montado (teste automático): 45 → 78 s; 40 → 91 s; 35 → 82 s com mira ruim; **35 com mira de jogador → 71,4 s** (meu lobo 317/400); gravação do vídeo: 37,4 s (337/400). Aprovado pelo Codex (delegado) na rodada 3.
+  - **Correção do lote anterior** (`LoboIA`): o selvagem mordido pelo lobo montado "desistia" com vida cheia ("montado: o alvo e o cavaleiro"). Agora o golpe do lobo montado conta como ataque do cavaleiro, e a ameaça no lobo montado passa para o cavaleiro.
+- **Item 3, outra espécie no território.** O ataque já existia por "perto/aproximando"; agora, como a uma pessoa, o selvagem ataca qualquer **Criatura que não seja lobo** vista a até 45 studs dentro do território (`SV.ataqueRaio`), selvagem ou de jogador. Lobo Ártico conta como a mesma espécie; presas continuam só caçadas. Teste com urso só de teste (sem gravar no mapa): visto a 37 studs, Salto/Investida/Mordida; ao sair, os 3 desistem com 0,8 s de diferença e voltam à toca. Urso de jogador também é atacado (regra 19). A IA dos lobos pausa sem jogador a menos de 300 studs (desempenho, já existia). Aprovado pelo Codex (delegado) na rodada 2.
+- **Item 4, 2 jogadores: PENDENTE.** Servidor local + 2 jogadores: a memória livre caiu de 8,3 GB para 1,0 GB em 42 s (precisa ~14 GB). Parei e fechei só os processos do teste.
+- Vídeo: `review/alcateia_equilibrio/alcateia_equilibrio.mp4` (87 s, 2 capítulos). Mapa não salvo.
