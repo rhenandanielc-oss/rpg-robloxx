@@ -4567,3 +4567,15 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
   - `VidaLoboSelvagem` 35 → **40** [PROVISÓRIO]: com mais movimento a 35 deu 37–57 s; a 40 uma gravação passou de 80 s (último selvagem recuou para fora do território).
   - Vídeo: `review/alcateia_equilibrio/alcateia_equilibrio_r2.mp4`. Mapa não salvo.
 - **23/12 — APROVADO PELO USUÁRIO** ("aprovo"): lote "Alcateia: equilíbrio, 2 jogadores e outras espécies" com a correção r2 (luta com mais movimento, urso atacado pela alcateia, vida selvagem 40 [PROVISÓRIO]). Item 4 (2 jogadores) segue PENDENTE por memória do PC. Mapa não salvo.
+
+## 23/12/2026 — Lote "Testes com 2 jogadores" (modo automático, Codex delegado)
+- Pedido do usuário: "faça diversos lotes agora, sem minha aprovação" (vai sair; permissão ampla). Lista: mesmo lobo para os dois, skins, sons, dois lobos companheiros, briga com dois donos, vídeo.
+- **Todos PENDENTES:** servidor local + 2 jogadores derrubou a memória livre de 11,0 GB para 0,8 GB em 45 s (2ª vez). Parei e fechei só os 3 processos do teste. Precisa fechar o Roblox do usuário e o Studio do Crocodilo (não fecho coisas do usuário).
+
+## 23/12/2026 — Lote "Equilíbrio fino e desempenho" (Codex delegado, sem mudar código)
+- Robô de teste montado/a pé (módulo temporário, apagado). Saídas literais em `review/equilibrio_fino/medidas_23-12.txt`; vídeo `review/equilibrio_fino/equilibrio_fino.mp4`.
+- Montado: 55,4 s (venceu) / 80 s com 1 restante / 80 s com 1 restante. O restante seguia lutando (duelo, Pressionar); o que alonga é a mira do robô ("fora do cone"). Parado 12–33%.
+- A pé (jogador não ataca, o lobo defende): 60 s, selvagens parados 28–40%, o lobo do jogador perde 97/400.
+- Vida 40 mantida (aprovada pelo usuário hoje) [PROVISÓRIO]; decidir com jogador real.
+- Servidor (HeartbeatTimeMs, servidor inteiro): calmo 2,95–4,45 ms; luta média 2,7–4,0 ms, pico 8,1 ms (orçamento 16,7). Desvio por PathfindingService: 0 pedidos nas lutas.
+- Itens 1–5 aprovados pelo Codex (delegado). Mapa não salvo.
