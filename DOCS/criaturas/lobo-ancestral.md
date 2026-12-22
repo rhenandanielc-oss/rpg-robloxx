@@ -4589,3 +4589,4 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
   - Clareira: 7 golpes em 25 s, parado 30%. Sob carvalho: 6, 6 e 1 (contornando troncos).
 - **Para quando o dono manda:** "Descansar" encerra a defesa; 0 golpes depois. Sem mudança de código.
 - Medidas: `review/outra_especie/medidas_23-12.txt`; vídeo `review/outra_especie/outra_especie.mp4`. Itens 1–3 aprovados pelo Codex (delegado). Mapa não salvo.
+- **23/12 — APROVADO PELO USUÁRIO** ("aprovo"): lote "Lobo do jogador contra outra espécie" (commit 3923272). Mapa não salvo.
