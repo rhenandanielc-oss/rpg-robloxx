@@ -28,3 +28,5 @@ Medido escondendo cada grupo no cliente:
 - grama do terreno: ~194 mil; samambaias (3 tipos): ~132 mil;
 - lobos selvagens à vista: ~79 mil; fauna da floresta: ~43 mil.
 Próximo ganho possível (não aprovado): versão mais simples das árvores ao longe.
+
+**22/12 — APROVADO PELO USUÁRIO** ("Aprovo"): vento da árvore protótipo (`Proto_VentoCliente`), lote "Desempenho 2".
