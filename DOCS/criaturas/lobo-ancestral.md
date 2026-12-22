@@ -4579,3 +4579,13 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - Vida 40 mantida (aprovada pelo usuário hoje) [PROVISÓRIO]; decidir com jogador real.
 - Servidor (HeartbeatTimeMs, servidor inteiro): calmo 2,95–4,45 ms; luta média 2,7–4,0 ms, pico 8,1 ms (orçamento 16,7). Desvio por PathfindingService: 0 pedidos nas lutas.
 - Itens 1–5 aprovados pelo Codex (delegado). Mapa não salvo.
+
+## 23/12/2026 — Lote "Lobo do jogador contra outra espécie" (regra 19; Codex delegado)
+- **Não começa briga:** urso de outra espécie andando a 13–24 studs do dono por 20 s: 0 golpes, 0 DEFESA (9 rodadas). Sem mudança de código.
+- **Defende o dono:** o aviso é o evento `ServerStorage.Lobo_DonoAtacado:Fire(jogador, modelo)` (o Crocodilo já usa; **o urso de verdade ainda não avisa** — arquivo do urso, outro chat). Antes o lobo do jogador usava o ciclo entrar/abrir e acertava 0–1 vez em 25 s (investidas paravam nos troncos). Agora:
+  - contra Criatura de outra espécie (não lobo, não presa, não jogador) o lobo DO JOGADOR usa o mesmo "roda, entra, morde e sai" aprovado contra pessoa; a alcateia selvagem contra outra espécie não muda;
+  - a folga do passo da briga mede até a SUPERFÍCIE do bicho grande (antes: coluna no pivô);
+  - briga travada (0,8 s sem passo, 1,5 s no andar normal, ou 5 s contra pessoa/outra espécie sem tentar golpe) sai da briga 2,5 s, contorna e volta. Vale também para a alcateia contra pessoa, só quando trava (regressão: 11 acertos em 40 s, parados 31–35%).
+  - Clareira: 7 golpes em 25 s, parado 30%. Sob carvalho: 6, 6 e 1 (contornando troncos).
+- **Para quando o dono manda:** "Descansar" encerra a defesa; 0 golpes depois. Sem mudança de código.
+- Medidas: `review/outra_especie/medidas_23-12.txt`; vídeo `review/outra_especie/outra_especie.mp4`. Itens 1–3 aprovados pelo Codex (delegado). Mapa não salvo.

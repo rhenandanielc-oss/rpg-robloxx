@@ -240,7 +240,9 @@ end
 local function folgaAlvo(cfA, a, eA)       -- 22/12 lote "Selvagem contra pessoa": pessoa = coluna de raio 1; lobo = capsula
 	local x = A.lobos[a]; if x then return folgaCapsulas(cfA, a:GetPivot(), eA, x.esc or 1) end
 	local m = montariaDoCav(a); local xm = m and A.lobos[m]; if xm then return folgaCapsulas(cfA, m:GetPivot(), eA, xm.esc or 1) end   -- 23/12 r2: montado = o corpo do lobo dele
-	local a0, a1 = segCorpo(cfA, eA); return distPS(flat(a:GetPivot().Position), a0, a1) - eA * P.capsula.raio - 1
+	local a0, a1 = segCorpo(cfA, eA)
+	if not Players:GetPlayerFromCharacter(a) then return distPS(flat(A.pontoProximo(a, cfA.Position)), a0, a1) - eA * P.capsula.raio - 0.3 end   -- 23/12 lote "outra especie": bicho grande (urso) = SUPERFICIE, nao coluna no pivo
+	return distPS(flat(a:GetPivot().Position), a0, a1) - eA * P.capsula.raio - 1
 end
 local function bloqueado(L, pos, dir, alcance)
 	local o = pos + Vector3.new(0, L.nadando and CFG.Nado.calado + 1 or 3.2, 0)      -- 10/12: nadando olha por cima da agua
@@ -335,9 +337,11 @@ local function passoDuelo(L, I, dt, mov, piv)
 		end
 	else cf = nil end
 	if not cf then
+		if mov.v ~= 0 then I.duelTravado = I.duelTravado or os.clock() end   -- 23/12: tentou andar e nao achou passo (ex.: o dono no caminho)
 		if I.andando then I.andando = false; A.pararCurvas(L, 0.25); L.C.base("Repouso", 0.3) end
 		return
 	end
+	I.duelTravado = nil
 	local vel = foi / dt
 	if vel > P.velocidades.Trote * L.velMult * 1.5 then
 		A.pararCurvas(L, 0.2); L.C.base("Corrida", 0.15, vel / P.velocidades.Corrida); I.marcha = "Corrida"
@@ -999,12 +1003,22 @@ local function decidirCombate(L, I, a, agora, piv)
 	local X = A.lobos[a]
 	-- 22/12 lote "Selvagem contra pessoa": o selvagem tambem roda, entra e sai contra o JOGADOR a pe (antes chegava e mordia parado)
 	local pessoa = SV and SV.ligado and SV.rodaPessoa and not L.dono and not X and Players:GetPlayerFromCharacter(a) ~= nil
+	-- 23/12 lote "Lobo do jogador contra outra especie": defendendo o dono de outra especie (urso...), o lobo do jogador tambem roda, entra, morde e sai
+	-- (antes: ciclo entrar/abrir de longe, 0-1 golpe em 25 s). A alcateia selvagem contra outra especie continua como aprovado em 23/12.
+	if not pessoa and SV and SV.ligado and SV.rodaPessoa and L.dono and not X and a:GetAttribute("Criatura") == true and not A.ehLobo(a) and not ehPresa(a) and not Players:GetPlayerFromCharacter(a) then pessoa = true end
 	local duelo = P.duelo and (X and X.ia and not X.montada and not X.nadando or pessoa) and not L.montada and not L.nadando and dist <= (I.duelo and P.duelo.raioSai or P.duelo.raio)
 	if duelo then
 		local para = flat(c - piv.Position)
 		local bl, por = bloqueado(L, piv.Position, para.Magnitude > 0.1 and para.Unit or fr.Unit, math.min(P.sonda, dist))
 		if bl and por ~= "corpo do alvo" then duelo = false end
 	end
+	-- 23/12 lote "outra especie": o passo da briga nao achou caminho por 0,8 s (tronco ou dono entre o lobo e o alvo): sai da briga por
+	-- 2,5 s e contorna pelo andar normal (arco + desvio do PathfindingService); depois volta a rodar/entrar/morder
+	--   vigia: contra pessoa/outra especie, 5 s de briga sem tentar golpe (roda indo e voltando junto a um tronco) tambem contorna
+	local semGolpe = duelo and pessoa and agora - math.max(I.ultimoGolpe and I.ultimoGolpe.t or 0, I.dueloDesde or agora) > 5
+	if duelo and (I.duelTravado and agora - I.duelTravado > 0.8 or I.travadoDesde and os.clock() - I.travadoDesde > 1.5 or semGolpe) then I.semDueloAte = agora + 2.5; I.duelTravado = nil; logIA(L, semGolpe and "briga: 5 s sem golpe (tronco/dono no caminho), contorna e volta" or "briga: travado (tronco/dono no caminho), contorna e volta") end
+	if I.semDueloAte and agora < I.semDueloAte then duelo = false end
+	if duelo then I.dueloDesde = I.dueloDesde or agora else I.dueloDesde = nil end
 	I.duelo = duelo or nil
 	local faseD, minhaVez; if duelo then faseD, minhaVez = vezDoDuelo(L, I, X, agora) end
 	minhaVez = minhaVez and faseD ~= "rodear"
