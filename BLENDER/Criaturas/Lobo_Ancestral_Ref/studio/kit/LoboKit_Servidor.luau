@@ -1196,7 +1196,7 @@ local function basico(L, nome, alvoMira)
 				local presa = K.cuidado and K.cuidado.presas[a]                  -- 20/12: cervo/javali sao baixos: o lobo abaixa a cabeca/pata
 				local dc = contato(a, presa and K.cuidado.abaixar(pontos) or pontos) - (presa and CFG.Cuidado.caca.folga or 0)
 				local naCaca = not L.dono and K.IA2 and K.IA2.ehPresa(a)         -- 11/12: lobo selvagem cacando: a presa correndo e alcancada com folga
-				if dc <= lim + (naCaca and CFG.Alcateia.tolPresa or 0) and dc < md and (dc <= lim * 0.5 or linhaDeVisao(L, a, naCaca and lobosModelos())) then melhor, md = a, dc end   -- 23/12 r2: boca/pata ENCOSTADA acerta sem a linha peito->meio (um tronco ao lado tapava e a mordida encostada dava "sem alvo")
+				if dc <= lim + (naCaca and CFG.Alcateia.tolPresa or 0) and dc < md and ((dc <= lim * 0.5 and not L.dono) or linhaDeVisao(L, a, naCaca and lobosModelos())) then melhor, md = a, dc end   -- 23/12 r2 (so lobo SELVAGEM; Codex): boca/pata ENCOSTADA acerta sem a linha peito->meio (um tronco ao lado tapava e a mordida encostada dava "sem alvo")
 			end
 		end
 		if melhor then melhor, md = montariaPrioritaria(L, melhor, md, pontos, lim) end   -- 03/12 lote PvP montado
