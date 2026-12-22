@@ -268,6 +268,7 @@ return {
 		ligado = true, casa = 8, atras = 7, lado = 11, folga = 9, separacao = 11, folgaCalma = 1.0, trote = 14,             -- formacao atras do lider (studs)
 		maxMordendo = 2, vagaSeg = {7, 11}, vagaPausa = 2.5, cercoDist = 16, rosnaSeg = 6,
 		cercoAfasta = 100,   -- 23/12 [PROVISORIO] contra pessoa: quem roda foge do companheiro a menos desse angulo (graus)
+		leque = {vel = 6, lado = 9, frente2 = 4, corte = 10, tMax = 2.5, perto = 9, fixa = 3},   -- 23/12 [PROVISORIO] alvo correndo (> vel studs/s): o 2o e o 3o miram o ponto de encontro (ate tMax s a frente) mais lado/frente em studs
 		separaVel = 5,   -- 23/12 [PROVISORIO] enroscado com o companheiro na briga: desliza para fora a essa velocidade (studs/s)
 		corredorLado = 3.2,   -- 23/12 [PROVISORIO] companheiro a menos disso do corredor do bote: nao salta nem investe junto
 		cercoPasso = {22, 2.2, 1.2},   -- 23/12 [PROVISORIO] esperando a vez: anda {graus no cerco, segundos andando, sobra aleatoria parado}

@@ -1701,6 +1701,26 @@ local function investida(L, dir)
 						end
 					end
 				end
+				-- 23/12 lote "Alcateia contra quem foge" (nada entra em nada): lobo que NAO e o alvo (companheiro da alcateia) nao conta como
+				-- alvo valido e a Investida passava por dentro dele; agora o peito/focinho para encostado no corpo dele (capsula anca-focinho)
+				if not parado then
+					local e1 = L.esc or 1; local p1, p2 = pos + passo + dir * 2.6 * e1, pos + passo + dir * 5.4 * e1
+					for m2, L2 in pairs(K.lobos) do
+						if m2 ~= L.modelo and m2.Parent and not acertou[m2] and m2 ~= (L.ia and L.ia.alvo) then
+							local c2 = m2:GetPivot(); local f2 = Vector3.new(c2.LookVector.X, 0, c2.LookVector.Z); if f2.Magnitude > 0.01 then f2 = f2.Unit end
+							local e2 = L2.esc or 1; local a2, b2 = c2.Position - f2 * 0.3 * e2, c2.Position + f2 * 5.6 * e2
+							local dm = math.huge
+							for _, p in ipairs({p1, p2}) do
+								local ab = Vector3.new(b2.X - a2.X, 0, b2.Z - a2.Z); local ap = Vector3.new(p.X - a2.X, 0, p.Z - a2.Z)
+								local tt = math.clamp(ap:Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1); dm = math.min(dm, (ap - ab * tt).Magnitude)
+							end
+							if dm < 1.8 * math.max(e1, e2) and math.abs(c2.Position.Y - pos.Y) < 6 then
+								parado = true; fimTipo, fimPos = "corpo", bc; logc("HABILIDADE", L, "investida parou encostada no lobo " .. m2.Name .. " (nao e o alvo)")
+								EVENTO:FireAllClients("InvestidaFim", L.modelo, "obstaculo", bc); break
+							end
+						end
+					end
+				end
 				if not parado and L.montada and K.agua.funda(L, pos + passo + dir * 7) then   -- 10/12: montado para na beira da agua funda
 					parado = true; fimTipo, fimPos = "corpo", bc; logc("HABILIDADE", L, "investida parou na beira da agua funda")
 				end

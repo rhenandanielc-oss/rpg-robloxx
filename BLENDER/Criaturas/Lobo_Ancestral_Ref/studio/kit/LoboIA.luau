@@ -114,6 +114,10 @@ local function atualizarAmeacas(L, I, agora, piv)
 			local pr = A.protegido(L, a); if pr then motivo = "protegido (" .. pr .. ")" end
 			local _, dPosto = A.pontoProximo(a, I.posto)                 -- coleira medida ate a SUPERFICIE (alvo grande)
 			if not motivo and dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then motivo = "saiu da coleira" end
+			-- 23/12 lote "Alcateia contra quem foge": o que um da alcateia ve, os outros sabem (quem corta pela frente fica de costas)
+			if not motivo and I.bando and AL and AL.ligado and agora - (e.t or 0) > 1 then
+				for _, x in ipairs(I.bando.m) do if x ~= L and A.vivo(x) and x.percebidos and x.percebidos[a] then e.t = agora; e.ultimaPos = A.centro(a) or e.ultimaPos; break end end
+			end
 			if not motivo and agora - (e.t or 0) > P.lembrarSeg then motivo = "sumiu (sem ver ha " .. P.lembrarSeg .. " s)" end
 		end
 		if motivo then
@@ -874,6 +878,35 @@ local function vezDoDuelo(L, I, X, agora)
 	end
 	return V.fase, V.de == L
 end
+-- 23/12 lote "Alcateia contra quem foge": em grupo atras de quem corre, cada um numa faixa: o mais perto vai direto, o 2o abre
+-- para o lado dele e o 3o vai pelo outro lado e corta pela frente (antes todos miravam o mesmo ponto, atras do alvo)
+local function faixaAlcateia(L, I, a, pred, vA)
+	local B, LQ = I.bando, AL and AL.leque
+	if not B or not LQ or not AL.ligado or L.dono or flat(vA).Magnitude < LQ.vel then return pred, false end
+	local pa = a:GetPivot().Position
+	local meus = {}
+	for _, x in ipairs(B.m) do if A.vivo(x) and x.ia and x.ia.alvo == a then meus[#meus + 1] = x end end
+	if #meus < 2 then return pred, false end
+	table.sort(meus, function(p, q) return flat(p.modelo:GetPivot().Position - pa).Magnitude < flat(q.modelo:GetPivot().Position - pa).Magnitude end)
+	local k = table.find(meus, L) or 1
+	if k == 1 then return pred, false end
+	local u = flat(vA).Unit; local lado = Vector3.new(-u.Z, 0, u.X)
+	local s = flat(L.modelo:GetPivot().Position - pa):Dot(lado) >= 0 and 1 or -1
+	if k >= 3 then s = flat(meus[2].modelo:GetPivot().Position - pa):Dot(lado) >= 0 and -1 or 1 end      -- o 3o pelo lado oposto ao 2o
+	local agora = os.clock()      -- lado ESTAVEL (Codex): troca de faixa no maximo a cada LQ.fixa s, para nao cruzar com o companheiro
+	if k >= 3 then
+		-- o 3o fica SEMPRE do lado oposto ao lado fixado do 2o (conferencia do Codex: os dois podiam manter o mesmo lado quando a ordem trocava)
+		local f2 = meus[2].ia and meus[2].ia.faixaLado
+		if f2 and agora - f2.t < LQ.fixa then s = -f2.s end
+		I.faixaLado = {s = s, t = agora}
+	elseif I.faixaLado and agora - I.faixaLado.t < LQ.fixa then s = I.faixaLado.s else I.faixaLado = {s = s, t = agora} end
+	-- ponto de ENCONTRO: onde este lobo chega junto com o alvo (corta a curva por dentro em vez de correr atras)
+	local rel, v, sp = flat(pa - L.modelo:GetPivot().Position), flat(vA), P.velocidades.Corrida * 0.9
+	local qa, qb, qc = v:Dot(v) - sp * sp, 2 * rel:Dot(v), rel:Dot(rel)
+	local t = LQ.tMax
+	if qa < -0.01 then t = math.clamp((-qb - math.sqrt(math.max(qb * qb - 4 * qa * qc, 0))) / (2 * qa), 0.3, LQ.tMax) end
+	return pa + v * t + lado * s * LQ.lado + u * (k == 2 and LQ.frente2 or LQ.corte), true
+end
 local function decidirCombate(L, I, a, agora, piv)
 	local c, dist = A.pontoProximo(a, piv.Position)
 	local fr = flat(piv.LookVector)
@@ -936,6 +969,9 @@ local function decidirCombate(L, I, a, agora, piv)
 	I.mordeParado = SV and SV.ligado and SV.mordeParado and not L.dono and not duelo and Players:GetPlayerFromCharacter(a) ~= nil or nil
 	if I.mordeParado and novo == "Flanquear" then novo, motivo = "Pressionar", "morde parado" end
 	if duelo and (novo == "Flanquear" or novo == "Perseguir") then novo, motivo = "Pressionar", "briga de lobos: encara" end
+	-- 23/12 lote "Alcateia contra quem foge": alcateia contra PESSOA que corre e ja esta longe: persegue (cada um na sua faixa), nao fica rodando
+	if AL and AL.ligado and AL.leque and I.bando and not L.dono and (novo == "Pressionar" or novo == "Flanquear") and dist > AL.leque.perto
+		and flat(A.velAlvo(a)).Magnitude > AL.leque.vel and Players:GetPlayerFromCharacter(a) then novo, motivo = "Perseguir", string.format("alcateia: alvo correndo a %.1f", dist) end
 	local presa = ehPresa(a) and not L.dono                          -- 11/12: presa so foge: corre atras sem rodear
 	if presa and (dist > 7 or A.velAlvo(a).Magnitude > 3) and novo ~= "Desistir" then novo, motivo = "Perseguir", "presa fugindo" end
 	I.cacando = presa
@@ -951,7 +987,9 @@ local function decidirCombate(L, I, a, agora, piv)
 		local t = math.min(dist / P.velocidades.Corrida, P.previsaoMax)       -- breve previsao do alvo
 		local pred = c + vA * t
 		if presa and vA.Magnitude > 3 then pred += (flat(vA).Unit + fr.Unit).Unit * 10 end      -- nao freia antes de alcancar
-		irPara(L, I, noTerritorio(I, pred), (dist > P.corridaDesde or presa and (dist > 9 or vA.Magnitude > 7)) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or distMin(L), nil, true)
+		local faixa = false
+		if not presa then pred, faixa = faixaAlcateia(L, I, a, pred, vA) end
+		irPara(L, I, noTerritorio(I, pred), (dist > P.corridaDesde or faixa or vA.Magnitude > 7 or presa and dist > 9) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or distMin(L), nil, true)
 	elseif plano == "Pressionar" and I.mordeParado then
 		-- 14/12: chega de frente e PARA; vira no lugar para alinhar a boca e morde (escolherGolpe abaixo)
 		local radial = flat(piv.Position - alvoCf.Position); if radial.Magnitude < 0.1 then radial = -fr end; radial = radial.Unit
@@ -1556,6 +1594,10 @@ end
 function M.cercar(L, I, a, agora, piv, angAlvo, dist)
 	if I.plano ~= "Cercar" then mudarPlano(L, I, "Cercar", "espera a vez", agora); I.rosnaEm = agora + 1 end
 	local ctr = a:GetPivot().Position
+	-- 23/12 lote "Alcateia contra quem foge": alvo correndo: quem espera a vez corre junto na sua faixa (nao fica parado montando o cerco)
+	do local vA = A.velAlvo(a); local p, faixa = faixaAlcateia(L, I, a, ctr + flat(vA) * 0.6, vA)
+		if faixa then I.cercando = true; irPara(L, I, noTerritorio(I, p), "Corrida", 2, nil, true); return end
+	end
 	local raio = flat(piv.Position - ctr); if raio.Magnitude < 0.5 then raio = -flat(piv.LookVector) end
 	local soma = Vector3.zero
 	for _, x in ipairs(I.bando.m) do
