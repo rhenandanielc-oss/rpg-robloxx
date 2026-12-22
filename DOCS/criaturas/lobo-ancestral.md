@@ -4526,5 +4526,5 @@ Teste: os 3 lobos da Alcateia1 contra uma pessoa invulnerável que corre (movida
 - Contra pessoa parada (lote aprovado antes) nada piorou: 7–8 acertos em 20 s, encosto 0–1,3%.
 - Consulta ao Codex (dúvida): recomendou faixas mais largas com lado estável antes de mexer na regra de morder parado. Feito.
 - Vídeo: `review/alcateia_foge/alcateia_foge.mp4` (36 s, 3 capítulos; os capítulos 1 e 2 foram regravados com a versão final do commit 4bf4904). Aviso de 20 min: `review/alcateia_foge/aviso1.mp4`.
-- **Situação:** itens 1, 3 e 4 aprovados pelo Codex (delegado); item 2 pendente (decisão do usuário sobre morder andando contra quem foge). Mapa não salvo. Aguarda o usuário.
+- **Situação:** itens 1, 3 e 4 aprovados pelo Codex (delegado); item 2 pendente (decisão do usuário sobre morder andando contra quem foge). Mapa não salvo. **APROVADO PELO USUÁRIO em 22/12 ("aprovo")**, os 4 itens como entregues; o item 2 vale como está e a regra "selvagem morde parado" continua (não foi liberado morder andando).
 - Fica de fora: 2 jogadores; jogador montado no próprio lobo. Mapa não salvo.
