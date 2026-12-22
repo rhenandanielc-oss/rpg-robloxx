@@ -4515,3 +4515,4 @@ Teste: os 3 lobos da Alcateia1 contra uma pessoa parada e invulnerável junto da
 - **Item 4, sem atravessar.** Enroscado com o companheiro na briga, o lobo desliza para fora; e a cada quadro dois da mesma alcateia em briga com os corpos sobrepostos são afastados (`separaVel = 5` studs/s **[PROVISÓRIO]**; no bote só o outro sai). A regra antiga de "passar por dentro depois de 1,5 s" vale só fora da briga (achado do Codex). Encosto entre lobos: antes 2,6–12,4% das amostras, travados até 3 s; depois 0–1,4%.
 - Vídeo: `review/alcateia_pessoa/alcateia.mp4` (30 s). Aviso de 20 min: `review/alcateia_pessoa/aviso1.mp4`.
 - Fica de fora: teste com 2 jogadores (memória do PC). Mapa não salvo.
+- **APROVADO PELO USUÁRIO em 23/12 ("aprovo")**, os 5 itens.
