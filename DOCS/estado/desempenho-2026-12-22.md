@@ -31,7 +31,7 @@ Próximo ganho possível (não aprovado): versão mais simples das árvores ao l
 
 **22/12 — APROVADO PELO USUÁRIO** ("Aprovo"): vento da árvore protótipo (`Proto_VentoCliente`), lote "Desempenho 2".
 
-## Lote "Árvores leves" (aprovado pelo usuário; resultado aguarda aprovação)
+## Lote "Árvores leves" (lista e resultado aprovados pelo usuário)
 Freixos e carvalhos da Floresta além de 600 studs (PC) ou 400 (celular) usam a versão simples L2 que já estava no jogo (102–136 triângulos por peça; as atuais têm 460–4.200 por árvore). Só no cliente. Nada foi enviado à conta.
 - Código: bloco no fim de `StarterPlayerScripts.LOD_Distancia` (fonte `LOD_Distancia_arvores_longe.luau`); moldes em `ReplicatedStorage.ArvoresLonge` (12 peças, cor da copa a 70% para igualar o tom ao longe).
 - Desligar: atributo `LOD_ArvoreLonge=0` no Workspace. Mudar a distância: o mesmo atributo. Cópia antiga: `ServerStorage.Backup_LOD_Distancia_2212`.
@@ -52,3 +52,4 @@ Freixos e carvalhos da Floresta além de 600 studs (PC) ou 400 (celular) usam a 
 - Medido no Studio com placa de vídeo de PC; celular real não medido.
 - Troca filmada na mesma árvore (560 studs): na visão normal não se nota; com zoom de 5x as folhas mudam de forma.
 - Versão do mapa antes do lote: v990 (o Team Create salvou sozinho até pelo menos a v993).
+- **22/12 — APROVADO PELO USUÁRIO** ("aprovo"): lote "Árvores leves" (commit 9da0136).
