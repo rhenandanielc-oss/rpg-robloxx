@@ -692,6 +692,7 @@ function K.donoAtacado(plr, ag, so)                                       -- so 
 			local lg = D.largou and D.largou[ag]                                     -- 20/12: o dono mandou largar ESTA briga
 			if lg and os.clock() < lg then D.largou[ag] = os.clock() + CFG.Descanso.largarSeg; continue end
 			D.inimigos = D.inimigos or {}
+			if not so then D.mordeuDono = D.mordeuDono or setmetatable({}, {__mode = "k"}); D.mordeuDono[ag] = os.clock() end   -- 23/12: quem ataca o dono vira o alvo (LoboIA)
 			if not D.inimigos[ag] then D.inimigos[ag] = true; logc("DEFESA", D, (so and "lobo" or "dono") .. " atacado por " .. ag.Name) end
 		end
 	end

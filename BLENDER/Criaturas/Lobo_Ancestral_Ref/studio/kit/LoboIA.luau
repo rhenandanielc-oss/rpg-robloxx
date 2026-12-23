@@ -168,13 +168,19 @@ local function escolherAlvo(L, I)
 	for a, e in pairs(I.ameacas) do
 		if e.nivel >= 2 then
 			local s = e.nivel * 100 - (e.dist or 50)
-			if a == I.alvo then s += 6 end
+			if I.multi then                                                       -- 23/12 lote "Lobo contra alcateia": quem morde o dono; senao, o mesmo ate cair
+				local MU = P.multi; local t = L.mordeuDono and L.mordeuDono[a]; local x = A.lobos[a]
+				if t and os.clock() - t < MU.mordeuSeg then s += MU.pesoDono end
+				if a == I.evita and os.clock() < I.evitaAte then s -= 250 end
+				if a == I.alvo then s += MU.pesoMesmo + (os.clock() - (I.alvoDesde or 0) < MU.seguraSeg and 100 or 0) end
+				if x and x.ia and x.ia.plano == "Desistir" and (e.dist or 0) > 10 then s -= 150 end      -- ja fugiu: antes os que ainda lutam
+			elseif a == I.alvo then s += 6 end
 			if s > ms then melhor, ms = a, s end
 		end
 	end
 	if melhor ~= I.alvo then
 		logIA(L, melhor and string.format("alvo -> %s (%s)", melhor.Name, I.ameacas[melhor].motivo) or "sem alvo de combate")
-		I.alvo = melhor; I.golpesTrocados = 0
+		I.alvo = melhor; I.golpesTrocados = 0; I.alvoDesde = os.clock()
 	end
 	return melhor
 end
@@ -299,7 +305,11 @@ local function passoDuelo(L, I, dt, mov, piv)
 	mov.gira = graus > (mov.gira and 4 or D.encara)
 	local giro = (mov.gira or mov.v ~= 0) and math.clamp(ang, -math.rad(mov.rapido and D.giroAtaque or D.giro) * dt, math.rad(mov.rapido and D.giroAtaque or D.giro) * dt) or 0
 	if (L.basicoAte and os.clock() < L.basicoAte) and graus > 60 then giro = 0 end
-	local a = I.alvo; a = a and montariaDoCav(a) or a          -- 23/12: alvo montado = o corpo e o do lobo (antes media so o cavaleiro e entrava no lobo)
+	local a = I.alvo
+	if I.revide and os.clock() < I.revideAte and I.revide.Parent then            -- 23/12: mordendo outro que encostou: o corpo acompanha ESSE
+		a = I.revide; ang = angAssinado(fr, flat(a:GetPivot().Position - piv.Position)); graus = math.deg(math.abs(ang)); giro = math.clamp(ang, -math.rad(D.giroAtaque) * dt, math.rad(D.giroAtaque) * dt)
+	end
+	a = a and montariaDoCav(a) or a          -- 23/12: alvo montado = o corpo e o do lobo (antes media so o cavaleiro e entrava no lobo)
 	local x = a and A.lobos[a]
 	local eA, eB = L.esc or 1, x and x.esc or 1; local cfB = a and a:GetPivot()
 	local antes = cfB and folgaAlvo(piv, a, eA) or 9
@@ -920,10 +930,10 @@ end
 -- Devolve a fase e se e a vez deste lobo.
 local function vezDoDuelo(L, I, X, agora)
 	local D = P.duelo; local XI = X and X.ia; local ult = I.ultimoGolpe and I.ultimoGolpe.t or 0
-	if not XI or XI.alvo ~= L.modelo or not XI.v2 or (L.dono == nil and X.dono == nil) then          -- o rival olha para outro: roda em volta dele e ataca no intervalo
+	if not XI or XI.alvo ~= L.modelo or not XI.v2 or (L.dono == nil and X.dono == nil) or I.multi or XI.multi then   -- 23/12: contra varios nao ha vez (cada rival roubava a do outro e ninguem atacava). O rival olha para outro: roda em volta dele e ataca no intervalo
 		I.vez = nil; I.giroRoda = I.giroRoda or (math.random() < 0.5 and -1 or 1)
-		if agora - ult >= D.intervalo then return "atacar", true end
-		return agora - ult < D.aposGolpe and "atacar" or "rodear", false
+		if agora - ult >= (I.multi and P.multi.intervalo or XI and XI.multi and P.multi.intervaloSelvagem or D.intervalo) then return "atacar", true end
+		return agora - ult < (I.multi and 0.3 or D.aposGolpe) and "atacar" or "rodear", false
 	end
 	local V = I.vez
 	if not V or V ~= XI.vez or (V.a ~= L and V.b ~= L) then
@@ -976,6 +986,41 @@ local function faixaAlcateia(L, I, a, pred, vA)
 	if qa < -0.01 then t = math.clamp((-qb - math.sqrt(math.max(qb * qb - 4 * qa * qc, 0))) / (2 * qa), 0.3, LQ.tMax) end
 	return pa + v * t + lado * s * LQ.lado + u * (k == 2 and LQ.frente2 or LQ.corte), true
 end
+-- 23/12 lote "Lobo contra alcateia": lado de rodar que foge do selvagem mais perto (fora o alvo): +1/-1, ou nil se ninguem perto
+local function ladoVazio(L, I, alvo, centro, rel)
+	local dP
+	for b, e in pairs(I.ameacas) do
+		if b ~= alvo and b.Parent and (e.dist or 99) < 20 then
+			local r2 = flat(b:GetPivot().Position - centro)
+			if r2.Magnitude > 0.5 then local an = angAssinado(rel, r2); if not dP or math.abs(an) < math.abs(dP) then dP = an end end
+		end
+	end
+	return dP and (dP > 0 and -1 or 1)
+end
+-- recuo e folego do lobo do dono contra varios: em volta do dono (I.posto), longe dos selvagens
+local function pertoDoDono(L, I, piv)
+	local rel = flat(piv.Position - I.posto); if rel.Magnitude < 0.5 then rel = -flat(piv.LookVector) end
+	local s = ladoVazio(L, I, nil, I.posto, rel) or I.ladoRecuo or 1; I.ladoRecuo = s
+	return I.posto + girar(rel.Unit, math.rad(65 * s)) * P.multi.recuoDist     -- roda em volta do dono, sem parar (parado levava mordida)
+end
+-- revide: outro selvagem encostou na boca (o alvo principal nao esta ao alcance): morde esse e segue no mesmo alvo
+local function revidar(L, I, a, agora, piv)
+	local MU = P.multi
+	if L.estado ~= "Livre" or (L.basicoAte and agora < L.basicoAte) or agora - (I.ultimoGolpe and I.ultimoGolpe.t or 0) < MU.revide then return end
+	if I.plano == "Esquivar" or I.plano == "Recuar" then return end
+	for b in pairs(I.ameacas) do
+		if b ~= a and A.lobos[b] and A.alvoValido(b) then
+			local c, dist = A.pontoProximo(b, piv.Position)
+			if dist < 9 then
+				local g = escolherGolpe(L, I, b, c, dist, angAssinado(flat(piv.LookVector), flat(c - piv.Position)))
+				if g and (g.n == "Mordida" or g.n == "Garra") then
+					I.revide = b; I.revideAte = agora + 0.6
+					golpe(L, I, g.n, g.dados, "revide em " .. b.Name .. ": " .. g.por); return true
+				end
+			end
+		end
+	end
+end
 local function decidirCombate(L, I, a, agora, piv)
 	local c, dist = A.pontoProximo(a, piv.Position)
 	do local mt = montariaDoCav(a); if mt then local c2, d2 = A.pontoProximo(mt, piv.Position); if d2 and d2 < dist then c, dist = c2, d2 end end end   -- 23/12 r2: montado = distancia ate o corpo do lobo dele (antes "perseguia" o cavaleiro parado atras do lobo)
@@ -1016,12 +1061,22 @@ local function decidirCombate(L, I, a, agora, piv)
 	-- 2,5 s e contorna pelo andar normal (arco + desvio do PathfindingService); depois volta a rodar/entrar/morder
 	--   vigia: contra pessoa/outra especie, 5 s de briga sem tentar golpe (roda indo e voltando junto a um tronco) tambem contorna
 	local semGolpe = duelo and pessoa and agora - math.max(I.ultimoGolpe and I.ultimoGolpe.t or 0, I.dueloDesde or agora) > 5
-	if duelo and (I.duelTravado and agora - I.duelTravado > 0.8 or I.travadoDesde and os.clock() - I.travadoDesde > 1.5 or semGolpe) then I.semDueloAte = agora + 2.5; I.duelTravado = nil; logIA(L, semGolpe and "briga: 5 s sem golpe (tronco/dono no caminho), contorna e volta" or "briga: travado (tronco/dono no caminho), contorna e volta") end
+	if duelo and (I.duelTravado and agora - I.duelTravado > 0.8 or I.travadoDesde and os.clock() - I.travadoDesde > 1.5 or semGolpe) then I.semDueloAte = agora + (I.multi and 1.2 or 2.5); I.duelTravado = nil; logIA(L, semGolpe and "briga: 5 s sem golpe (tronco/dono no caminho), contorna e volta" or "briga: travado (tronco/dono no caminho), contorna e volta") end
 	if I.semDueloAte and agora < I.semDueloAte then duelo = false end
 	if duelo then I.dueloDesde = I.dueloDesde or agora else I.dueloDesde = nil end
 	I.duelo = duelo or nil
 	local faseD, minhaVez; if duelo then faseD, minhaVez = vezDoDuelo(L, I, X, agora) end
 	minhaVez = minhaVez and faseD ~= "rodear"
+	if I.multi and duelo then                                                     -- 23/12: encostado sem conseguir morder (ficou 150 s assim num teste): abre e tenta outro
+		if minhaVez then
+			I.vezDesde = I.vezDesde or agora
+			if agora - math.max(I.ultimoGolpe and I.ultimoGolpe.t or 0, I.vezDesde) > P.multi.semMorder then
+				I.reAte = agora + 0.8; I.vezDesde = nil; I.giroRoda = -(I.giroRoda or 1); I.evita = a; I.evitaAte = agora + 4
+				logIA(L, "contra varios: sem conseguir morder " .. a.Name .. ", abre e troca")
+			end
+		else I.vezDesde = nil end
+		if I.reAte and agora < I.reAte then minhaVez = false; faseD = "rodear" end
+	end
 	if not duelo then I.vez = nil end
 	if I.vidaAnt and L.vida < I.vidaAnt then I.golpesTrocados += 1 end      -- golpe recebido tambem conta como troca
 	I.vidaAnt = L.vida
@@ -1030,11 +1085,12 @@ local function decidirCombate(L, I, a, agora, piv)
 	if vidaF <= P.desistirVida and not I.defesa then novo, motivo = "Desistir", string.format("vida critica %.0f%%", vidaF * 100)
 	elseif anun and (not I.esquivouAte or agora > I.esquivouAte + (duelo and P.duelo.esquiva - P.esquiva.intervalo or 0)) then novo, motivo = "Esquivar", "ataque anunciado: " .. anun
 	elseif I.plano == "Esquivar" and agora - I.planoDesde < P.esquiva.duracao then novo = "Esquivar"
+	elseif I.plano == "Recuperar" and I.multi and agora - I.planoDesde > P.multi.folegoMax and L.energia >= P.recuo.energia then novo, motivo = "Pressionar", "folego recuperado: volta a luta"
 	elseif I.plano == "Recuperar" and (L.energia < P.recuo.recuperarAte or agora - I.planoDesde < P.recuo.minSeg) and dist > P.recuo.defenderDentro then novo = "Recuperar"
 	elseif I.plano == "Recuar" and dist < P.recuo.dist and agora - I.planoDesde < P.recuo.maxSeg then novo = "Recuar"
 	elseif I.plano == "Recuar" then novo, motivo = "Recuperar", string.format("abriu distancia %.1f em %.1f s; recupera folego", dist, agora - I.planoDesde); I.recuoPendente = nil
-	elseif vidaF < P.recuo.vida and (not I.recuouVida or I.recuoPendente) then   -- recuo interrompido por esquiva continua pendente
-		novo, motivo = "Recuar", string.format("vida baixa %.0f%%%s", vidaF * 100, I.recuoPendente and " (retoma o recuo)" or ""); I.recuouVida = true; I.recuoPendente = true
+	elseif vidaF < P.recuo.vida and (not I.recuouVida or I.recuoPendente or I.multi and agora - (I.recuouEm or 0) > P.multi.recuoCada) then   -- recuo interrompido por esquiva continua pendente
+		novo, motivo = "Recuar", string.format("vida baixa %.0f%%%s", vidaF * 100, I.recuoPendente and " (retoma o recuo)" or ""); I.recuouVida = true; I.recuoPendente = true; I.recuouEm = agora
 	elseif L.energia < P.recuo.energia then novo, motivo = "Recuar", string.format("energia baixa %.0f", L.energia)
 	elseif dist > P.perseguirDesde then novo, motivo = "Perseguir", string.format("alvo a %.1f", dist)
 	elseif I.plano == "Flanquear" and I.flanco and agora < I.flanco.ate then novo = "Flanquear"
@@ -1104,21 +1160,25 @@ local function decidirCombate(L, I, a, agora, piv)
 				end
 				if dP and math.abs(dP) < math.rad(AL.cercoAfasta or 100) then s = dP > 0 and -1 or 1; I.giroRoda = s end
 			end
+			if I.multi and agora - (I.virouRoda or 0) > 1 then local s2 = ladoVazio(L, I, a, centro, rel); if s2 and s2 ~= I.giroRoda and agora - (I.giroEm or 0) > 0.8 then I.giroRoda = s2; I.giroEm = agora; s = s2 end end   -- sai do meio do cerco
 			local p = centro + girar(rel.Unit, math.rad(D.passoRoda * s)) * D.raioRoda * math.clamp((esc + (X and X.esc or esc)) / 2, 0.75, 1.25) * (V and 1 or X and 1.4 or D.rodaPessoa)
 			p = noTerritorio(I, p)
-			if folga >= D.folgaSai then
+			if I.multi and I.travadoDesde and agora - I.travadoDesde > 0.4 then I.reAte = agora + 0.6; I.travadoDesde = nil end   -- 23/12: preso entre os corpos: da um passo para tras e tenta de novo
+			local re = I.multi and I.reAte and agora < I.reAte
+			if folga >= D.folgaSai and not re then
 				if I.mov and I.mov.duelo then I.mov = nil end
 				irPara(L, I, p, "Trote", 0.5, nil, true); alvoP = nil
 			else                                                                    -- colado: sai recuando e virando para o lado
 				alvoP = p; rapido = true
-				v = math.deg(math.abs(angAssinado(fr.Unit, flat(p - piv.Position)))) < 60 and P.velocidades.Trote or -D.velRecuo
+				v = not re and math.deg(math.abs(angAssinado(fr.Unit, flat(p - piv.Position)))) < 60 and P.velocidades.Trote or -D.velRecuo
 			end
 		elseif faseD == "contra" and not minhaVez or minhaVez and I.vez and (I.ultimoGolpe and I.ultimoGolpe.t or 0) > I.vez.desde and agora - I.ultimoGolpe.t > D.sai then
 			if folga < 6 then v = -D.velRecuo; rapido = true end                          -- ja mordeu: sai recuando de frente; quem responde vai atras
 		elseif minhaVez then
 			rapido = true
 			if graus <= D.alinha then v = folga > 5 and P.velocidades.Corrida or folga > 1.5 and P.velocidades.Trote or dist > distMin(L) + 0.1 and P.velocidades.Andar * 1.4 or 0
-			elseif folga > 3 and graus < 110 then v = P.velocidades.Trote * 0.6 end       -- vira ja andando
+			elseif folga > 3 and graus < 110 then v = P.velocidades.Trote * 0.6       -- vira ja andando
+			elseif I.multi and folga < 3 then v = -D.velDefesa end                     -- 23/12: encostado e torto: abre um passo para conseguir virar
 		elseif folga > 1.2 and folga < 5 and not mordendo(X) then v = -D.velDefesa end    -- o outro vem: cede um passo de frente para ele
 		if alvoP then
 			local m = I.mov
@@ -1240,12 +1300,14 @@ local function decidirCombate(L, I, a, agora, piv)
 		if flat(p2 - piv.Position).Magnitude < 3 then          -- encurralado na coleira: recua contornando para o lado
 			p2 = noTerritorio(I, piv.Position + girar(fora.Unit, math.rad(80 * (I.ladoFlanco or 1))) * 10)
 		end
-		irPara(L, I, p2, "Trote", 1.5, nil, true)
+		if I.multi then p2 = pertoDoDono(L, I, piv) end
+		irPara(L, I, p2, I.multi and flat(p2 - piv.Position).Magnitude > 9 and "Corrida" or "Trote", 1.5, nil, true)   -- contra varios: corre (a trote eles alcancavam)
 	elseif plano == "Recuperar" then
 		-- ronda andando em arco a distancia (recupera energia; nao fica girando parado)
 		local raio = flat(piv.Position - alvoCf.Position); if raio.Magnitude < 1 then raio = -fr end
 		local p2 = alvoCf.Position + girar(raio.Unit, math.rad(25 * (I.ladoFlanco or 1))) * math.max(P.recuo.dist, raio.Magnitude)
-		irPara(L, I, noTerritorio(I, p2), "Andar", 1.0, nil, true)
+		if I.multi then p2 = pertoDoDono(L, I, piv) end
+		irPara(L, I, noTerritorio(I, p2), I.multi and "Trote" or "Andar", 1.0, nil, true)
 		if L.energia >= P.recuo.recuperarAte - 0.5 and agora - I.planoDesde >= P.recuo.minSeg then mudarPlano(L, I, "Pressionar", string.format("folego recuperado (energia %.0f)", L.energia), agora) end
 	elseif plano == "Desistir" then
 		-- vida critica: volta ao posto; so se defende se o alvo encostar
@@ -1267,6 +1329,7 @@ local function decidirCombate(L, I, a, agora, piv)
 			if s ~= I.ultimoDesc and agora - (I.ultimoDescT or 0) > 1.5 then I.ultimoDesc = s; I.ultimoDescT = agora; A.logc("IA_BLOQUEIO", L, s) end
 		end
 	end
+	if I.multi then revidar(L, I, a, agora, piv) end
 end
 
 local function jogadorPerto(pos)
@@ -2009,6 +2072,12 @@ local function defesaPasso(L, I, agora)
 	end
 	if I.alvo and not I.ameacas[I.alvo] then I.alvo = nil end
 	if not algum then return M.encerrarDefesa(L, "inimigos fora de combate") end
+	-- 23/12 lote "Lobo contra alcateia": 2+ lobos selvagens lutando perto (PvP e luta contra um so: como antes)
+	local nS, resta, outro = 0, false, false
+	for b, e in pairs(I.ameacas) do local x = A.lobos[b]
+		if x and not x.dono then resta = true; if (e.dist or 99) <= P.multi.raio and not (x.ia and x.ia.plano == "Desistir") then nS += 1 end else outro = true end
+	end
+	I.multi = P.multi.ligado and not outro and resta and (I.multi or nS >= 2) or nil      -- comecou contra varios: segue assim ate o ultimo
 	local a = escolherAlvo(L, I)
 	if not a then return end
 	I.posto = rDono.Position                                     -- 14/12: a "coleira" e o dono (antes andava com o inimigo)
@@ -2179,7 +2248,7 @@ function M.info(L)
 		marcha = I.andando and I.marcha or "parado", golpes = I.contagem, planos = I.contPlanos, pos = L.modelo:GetPivot().Position,
 		decisoes = I.contDecisao, queda = I.queda and {alvo = I.queda.alvo.Name, fin = I.queda.fin, motivo = I.queda.motivo, fase = I.queda.fase,
 			spot = I.queda.flanco and I.queda.flanco.spot, n = I.queda.flanco and I.queda.flanco.n, tentou = I.queda.tentou} or nil,
-		movPonto = I.mov and I.mov.ponto, duelo = I.duelo, mordeParado = I.mordeParado, fase = I.fase}
+		movPonto = I.mov and I.mov.ponto, multi = I.multi, movV = I.mov and (I.mov.v or I.mov.marcha), travado = I.duelTravado ~= nil or I.travadoDesde ~= nil, duelo = I.duelo, mordeParado = I.mordeParado, fase = I.fase}
 end
 -- 10/12 (pedido do usuario: na beira da agua a pata da frente flutuava): o lobo sem dono, calmo, inclina o corpo no declive
 -- pelas 4 patas (mesma assentar do lobo do dono). Brigando volta a ficar reto, aos poucos, como antes.

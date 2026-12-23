@@ -4602,3 +4602,22 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - Salvamento automático do Team Create durante o trabalho: rpg_roblox v975 → v978; Testes-loboancestral v282 → v287. Ninguém mandou salvar; para voltar, v975 e v282.
 - **22/12 — APROVADO PELO USUÁRIO** ("Aprovo"): os 5 itens de "Testes com 2 jogadores" (commit b912827) e a troca do `Floresta_Vento` pela versão com grade.
 - **22/12 — vento trocado** (`Floresta_Vento` V4 em Edit; fonte `DOCS/estado/Floresta_Vento_V4.luau`; V3 em `ServerStorage.Backup_Floresta_Vento_V3_2212`). Medido com o script instalado: spawn 0 quadros acima de 40 ms em 10 s (antes 16), pior 19 ms (antes 60); mata densa 1 em 12 s (antes 21–22). Plantas e copas mexem em Floresta, Montanhas e Costas e voltam ao lugar ao se afastar. Celular real não medido. Salvo sozinho pelo Team Create (v980).
+
+## 23/12/2026 — Lote "Lobo contra alcateia" (lista aprovada pelo usuário: "aprovo"; modo delegado ao Codex, regra 18)
+- **Decisões do usuário (23/12):** (1) lobo Adulto sozinho contra os 3 selvagens, com o dono a pé e sem atacar: **vence por pouco** (cerca de 1,5 a 2 min, bem machucado); (2) alvo: **quem ataca o dono**; se ninguém, continua no mesmo até derrubar; (3) com pouca vida: **recua poucos segundos perto do dono e volta**, sem abandonar.
+- Lido no código (`LoboIA`, a confirmar em Play): `escolherAlvo` pesa nível e distância, com só 6 studs a favor do alvo atual, sem olhar quem morde o dono; em `vezDoDuelo`, se o rival olha para outro, o lobo ataca só a cada 3 s; se olha para ele, os dois se revezam, sem contar os outros selvagens.
+- **O que mudou no código (só o lobo do dono contra 2+ lobos selvagens; `IA_Lobo.multi`, `ligado = false` volta ao de antes; números [PROVISÓRIO]):**
+  - alvo: quem mordeu o dono nos últimos 4 s; senão, o mesmo até cair (`escolherAlvo`; `LoboKit_Servidor` marca `L.mordeuDono`);
+  - sem revezamento contra vários (cada rival roubava a vez do outro): ataca a cada 2,1 s, revida quem encosta, roda para longe do outro selvagem;
+  - preso entre os corpos: passo para trás; 2,5 s sem conseguir morder: abre e troca de alvo por 4 s;
+  - vida abaixo de 35%: corre em volta do dono por poucos segundos e volta; pode repetir a cada 20 s.
+- **Medidas** (`review/lobo_contra_alcateia/medidas_23-12.txt`): antes 0 de 3 vitórias; versão final 4 de 4 (91 a 198 s, vida final 143 a 238 de 400); a anterior, igual salvo o recuo, 7 de 7 (63 a 161 s). Termina com cerca de metade da vida.
+- **Regras mantidas:** só entra depois da primeira mordida e larga quem passa de 35 studs do dono, por isso há pausas na luta.
+- **Conferido:** pessoa a pé (13 acertos em 40 s), urso de teste (7 golpes em 25 s), Descansar (0 golpes depois), não começa briga (0 em 15 s), montado (venceu em 51 s). **PvP não testado de novo** (só leitura do código).
+- Armadilha do teste: apagar a alcateia faz a toca renascer em 90 s; apague o marcador `TerritorioLobo` no Play. `reviverTeste` pede o jogador, não `true`.
+- Volta no Studio: `ServerStorage._Backup_Lobo_23dez_alcateia`. Mapa não salvo por mim; o Team Create gravou sozinho v998 → v1008 (a v1008 saiu durante um teste e pode ter `RefugioGavetaTeste = true`; no Studio já está limpo).
+- **Fechamento (23/12):** o Codex pediu prioridade maior para quem morde o dono (`pesoDono` 60 -> 200) e luta mais curta. **Versão final:** ataque a cada 1,8 s, revide 1,3 s, cada selvagem no lobo do dono a cada 2,4 s (`intervaloSelvagem`). **14 de 14 vitórias**, média 102 s (62 a 180) e 192 de 400 de vida (58 a 303). Mais apertado que isso (2,0 / 1,9) ele passou a perder (1 de 2): descartado.
+- Dois selvagens mordendo o dono no mesmo segundo: ele fica no que já atacava (não alterna).
+- Itens 1–7 aprovados pelo Codex (delegado). Vídeo `review/lobo_contra_alcateia/lobo_alcateia.mp4` (142 s, 5 capítulos; o 5, montado, é de antes do último ajuste). Descansar, montado, pessoa a pé e urso foram medidos na versão anterior ao último ajuste. **Aguarda o usuário.**
+- Opinião do Codex sobre o vídeo: montado "parece bom"; alvo, poderes e pouca vida "não dá para ver nos quadros"; luta até o fim "ajustar" (corpos muito sobrepostos na imagem; medido 2,3–6,0% das amostras, antes 2,7–5,1%). Nada mudado por causa dela.
+- Mapa: v998 no começo, v1022 no fim (salvo sozinho pelo Team Create; algumas dessas versões podem ter `RefugioGavetaTeste = true`; no Studio está nil).

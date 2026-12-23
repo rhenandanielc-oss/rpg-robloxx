@@ -379,6 +379,12 @@ return {
 		-- 19/11 pressao em ciclos (duelo v48 "parado"): entrar em arco curto mordendo andando, abrir espaco e reentrar
 		pressao = {arco = 35, andarAte = 9, golpesPorEntrada = 2, esperaContato = 0.55, coladoMax = 0.7,   -- r7: arcos maiores (giro/variacao)
 			abrirAng = 90, abrirRaio = 11, abrirSeg = 1.8, reentrarMin = 8, retaAte = 11, antecipa = 0.6, retaLado = 0},   -- retaLado 30 testado (r5) e descartado: precisao caiu
+		-- 23/12 lote "Lobo contra alcateia" [PROVISORIO] (decisoes do usuario: vence por pouco; alvo = quem ataca o dono; recua e volta): so o
+		-- lobo do dono contra 2+ lobos SELVAGENS ate raio studs. intervalo = s entre ataques dele; mordeuSeg = s que "mordeu o dono" vale;
+		-- pesoDono/pesoMesmo = prioridade do alvo; seguraSeg = tempo minimo no alvo; revide = morde quem encostar (s entre revides);
+		-- intervaloSelvagem = s entre ataques de cada selvagem no lobo do dono (contra um so: duelo.intervalo);
+		-- recuoDist = studs do dono ao recuar; recuoCada = s entre recuos por vida baixa; folegoMax = s de folego
+		multi = {ligado = true, raio = 26, intervalo = 1.8, intervaloSelvagem = 2.4, mordeuSeg = 4, pesoDono = 200, pesoMesmo = 40, seguraSeg = 2.5, revide = 1.3, recuoDist = 13, recuoCada = 20, folegoMax = 3, semMorder = 2.5},
 		ritmoGolpes = 3,                      -- golpes basicos seguidos antes de rodear e voltar
 		-- 21/12 lote "Briga entre lobos" r2 [PROVISORIO]: lobo x lobo a pe, em rodadas: os dois trotam em volta um do outro, um entra correndo e
 		-- morde, as vezes o outro responde na hora, e voltam a rodear. estuda = segundos rodeando; vezMax/contraMax = desiste do ataque; contra =
