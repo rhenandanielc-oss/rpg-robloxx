@@ -152,11 +152,21 @@ local function salvar(uid, motivo, regX)
 	local bFix = reg.baseFix; local bCr, bCu = reg.baseCr, reg.baseCu                        -- 20/12: idade na ultima gravacao comum
 	local bPel = reg.basePel                                                -- 18/12: pelagem em uso na ultima gravacao comum
 	local bIt, bAb, bPc = reg.baseIt or {}, reg.baseAb or {}, reg.basePc or {}   -- 17/12: base da ultima gravacao comum desta copia
+	-- 24/12 revisao: a gravacao pode ser ACEITA e mesmo assim voltar como erro; a tentativa seguinte achava que era outra sessao e somava os
+	-- ganhos de novo. Cada gravacao leva um nome (ult); achando o proprio nome no que esta salvo, a base passa a ser o que ela ja levou.
+	M.nTent = (M.nTent or 0) + 1
+	local id = string.format("%s-%d-%d-%d", string.sub(game.JobId, 1, 8), uid, os.time(), M.nTent)
+	reg.tent = reg.tent or {}; reg.tentN = (reg.tentN or 0) + 1; if reg.tentN > 60 then reg.tent = {}; reg.tentN = 1 end
+	reg.tent[id] = {it = copiaCont(copia.itens), ab = table.clone(copia.abates or {}), pc = table.clone(copia.pecas or {}), pel = copia.pelagem, fix = copia.fixada,
+		cr = copia.cresc and table.clone(copia.cresc), cu = copia.cuida}
 	for tent = 1, 3 do
 		local mesclou = false
 		local ok, r = chamarDS(function()
 			return store:UpdateAsync("u_" .. uid, function(velho)
-				local novo = table.clone(copia)
+				local novo = table.clone(copia); novo.ult = id
+				local bIt, bAb, bPc, bFix, bPel, bCr, bCu = bIt, bAb, bPc, bFix, bPel, bCr, bCu
+				local T = type(velho) == "table" and velho.ult and reg.tent[velho.ult]
+				if T then bIt, bAb, bPc, bFix, bPel, bCr, bCu = T.it, T.ab, T.pc, T.fix, T.pel, T.cr, T.cu end   -- 24/12: era uma gravacao desta mesma copia
 				if type(velho) == "table" and (velho.v or 0) > base then          -- outra sessao gravou depois: MESCLA, nunca perde
 					mesclou = true                                                -- lobo, pedra nem ovo (o ovo so some se virou lobo)
 					novo.lobo = novo.lobo == true or velho.lobo == true
@@ -178,7 +188,7 @@ local function salvar(uid, motivo, regX)
 			end)
 		end)
 		if ok and r then
-			reg.d.v = r.v
+			reg.d.v = r.v; reg.tent = {}; reg.tentN = 0
 			if (reg.rev or 0) == rev then
 				reg.d.lobo, reg.d.pedra, reg.d.ovo, reg.d.ninhoVolta = r.lobo, r.pedra, r.ovo, r.ninhoVolta
 				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados
@@ -223,7 +233,18 @@ local function salvar(uid, motivo, regX)
 	reg.gravando = false
 	return false
 end
-local function mudou(uid, motivo) local reg = dados[uid]; if reg then reg.rev = (reg.rev or 0) + 1; reg.sujo = true; task.spawn(salvar, uid, motivo) end end
+-- 24/12 revisao: no maximo UMA gravacao esperando por jogador (pedidos seguidos entram todos nela); antes cada mudanca fazia fila propria e um
+-- jogador apertando sem parar podia gastar o limite de gravacoes do servidor inteiro
+local function mudou(uid, motivo)
+	local reg = dados[uid]; if not reg then return end
+	reg.rev = (reg.rev or 0) + 1; reg.sujo = true
+	if reg.naFila then return end
+	reg.naFila = true
+	task.spawn(function()
+		while reg.gravando do task.wait(0.1) end
+		reg.naFila = nil; if dados[uid] == reg then salvar(uid, motivo, reg) end   -- saiu do jogo: a saida ja grava
+	end)
+end
 M.mudou = mudou
 function M.sujar(uid) local reg = dados[uid]; if reg then reg.rev = (reg.rev or 0) + 1; reg.sujo = true end end   -- 18/12: contador; grava no ciclo de 30 s
 
@@ -419,17 +440,28 @@ local function teleportar(plr, cf)
 	task.wait(0.35)
 	local ch = plr.Character; if ch then ch:PivotTo(cf) end
 end
+local entrando = {}                                                        -- 24/12 revisao: uid -> area sendo montada (E apertado de novo criava outra area, que nunca saia)
 local function recusar(plr, por) log(plr.Name .. " nao entrou: " .. por); RE:FireClient(plr, "recusado", por); return false, por end
 function M.entrar(plr, voltaCF, origem)
 	local uid = plr.UserId
 	local reg = dados[uid]
 	if dentro[uid] then return recusar(plr, "ja esta no refugio") end
+	if entrando[uid] then return false, "ja esta entrando" end
 	if not reg or not reg.carregado then return recusar(plr, "dados do refugio nao carregaram") end
 	local ch = plr.Character; local hrp = ch and ch:FindFirstChild("HumanoidRootPart"); local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 	if not hrp or not hum or hum.Health <= 0 then return recusar(plr, "sem personagem") end
-	if hum.SeatPart then return recusar(plr, "montado: desca antes") end
+	local L0 = C.loboDe(uid)                                                 -- 24/12 revisao: no lobo o jogador vai por solda, sem Seat (descendo tambem conta)
+	if hum.SeatPart or L0 and L0.montada then return recusar(plr, "montado: desca antes") end
 	if emCombate(plr) then return recusar(plr, "em combate") end
-	local a = garantirArea(uid)
+	entrando[uid] = true
+	local okA, a = pcall(garantirArea, uid)
+	entrando[uid] = nil
+	if not okA then log(plr.Name .. ": erro ao montar o refugio: " .. tostring(a)); return recusar(plr, "o refugio nao abriu, tente de novo") end
+	if plr.Parent ~= Players or dados[uid] ~= reg then                       -- saiu do jogo durante a montagem
+		if not dados[uid] or dados[uid] == reg then apagarArea(uid) end
+		return false, "saiu do jogo"
+	end
+	if not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then return recusar(plr, "sem personagem") end
 	dentro[uid] = {volta = voltaCF}
 	plr:SetAttribute("NoRefugioPessoal", true)
 	log(plr.Name .. " entrou (" .. origem .. ")")
@@ -1522,7 +1554,8 @@ function M.usarPedra(plr)
 	if (pedraAte[uid] or 0) > agora() then return recusar(plr, string.format("pedra recarregando (%d s)", math.ceil(pedraAte[uid] - agora()))) end
 	local ch = plr.Character; local hrp = ch and ch:FindFirstChild("HumanoidRootPart"); local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 	if not hrp or not hum or hum.Health <= 0 then return recusar(plr, "sem personagem") end
-	if hum.SeatPart then return recusar(plr, "montado: desca antes") end
+	local L0 = C.loboDe(uid)
+	if hum.SeatPart or L0 and L0.montada then return recusar(plr, "montado: desca antes") end
 	if hum.FloorMaterial == Enum.Material.Air then return recusar(plr, "no ar") end
 	if emCombate(plr) then return recusar(plr, "em combate") end
 	local fr = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z); fr = fr.Magnitude > 0.01 and fr.Unit or Vector3.zAxis
@@ -1563,12 +1596,12 @@ function M.aoCriarLobo(plr)                                                -- 1o
 		M.guardar(L, "guardado no refugio (entrou no jogo)")
 	end
 end
-local function carregar(plr)
+local function carregar(plr, tarde)
 	local uid = plr.UserId
 	local reg = {carregado = false, d = vazio()}
 	local pend = pendentes[uid]
 	if pend then                                                            -- saiu com gravacao falhando e voltou a este servidor: usa o que ficou
-		pendentes[uid] = nil; reg = pend; reg.pronto = nil
+		pendentes[uid] = nil; reg = pend; reg.pronto = nil; reg.jaCriado = nil   -- 24/12 revisao: o lobo volta guardado, como em toda entrada
 		log(plr.Name .. ": voltou com dados pendentes neste servidor (usa os da memoria e grava)")
 		task.spawn(salvar, uid, "pendente (voltou)", reg)
 	end
@@ -1599,6 +1632,10 @@ local function carregar(plr)
 		local rgs = table.clone(reg.d.regioes or {}); rgs.floresta = true; reg.d.regioes = rgs; mudou(uid, "floresta aberta (ja tinha lobo)")
 	end
 	atributosOvo(uid); liberarGuardado(plr)
+	if tarde and reg.d.lobo and C.darLobo and not C.loboDe(uid) then          -- 24/12 revisao: a leitura so deu certo depois; antes o lobo so aparecia se o jogador morresse
+		local ch = plr.Character; local h = ch and ch:FindFirstChild("HumanoidRootPart"); local hu = ch and ch:FindFirstChildOfClass("Humanoid")
+		if h and hu and hu.Health > 0 then C.darLobo(plr, h); M.aoCriarLobo(plr) end
+	end
 	if reg.d.vestida and M.aplicarVestida then task.spawn(M.aplicarVestida, plr) end   -- 16/12 lote A
 	if K.conquista then task.spawn(K.conquista.aoCarregar, uid) end         -- 18/12: pelagem salva e missoes ja cumpridas
 	log(string.format("%s: dados carregados v%d (ovo=%s lobo=%s pedra=%s)", plr.Name, reg.d.v or 0, tostring(reg.d.ovo ~= nil), tostring(reg.d.lobo), tostring(reg.d.pedra)))
@@ -1617,7 +1654,7 @@ local function saiu(plr)
 	end
 	if dados[uid] then return end                                           -- ja voltou (sessao nova): nao limpa nada dela
 	C.K.chocado[uid] = nil                                                -- volta dos dados na proxima entrada
-	apagarArea(uid); pedraAte[uid] = nil
+	apagarArea(uid); pedraAte[uid] = nil; expositores[uid] = nil; bancadas[uid] = nil
 end
 
 -- 15/12 lote 2: placa no mundo (so aparece de perto): nome em cima, o que falta embaixo
@@ -2190,7 +2227,7 @@ function M.iniciar(ctx)
 				if areas[uid] then M.atualizarOvo(uid) end
 				if ciclo % 30 == 0 and reg.sujo then task.spawn(salvar, uid, "pendente") end
 				if ciclo % 60 == 0 and reg.pronto and not reg.carregado then        -- leitura falhou: tenta de novo a cada minuto
-					local plr = Players:GetPlayerByUserId(uid); if plr then log(plr.Name .. ": tenta ler os dados de novo"); task.spawn(carregar, plr) end
+					local plr = Players:GetPlayerByUserId(uid); if plr then log(plr.Name .. ": tenta ler os dados de novo"); task.spawn(carregar, plr, true) end
 				end
 				local L = C.loboDe(uid)
 				if L and L.exibidoRefugio and L.estado ~= "Refugio" then L.exibidoRefugio = nil end   -- chamado pela mochila la dentro

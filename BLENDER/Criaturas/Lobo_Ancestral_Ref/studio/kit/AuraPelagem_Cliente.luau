@@ -14,6 +14,12 @@ local CFG = {
 	terra = {pedras = 12, fitas = 3, cor = Color3.fromRGB(255, 170, 30), forcaLuz = 0.35, giroParado = 0.6, giroCorrendo = 1.4, luz = Color3.fromRGB(255, 190, 70), cores = {Color3.fromRGB(42, 45, 56), Color3.fromRGB(30, 32, 40), Color3.fromRGB(56, 60, 74)}, corPo = Color3.fromRGB(96, 98, 110)},
 }
 
+-- 24/12 revisao [PROVISORIO]: no celular (toque sem teclado) so as 2 auras mais perto, ate 90 studs; o PC fica igual
+do
+	local UIS = game:GetService("UserInputService"); local cel = UIS.TouchEnabled and not UIS.KeyboardEnabled
+	if workspace:GetAttribute("TesteCelular") ~= nil then cel = workspace:GetAttribute("TesteCelular") == true end
+	if cel then CFG.maxAuras = 2; CFG.distMax = 90; CFG.distCheia = 45 end
+end
 local pasta = Instance.new("Folder"); pasta.Name = "AurasPelagem_Local"; pasta.Parent = workspace
 local auras = {}                                                            -- [modelo] = estado
 
@@ -121,7 +127,7 @@ local function escolher()
 	local ficam = {}
 	for i = 1, math.min(#l, CFG.maxAuras) do
 		local m = l[i].m; ficam[m] = true
-		if auras[m] and (auras[m].tipo ~= m:GetAttribute("AuraTipo") or not auras[m].corpo:IsDescendantOf(m)) then apagar(m) end
+		if auras[m] and (auras[m].tipo ~= m:GetAttribute("AuraTipo") or not auras[m].corpo:IsDescendantOf(m) or auras[m].corpo.Transparency >= 1) then apagar(m) end   -- 24/12 revisao: animal que sumiu (foi ao Refugio) nao deixa a aura girando sozinha
 		if not auras[m] then auras[m] = criar(m) end
 		if auras[m] then auras[m].longe = l[i].d > CFG.distCheia end
 	end
@@ -144,12 +150,14 @@ RunService.Heartbeat:Connect(function(dt)
 			local lado = Vector3.new(-eixo.Z, 0, eixo.X)
 			a.base.CFrame = CFrame.lookAlong(Vector3.new(p.X, chao + 0.9, p.Z), eixo)
 			local function orbita(ang, rc, rl, h) return Vector3.new(p.X, chao + h, p.Z) + eixo * (math.cos(ang) * rc) + lado * (math.sin(ang) * rl) end
+			local novaT = nil                                                    -- 24/12 revisao: so refaz a transparencia quando a forca muda de verdade
+			if math.abs(a.forca - (a.forcaT or -1)) > 0.02 then a.forcaT = a.forca; novaT = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.22 - 0.20 * a.forca), NumberSequenceKeypoint.new(1, 1)}) end
 			for _, f in ipairs(a.fitas) do
 				local ang = a.fase * (1.3 + 0.12 * f.i) + f.i * 1.05
 				local pos = orbita(ang, a.comp * 0.55, a.alt * 0.42, a.alt * (0.08 + 0.15 * f.i + 0.10 * math.sin(a.fase * 0.9 + f.i * 1.7)))
 				local larg = (0.36 + 0.26 * a.forca) * a.k
 				f.a0.WorldPosition = pos + Vector3.new(0, larg, 0); f.a1.WorldPosition = pos - Vector3.new(0, larg, 0)
-				f.t.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.22 - 0.20 * a.forca), NumberSequenceKeypoint.new(1, 1)})
+				if novaT then f.t.Transparency = novaT end
 				f.t.Enabled = not (a.longe and f.i > 3)
 			end
 			for _, o in ipairs(a.soltas) do

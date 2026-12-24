@@ -74,15 +74,17 @@ local function tocar(L, nome, pai)
 end
 
 -- ---- lobos
-local function entrar(m)
+local entrar; entrar = function(m)
 	if not m:IsA("Model") or lobos[m] then return end
 	task.spawn(function()
-		if not m:WaitForChild("Lobo_Ancestral_LOW", 20) then return end
+		while m.Parent and not m:FindFirstChild("Lobo_Ancestral_LOW") do task.wait(1) end   -- 24/12 revisao: longe, o corpo pode chegar bem depois (desistia em 20 s e o lobo ficava mudo)
+		if not m.Parent or lobos[m] then return end
 		local an = m:FindFirstChildWhichIsA("Animator", true)
 		local ate = os.clock() + 20
 		while not an and os.clock() < ate do task.wait(0.5); an = m:FindFirstChildWhichIsA("Animator", true) end
 		local cab, root = m:FindFirstChild("Cabeca", true), m.PrimaryPart or m:FindFirstChild("RootPart")
-		if not (an and cab and root and m.Parent) or lobos[m] then return end
+		if lobos[m] or not m.Parent then return end
+		if not (an and cab and root) then task.wait(3); if m.Parent and not lobos[m] then entrar(m) end; return end   -- 24/12 revisao: tenta de novo
 		local L = {peito = m:FindFirstChild("Peito", true), esc0 = m:GetScale(), m = m, an = an, cab = cab, root = root, vistos = {}, patas = {}, respiraT = 0}
 		for i, n in ipairs(S.patas) do
 			local b = m:FindFirstChild(n, true)
@@ -319,14 +321,17 @@ task.spawn(function()
 	end)
 	eu:SetAttribute("LoboSonsCarregados", #lista - falhas)
 end)
+local alcOutros = 0; for n, d in pairs(S.som) do if n ~= "uivo" then alcOutros = math.max(alcOutros, d.max or 0) end end   -- 24/12 revisao
 RS.Heartbeat:Connect(function(dt)
 	local c0 = os.clock()
 	local cam = workspace.CurrentCamera.CFrame.Position
 	for m, L in pairs(lobos) do
 		if m.Parent and L.root.Parent then
 			local d = (m:GetPivot().Position - cam).Magnitude
-			if d <= S.som.uivo.max then clipes(L, c0) end
+			-- 24/12 revisao: longe demais para os outros sons (so o uivo chega): 8 vezes por segundo em vez de todo quadro
+			if d <= S.som.uivo.max and (d <= alcOutros or c0 >= (L.longeEm or 0)) then L.longeEm = c0 + 0.12; clipes(L, c0) end
 			if d <= alcPassos then passos(L, c0, dt); aguaSom(L, dt) else L.pAnt = nil; L.saltou = nil; if L.agua then L.agua:Destroy(); L.agua = nil; L.onda = 0 end end
+		elseif m.Parent and m:FindFirstChild("RootPart") then sair(m); task.defer(entrar, m)      -- 24/12 revisao: o corpo saiu de perto e voltou como peca nova
 		end
 	end
 	custo += os.clock() - c0; quadros += 1

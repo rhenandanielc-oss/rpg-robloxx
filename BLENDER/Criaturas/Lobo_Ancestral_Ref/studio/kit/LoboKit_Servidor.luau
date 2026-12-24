@@ -441,6 +441,7 @@ function K.morrer(L)
 	L.vida = 0; L.estado = "Morto"; L.mods = {}; recalcular(L)
 	L.modelo:SetAttribute("Caido", nil); L.modelo:SetAttribute("CaidoAte", nil)
 	for _, t in ipairs(L.tarefas) do pcall(task.cancel, t) end; L.tarefas = {}
+	if K.cairDoSalto then K.cairDoSalto(L) end
 	L.C.pararTudo(0.1); L.C.acao("Impacto", 0.05)
 	L.modelo:SetAttribute("Estado", "Morto"); log("lobo morto")
 	if L.ultimoAgressorUid and K.refugio and K.refugio.contarAbate then K.refugio.contarAbate(L.ultimoAgressorUid, "lobo") end   -- 15/12 lote 2
@@ -467,7 +468,12 @@ function K.receberDano(L, dano, origem)
 	logc("HABILIDADE", L, string.format("recebeu %.1f de %s (vida %.0f)", dano, origem and origem.Name or "?", math.max(0, L.vida)))
 	return "acertou"
 end
-local function tarefa(L, f) local t = task.spawn(f); table.insert(L.tarefas, t); return t end
+local function tarefa(L, f)                                                 -- 24/12 revisao: sai da lista ao terminar (a lista so crescia)
+	local t, fim = nil, false
+	t = task.spawn(function() f(); fim = true; local i = t and table.find(L.tarefas, t); if i then table.remove(L.tarefas, i) end end)
+	if not fim then table.insert(L.tarefas, t) end
+	return t
+end
 
 -- ------------------------------------------------------------------ passiva: Cacador Noturno (estado unico no servidor)
 local CN = CFG.CacadorNoturno
@@ -503,8 +509,10 @@ local IC = CFG.InstintoCaca
 -- v6.2: "revela inimigos escondidos em vegetacao". Vegetacao = parte com atributo Vegetacao = true (arbusto, capim alto).
 -- Para o Instinto a vegetacao NAO bloqueia a visao (paredes/rochas continuam bloqueando). Inimigo dentro de vegetacao ou
 -- com atributo Escondido = true, a <= raio e visivel por esse criterio, e revelado SO para o dono (contorno no cliente).
+local vegCache, vegT = {}, -math.huge
 local function partesVegetacao()
-	local l = {}
+	if os.clock() - vegT < 1 then return vegCache end                          -- 24/12 revisao: a IA pedia a lista a cada olhar (varria a pasta toda)
+	local l = {}; vegCache = l; vegT = os.clock()
 	for _, d in ipairs(AREA:GetDescendants()) do if d:IsA("BasePart") and d:GetAttribute("Vegetacao") then table.insert(l, d) end end
 	return l
 end
@@ -539,12 +547,15 @@ local function perceber(L, veg)
 end
 K.perceber = perceber
 task.spawn(function()
-	local t = 0
+	local t, espera = 0, IC.intervalo
 	while true do
-		task.wait(IC.intervalo); t += IC.intervalo
+		task.wait(espera); t += IC.intervalo
 		local veg = partesVegetacao()
-		for _, L in pairs(K.lobos) do
-			if vivo(L) and (L.dono or K.percepcaoSemDono) then
+		local iniC = os.clock(); local listaL = {}; for _, L in pairs(K.lobos) do table.insert(listaL, L) end
+		for _, L in ipairs(listaL) do
+			if L.estado == "Refugio" or K.IA2 and K.IA2.pausado(L) then L.percebidos = {}; L.rastros = {}          -- 24/12 revisao: guardado, ou selvagem longe de todos: nao procura alvos (varria 120 studs por segundo)
+			elseif vivo(L) and (L.dono or K.percepcaoSemDono) then
+				RS.Heartbeat:Wait(); if not vivo(L) then continue end                   -- 24/12 revisao: um lobo por quadro (todos no mesmo quadro dava um pico por segundo)
 				local agora = os.clock()
 				local vistos = perceber(L, veg)
 				-- [PERCEPCAO]: so mudancas (novo / perdido / escondido) para nao inundar o log
@@ -559,7 +570,7 @@ task.spawn(function()
 				local pistas, revelados = {}, {}
 				for a, v in pairs(vistos) do
 					local hist = L.rastros[a] or {}; L.rastros[a] = hist
-					table.insert(hist, {t = agora, p = Vector3.new(v.pos.X, 0, v.pos.Z)})
+					table.insert(hist, {t = agora, p = v.pos})                       -- 24/12 revisao: altura real (Y 0 deixava a pegada debaixo do chao no mapa)
 					if v.escondido then table.insert(revelados, a) end
 				end
 				for a, hist in pairs(L.rastros) do
@@ -594,6 +605,7 @@ task.spawn(function()
 				end
 			end
 		end
+		espera = math.max(0.1, IC.intervalo - (os.clock() - iniC))
 	end
 end)
 
@@ -652,7 +664,7 @@ pcall(function()
 end)
 aplicarDano = function(L, alvo, d, tipo)
 	local agora = workspace:GetServerTimeNow()
-	if Nucleo and Nucleo.ferir then
+	if Nucleo and Nucleo.ferir and (alvo:FindFirstChildOfClass("Humanoid") or alvo:GetAttribute("GuardiaoNinho")) then   -- 24/12 revisao: o Nucleo so sabe ferir esses dois; lobo e outros animais seguem pelo ReceberDano deles
 		local ok = Nucleo.ferir(L.modelo, alvo, d, nil, tipo, "moderado")
 		return ok and d or 0, "Nucleo.ferir"
 	end
@@ -874,12 +886,14 @@ function K.aplicarEstado(L, alvo, efeito, dur, fracao)
 		elseif L2 then ladoQ, porqueQ = K.escolherLadoQueda(L, alvo) end
 		local okC, cl = pcall(LA.clipe, QL.clipeLevantar .. ladoQ)
 		local tLev = (L2 and okC and cl and cl.quadros) and (cl.quadros / cl.fps / CT.queda.levantarVel) or (L2 and 1.6 or 0)
+		for k in pairs(K.ultimoStun) do if not k.Parent then K.ultimoStun[k] = nil; K.drCtrl[k] = nil end end   -- 24/12 revisao: animal que ja sumiu
 		K.ultimoStun[alvo] = t + dur + tLev                                       -- fim do levantar (de pe)
 		alvo:SetAttribute("Caido", true); alvo:SetAttribute("CaidoAte", t + dur)
 		if L2 and vivo(L2) then
 			K.limparFinalizacao(L2, "derrubado durante a finalizacao")
 			-- interrompe tudo o que estava em curso (habilidade, golpe andando, esquiva): sem dano atrasado de quem caiu
 			for _, tk in ipairs(L2.tarefas) do pcall(task.cancel, tk) end; L2.tarefas = {}
+			if K.cairDoSalto then K.cairDoSalto(L2) end
 			L2.modelo:SetAttribute("EmAtaque", nil); L2.dashando = false
 			if L2.ia then L2.ia.mov = nil; L2.ia.andando = false end
 			-- 29/11: a IA para com Repouso (Idle); antes passava o CaidoLado, que tocava junto do tombo (mesma prioridade) e
@@ -971,6 +985,7 @@ local function desfecho(L, alvo)
 	end
 	alvo:SetAttribute("Vida", 0); alvo:SetAttribute("Estado", "Morto"); alvo:SetAttribute("Incapacitado", true); alvo:SetAttribute("Caido", nil)
 	if L.dono and K.conquista then task.spawn(K.conquista.derrotou, L, alvo) end   -- 18/12: finalizacao tambem conta
+	if L2 and L.dono and K.refugio and K.refugio.contarAbate then K.refugio.contarAbate(L.donoUid, "lobo") end   -- 24/12 revisao: finalizado nao contava para as missoes do Refugio nem dava a pele
 	logc("CONTROLE", L, alvo.Name .. ": selvagem finalizado (prototipo: sem loot/respawn)")
 	return "morte"
 end
@@ -1147,6 +1162,16 @@ K.reagir = reagir
 -- ------------------------------------------------------------------ basicos (fora dos slots)
 local GIRO_MIRA_MAX, GIRO_MIRA_T = 45, 0.15   -- 07/12 r3 (lote mira circular, decisao do usuario) [PROVISORIO]
 local O_GIRO = CFrame.new(0, 0, -2.196)        -- = O_IA: gira em volta do meio do corpo (mesmo ponto das curvas)
+-- 24/12 revisao (regra 19): golpe decidido pela IA na defesa do dono pegava QUALQUER corpo mais perto da boca; com o PvP ligado podia
+-- morder um jogador (ou o animal dele) que so estava ao lado e comecar uma briga. Golpe pedido pelo jogador: como antes.
+local function inocente(L, a)
+	if not (L.golpeIA and L.dono and L.ia and L.ia.defesa) then return false end
+	if not Players:GetPlayerFromCharacter(a) and not deJogador(a) then return false end
+	local ini = L.inimigos or {}
+	if ini[a] then return false end
+	for b in pairs(ini) do if montariaDe(b) == a then return false end end         -- o animal em que o inimigo esta montado
+	return true
+end
 local function basico(L, nome, alvoMira)
 	local c = CFG.Basico[nome]
 	local ok, por = podeUsar(L, nome, c); if not ok then return false, por end
@@ -1193,7 +1218,7 @@ local function basico(L, nome, alvoMira)
 		local lim = (nome == "Garra") and HB.contatoGarra or HB.contatoMordida + math.max(0, (L.esc or 1) - 1) * 5   -- 20/12: boca do Anciao fica mais alta
 		local melhor, md = nil, math.huge
 		for _, a in ipairs(candidatos(L, c.alcance + 25)) do            -- r8
-			if alvoPermitido(L, a) then
+			if alvoPermitido(L, a) and not inocente(L, a) then
 				local presa = K.cuidado and K.cuidado.presas[a]                  -- 20/12: cervo/javali sao baixos: o lobo abaixa a cabeca/pata
 				local dc = contato(a, presa and K.cuidado.abaixar(pontos) or pontos) - (presa and CFG.Cuidado.caca.folga or 0)
 				local naCaca = not L.dono and K.IA2 and K.IA2.ehPresa(a)         -- 11/12: lobo selvagem cacando: a presa correndo e alcancada com folga
@@ -1353,6 +1378,21 @@ local function chaoFirme(L, p, dir, offPiv, yRef)
 	if math.abs(yT + offPiv - yRef) > SP.desnivelMax then return nil end
 	return yT, math.atan2(yF - yT, PATA_FRENTE - PATA_TRAS)
 end
+-- 24/12 revisao: derrubado ou sem vida no meio do Salto, a tarefa do voo era cortada e o corpo ficava parado no ar; agora cai ate o chao
+function K.cairDoSalto(L)
+	local ns = L.noSalto; if not ns then return end
+	L.noSalto = nil
+	local de = L.modelo:GetPivot(); local y = chaoY(L, de.Position); if not y then return end
+	local alt = de.Position.Y - (y + ns.off); if alt < 0.2 then return end
+	task.spawn(function()
+		local t0, d, feito = os.clock(), math.clamp(math.sqrt(alt / 40) * 1.2, 0.12, 0.6), 0
+		while L.modelo.Parent and feito < 1 do
+			local u = math.clamp((os.clock() - t0) / d, 0, 1); u *= u
+			L.modelo:PivotTo(L.modelo:GetPivot() - Vector3.new(0, alt * (u - feito), 0)); feito = u
+			if u < 1 then RS.Heartbeat:Wait() end
+		end
+	end)
+end
 local function salto(L, dados)
 	if typeof(dados) == "Instance" and alvoValido(dados) then
 		local pr = protegido(L, dados)
@@ -1432,6 +1472,7 @@ local function salto(L, dados)
 		alvo and ("com alvo " .. alvo.Name) or "sem alvo", cadeia and " (encadeado)" or "", distH, destino.Y - p0.Position.Y,
 		(recuo and recuo > 0) and string.format(" (recuou %.0f da borda)", recuo) or "",
 		anteci.Magnitude > 0.3 and string.format(" (antecipou %.1f)", anteci.Magnitude) or "", custo, L.energia))
+	L.noSalto = {off = offPiv}
 	tarefa(L, function()
 		local t0 = os.clock()
 		if not ate(L, t0, SP.decolagem) then return end
@@ -1468,6 +1509,7 @@ local function salto(L, dados)
 			RS.Heartbeat:Wait()
 		end
 		if not vivo(L) then return end
+		L.noSalto = nil
 		if congelado and not soltou then faixa:AdjustSpeed(1) end
 		local fim = L.modelo:GetPivot().Position
 		if not parou then L.modelo:PivotTo(CFrame.lookAt(destino, destino + dir) * CFrame.Angles(inclin or 0, 0, 0)); fim = destino end   -- acompanha o declive
@@ -1484,7 +1526,7 @@ local function salto(L, dados)
 			cadeia = cadeia, custo = custo, tempoVoo = os.clock() - t0 - SP.decolagem, apice = hMax, desnivel = fim.Y - p0.Position.Y,
 			parou = parou ~= nil, acertou = acertou, dano = dano, dAlvo = dAlvo, recuo = recuo, energia = L.energia, pouso = fim,
 			planejado = destino, antecipou = anteci.Magnitude, inclinacao = math.deg(inclin or 0), recarga = L.recargas.SaltoPredatorio and (L.recargas.SaltoPredatorio - os.clock()) or 0}
-		ate(L, t0, SP.golpe + SP.planeio + 0.49); encerrar(L, "SaltoPredatorio"); if vivo(L) then L.estado = "Livre" end
+		ate(L, t0, SP.golpe + SP.planeio + 0.49); encerrar(L, "SaltoPredatorio"); if vivo(L) and L.estado == "SaltoPredatorio" then L.estado = "Livre" end
 		if not cadeia and vivo(L) then L.saltoCadeiaAte = os.clock() + SP.cadeiaJanela end   -- abre a janela do 2o salto
 	end)
 	return true
@@ -1596,11 +1638,15 @@ local function uivo(L)
 		if not ate(L, t0, UV.buffInicio) then return end
 		setMod(L, "UivoAncestral", {vel = UV.velocidade, esq = UV.esquiva})
 		L.modelo:SetAttribute("UivoAte", os.clock() + UV.duracao)
+		-- 24/12 revisao: o fim do bonus fica FORA da tarefa; derrubado no meio do Uivo, a tarefa era cortada e o bonus (e o "ja ativo") ficava para sempre
+		L.uivoN = (L.uivoN or 0) + 1; local nU = L.uivoN
+		task.delay(UV.duracao, function()
+			if not L.ativo or L.uivoN ~= nU or not L.mods.UivoAncestral then return end
+			setMod(L, "UivoAncestral", nil); L.modelo:SetAttribute("UivoAte", nil); logc("HABILIDADE", L, "uivo: bonus desligado")
+			EVENTO:FireAllClients("UivoFim", L.modelo)
+		end)
 		EVENTO:FireAllClients("Uivo", L.modelo, UV.duracao); logc("HABILIDADE", L, "uivo: bonus ligado")
 		ate(L, t0, 2.6); if vivo(L) and L.estado == "UivoAncestral" then L.estado = "Livre" end
-		if not ate(L, t0, UV.buffInicio + UV.duracao) then return end
-		setMod(L, "UivoAncestral", nil); L.modelo:SetAttribute("UivoAte", nil); logc("HABILIDADE", L, "uivo: bonus desligado")
-		EVENTO:FireAllClients("UivoFim", L.modelo)
 	end)
 	return true
 end
@@ -1647,11 +1693,13 @@ local function investida(L, dir)
 	if typeof(dir) ~= "Vector3" then return false, "direcao invalida" end
 	dir = Vector3.new(dir.X, 0, dir.Z); if dir.Magnitude < 0.1 then return false, "direcao invalida" end
 	dir = dir.Unit
+	if dir ~= dir then return false, "direcao invalida" end                    -- 24/12 revisao: numero quebrado vindo do cliente
 	gastar(L, "Investida", IV); L.estado = "Investida"; anunciar(L, "Investida")
 	local p0 = L.modelo:GetPivot().Position
 	L.modelo:PivotTo(CFrame.lookAt(p0, p0 + dir))
 	L.C.acao(IV.clipe, 0.06)
 	local E = extraInvestida(L); local fase2, base0n = nil, nil
+	local yIni = chaoY(L, p0); local offI = yIni and p0.Y - yIni or 0          -- 24/12 revisao: altura do corpo sobre o chao, mantida na corrida toda
 	EVENTO:FireAllClients("Investida", L.modelo, dir, E)
 	logc("HABILIDADE", L, "investida: inicio")
 	tarefa(L, function()
@@ -1659,6 +1707,7 @@ local function investida(L, dir)
 		local fp = filtro(L)
 		local ultimo = 0
 		while vivo(L) do
+			if parado and not fase2 and E > 0 then E = 0 end                         -- 24/12 revisao: acertou antes do trecho extra: nao fica parado esperando por ele
 			local t = os.clock() - t0; if t >= 1.2 + E then break end
 			local dt = t - ultimo; ultimo = t
 			if E > 0 and not fase2 and not parado and t >= GALOPE_DE then           -- trecho extra: galope comum por baixo
@@ -1684,7 +1733,10 @@ local function investida(L, dir)
 				local passo = dir * v * dt
 				-- obstaculo: caixa da largura do lobo a frente do peito (alvos validos contam como acerto, nao como parede)
 				local cf = CFrame.lookAt(pos + Vector3.new(0, 3.5, 0), pos + Vector3.new(0, 3.5, 0) + dir)
-				local hit = workspace:Blockcast(cf, Vector3.new(IV.largura, 4, 1), dir * (passo.Magnitude + 6.5), fp)
+				-- 24/12 revisao: em ladeira de terreno a caixa acompanha a subida (batia no chao e parava logo); pedra e parede continuam parando
+				local hs = workspace:Raycast(pos + dir * 6.5 + Vector3.new(0, 9, 0), Vector3.new(0, -24, 0), fp)
+				local rampa = hs and hs.Instance:IsA("Terrain") and hs.Normal.Y > 0.7 and math.clamp((hs.Position.Y - (pos.Y - offI)) / 6.5, -0.7, 0.7) or 0
+				local hit = workspace:Blockcast(cf, Vector3.new(IV.largura, 4, 1), (dir + Vector3.new(0, rampa, 0)) * (passo.Magnitude + 6.5), fp)
 				local alvo = hit and modeloAlvo(hit.Instance)                   -- r8
 				-- 20/11: criaturas/personagens saem do blockcast (a caixa da malha parava a investida de longe); o acerto e
 				-- pela BOCA no corpo real; corpo encostado (peito) ou alvo protegido param sem dano
@@ -1692,7 +1744,7 @@ local function investida(L, dir)
 				-- 03/12 (lote PvP montado): acerta o contato MAIS PERTO (antes: o 1o da lista, que variava) + lobo montado tem prioridade
 				local melhor, md = nil, math.huge
 				for _, a in ipairs(candidatos(L, 16)) do
-					if not acertou[a] and alvoValido(a) and not protegido(L, a) and not cavaleiroSegue(L, a, bc, dir, t, E) then
+					if not acertou[a] and alvoValido(a) and not protegido(L, a) and not inocente(L, a) and not cavaleiroSegue(L, a, bc, dir, t, E) then
 						local dcB = contato(a, {bc}); if dcB <= HB.contatoMordida and dcB < md then melhor, md = a, dcB end
 					end
 				end
@@ -1740,11 +1792,20 @@ local function investida(L, dir)
 					parado = true; fimTipo, fimPos = "obstaculo", hit.Position; logc("HABILIDADE", L, "investida parou em obstaculo: " .. hit.Instance.Name)
 					EVENTO:FireAllClients("InvestidaFim", L.modelo, "obstaculo", hit.Position)
 				end
-				if not parado then L.modelo:PivotTo(CFrame.lookAt(pos + passo, pos + passo + dir)) end
+				if not parado then                                                     -- 24/12 revisao: acompanha o chao (antes a altura ficava fixa: voava na descida)
+					local yc = chaoY(L, pos + passo); local dy = yc and yc + offI - pos.Y
+					if not dy or dy > 2.5 or -dy > SP.desnivelMax then
+						parado = true; fimTipo, fimPos = "corpo", bc; logc("HABILIDADE", L, "investida parou na borda ou degrau")
+						EVENTO:FireAllClients("InvestidaFim", L.modelo, "obstaculo", bc)
+					else
+						local p2 = pos + passo + Vector3.new(0, dy * math.min(1, dt * 25), 0)
+						L.modelo:PivotTo(CFrame.lookAt(p2, p2 + dir))
+					end
+				end
 			end
 			RS.Heartbeat:Wait()
 		end
-		encerrar(L, "Investida"); if vivo(L) then L.estado = "Livre" end
+		encerrar(L, "Investida"); L.assenta = true; if vivo(L) and L.estado == "Investida" then L.estado = "Livre" end
 		local n = 0 for _ in pairs(acertou) do n += 1 end
 		K.ultimaInvestida = {dist = (L.modelo:GetPivot().Position - p0).Magnitude, acertos = n, fim = fimTipo}
 		if fimTipo == "nada" then EVENTO:FireAllClients("InvestidaFim", L.modelo, "nada", L.modelo:GetPivot().Position) end
@@ -1820,9 +1881,15 @@ function K.pedido(jogador, modelo, acao, dados)
 	if L.estado == "Refugio" then return false, "o lobo está no refúgio" end
 	if cuidar then return cuidar(L) end
 	local f = ACOES[acao]; if type(acao) ~= "string" or not f then return false, "acao invalida" end
+	if acao ~= "Descansar" then                                                -- 24/12 (decisao do usuario): dono sem vida nao manda atacar; volta a valer ao renascer
+		local ch = jogador.Character; local hu = ch and ch.Parent and ch:FindFirstChildOfClass("Humanoid")
+		if not hu or hu.Health <= 0 then return false, "você está sem vida" end
+	end
 	if L.ia and L.ia.descanso and acao ~= "Descansar" then L.ia.levanta = true; L.ia.proxima = 0; return false, "levantando" end
 	if acao == "Mordida" or acao == "Garra" then f = ACOES[acao .. "Mira"] end      -- r3: alvo da mira so orienta
+	local antesIA = L.golpeIA; if L.estado == "Livre" and not (L.basicoAte and os.clock() < L.basicoAte) then L.golpeIA = nil end
 	local ok, por = f(L, dados)
+	if not ok then L.golpeIA = antesIA end
 	logc("HABILIDADE", L, string.format("pedido do jogador %s -> %s %s", acao, ok and "executada" or "recusada", por or ""))
 	return ok, por
 end
@@ -1888,6 +1955,7 @@ function K.incapacitar(L, motivo)
 	local jaCaido = L.estado == "Caido" and m:GetAttribute("CaidoLado")
 	if K.limparFinalizacao then pcall(K.limparFinalizacao, L, "lobo incapacitado") end
 	for _, tk in ipairs(L.tarefas) do pcall(task.cancel, tk) end; L.tarefas = {}
+	if K.cairDoSalto then K.cairDoSalto(L) end
 	local lado = jaCaido
 	if not lado then
 		local ag = L.atacadoPor and L.atacadoPor.alvo
@@ -2027,6 +2095,7 @@ local function linhaDeVisaoIA(L, a) return visaoInstinto(L, a, partesVegetacao()
 local function acaoIA(L, acao, dados, motivo)
 	local f = ACOES[acao]
 	logc("IA", L, string.format("decidiu %s (%s)", acao, motivo))
+	L.golpeIA = true                                                          -- 24/12 revisao: vale ate o proximo pedido (ver inocente)
 	local ok, por = f(L, dados)
 	logc("HABILIDADE", L, string.format("%s pela IA -> %s %s", acao, ok and "executada" or "recusada", por or ""))
 	return ok, por
@@ -2152,13 +2221,17 @@ local function virarNoLugar(L, sinal, vel)              -- vel: ritmo do clipe (
 	local nome = sinal > 0 and "VirarE" or "VirarD"
 	local f = L.C.acao(nome, 0.15, vel or 1)
 	local feito = false
-	local function concluir()
+	-- 24/12 revisao: giro cortado no meio (golpe, queda) gira so o que o corpo ja tinha virado; antes aplicava os 90 graus de uma vez (tranco)
+	local cv = LA.clipe(nome); local tG, tIni = cv.quadros / cv.fps, os.clock()
+	for _, mk in ipairs(cv.marcadores) do if mk.nome == "GiroCompleto" then tG = mk.t end end
+	local function concluir(cortado)
 		if feito then return end; feito = true
-		if L.modelo.Parent then L.modelo:PivotTo(L.modelo:GetPivot() * O_CURVA * CFrame.Angles(0, math.rad(90) * sinal, 0) * O_CURVA:Inverse()) end
+		local u = cortado == true and math.clamp((os.clock() - tIni) * (vel or 1) / math.max(tG, 0.1), 0, 1) or 1; u = u * u * (3 - 2 * u)
+		if L.modelo.Parent then L.modelo:PivotTo(L.modelo:GetPivot() * O_CURVA * CFrame.Angles(0, math.rad(90) * sinal * u, 0) * O_CURVA:Inverse()) end
 		f:Stop(0); L.virando = false; L.assenta = true
 	end
-	f:GetMarkerReachedSignal("GiroCompleto"):Once(concluir)
-	f.Stopped:Once(concluir)
+	f:GetMarkerReachedSignal("GiroCompleto"):Once(function() concluir(false) end)
+	f.Stopped:Once(function() concluir(true) end)
 	task.delay(f.Length / (vel or 1) + 0.5, concluir)  -- seguranca: nunca fica preso no giro
 end
 -- 08/12 (lote "jogador a pe junto ao lobo"): o lobo do dono parava com o CENTRO a 6 studs do dono, mas o focinho fica ~7 a
@@ -2754,9 +2827,12 @@ end
 Players.PlayerAdded:Connect(iniciar)
 for _, p in ipairs(Players:GetPlayers()) do task.spawn(iniciar, p) end
 Players.PlayerRemoving:Connect(function(jogador)
+	ultimoPedido[jogador] = nil
 	if not modeloBase() then return end
 	task.defer(function()                                                   -- depois da montaria descer o cavaleiro
-		local L = loboDe(jogador.UserId); if L and L.modelo.Parent then L.modelo:Destroy() end
+		local L = loboDe(jogador.UserId)
+		if L and L.estado == "Retirado" and not K.refugioAte[jogador.UserId] then K.refugioAte[jogador.UserId] = agoraS() + RF.chamarSeg end   -- 24/12 revisao: sair com o lobo caido e voltar nao pula a espera
+		if L and L.modelo.Parent then L.modelo:Destroy() end
 	end)
 end)
 K.registrar = registrar

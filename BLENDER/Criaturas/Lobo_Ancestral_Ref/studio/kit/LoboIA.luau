@@ -172,6 +172,9 @@ local function escolherAlvo(L, I)
 				local MU = P.multi; local t = L.mordeuDono and L.mordeuDono[a]; local x = A.lobos[a]
 				if t and os.clock() - t < MU.mordeuSeg then s += MU.pesoDono end
 				if a == I.evita and os.clock() < I.evitaAte then s -= 250 end
+				-- 24/12 revisao: derrubado e fraco (o lobo do dono so vigia, nao morde quem esta no chao): vai nos que ainda lutam
+				if a:GetAttribute("Caido") and (a:GetAttribute("CaidoAte") or 0) > workspace:GetServerTimeNow()
+					and (a:GetAttribute("Vida") or 0) / math.max(a:GetAttribute("VidaMax") or CFG.Vida, 1) <= CFG.Controle.finalizar.vidaAlvoMax then s -= 500 end
 				if a == I.alvo then s += MU.pesoMesmo + (os.clock() - (I.alvoDesde or 0) < MU.seguraSeg and 100 or 0) end
 				if x and x.ia and x.ia.plano == "Desistir" and (e.dist or 0) > 10 then s -= 150 end      -- ja fugiu: antes os que ainda lutam
 			elseif a == I.alvo then s += 6 end
@@ -497,7 +500,9 @@ local function passoMov(L, I, dt)
 	-- entre as capsulas abaixo de P.folgaCorpo E menor que antes e cancelado: focinho, peito e patas nao entram no outro;
 	-- passos que afastam (ou mantem) sempre podem. A medicao anterior (meio a meio) deixava o focinho atravessar.
 	for m, x in pairs(A.lobos) do
-		if x ~= L and m.Parent then
+		if x ~= L and m.Parent and flat(m:GetPivot().Position - pos).Magnitude > 9 * ((L.esc or 1) + (x.esc or 1)) then      -- 24/12 revisao: longe demais para encostar (silhueta <= 6,6 + 1 por lobo)
+			if I.preso == x then I.preso = nil end
+		elseif x ~= L and m.Parent then
 			local eA, eB = L.esc or 1, x.esc or 1; local fAntes = folgaCapsulas(piv, m:GetPivot(), eA, eB); local fNovo = folgaCapsulas(cf, m:GetPivot(), eA, eB)
 			-- encostado, deslizar ao longo do rival (folga quase igual) e permitido; entrar nele (folga caindo) nao
 			-- so cancela passo que PIORA a folga: dentro do limite, perder mais que folgaTol; abaixo do piso, qualquer piora
@@ -2070,6 +2075,8 @@ local function defesaPasso(L, I, agora)
 			e.nivel = 3; e.pessoal = true; e.autorizado = true; e.motivo = "atacou o dono"; e.t = agora; e.ultimaPos = c; e.dist = dist
 		end
 	end
+	-- 24/12 revisao: inimigo que caiu sai de L.inimigos em verDefesa, mas a ameaca ficava aqui e o lobo mordia o corpo morto
+	for a in pairs(I.ameacas) do if not (L.inimigos and L.inimigos[a]) then I.ameacas[a] = nil end end
 	if I.alvo and not I.ameacas[I.alvo] then I.alvo = nil end
 	if not algum then return M.encerrarDefesa(L, "inimigos fora de combate") end
 	-- 23/12 lote "Lobo contra alcateia": 2+ lobos selvagens lutando perto (PvP e luta contra um so: como antes)

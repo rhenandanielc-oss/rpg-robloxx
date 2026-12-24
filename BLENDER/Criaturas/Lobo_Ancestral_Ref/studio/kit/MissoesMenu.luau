@@ -69,7 +69,7 @@ function S.fixar(plr, id)                                                  -- ""
 		local m = achar(S.lista(uid, reg), id)
 		if not m then return false, "missao inexistente" elseif m.breve then return false, "em breve" elseif m.feita then return false, "ja concluida" end
 	end
-	if (reg.d.fixada or "") ~= id then reg.d.fixada = id; R.mudou(uid, "missao fixada " .. id) end
+	if (reg.d.fixada or "") ~= id then reg.d.fixada = id; R.sujar(uid) end      -- 24/12 revisao: grava no ciclo de 30 s e ao sair (trocar sem parar nao pesa)
 	S.enviar(plr, true)
 	return true
 end

@@ -482,12 +482,14 @@ local function finAtualizar()
 	local emCurso = lobo and (lobo:GetAttribute("OrdemFinalizar") ~= nil or (finSel and finSel:GetAttribute("FinalizacaoDe") == lobo.Name))
 	finMotivo = (finSel and lobo) and finMotivoNao(finSel, lobo) or nil
 	if finSel and lobo then
-		finMarca.OutlineColor = finMotivo and FIN_COR_NAO or FIN_COR_OK; finMarca.Adornee = finSel; if finMarca.Parent ~= finSel then finMarca.Parent = finSel end
+		finMarca.OutlineColor = finMotivo and FIN_COR_NAO or FIN_COR_OK; finMarca.Adornee = finSel; 
+		if finMarca.Parent ~= finSel and not pcall(function() finMarca.Parent = finSel end) then finMarca = finMarca:Clone(); finMarca.Adornee = finSel; finMarca.Parent = finSel end   -- 24/12 revisao: o alvo sumiu e levou a marca junto
 		finRotulo.Visible = true
 		finRotulo.Text = emCurso and "Finalizando…" or (finMotivo and ("Caído — não pode: " .. finMotivo) or ("Caído: " .. finSel.Name .. (#finLista > 1 and "  (T troca)" or "")))
 		finBotao.Visible = not emCurso and finMotivo == nil
 	else
-		finMarca.Adornee = nil; finMarca.Parent = nil; finRotulo.Visible = false; finBotao.Visible = false
+		finRotulo.Visible = false; finBotao.Visible = false
+		pcall(function() finMarca.Adornee = nil; finMarca.Parent = nil end)
 	end
 end
 local telaChave = nil
@@ -527,6 +529,7 @@ local function finPedir(origem)
 	if finMotivo then finToast("Não pode finalizar: " .. finMotivo, Color3.fromRGB(255, 200, 120)); return end
 	if os.clock() < finAguarda then return end
 	finAguarda = os.clock() + 1.0
+	if #shared.LoboFinLog > 60 then table.clear(shared.LoboFinLog) end         -- 24/12 revisao: nao cresce sem fim
 	table.insert(shared.LoboFinLog, {t = workspace:GetServerTimeNow(), tipo = "pedido", origem = origem, alvo = finSel.Name})
 	PEDIDO:FireServer(lobo, "Finalizar", finSel)
 end
@@ -1028,7 +1031,13 @@ local function perto(m) local cam = workspace.CurrentCamera; return cam and (m:G
 -- ----- mixer: camadas de brilho por lobo -----
 local fx = {}                                          -- [modelo] = {sa, luzes, camadas = {}, fitas = {}}
 local function estadoFx(m)
-	local e = fx[m]; if e then return e end
+	local e = fx[m]
+	if e then                                                                  -- 24/12 revisao: cresceu ou trocou de pelagem = textura nova (o brilho dos poderes sumia)
+		if not (e.sa and e.sa.Parent and e.sa.Parent.Name == "Lobo_Ancestral_LOW" and e.sa.Parent.Parent) then
+			local l2 = m:FindFirstChild("Lobo_Ancestral_LOW"); e.sa = l2 and l2:FindFirstChildOfClass("SurfaceAppearance")
+		end
+		return e
+	end
 	local low = m:FindFirstChild("Lobo_Ancestral_LOW"); local sa = low and low:FindFirstChildOfClass("SurfaceAppearance")
 	e = {sa = sa, camadas = {}, fitas = {}, luzes = {}}
 	for _, n in ipairs({"Pescoco1", "EscapulaE", "EscapulaD"}) do
@@ -1395,16 +1404,25 @@ local function marcarPresa(alvo, dur)
 	end)
 end
 -- pegadas: pares de almofadas orientadas no sentido do movimento; a mais nova e a mais forte; somem pela idade (8 s)
-local pegadas = {}
+local pegadas, nPeg = {}, 0
 local ultimaPeg = {}
+local PEG_MAX = CELULAR and 24 or 60                                           -- 24/12 revisao: pares de pegadas ao mesmo tempo [PROVISORIO]
 local function pegada(pp, idade, id)
 	local p = pp
 	local k = string.format("%s_%d_%d", id or "", math.floor(p.X / 1.6), math.floor(p.Z / 1.6))
 	if pegadas[k] then return end
 	local resta = (IC_RASTRO or 8) - (idade or 1)
-	if resta <= 0.2 then return end
+	if resta <= 0.2 or nPeg >= PEG_MAX then return end
+	do                                                                         -- 24/12 revisao: no chao de verdade (antes ficava na altura 0, debaixo do mapa)
+		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.RespectCanCollide = true
+		local ex = {AREA}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
+		rp.FilterDescendantsInstances = ex
+		local h = workspace:Raycast(p + Vector3.new(0, 4, 0), Vector3.new(0, -30, 0), rp); if not h then return end
+		p = h.Position
+	end
 	local ant = ultimaPeg[id or ""]; ultimaPeg[id or ""] = p
-	local dir = (ant and (p - ant).Magnitude > 0.3) and (p - ant).Unit or Vector3.new(0, 0, -1)
+	local dh = ant and Vector3.new(p.X - ant.X, 0, p.Z - ant.Z)
+	local dir = (dh and dh.Magnitude > 0.3) and dh.Unit or Vector3.new(0, 0, -1)
 	local cf = CFrame.lookAt(p, p + dir)
 	local grupo = {}
 	for _, lado in ipairs({-0.45, 0.45}) do
@@ -1415,8 +1433,8 @@ local function pegada(pp, idade, id)
 		table.insert(grupo, d)
 		TweenService:Create(d, TweenInfo.new(resta, Enum.EasingStyle.Linear), {Transparency = 1}):Play()
 	end
-	pegadas[k] = true
-	task.delay(resta, function() pegadas[k] = nil; for _, d in ipairs(grupo) do d:Destroy() end end)
+	pegadas[k] = true; nPeg += 1
+	task.delay(resta, function() pegadas[k] = nil; nPeg -= 1; for _, d in ipairs(grupo) do d:Destroy() end end)
 end
 local function revelar(alvo, dur)
 	if not alvo.Parent then return end
@@ -1456,12 +1474,14 @@ local function silhueta(m, cf)
 		local o = orig[i]
 		if d:IsA("Bone") and o and o:IsA("Bone") then pcall(function() d.Transform = o.Transform end) end
 	end
+	for _, tg in ipairs(copia:GetTags()) do copia:RemoveTag(tg) end               -- 24/12 revisao: a copia nao ganha aura nem conta como lobo
+	local pecasS = {}
 	for _, d in ipairs(cop) do
-		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("AnimationController") or d:IsA("Highlight")
+		if d:IsA("Sound") or d:IsA("ProximityPrompt") or d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("AnimationController") or d:IsA("Highlight")
 			or d:IsA("Light") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("ParticleEmitter") or d:IsA("SurfaceAppearance") or d:IsA("BindableFunction") then d:Destroy()
 		elseif d:IsA("BasePart") then
 			d.Anchored = true; d.CanCollide = false; d.CanQuery = false; d.CanTouch = false; d.CastShadow = false
-			if d:IsA("MeshPart") and d.Transparency < 1 then d.Material = Enum.Material.ForceField; d.Color = VENTO; d.Transparency = 0.15
+			if d:IsA("MeshPart") and d.Transparency < 1 then d.Material = Enum.Material.ForceField; d.Color = VENTO; d.Transparency = 0.15; table.insert(pecasS, d)
 			else d.Transparency = 1 end
 		end
 	end
@@ -1470,7 +1490,7 @@ local function silhueta(m, cf)
 	local con; con = RunService.RenderStepped:Connect(function()
 		local u = (os.clock() - t0) / SILH_VIDA
 		if u >= 1 or not copia.Parent then con:Disconnect(); copia:Destroy(); return end
-		for _, d in ipairs(copia:GetDescendants()) do if d:IsA("MeshPart") and d.Material == Enum.Material.ForceField then d.Transparency = 0.15 + 0.85 * sm(u) end end
+		for _, d in ipairs(pecasS) do d.Transparency = 0.15 + 0.85 * sm(u) end    -- 24/12 revisao: lista pronta (varria a copia toda a cada quadro)
 	end)
 end
 local function fxEsquiva(m, de, para, dur, bloqueio)

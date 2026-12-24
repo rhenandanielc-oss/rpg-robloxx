@@ -98,12 +98,13 @@ function M.iniciar(H)
 		if hum then hum.PlatformStand = false; hum.Sit = false end
 	end
 	local function liberar(L, seat)
-		L.mont.plr = nil; L.mont.dir = nil; L.mont.v = 0; fase(L, "livre")
+		L.mont.plr = nil; L.mont.dir = nil; L.mont.v = 0; L.mont.descerGolpe = nil; fase(L, "livre")
 		L.modelo:SetAttribute("CavaleiroUserId", nil); L.modelo:SetAttribute("CavAcao", nil)
 		L.seguindo = false; H.pararCurvas(L, 0.2)
 		if seat and seat:FindFirstChildOfClass("ProximityPrompt") then seat:FindFirstChildOfClass("ProximityPrompt").Enabled = true end
 	end
 
+	local GOLPE_MOVE = {Investida = true, SaltoPredatorio = true, Mordida = true, Garra = true}
 	local function desmontar(L, motivo, imediato)
 		local mt = L.mont
 		if mt.fase ~= "montado" and mt.fase ~= "subindo" then return end
@@ -120,6 +121,7 @@ function M.iniciar(H)
 		end
 		if mt.fase ~= "montado" then return end                              -- subindo: termina a subida antes
 		if mt.pulo then mt.descerDepois = motivo; return end                   -- r5: no ar, desce depois de pousar
+		if GOLPE_MOVE[L.estado] then mt.descerGolpe = motivo; return end       -- 24/12 revisao: no meio do golpe, desce assim que ele acabar (antes o lobo corria com o cavaleiro descendo)
 		local lado = mt.lado or "E"
 		local ok, por = ladoLivre(L, lado)
 		if not ok then
@@ -350,6 +352,7 @@ function M.iniciar(H)
 		if not hrp:FindFirstChild("MontariaSolda") and os.clock() - (mt.sentouEm or 0) > 0.6 then desmontar(L, "solda_perdida", true); return end
 		if mt.bote and os.clock() < mt.bote.ate then mt.w = 0; return end          -- 24/11: o BOTE move o lobo
 		if L.estado ~= "Livre" or L.dashando or L.ordemFin then mt.v = 0; mt.w = 0; mt.pulo = nil; L.seguindo = false; return end   -- habilidade/queda: o kit move o lobo (cancela o pulo)
+		if mt.descerGolpe then local mo = mt.descerGolpe; mt.descerGolpe = nil; desmontar(L, mo, false); return end   -- 24/12 revisao: pediu para descer durante o golpe
 		if L.virando then mt.v = 0; mt.w = 0; return end                            -- VirarE/D no lugar em curso
 		local agora = os.clock()
 		local dir = mt.dir
@@ -512,8 +515,9 @@ function M.iniciar(H)
 	local pedidoOrig = K.pedido
 	K.pedido = function(j, modelo, acao, dados)
 		local L = K.lobos[modelo]
-		if L and L.mont and L.mont.fase == "montado" and not L.mont.pulo and ASSIST[acao] and L.dono == j then mirar(L, acao) end
-		return pedidoOrig(j, modelo, acao, dados)
+		local ok, por = pedidoOrig(j, modelo, acao, dados)                      -- 24/12 revisao: so avanca se o golpe foi aceito (em recarga o lobo corria atras do alvo sozinho)
+		if ok and L and L.mont and L.mont.fase == "montado" and not L.mont.pulo and ASSIST[acao] and L.dono == j then mirar(L, acao) end
+		return ok, por
 	end
 	RS.Heartbeat:Connect(function(dt)
 		for _, L in pairs(K.lobos) do
@@ -533,6 +537,13 @@ function M.iniciar(H)
 					local dc = K.contato(b.alvo, pontosDe(L, b.acao))
 					local passoB = (dc > 0.9) and math.min(dc - 0.8, MC.assist_vel * dt) or 0   -- para a 0,8 (o clipe ainda avanca a cabeca)
 					local novo = pos + rot.LookVector * passoB
+					if passoB > 0 then                                                    -- 24/12 revisao: parede no caminho segura o avanco
+						local fpB = filtroLados(L); fpB:AddToFilter({b.alvo})
+						local h = workspace:Raycast(pos + Vector3.new(0, 3.2, 0), rot.LookVector * (passoB + 7), fpB)
+						local bicho, mh = false, h and h.Instance:FindFirstAncestorOfClass("Model")
+						while mh and not bicho do bicho = mh:GetAttribute("Criatura") == true or mh:FindFirstChildOfClass("Humanoid") ~= nil; mh = mh:FindFirstAncestorOfClass("Model") end
+						if h and h.Normal.Y < 0.6 and not bicho then novo = pos end
+					end
 					if K.agua.funda(L, novo) and not K.agua.funda(L, pos) then novo = pos end                 -- 10/12: nem o bote montado
 					L.modelo:PivotTo(CFrame.new(novo.X, pos.Y, novo.Z) * rot)
 				end

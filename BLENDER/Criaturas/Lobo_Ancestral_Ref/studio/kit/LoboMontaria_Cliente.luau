@@ -59,6 +59,7 @@ PASTA.ChildAdded:Connect(function(c) if c.Name == "MapaAnimacoes" then c.ChildAd
 if PASTA:FindFirstChild("MapaAnimacoes") then PASTA.MapaAnimacoes.ChildAdded:Connect(function(v) mapa[v.Name] = v.Value end) end
 lerMapa()
 local CADEIA = {"Raiz", "Pelve", "Coluna1", "Coluna2"}
+local cav = {}                                                   -- [lobo] = {acao, desde, snap, ...}
 local estadoLobo = {}                                            -- [lobo] = {ossos, an, rp, ...} (procurado ate chegar: streaming)
 local function estadoDe(lobo)
 	local st = estadoLobo[lobo]
@@ -71,6 +72,17 @@ local function estadoDe(lobo)
 	estadoLobo[lobo] = st
 	return st
 end
+AREA.ChildRemoved:Connect(function(m) estadoLobo[m] = nil; cav[m] = nil end)   -- 24/12 revisao: nao guarda lobo que ja saiu
+-- 24/12 revisao: prepara os clipes da marcha antes de montar, um por vez (eram abertos no quadro em que o jogador sentava: travadinha)
+task.spawn(function()
+	while true do
+		task.wait(3)
+		local tem = false
+		for _, m in ipairs(AREA:GetChildren()) do if m:GetAttribute("DonoUserId") == lp.UserId and m:GetAttribute("PodeMontar") ~= false then tem = true; break end end
+		if tem then break end
+	end
+	for _, n in ipairs({"Repouso", "Andar", "Trote", "Corrida"}) do pcall(Ad.clipe, n); task.wait(0.5) end
+end)
 local function amostra(c, osso, t)
 	local n = c.quadros; local x = t * c.fps; local i0 = math.floor(x); local u = x - i0
 	local i1
@@ -204,7 +216,6 @@ local function remapMontar(t)
 end
 
 -- pose alvo do cavaleiro: LowerTorso no mundo + rotacao no mundo de cada parte
-local cav = {}                                                   -- [lobo] = {acao, desde, snap, ...}
 local function tempoAcao(lobo, st, acao)
 	for _, tr in ipairs(st.an:GetPlayingAnimationTracks()) do
 		if mapa[tr.Animation.AnimationId] == acao then return tr.TimePosition end
@@ -370,6 +381,9 @@ RS.PreSimulation:Connect(function(dt)
 		else
 			local acao = lobo:GetAttribute("CavAcao")
 			local pl = Players:GetPlayerByUserId(uid); local ch = pl and pl.Character
+			-- 24/12 revisao (celular): cavaleiro de OUTRO jogador a mais de 200 studs da camera fica na pose da solda do servidor
+			local camA = workspace.CurrentCamera
+			if uid ~= lp.UserId and camA and (lobo:GetPivot().Position - camA.CFrame.Position).Magnitude > 200 then cav[lobo] = nil; continue end
 			local st = estadoDe(lobo)
 			if acao and ch and st and ch:FindFirstChild("LowerTorso") and CAV.acoes[acao] then
 				if not c or c.acao ~= acao or c.ch ~= ch then
@@ -425,6 +439,7 @@ local function gradeToque(vp)
 		topo = base + M + G + B, esq = c2 + B / 2}           -- topo da grade e borda esquerda (px a partir de baixo/direita)
 end
 local correrToque = false
+local marcarPasso = nil                                         -- 24/12 revisao: o Ctrl acende o botao Passo como o clique
 local passoLigado = false                                         -- r4: PASSO montado (Ctrl alterna; botao no celular)
 local gui, aviso
 local function meuLobo() for _, m in ipairs(AREA:GetChildren()) do if m:IsA("Model") and m:GetAttribute("CavaleiroUserId") == lp.UserId then return m end end end
@@ -474,6 +489,7 @@ local function hud(on)
 			local function marcar(b, st, on) b.BackgroundColor3 = on and COR_LIG or COR_DESL; st.Transparency = on and 0 or 0.6 end
 			local bCorrer = redondo("Btn_Correr", "correr", "Correr", function(b, st) correrToque = not correrToque; marcar(b, st, correrToque) end)
 			local bPasso = redondo("Btn_Passo", "passo", "Passo", function(b, st) passoLigado = not passoLigado; marcar(b, st, passoLigado) end)
+			marcarPasso = function() local st = bPasso:FindFirstChildOfClass("UIStroke"); if bPasso.Parent and st then marcar(bPasso, st, passoLigado) end end
 			local bDescer = Instance.new("TextButton"); bDescer.Name = "Btn_Descer"; bDescer.Size = UDim2.new(0, 64, 0, 48)
 			bDescer.BackgroundColor3 = Color3.fromRGB(74, 50, 32); bDescer.BackgroundTransparency = 0.08; bDescer.TextColor3 = COR_ICONE   -- moldura de couro (mochila)
 			bDescer.Font = Enum.Font.GothamBold; bDescer.TextSize = 15; bDescer.AutoButtonColor = false; bDescer.Text = ""
@@ -508,7 +524,7 @@ local function hud(on)
 			gui.Destroying:Connect(function() cx:Disconnect() end)
 		end
 		gui.Parent = lp:WaitForChild("PlayerGui")
-	elseif not on and gui then gui:Destroy(); gui = nil; correrToque = false; passoLigado = false end
+	elseif not on and gui then gui:Destroy(); gui = nil; correrToque = false; passoLigado = false; marcarPasso = nil end
 end
 if Aviso then
 	Aviso.OnClientEvent:Connect(function(txt)
@@ -569,10 +585,11 @@ UIS.InputBegan:Connect(function(io, gp)
 	if gp or not Cmd or not meuLobo() then return end
 	if io.KeyCode == Enum.KeyCode.E then Cmd:FireServer("desmontar")
 	elseif io.KeyCode == Enum.KeyCode.Space and montado() then Cmd:FireServer("pular")
-	elseif (io.KeyCode == Enum.KeyCode.LeftControl or io.KeyCode == Enum.KeyCode.RightControl) and montado() then passoLigado = not passoLigado end
+	elseif (io.KeyCode == Enum.KeyCode.LeftControl or io.KeyCode == Enum.KeyCode.RightControl) and montado() then passoLigado = not passoLigado; if marcarPasso then marcarPasso() end end
 end)
 local KC = Enum.KeyCode
 local function dirTeclado()
+	if UIS:GetFocusedTextBox() then return nil end                                -- 24/12 revisao: escrevendo no chat, o lobo nao anda
 	local f = (UIS:IsKeyDown(KC.W) and 1 or 0) - (UIS:IsKeyDown(KC.S) and 1 or 0)
 	local r = (UIS:IsKeyDown(KC.D) and 1 or 0) - (UIS:IsKeyDown(KC.A) and 1 or 0)
 	if f == 0 and r == 0 then return nil end
@@ -582,12 +599,17 @@ local function dirTeclado()
 	local v = lk.Unit * f + rt.Unit * r; return v.Magnitude > 0.01 and v.Unit or nil
 end
 local acc = 0
+local travouPulo = nil                                                         -- Humanoid em que o LOBO desligou o pulo
 RS.Heartbeat:Connect(function(dt)
 	local on = montado(); hud(on)
 	local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
 	-- 02/12 Lote A: no TOQUE o pulo fica ligado para o Roblox mostrar o botao de pulo; montado o cavaleiro esta em PlatformStand
 	-- (nao pula) e o toque no botao vira pulo do LOBO (JumpRequest abaixo). PC: como antes (Espaco pula o LOBO).
-	if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, meuLobo() == nil or ehToque()) end
+	-- 24/12 revisao: so mexe enquanto o cavaleiro e do LOBO e devolve uma vez ao sair (antes religava o pulo a cada quadro e desfazia
+	-- a trava das montarias dos outros animais: dragao, crocodilo, Cerbero)
+	local trava = hum ~= nil and meuLobo() ~= nil and not ehToque()
+	if trava then hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false); travouPulo = hum
+	elseif travouPulo then if travouPulo.Parent then travouPulo:SetStateEnabled(Enum.HumanoidStateType.Jumping, true) end; travouPulo = nil end
 	if not on or not Ent then return end
 	acc += dt; if acc < 1 / 15 then return end; acc = 0
 	local dir = hum and hum.MoveDirection or Vector3.zero

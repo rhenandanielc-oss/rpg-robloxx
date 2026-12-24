@@ -272,7 +272,9 @@ local function gesto(nome)
 	return function(L)
 		local c = cuida(L.donoUid); if not c then return false, "dados ainda carregando" end
 		local g = C.gestos[nome]; if U.nivel(c.vin) < g.nivel then return false, "precisa de mais vínculo" end
+		if nome == "UivarJunto" and os.clock() < (L.uivoJuntoAte or 0) then return false, "o lobo está ocupado" end   -- 24/12 revisao: pedidos seguidos empilhavam gestos no personagem
 		local ok, por = calmo(L); if not ok then return false, por end
+		if nome == "UivarJunto" then L.uivoJuntoAte = os.clock() + g.dur + 0.5 end
 		pedirGesto(L, g); if nome == "UivarJunto" then uivoJogador(L.dono, g.dur) end
 		return true
 	end
