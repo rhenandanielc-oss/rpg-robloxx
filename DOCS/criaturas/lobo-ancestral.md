@@ -4621,3 +4621,5 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - Itens 1–7 aprovados pelo Codex (delegado). Vídeo `review/lobo_contra_alcateia/lobo_alcateia.mp4` (142 s, 5 capítulos; o 5, montado, é de antes do último ajuste). Descansar, montado, pessoa a pé e urso foram medidos na versão anterior ao último ajuste. **Aguarda o usuário.**
 - Opinião do Codex sobre o vídeo: montado "parece bom"; alvo, poderes e pouca vida "não dá para ver nos quadros"; luta até o fim "ajustar" (corpos muito sobrepostos na imagem; medido 2,3–6,0% das amostras, antes 2,7–5,1%). Nada mudado por causa dela.
 - Mapa: v998 no começo, v1022 no fim (salvo sozinho pelo Team Create; algumas dessas versões podem ter `RefugioGavetaTeste = true`; no Studio está nil).
+- **24/12 — APROVADO PELO USUÁRIO** ("Aprovo"): lote "Lobo contra alcateia", os 8 itens. Os números continuam [PROVISÓRIO].
+- **24/12 — decisão do usuário:** dano e vida NÃO se mexem agora; decidir depois, com todos os animais prontos e juntos.
