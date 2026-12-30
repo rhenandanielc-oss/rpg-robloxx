@@ -2,7 +2,7 @@
 -- Para cada crocodilo de JOGADOR no mapa (pasta com DonoUserId em Fauna_CrocodiloPrimordial) liga uma copia do script da montaria
 -- (sela que acompanha os ossos, pose do cavaleiro e, so para quem monta, os botoes). O crocodilo saiu = desliga tudo e devolve o personagem.
 -- Molde: ReplicatedStorage.CrocodiloMontaria.MontariaCrocodilo_Cliente (no place de teste, o de StarterPlayerScripts).
--- Botao "Chocar ovo de crocodilo" para quem esta com o ovo (OvoCrocodilo). Esconde tambem o ovo do ninho na tela de quem ja pegou o seu (atributo NinhoCrocodiloVolta do jogador). RETORNO: apagar este script.
+-- 26/12: o ovo choca no ninho do Refugio (sem botao). Esconde tambem o ovo do ninho na tela de quem ja pegou o seu (atributo NinhoCrocodiloVolta do jogador). RETORNO: apagar este script.
 local Players = game:GetService("Players"); local RunS = game:GetService("RunService")
 local eu = Players.LocalPlayer; local ps = eu:WaitForChild("PlayerScripts"); local pg = eu:WaitForChild("PlayerGui")
 local Rep = game:GetService("ReplicatedStorage")
@@ -11,23 +11,13 @@ local function molde()
 	return m or game:GetService("StarterPlayer").StarterPlayerScripts:FindFirstChild("MontariaCrocodilo_Cliente")
 end
 local ligados = {}
-task.spawn(function()                                           -- ovo na mao: botao no alto da tela (fica abaixo do botao do ovo de lobo)
+task.spawn(function()                                           -- 26/12: o ovo vai nas costas e choca no Refugio; aqui so um aviso curto
 	local RE = Rep:WaitForChild("CrocodiloOvo", 120); if not RE then return end
 	local g = Instance.new("ScreenGui"); g.Name = "OvoCrocodiloGui"; g.ResetOnSpawn = false; g.Parent = pg
-	local b = Instance.new("TextButton"); b.Name = "Chocar"; b.AnchorPoint = Vector2.new(0.5, 0); b.Position = UDim2.new(0.5, 0, 0, 68)
-	b.Size = UDim2.fromOffset(250, 48); b.BackgroundColor3 = Color3.fromRGB(28, 30, 20); b.BackgroundTransparency = 0.2; b.Visible = false
-	b.TextColor3 = Color3.fromRGB(236, 228, 204); b.Font = Enum.Font.GothamBold; b.TextSize = 17; b.Parent = g
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
-	local st = Instance.new("UIStroke", b); st.Color = Color3.fromRGB(150, 150, 90); st.Thickness = 1.5; st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	local secoAte = 0
-	b.Activated:Connect(function() if eu:GetAttribute("OvoCrocodilo") then RE:FireServer("chocar") end end)
-	RE.OnClientEvent:Connect(function(x) if x == "agua" then secoAte = os.clock() + 3 end end)
-	while true do
-		local ate, agora = eu:GetAttribute("OvoCrocodiloAte"), workspace:GetServerTimeNow()
-		if ate and ate > agora then b.Visible = true; b.Active = false; b.Text = string.format("Chocando... %d", math.ceil(ate - agora))
-		else b.Active = true; b.Visible = eu:GetAttribute("OvoCrocodilo") == true; b.Text = os.clock() < secoAte and "Choque o ovo em terra firme" or "Chocar ovo de crocodilo" end
-		task.wait(0.25)
-	end
+	local t = Instance.new("TextLabel"); t.Name = "Aviso"; t.AnchorPoint = Vector2.new(0.5, 0); t.Position = UDim2.new(0.5, 0, 0, 64); t.Size = UDim2.fromOffset(420, 24); t.BackgroundTransparency = 1
+	t.Font = Enum.Font.Fantasy; t.TextSize = 17; t.Text = ""; t.TextColor3 = Color3.fromRGB(240, 224, 190); t.TextStrokeTransparency = 0.35; t.Parent = g
+	local n = 0
+	RE.OnClientEvent:Connect(function(tipo, x) if tipo ~= "aviso" then return end; n += 1; local eu_ = n; t.Text = tostring(x); task.delay(3, function() if n == eu_ then t.Text = "" end end) end)
 end)
 -- o aviso "Montar" do crocodilo de OUTRO jogador nao aparece nesta tela (o servidor ja recusa; a tecla E e tambem a de descer)
 local function soDoDono(raiz)
@@ -63,7 +53,7 @@ task.spawn(function()                                           -- ninho: quem j
 		if o then
 			local some = (eu:GetAttribute("NinhoCrocodiloVolta") or 0) > workspace:GetServerTimeNow()
 			for _, x in ipairs({o, table.unpack(o:GetChildren())}) do if x:IsA("BasePart") then x.LocalTransparencyModifier = some and 1 or 0 end end
-			local pr = o:FindFirstChildOfClass("ProximityPrompt"); if pr and pr.Enabled == some then pr.Enabled = not some end
+			o.CanCollide = not some; local pr = o:FindFirstChildOfClass("ProximityPrompt"); if pr and pr.Enabled == some then pr.Enabled = not some end
 		end
 		task.wait(1)
 	end

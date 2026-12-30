@@ -4651,3 +4651,27 @@ Decisão do usuário (22/12, "aprovo" à recomendação): no montado, os selvage
 - **Falta conferir no rpg_roblox:** instalar, Refúgio com a área grande (entrar 2x), gravação real e uma luta. Lista original do que medir: luta contra a alcateia (a Investida, o giro e a troca de alvo mudaram o ritmo, sem mexer em dano nem vida), Investida em ladeira/borda/montado, desmontar no meio de golpes, entrar no Refúgio 2x, queda no Uivo e no Salto, pegadas, PvP ligado com um jogador neutro ao lado.
 - **Decisão do usuário (24/12, "nao obedece"):** com o dono sem vida, o lobo recusa ordens de ataque (Mordida, Garra, Investida, Salto, Uivo e Finalizar) até ele renascer; Descansar, nome e cuidados seguem como eram. Feito em `K.pedido`; testar junto com o resto. **Fora desta revisão:** controle (gamepad) não monta, não desce e não pula com o lobo.
 - Consultas ao Codex: 3 tentativas de conferência, indisponível (fila ocupada por outro chat).
+
+## 26/12/2026 — Revisão final e ninho INSTALADOS no rpg_roblox pelo chat do Crocodilo (ordem do usuário: "Finalize os animais no que puder, os que ja estao feitos, como lobo, dragoes e crocodilo"; "LHE DOU PERMISSAO A QUALQUER COISA") — sem salvar
+- **A revisão de 24/12 (commit aa758a8) está no rpg_roblox**, com os itens abaixo por cima. Volta: `ServerStorage.Lobo_ANTES_2612`.
+- **Ninho difícil:** guardas com 170 de vida e dano 1,7x; o alarme chama a alcateia a 130 studs por 75 s, com pelo menos 2 de reforço. O ovo só é seu a 340 studs; quem cai antes perde. Os lobos perseguem o ladrão até lá.
+- **Armadura:** a missão da armadura do Refúgio foi ligada (`armaduraLigada = true`), porque a mesa de criação já existe.
+- **Preso na boca do crocodilo:** `SerPreso` em `LoboKit_Servidor` (Filhote e Jovem).
+- **Tela:** a pé, as barras do lobo subiram e só aparecem se ele estiver ferido ou cansado; o botão Descansar saiu da tela (fica na roda). As regiões do Refúgio abrem também pelas histórias (`conferirHistorias`).
+- **Conferido depois das mudanças:** montar, correr, Salto, Garra, descer; Descansar recusado montado; cair, voltar ao Refúgio e recusa de chamar cedo; roubo do ovo com 3 lobos atrás (~18 por mordida). 0 erro de script.
+- **Não testado:** 2 jogadores e celular real depois destas mudanças.
+
+### 29/12 — Revisão do Lobo (chat "Pântano — Crocodilo Primordial", a pedido do usuário) — ENTREGUE, aguarda aprovação
+Pedido: "Pode cuidar do logo tambem, e verificar o que ainda falta dele, e melhorar i que puder". Este chat assumiu o Lobo; o chat antigo do Lobo não deve reaplicar cópias velhas.
+- **Golpes encostam** (só visual, no cliente; dano e alcance iguais): `Contato_Dados`/`Contato_Cliente` agora incluem o Lobo. Medido: 0,4–4,1 studs de folga antes, 0,0 depois. Pessoa 12 de 12; lobo contra lobo 11 de 11. Teto de 6 studs para não esticar o corpo.
+- **Voz com a boca** (`SonsLobo`, `LoboSons_Cliente`): mesmos sons e volumes aprovados; o som dura enquanto a boca está aberta e a mordida andando não atrasa mais 0,6 s.
+- **Sela** (`IdadeLobo`): aparece no Adulto e no Ancião com dono. Estava invisível desde a importação e o jogador montava sem sela.
+- **Rotina noturna** (`LoboKit_Servidor`): dormir de dia e acordar à noite segue `HoraDoMundo` (a hora da tela). O bônus "Caçador Noturno" continua desligado (decisão do usuário).
+- **Guardar duas vezes** não deixa mais o lobo voltar invisível (testado).
+- **Só visto, sem mudança:** lobo de graça ao entrar já está desligado; lobo solitário tem 40 de vida (provisório aprovado 23/12, antes da regra 20) e os da alcateia do ninho 170.
+- **Não testado:** 2 jogadores, celular real, roubo do ovo e pele lendária nesta rodada.
+- Volta: `ServerStorage.Lobo_ANTES_2912` e `DOCS/criaturas/antes_2912/`. Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/lobo29_2612.mp4`. Place não salvo por mim; sem commit.
+
+## 29/12/2026: revisão APROVADA pelo usuário
+
+Os 6 itens da revisão foram aprovados, com um ajuste: a linha na boca aberta. Corrigida nas 5 idades (ver `DOCS/mira/LEIA-ME.md`); correção aprovada em 29/12. Salto e investida sem mira agora saem à frente.

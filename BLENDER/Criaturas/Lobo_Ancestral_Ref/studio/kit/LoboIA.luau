@@ -60,6 +60,11 @@ local PRESAS = {Cervo = true, CervoDoBosque = true, Lebre = true, JavaliSilvestr
 local function ehPresa(m) return m:GetAttribute("Presa") == true or (PRESAS[m:GetAttribute("Especie") or ""] == true and (m:GetAttribute("DonoUserId") or 0) == 0) end
 M.ehPresa = ehPresa
 local cavaleiroDe                         -- 23/12: definida mais abaixo (lote montado)
+-- 26/12 lote "Ninhos dificeis": alarme do ninho (I.alarme = {alvo, ate, lim}): quem levou o ovo e cacado mais longe e sem precisar ser visto
+local function alarmeDe(I) local x = I.alarme; if x and os.clock() < x.ate and x.alvo.Parent then return x end; I.alarme = nil; return nil end
+-- ladrao correndo: a alcateia toda corre atras como atras de uma presa (sem esperar a vez nem frear); alcancou, luta normal
+local function cacaLadrao(I, a, dist) local x = alarmeDe(I); return x ~= nil and x.alvo == a and (dist > 14 or A.velAlvo(a).Magnitude > 7) end
+local function limiteDe(I) local x = alarmeDe(I); return x and x.lim or (I.lim or (G.coleira + G.raioAmeaca)) end
 local function ameacaDe(L, I, a, agora, piv)
 	if not A.alvoPermitido(L, a) then return nil end
 	-- 23/12 lote equilibrio: o golpe do lobo montado conta como ataque do CAVALEIRO (antes o selvagem mordido "desistia")
@@ -72,7 +77,7 @@ local function ameacaDe(L, I, a, agora, piv)
 	if ehPresa(a) and not L.dono and not atacou then return nil end              -- 11/12
 	if not A.visao(L, a) then return nil end
 	local _, dPosto = A.pontoProximo(a, I.posto)
-	if dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then return nil end          -- fora do territorio: nao vira ameaca (nem pisca no log)
+	if dPosto > limiteDe(I) then return nil end          -- fora do territorio: nao vira ameaca (nem pisca no log)
 	local c, dist = A.pontoProximo(a, piv)
 	local aprox = dist > 0.1 and A.velAlvo(a):Dot(flat(piv - c).Unit) or 0
 	if atacou then return 3, "atacou o lobo", c, dist, true end
@@ -112,6 +117,14 @@ local function atualizarAmeacas(L, I, agora, piv)
 			if e.nivel < 1 or agora - (e.t or 0) > 1 then e.nivel = math.max(e.nivel, 1); e.motivo = "atacou fora da visao"; e.t = agora end
 		end
 	end
+	do local x = alarmeDe(I)
+		if x and A.alvoValido(x.alvo) and A.alvoPermitido(L, x.alvo) then
+			local a = cavaleiroDe(x.alvo); local e = I.ameacas[a] or {nivel = 0, inicio = agora}; I.ameacas[a] = e
+			local c = A.pontoProximo(a, piv); if e.nivel < 3 then logIA(L, "ALARME DO NINHO: persegue " .. a.Name) end
+			e.nivel, e.motivo, e.pessoal, e.autorizado, e.t, e.visto = 3, "levou o ovo", true, true, agora, agora
+			e.ultimaPos = c or e.ultimaPos; e.dist = c and flat(piv - c).Magnitude or e.dist
+		end
+	end
 	local vistosC = {}
 	for a0 in pairs(L.percebidos) do
 		local a = cavaleiroDe(a0)
@@ -137,7 +150,7 @@ local function atualizarAmeacas(L, I, agora, piv)
 		else
 			local pr = A.protegido(L, a); if pr then motivo = "protegido (" .. pr .. ")" end
 			local _, dPosto = A.pontoProximo(a, I.posto)                 -- coleira medida ate a SUPERFICIE (alvo grande)
-			if not motivo and dPosto > (I.lim or (G.coleira + G.raioAmeaca)) then motivo = "saiu da coleira" end
+			if not motivo and dPosto > limiteDe(I) then motivo = "saiu da coleira"; if I.alarme and I.alarme.alvo == a then I.alarme = nil end end
 			if not motivo and cavaleiroDe(a) ~= a then table.insert(passar, {a, e}); continue end
 			-- 23/12 lote "Alcateia contra quem foge": o que um da alcateia ve, os outros sabem (quem corta pela frente fica de costas)
 			if not motivo and I.bando and AL and AL.ligado and agora - (e.t or 0) > 1 then
@@ -215,6 +228,19 @@ end
 -- capsula do corpo no plano: da anca (pivo - P.capsula.tras) ao focinho (pivo + P.capsula.frente), raio P.capsula.raio
 local function segCorpo(cf, e) local f = flat(cf.LookVector).Unit; local o = flat(cf.Position); return o - f * P.capsula.tras * e, o + f * P.capsula.frente * e end
 local function distMin(L) return P.distMin * (L.esc or 1) end                  -- 20/12: focinho no tamanho da idade (antes o Jovem parava longe e nao mordia)
+-- 26/12 lote "Pedras novas e ninhos certos": lobo CALMO nao passa por dentro do ninho (na briga sobe na coroa: ver CanQuery no LoboKit_Servidor)
+local NIN = {c = {t = -math.huge}}
+NIN.em = function()
+	local c = NIN.c
+	if os.clock() - c.t > 5 then c.t = os.clock(); local n = workspace:FindFirstChild("Ninho_LoboAncestral"); c.p = nil; if n then local cf, s = n:GetBoundingBox(); c.p = flat(cf.Position); c.r = math.max(s.X, s.Z) / 2 end end
+	return c.p, c.r
+end
+NIN.fora = function(p, e)                               -- destino dentro do ninho vai para a borda, com o focinho do lado de fora
+	local np, nr = NIN.em(); if not np then return p end
+	local o = flat(p) - np; local lim = nr + (P.capsula.frente + P.capsula.raio) * e + 0.4
+	if o.Magnitude >= lim then return p end
+	local q = np + (o.Magnitude > 0.1 and o.Unit or Vector3.xAxis) * lim; return Vector3.new(q.X, p.Y, q.Z)
+end
 local function distPS(p, a, b) local ab = b - a; local t = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1); return (p - (a + ab * t)).Magnitude end
 folgaCapsulas = function(cfA, cfB, eA, eB)
 	local a0, a1 = segCorpo(cfA, eA); local b0, b1 = segCorpo(cfB, eB); local m = math.huge
@@ -262,7 +288,7 @@ local function bloqueado(L, pos, dir, alcance)
 	-- e nao atravessa o corpo ao contornar/flanquear
 	local alvo = L.ia and L.ia.alvo
 	-- 19/11: a sonda do corpo do alvo so vale indo NA DIRECAO dele (antes travava ate as saidas: impasse encostado)
-	if alvo and alvo.Parent and not (not L.dono and ehPresa(alvo) and A.velAlvo(alvo).Magnitude > 3) and dir:Dot(flat(alvo:GetPivot().Position - pos).Unit) > 0.2 then
+	if alvo and alvo.Parent and not (not L.dono and (ehPresa(alvo) or cacaLadrao(L.ia, alvo, 0)) and A.velAlvo(alvo).Magnitude > 3) and dir:Dot(flat(alvo:GetPivot().Position - pos).Unit) > 0.2 then
 		local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Include; p.FilterDescendantsInstances = montM and {alvo, montM} or {alvo}
 		local h2 = workspace:Raycast(o, dir * math.min(alcance, P.sondaAlvo), p)
 		if h2 then return true, "corpo do alvo" end
@@ -432,6 +458,16 @@ local function passoMov(L, I, dt)
 			if o.Magnitude > 0.1 and o.Magnitude < sep then desejo = (desejo + o.Unit * (sep - o.Magnitude) / sep * 1.2).Unit end
 		end
 	end
+	if mov.vida then                                        -- 26/12: calmo, contorna o ninho
+		local np, nr = NIN.em()
+		if np then
+			local o = flat(meu) - np
+			if o.Magnitude > 0.1 and o.Magnitude < nr + 5 * (L.esc or 1) and desejo:Dot(o.Unit) < 0.25 then
+				local u = o.Unit; local t = Vector3.new(-u.Z, 0, u.X); if t:Dot(desejo) < 0 then t = -t end
+				desejo = (t + u * 0.35).Unit
+			end
+		end
+	end
 	local livre, por = direcaoLivre(L, I, pos, desejo)
 	if not livre then
 		I.travadoDesde = I.travadoDesde or os.clock()
@@ -453,7 +489,7 @@ local function passoMov(L, I, dt)
 		return
 	end
 	-- curva fechada demais na corrida: cai para o trote (raio menor); no trote/andar segue com giro limitado
-	if marcha == "Corrida" and math.abs(ang) > math.rad(60) then marcha = "Trote" end
+	if marcha == "Corrida" and math.abs(ang) > math.rad(I.cacando and I.alarme and 100 or 60) then marcha = "Trote" end
 	if mov.combate and marcha == "Andar" and math.abs(ang) > math.rad(45) then marcha = "Trote" end   -- Andar so gira 30 graus/s
 	local vel = P.velocidades[marcha] * L.velMult
 	-- chegada: nao passa do ponto (desacelera para a marcha de baixo quando perto)
@@ -461,8 +497,15 @@ local function passoMov(L, I, dt)
 	if marcha == "Trote" and dist < 3 and mov.parar < 3 then marcha = "Andar"; vel = P.velocidades.Andar * L.velMult end
 	-- curva fechada = passo menor (como o Locomotor) e a passada do clipe desacelera junto (sem patinar)
 	if L.nadando then vel = math.min(vel, CFG.Nado.vel * L.velMult) end              -- 10/12: nada devagar
-	local fator = (marcha ~= "Andar") and math.clamp(1 - math.abs(ang) / math.rad(120), 0.45, 1) or 1
-	L.C.base(marcha, 0.25, L.velMult * fator)
+	local fator = (marcha ~= "Andar") and math.clamp(1 - math.abs(ang) / math.rad(120), I.cacando and I.alarme and 0.75 or 0.45, 1) or 1
+	local ritmo = L.velMult
+	if I.cacando and I.alarme and I.alvo and marcha ~= "Andar" and not L.nadando then      -- 26/12: alcancou o ladrao: corre no passo dele, com a boca encostada (nao ultrapassa)
+		local vA = A.velAlvo(I.alvo); local rel = flat(I.alvo:GetPivot().Position - pos)
+		if rel.Magnitude < 14 and vA.Magnitude > 7 then
+			vel = math.clamp(vA:Dot(fr) + (rel:Dot(fr) - 5.2 * (L.esc or 1)) * 3, 6, P.velocidades.Corrida * L.velMult); marcha = vel > 11 and "Corrida" or "Trote"; ritmo = vel / P.velocidades[marcha]
+		end
+	end
+	L.C.base(marcha, 0.25, ritmo * fator)
 	I.andando = true; I.marcha = marcha
 	local giroMax = math.rad(I.plano == "Perseguir" and I.cacando and marcha == "Corrida" and AL.giroCaca or P.giro[marcha] or 60) * L.velMult
 	local cf
@@ -520,7 +563,7 @@ local function passoMov(L, I, dt)
 				if fNovo >= piso + 0.2 then if I.preso == x then I.preso = nil end
 				elseif fNovo < piso and fNovo < fAntes then
 					if I.preso ~= x then I.preso = x; I.presoEm = os.clock() end
-					passa = mov.vida and os.clock() - I.presoEm > 1.5 and (table.find(I.bando.m, L) or 9) < (table.find(I.bando.m, x) or 0)   -- 23/12: so fora da briga (Codex)
+					passa = (mov.vida and os.clock() - I.presoEm > 1.5 or I.cacando and os.clock() - I.presoEm > 0.35) and (table.find(I.bando.m, L) or 9) < (table.find(I.bando.m, x) or 0)   -- 23/12: so fora da briga (Codex)
 				end
 				-- 23/12 lote "Alcateia contra pessoa": JA enroscado com o companheiro na briga: desliza para fora dele em vez de travar
 				-- (antes os dois ficavam ate 3 s um dentro do outro, virando no lugar)
@@ -548,6 +591,16 @@ local function passoMov(L, I, dt)
 		end
 	end
 	I.logCorpo = nil
+	if mov.vida then                                        -- 26/12: o corpo do lobo calmo nao entra na coroa do ninho
+		local np, nr = NIN.em()
+		if np and (flat(cf.Position) - np).Magnitude < nr + 12 then
+			local e = L.esc or 1; local a0, a1 = segCorpo(cf, e); local f = distPS(np, a0, a1) - e * P.capsula.raio - nr
+			if f < 0.1 then
+				local ab = a1 - a0; local pt = a0 + ab * math.clamp((np - a0):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1); local s = pt - np
+				if s.Magnitude > 0.05 then cf = cf + s.Unit * math.min(0.1 - f, 6 * dt) end
+			end
+		end
+	end
 	L.modelo:PivotTo(cf)
 end
 
@@ -558,7 +611,7 @@ local function irPara(L, I, ponto, marcha, parar, base, combate)
 end
 -- ponto limitado ao territorio (coleira + raioAmeaca em volta do posto): o lobo nunca sai dele
 local function noTerritorio(I, p)
-	local d = flat(p - I.posto); local lim = (I.lim or (G.coleira + G.raioAmeaca)) - 2
+	local d = flat(p - I.posto); local lim = limiteDe(I) - 2
 	if d.Magnitude > lim then p = I.posto + d.Unit * lim end
 	return Vector3.new(p.X, p.Y, p.Z)
 end
@@ -626,7 +679,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 	local visto = A.linhaDeVisao(L, a)
 	-- Mordida / Garra (andando quando em movimento: r7)
 	local exigeAndar = (I.plano == "Pressionar" or I.plano == "Flanquear" or I.plano == "Perseguir") and not I.andando and not (ehPresa(a) and not L.dono)
-		and not I.duelo and not I.mordeParado                                   -- 14/12: selvagem contra jogador morde parado
+		and not I.duelo and not I.mordeParado and not cacaLadrao(I, a, dist)    -- 14/12: selvagem contra jogador morde parado
 	for _, n in ipairs({"Mordida", "Garra"}) do
 		local b = CFG.Basico[n]; local ok, r = livre(n)
 		if exigeAndar then desc[n] = "parado: golpe basico so andando na pressao"
@@ -687,6 +740,7 @@ local function escolherGolpe(L, I, a, c, dist, angAlvo)
 		local foge = vRel > 2 and dist >= P.uivo.fugaDist
 		local util = foge and "alvo fugindo (+velocidade)" or (L.vida / (L.vidaMax or CFG.Vida) < P.uivo.vida and "vida em queda (+esquiva)") or (dist >= P.uivo.distMin and I.golpesTrocados == 0 and "inicio do combate a distancia") or nil
 		if ehPresa(a) and not L.dono then desc.UivoAncestral = "presa: cacar em silencio"
+		elseif cacaLadrao(I, a, dist) and I.bando and I.bando.lider ~= L then desc.UivoAncestral = "ladrao: so o lider uiva"
 		elseif L.mods.UivoAncestral then desc.UivoAncestral = "bonus ja ativo"
 		elseif I.uivouAlvo == a then desc.UivoAncestral = "ja uivou para este alvo (um uivo parado por combate)"
 		elseif not util then desc.UivoAncestral = "bonus sem utilidade agora"
@@ -1031,7 +1085,7 @@ local function decidirCombate(L, I, a, agora, piv)
 	do local mt = montariaDoCav(a); if mt then local c2, d2 = A.pontoProximo(mt, piv.Position); if d2 and d2 < dist then c, dist = c2, d2 end end end   -- 23/12 r2: montado = distancia ate o corpo do lobo dele (antes "perseguia" o cavaleiro parado atras do lobo)
 	local fr = flat(piv.LookVector)
 	local angAlvo = angAssinado(fr, flat(c - piv.Position))
-	if I.bando and AL.ligado and not ehPresa(a) and L.vida / (L.vidaMax or CFG.Vida) > P.desistirVida and not M.temVaga(L, I, agora) then return M.cercar(L, I, a, agora, piv, angAlvo, dist) end   -- 11/12 (vale tambem para finalizar)
+	if I.bando and AL.ligado and not ehPresa(a) and not cacaLadrao(I, a, dist) and L.vida / (L.vidaMax or CFG.Vida) > P.desistirVida and not M.temVaga(L, I, agora) then return M.cercar(L, I, a, agora, piv, angAlvo, dist) end   -- 11/12 (vale tambem para finalizar)
 	local critico = I.bando and AL.ligado and L.vida / (L.vidaMax or CFG.Vida) <= P.desistirVida       -- 11/12: na alcateia, com vida critica foge antes de finalizar
 	if not critico and a:GetAttribute("Caido") and (a:GetAttribute("CaidoAte") or 0) > workspace:GetServerTimeNow() then
 		-- so decide finalizar/poupar com o alvo ENFRAQUECIDO; forte, a queda so abre vantagem (golpes normais, sem golpe final)
@@ -1107,13 +1161,13 @@ local function decidirCombate(L, I, a, agora, piv)
 		else novo, motivo = "Pressionar", string.format("alvo a %.1f", dist) end
 	end
 	-- 14/12 (decisao do usuario): selvagem contra JOGADOR corre ate ele e morde PARADO (sem rodear nem flanquear)
-	I.mordeParado = SV and SV.ligado and SV.mordeParado and not L.dono and not duelo and Players:GetPlayerFromCharacter(a) ~= nil or nil
+	I.mordeParado = SV and SV.ligado and SV.mordeParado and not L.dono and not duelo and Players:GetPlayerFromCharacter(a) ~= nil and not cacaLadrao(I, a, dist) or nil   -- 26/12: atras do ladrao de ovo morde correndo
 	if I.mordeParado and novo == "Flanquear" then novo, motivo = "Pressionar", "morde parado" end
 	if duelo and (novo == "Flanquear" or novo == "Perseguir") then novo, motivo = "Pressionar", "briga de lobos: encara" end
 	-- 23/12 lote "Alcateia contra quem foge": alcateia contra PESSOA que corre e ja esta longe: persegue (cada um na sua faixa), nao fica rodando
 	if AL and AL.ligado and AL.leque and I.bando and not L.dono and (novo == "Pressionar" or novo == "Flanquear") and dist > AL.leque.perto
 		and flat(A.velAlvo(a)).Magnitude > AL.leque.vel and Players:GetPlayerFromCharacter(a) then novo, motivo = "Perseguir", string.format("alcateia: alvo correndo a %.1f", dist) end
-	local presa = ehPresa(a) and not L.dono                          -- 11/12: presa so foge: corre atras sem rodear
+	local presa = (ehPresa(a) or cacaLadrao(I, a, dist)) and not L.dono                          -- 11/12: presa so foge: corre atras sem rodear
 	if presa and (dist > 7 or A.velAlvo(a).Magnitude > 3) and novo ~= "Desistir" then novo, motivo = "Perseguir", "presa fugindo" end
 	I.cacando = presa
 	if novo ~= I.plano then
@@ -1127,10 +1181,15 @@ local function decidirCombate(L, I, a, agora, piv)
 	if plano == "Perseguir" then
 		local t = math.min(dist / P.velocidades.Corrida, P.previsaoMax)       -- breve previsao do alvo
 		local pred = c + vA * t
-		if presa and vA.Magnitude > 3 then pred += (flat(vA).Unit + fr.Unit).Unit * 10 end      -- nao freia antes de alcancar
+		if presa and vA.Magnitude > 3 then pred += (flat(vA).Unit + fr.Unit).Unit * (ehPresa(a) and 10 or dist > 12 and 10 or 2) end
+		if presa and not ehPresa(a) and I.bando and dist > 10 then            -- 26/12: atras do ladrao cada um corre na sua faixa (nao se enroscam)
+			local k = (table.find(I.bando.m, L) or 1) - (#I.bando.m + 1) / 2; local v = vA.Magnitude > 3 and flat(vA).Unit or fr.Unit
+			pred += Vector3.new(-v.Z, 0, v.X) * k * 9 * math.clamp((dist - 10) / 25, 0, 1)
+		end      -- nao freia antes de alcancar
 		local faixa = false
 		if not presa then pred, faixa = faixaAlcateia(L, I, a, pred, vA) end
-		irPara(L, I, noTerritorio(I, pred), (dist > P.corridaDesde or faixa or vA.Magnitude > 7 or presa and dist > 9) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or distMin(L), nil, true)
+		local passou = presa and not ehPresa(a) and dist < 8 and math.abs(angAlvo) > math.rad(35)      -- 26/12: passou do ladrao: segura o passo e volta a ficar com a boca nele
+		irPara(L, I, noTerritorio(I, pred), not passou and (dist > P.corridaDesde or faixa or vA.Magnitude > 7 or presa and dist > 9) and "Corrida" or "Trote", presa and vA.Magnitude > 3 and 3 or distMin(L), nil, true)
 	elseif plano == "Pressionar" and I.mordeParado then
 		-- 14/12: chega de frente e PARA; vira no lugar para alinhar a boca e morde (escolherGolpe abaixo)
 		local radial = flat(piv.Position - alvoCf.Position); if radial.Magnitude < 0.1 then radial = -fr end; radial = radial.Unit
@@ -1400,7 +1459,7 @@ local function margem(L, I)
 	return mq, mu
 end
 local function tocarVida(L, nome, vel, fade) vel = vel or 1; L.C.acao(nome, fade or 0.4, vel); return A.duracao(nome) / vel - 0.25 end
-local function andarAte(L, I, p, marcha, parar) irPara(L, I, p, marcha, parar or 1.5, "Repouso"); I.mov.vida = true; return "andar" end
+local function andarAte(L, I, p, marcha, parar) irPara(L, I, NIN.fora(p, L.esc or 1), marcha, parar or 1.5, "Repouso"); I.mov.vida = true; return "andar" end
 local function passoDeitar(L, I) return function()
 	if I.mov then pararMov(L, I, "Repouso") end
 	L.deitado = true; local d = tocarVida(L, "Deitar")
@@ -1785,7 +1844,7 @@ local function acompanhar(L, I)
 		return false
 	end
 	I.segue = true; I.segTrote = d > (I.segTrote and 6 or AL.trote)
-	irPara(L, I, p, I.segTrote and "Trote" or "Andar", 2, "Repouso"); I.mov.vida = true
+	irPara(L, I, NIN.fora(p, L.esc or 1), I.segTrote and "Trote" or "Andar", 2, "Repouso"); I.mov.vida = true
 	return true
 end
 local function fimCaca(B, motivo, agora)

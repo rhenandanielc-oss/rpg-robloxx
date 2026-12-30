@@ -404,6 +404,9 @@ local function registrar(modelo, dono)
 		local res = K.receberDano(L, valor, fonte)
 		return res == "acertou" and valor or 0, res
 	end
+	-- 26/12 (decisao do usuario de 21/12, "So lobos pequenos"): o crocodilo prende na boca o Filhote e o Jovem (K.serPreso)
+	local pr = modelo:FindFirstChild("SerPreso") or Instance.new("BindableFunction"); pr.Name = "SerPreso"; pr.Parent = modelo
+	pr.OnInvoke = function(quem, seg) return K.serPreso(L, quem, seg) end
 	K.lobos[modelo] = L; L.vidaMax = vidaIni
 	if K.idade then K.idade.prender(L) end                                    -- 20/12: passada no ritmo do tamanho
 	K.agua.prepararC(L)                                                       -- 10/12: lobo na agua
@@ -1681,6 +1684,7 @@ local function restanteInvestida(t, E)               -- deslocamento que ainda f
 	return s
 end
 local function cavaleiroSegue(L, a, bc, dir, t, E)
+	local eq = a:GetAttribute("EsquivaAte"); if eq and workspace:GetServerTimeNow() < eq then return true end   -- 25/12 (usuario): quem esta no dash nao e pego; o lobo continua correndo
 	local mont = cavaleiroComMontaria(L, a); if not mont then return false end
 	local d0 = contato(mont, {bc})
 	if d0 <= HB.contatoMordida then return false end                 -- lobo ao alcance: o golpe vai para ele
@@ -1912,6 +1916,7 @@ local function ultimoCombateDono(L)
 end
 local function mostrarLobo(L, sim)
 	if not sim then
+		if L.refugioSalvo then return end                                        -- 29/12: ja guardado: guardar de novo gravava "invisivel" como o normal e o lobo voltava sem corpo
 		L.refugioSalvo = {}
 		for _, p in ipairs(L.modelo:GetDescendants()) do
 			if p:IsA("BasePart") then L.refugioSalvo[p] = {p.Transparency, p.CanCollide, p.CanQuery, p.CanTouch, p.Anchored}
@@ -2466,6 +2471,25 @@ local function desviaVizinho(L, piv, dir)                                   -- s
 	return dir
 end
 local function solto(L) return vivo(L) and L.estado == "Livre" and L.dono and not L.montada and not L.dashando and not L.ordemFin and not L.deitado and not (L.ia and L.ia.defesa) end
+-- 26/12: preso na boca de outro animal. "pode" = ossos onde a boca cabe e a espessura; numero = fica caido e mole por N s (nao anda,
+-- nao ataca, nao esquiva; quem prende move o corpo); 0 = solto: volta ao chao e levanta sozinho. So as idades de CFG.Preso.
+function K.serPreso(L, quem, seg)
+	local m = L.modelo; local P = CFG.Preso and CFG.Preso[m:GetAttribute("Idade") or ""]
+	if seg == "pode" then
+		if not P or not vivo(L) or L.montada or (L.estado ~= "Livre" and L.estado ~= "Caido") then return nil end
+		return P.ossos, P.espessura * (L.esc or m:GetScale())
+	elseif seg == 0 then
+		if not L.preso then return false end
+		L.preso = nil; m:SetAttribute("Agarrado", nil)
+		local p = m:GetPivot(); local fr = plano(p.LookVector); fr = fr.Magnitude > 0.05 and fr.Unit or Vector3.zAxis
+		L.chao = nil; assentar(L, CFrame.lookAt(p.Position, p.Position + fr), 1); L.assenta = true; L.chao = nil
+		return true
+	end
+	if not P or not vivo(L) or type(seg) ~= "number" or seg <= 0 or seg > 6 then return false end
+	L.preso = quem; m:SetAttribute("Agarrado", true)
+	K.aplicarEstado({modelo = quem}, m, "queda", seg + 0.5)
+	return true
+end
 local function desencosta(L, d)                                             -- nao empurra para dentro de parede
 	local piv = L.modelo:GetPivot(); local fr = plano(piv.LookVector).Unit
 	for _, k in ipairs({0.5, 5}) do if workspace:Raycast(piv.Position + fr * k * (L.esc or 1) + Vector3.new(0, 3 * (L.esc or 1), 0), d.Unit * (1.8 * (L.esc or 1) + d.Magnitude), filtroSeg(L)) then return end end
@@ -2714,7 +2738,11 @@ do
 				boca = function(L) return K.boca(L) end, posOsso = function(m, b) return K.posOsso(m, b) end, contato = function(alvo, pts) return K.contato(alvo, pts) end, patas = function(L) return K.patas(L) end, pontosGolpe = function(L, n) return K.pontosGolpe(L, n) end,
 				acao = function(L, n, d, motivo) return acaoIA(L, n, d, motivo) end,
 				duracao = function(n) local c = LA.clipe(n); return c.quadros / c.fps end,
-				ehLobo = ehLobo, candidatos = candidatos, assentar = assentar, agua = K.agua, noite = function() return K.ehNoite() end,                 -- 10/12: lobo selvagem vivo
+				ehLobo = ehLobo, candidatos = candidatos, assentar = assentar, agua = K.agua, noite = (function()                       -- 29/12: rotina (dormir, patrulhar, uivar) pela hora que o jogador ve; o bonus Cacador Noturno segue no relogio antigo (decisao do usuario)
+					local h = game:GetService("ReplicatedStorage"):FindFirstChild("HoraDoMundo"); local ok, Hora = pcall(function() return h and require(h) end)
+					if not (ok and Hora) then return function() return K.ehNoite() end end
+					return function() local t = Hora(); return t > 18.3 or t < 5.7 end
+				end)(),                 -- 10/12: lobo selvagem vivo
 				pontosRota = pontosRota,                                                                                                              -- 14/12: passeio
 				-- 01/12: ordem do dono (aviso ao dono e resultado da ultima finalizacao)
 				avisar = function(L, acao, ok, por) if L.dono then EVENTO:FireClient(L.dono, "Resposta", L.modelo, acao, ok, por) end end,
@@ -2766,6 +2794,7 @@ function K.novoSelvagem(cf, nome)
 	local L = registrar(m, nil)
 	local f = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z); f = f.Magnitude > 0.01 and f.Unit or Vector3.zAxis
 	if K.idade then K.idade.padraoNatural(m, K.idade.sortear()) end             -- 20/12: selvagens variam entre as 3 cores oficiais
+	local T = K.idade and K.idade.adulto() or 1; if T ~= 1 then m:ScaleTo(m:GetScale() * T); L.esc = T; L.caixa = nil; L.chao = nil; alt *= T; if L.idade == nil then L.assenta = true end end      -- 29/12: selvagem no tamanho do Adulto
 	noChao(L, cf.Position, f, alt)
 	IA2.ligar(L, cf.Position); return m, L
 end
@@ -2874,7 +2903,11 @@ do
 						if M.vazioDesde == nil then M.vazioDesde = os.clock() end
 						if os.clock() - M.vazioDesde >= RENASCE or M.vazioDesde == -math.huge then
 							local ok, r = pcall(function()
-								if M.tipo == "alcateia" then return K.novaAlcateia(p.CFrame, "Lobo_Alcateia") end
+								if M.tipo == "alcateia" then
+									local ms = K.novaAlcateia(p.CFrame, "Lobo_Alcateia")
+									if ms and K.guardarNinho and K.ninhoPos and (p.Position - K.ninhoPos).Magnitude < 60 then for _, m in ipairs(ms) do K.guardarNinho(m) end end      -- 26/12
+									return ms
+								end
 								local m = K.novoSelvagem(p.CFrame, "Lobo_Solitario"); return m and {m} or nil
 							end)
 							if ok and r and #r > 0 then M.lobos = r; M.vazioDesde = nil; log("[MAPA] " .. M.tipo .. " nasceu em " .. tostring(p.Position))
@@ -2924,18 +2957,71 @@ do
 				local pos; for _ = 1, 30 do pos = lugar(); if pos then break end; task.wait(2) end
 				if not pos then log("[NINHO] sem toca de alcateia nem parte NinhoLobo: sem ninho"); return end
 				local y = chao(pos); local base = CFrame.new(pos.X, y, pos.Z)
-				local m = Instance.new("Model"); m.Name = "Ninho_LoboAncestral"
-				local fundo = parte(m, "Fundo", Vector3.new(0.6, 6, 6), base * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, math.rad(90)), MARROM, Enum.Material.Grass)
-				fundo.Shape = Enum.PartType.Cylinder; fundo.Color = Color3.fromRGB(78, 74, 46)
-				for i = 1, 14 do                                                  -- galhos em roda
-					local a = i / 14 * math.pi * 2
-					parte(m, "Galho", Vector3.new(0.35, 0.35, 3.4), base * CFrame.Angles(0, a, 0) * CFrame.new(2.6, 0.55 + (i % 2) * 0.3, 0) * CFrame.Angles(math.rad(8), math.rad(14), 0), MARROM)
-				end
-				local ovo = ovoParte(m, base * CFrame.new(0, 1.3, 0) * CFrame.Angles(math.rad(-10), 0, math.rad(8)))
+				-- 26/12 (usuario: "o certo seria um ninho do animal no bioma"): o mesmo ninho trancado e o mesmo ovo do Refugio
+				local Bi = require(game:GetService("ServerScriptService"):WaitForChild("Refugio_Biomas"))
+				local m, forro = Bi.Ninhos.folhas(workspace, base.Position); m.Name = "Ninho_LoboAncestral"
+				for _, d in ipairs(m:GetChildren()) do if d.Name == "GalhoColisao" then d.CanQuery = true end end   -- 26/12: o chao do lobo ve a coroa (na briga pisa em cima, nao por dentro)
+				local ovo = Bi.Ovo.parado(m, "Ovo", forro, "lobo", 0.6)
 				local pr = Instance.new("ProximityPrompt"); pr.ActionText = "Pegar ovo"; pr.ObjectText = "Ovo de Lobo Ancestral"
 				pr.HoldDuration = 1.5; pr.MaxActivationDistance = NI.pegarDist; pr.RequiresLineOfSight = false; pr.Parent = ovo
-				m.PrimaryPart = fundo; m.Parent = workspace
-				K.ninho = m
+				K.ninho = m; K.ninhoPos = base.Position
+				-- 26/12 lote "Ninhos dificeis": alcateia do ninho mais resistente
+				function K.guardarNinho(mod)
+					local L = K.lobos[mod]; if not L or L.dono or not NI.guardaVida then return end
+					L.vidaMax = NI.guardaVida; L.vida = NI.guardaVida; mod:SetAttribute("VidaMax", L.vidaMax); mod:SetAttribute("Vida", L.vida); mod:SetAttribute("GuardaNinho", true); L.idDano = NI.guardaDano or L.idDano; K.recalcular(L)
+				end
+				for mod, L in pairs(K.lobos) do if not L.dono and (mod:GetPivot().Position - K.ninhoPos).Magnitude < 60 then K.guardarNinho(mod) end end
+				
+				local function alarme(plr)
+					local ch = plr.Character; if not ch then return end
+					local function soar(L) if L.ia then L.ia.alarme = {alvo = ch, ate = os.clock() + NI.alarmeSeg, lim = NI.alarmeLim}; if K.IA2 and K.IA2.sofreu then pcall(K.IA2.sofreu, L) end end
+						K.setMod(L, "Alarme", {vel = NI.alarmeVel}); task.delay(NI.alarmeSeg, function() if L.modelo.Parent then K.setMod(L, "Alarme", nil) end end) end
+					local n = 0
+					for mod, L in pairs(K.lobos) do if not L.dono and vivo(L) and (mod:GetPivot().Position - K.ninhoPos).Magnitude <= NI.alarmeRaio then n += 1; soar(L) end end
+					log(string.format("[NINHO] alarme: %d lobos cacam %s", n, plr.Name))
+					if n < NI.reforcoMin then                 -- a alcateia volta da caca: chega pelo lado oposto ao do ladrao, em terra firme
+						local hrp = ch:FindFirstChild("HumanoidRootPart"); local d = hrp and Vector3.new(K.ninhoPos.X - hrp.Position.X, 0, K.ninhoPos.Z - hrp.Position.Z) or Vector3.zAxis; d = d.Magnitude > 1 and d.Unit or Vector3.zAxis
+						-- tres lados ao mesmo tempo (cerco): em cada setor, de preferencia fora da vista do ladrao (atras de arvore ou de um morro)
+						local ms, Ls = {}, {}; local olho = hrp and hrp.Position + Vector3.new(0, 3, 0)
+						for k = 0, 2 do
+							local melhor, nota
+							for i = 0, 20 do
+								local v = CFrame.Angles(0, math.rad(k * 120 + (i % 7 - 3) * 16), 0):VectorToWorldSpace(d); local q = K.ninhoPos + v * (NI.reforcoDist + 13 * (i // 7))
+								local h = workspace:Raycast(q + Vector3.new(0, 90, 0), Vector3.new(0, -170, 0))
+								if h and h.Material ~= Enum.Material.Water and h.Normal.Y > 0.8 and math.abs(h.Position.Y - K.ninhoPos.Y) < 25 and h.Instance == workspace.Terrain then
+									local alvo = h.Position + Vector3.new(0, 4, 0); local t = (olho and workspace:Raycast(olho, alvo - olho) and 0 or 100) + i; if not nota or t < nota then melhor, nota = h.Position, t end
+								end
+							end
+							if melhor then local mod, L = K.novoSelvagem(CFrame.lookAt(melhor, Vector3.new(K.ninhoPos.X, melhor.Y, K.ninhoPos.Z)), "Lobo_Reforco" .. (k + 1)); if mod then table.insert(ms, mod); table.insert(Ls, L) end end
+						end
+						if #ms > 0 then
+							IA2.alcateia(Ls)
+							for i, mod in ipairs(ms) do K.guardarNinho(mod); local L = Ls[i]; if L.ia then L.ia.casa = K.ninhoPos; L.ia.posto = K.ninhoPos end; soar(L) end
+							log("[NINHO] a alcateia voltou da caca: " .. #ms .. " lobos")
+							task.spawn(function()                                              -- passado o alarme e sem ninguem por perto, vao embora
+								task.wait(NI.alarmeSeg + 15)
+								while true do
+									local perto = false; for _, pl in ipairs(Players:GetPlayers()) do local r = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart"); if r then for _, mod in ipairs(ms) do if mod.Parent and (mod:GetPivot().Position - r.Position).Magnitude < 160 then perto = true end end end end
+									if not perto then for _, mod in ipairs(ms) do if mod.Parent then mod:Destroy() end end return end
+									task.wait(5)
+								end
+							end)
+						end
+					end
+				end
+				-- o ovo so fica com o jogador depois de escapar
+				local function vigiarFuga(plr)
+					local uid = plr.UserId; local ch = plr.Character; local hum = ch and ch:FindFirstChildOfClass("Humanoid"); local r = ch and ch:FindFirstChild("HumanoidRootPart"); if not (hum and r) then return end
+					while plr.Parent and plr:GetAttribute("OvoLoboCarregado") do
+						if hum.Health <= 0 or not r.Parent then
+							if K.refugio and K.refugio.perderOvo and K.refugio.perderOvo(plr) then voltaAte[uid] = nil; plr:SetAttribute("NinhoLoboVolta", nil) end
+							return
+						end
+						if plr:GetAttribute("NoRefugioPessoal") or Vector3.new(r.Position.X - K.ninhoPos.X, 0, r.Position.Z - K.ninhoPos.Z).Magnitude > NI.salvoDist then log("[NINHO] " .. plr.Name .. " escapou com o ovo"); return end
+						task.wait(0.25)
+					end
+				end
+				K.alarmeNinho = alarme
 				log(string.format("[NINHO] criado em %.0f, %.0f, %.0f", pos.X, y, pos.Z))
 				local function guardado()
 					for _, L in pairs(K.lobos) do
@@ -2965,6 +3051,7 @@ do
 					if K.refugio and K.refugio.ovoPego then K.refugio.ovoPego(plr) end   -- 15/12 lote 3: missao "pegar o ovo sem ser pego" (antes de receber)
 					if K.refugio then K.refugio.receberOvo(plr, voltaAte[uid]) else plr:SetAttribute("OvoLobo", 1) end   -- 14/12: o ovo vai ao Refugio
 					log(string.format("[NINHO] %s pegou o ovo (ninho volta para ele em %.0f min)", plr.Name, (voltaAte[uid] - agora) / 60))
+					alarme(plr); task.spawn(vigiarFuga, plr)
 				end)
 			end)
 			Players.PlayerAdded:Connect(function(plr) local v = voltaAte[plr.UserId]; if v then plr:SetAttribute("NinhoLoboVolta", v) end end)
@@ -3104,6 +3191,7 @@ if RS:IsStudio() then
 			local pl = c or jogador
 			if a == "pedra" then return R.darPedra(pl)
 			elseif a == "ovo" then if R.bloqueioOvo(pl) then return false, R.bloqueioOvo(pl) end; R.receberOvo(pl); return true   -- como pegar no ninho
+			elseif a == "perderOvo" then return R.perderOvo(pl)                  -- 26/12
 			elseif a == "falhar" then R.falhar = b or 0; return R.falhar
 			elseif a == "atraso" then R.atraso = b or 0; return R.atraso
 			elseif a == "pendente" then local p = R.pendentes[pl.UserId]; return p and {v = p.d.v, lobo = p.d.lobo, ovo = p.d.ovo ~= nil, pedra = p.d.pedra, sujo = p.sujo} or false

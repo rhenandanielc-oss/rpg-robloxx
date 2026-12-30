@@ -100,7 +100,7 @@ local function criar(plr, cf, direto, chave)                    -- 20/12 Crescer
 	elseif r.d.vida < 1 then m:SetAttribute("VidaTeste", c.M.vidaMax * r.d.vida); c.M.regenerar() end
 	if direto ~= false and not chave then                     -- 20/12 Crescer devagar: ja no tamanho de agora (entrar, renascer, Chamar)
 		local tam, n = IDADE.tamanho(r.d.cresc); local _, ni = IDADE.estagio(idade.chave)
-		if n == ni and tam > c.M.escala then c.M.reescalar(tam) end
+		if n == ni and math.abs(tam - c.M.escala) > 1e-4 then c.M.reescalar(tam) end
 	elseif direto == false then c.crescendo = true end
 	ev:Fire(uid); log("crocodilo de %s no mundo (%s, vida %.0f%%)", plr.Name, idade.rotulo, r.d.vida * 100)
 	return c
@@ -110,10 +110,11 @@ local function tirar(uid)
 	r.croc = nil
 	pcall(c.M.encerrar); c.raiz:Destroy(); c.pasta:Destroy()
 end
+J.tirar = tirar                                              -- 26/12: (teste) tira o crocodilo do mundo
 function J.nascer(plr, cf)
 	local d = J.dados(plr.UserId); local hrp = hrpDe(plr)
 	if not d or d.tem then return false end
-	d.tem = true; d.cresc = IDADE.novo(); d.ovo = false; d.vida = 1; d.refugioDesde = nil; J.mudou(plr.UserId)
+	d.tem = true; d.cresc = IDADE.novo(); d.ovo = false; d.ovoFim = nil; d.vida = 1; d.refugioDesde = nil; J.mudou(plr.UserId)
 	if hrp or cf then criar(plr, cf or aoLado(hrp)) end
 	return true
 end
@@ -215,7 +216,7 @@ local function salvar(uid, quem)                               -- quem = registr
 	if not (ok and res) then r.sujo = true; warn("[CrocodiloJogador] nao salvou " .. uid .. ": tenta de novo" .. (ok and "" or " (" .. tostring(res) .. ")")); return false end
 	if (r.rev or 0) == rev then r.sujo = false end
 	if juntou and reg[uid] == r then                           -- veio coisa de outro servidor: a tela e o crocodilo acompanham
-		local plr = Players:GetPlayerByUserId(uid); if plr then plr:SetAttribute("NinhoCrocodiloVolta", r.d.ninhoVolta); plr:SetAttribute("OvoCrocodilo", r.d.ovo or nil) end
+		local plr = Players:GetPlayerByUserId(uid); if plr then plr:SetAttribute("NinhoCrocodiloVolta", r.d.ninhoVolta); plr:SetAttribute("OvoCrocodilo", r.d.ovo and not r.d.ovoFim or nil); plr:SetAttribute("OvoCrocodiloFim", r.d.ovo and r.d.ovoFim or nil) end
 		ev:Fire(uid)
 	end
 	return true
@@ -271,7 +272,7 @@ local function entrou(plr)
 		r.ok = true
 	else warn("[CrocodiloJogador] dados de " .. plr.Name .. " nao carregaram: sem crocodilo nesta sessao, nada sera gravado") end
 	r.pronto = true; plr:SetAttribute("CrocodiloDados", r.ok and "ok" or "erro")
-	if r.ok then plr:SetAttribute("NinhoCrocodiloVolta", r.d.ninhoVolta); plr:SetAttribute("OvoCrocodilo", r.d.ovo or nil); ev:Fire(uid) end
+	if r.ok then plr:SetAttribute("NinhoCrocodiloVolta", r.d.ninhoVolta); plr:SetAttribute("OvoCrocodilo", r.d.ovo and not r.d.ovoFim or nil); plr:SetAttribute("OvoCrocodiloFim", r.d.ovo and r.d.ovoFim or nil); ev:Fire(uid) end
 	if plr.Character then comPersonagem(plr, plr.Character) end
 end
 function J.iniciar()

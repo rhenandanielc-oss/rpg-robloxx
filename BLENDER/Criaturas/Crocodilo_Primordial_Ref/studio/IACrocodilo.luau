@@ -36,7 +36,7 @@ return function(M, I)
 	local function podUsou(n) podT[n] = os.clock() end
 	-- 21/12 mesmo lote (usuario: ovo "muito mais dificil"; "Guarda e ninho perigoso"): quem pega o ovo e perseguido por todos os
 	-- crocodilos perto do ninho, sem limite de golpes, tempo ou "vez", ate se afastar do ninho (raio) ou acabar o tempo. Ver M.IA.alarme.
-	local ALARME = {raio = 130, seg = 90}
+	local ALARME = {raio = 260, seg = 90, terra = 24, agua = 22, ninho = 34}       -- ninho: a guarda ataca quem chega a isto do ninho, mesmo parado. 26/12 "Ninhos dificeis": persegue mais longe e em disparada (era 130 studs, 8,75 e 10,5) [PROVISORIO]
 	local ID = CFG.Idade; local S_ = ID and ID.S or 1
 	if ID then for _, k in ipairs({"vel_andar", "vel_nado", "vel_corrida", "vel_ataque_agua"}) do K[k] *= ID.vel end end
 	-- 20/12 usuario: "ele deve andar mais, devagar porem ir andando pelo rio". Passeio na agua do SELVAGEM: lento, trecho atras de trecho,
@@ -231,8 +231,21 @@ return function(M, I)
 		I.mover(CFrame.new(old.Position) * (cf - cf.Position)); if not dentroSolido() then return false end
 		I.mover(old); return false
 	end
+	-- 26/12 lote "Pedras novas e ninhos certos": CALMO (patrulha, pausa) o corpo nao entra na coroa do ninho; na briga a guarda alcanca quem esta nele
+	COL.ninhoC = {t = -math.huge}
+	COL.ninho = function()
+		local c = COL.ninhoC
+		if os.clock() - c.t > 5 then c.t = os.clock(); local n = workspace:FindFirstChild("Ninho_CrocodiloPrimordial"); c.p = nil; if n then local cf, s = n:GetBoundingBox(); c.p = cf.Position; c.r = math.max(s.X, s.Z) / 2 end end
+		return c.p, c.r
+	end
 	local function afastar(novo, look, dt)
 		if SEP.r <= 0 then return novo end
+		local np, nr = COL.ninho()
+		if COL.ligado and np and not ia.ovo and (ia.estado == "patrulha" or ia.estado == "pausa") and ((novo - np) * XZ).Magnitude < nr + 24 * S_ then
+			local mv, pen = nil, 0
+			for _, a in ipairs(SEP.corpo) do local v = ((novo + look * a[1] * S_) - np) * XZ; local p_ = a[2] * S_ + nr + 0.2 - v.Magnitude; if p_ > pen then pen, mv = p_, v end end
+			if pen > 0 and mv.Magnitude > 0.05 then novo += mv.Unit * math.min(pen, SEP.vel * dt) end
+		end
 		for _, c in ipairs(outrosCorpos(novo)) do                   -- 21/12: outros animais e jogadores
 			local mv, pen = nil, 0
 			for _, a in ipairs(SEP.corpo) do for _, b in ipairs(c.pontos) do
@@ -290,7 +303,7 @@ return function(M, I)
 		end
 		est.naAgua = agua
 		local _, yaw = cf:ToOrientation(); local d = dir and dif(yaw, math.atan2(-dir.X, -dir.Z)) or 0
-		local taxa = math.rad(agua and K.giro_agua or K.giro_terra)
+		local taxa = math.rad(agua and K.giro_agua or K.giro_terra) * (ia.ovo and 2 or 1)   -- 26/12: atras do ladrao vira e arranca mais rapido
 		local wAlvo = dir and math.clamp(d * 2.5, -taxa, taxa) or 0
 		liv.w += math.clamp(wAlvo - liv.w, -math.rad(K.giro_acel) * dt, math.rad(K.giro_acel) * dt)
 		local giro = liv.w * dt
@@ -299,7 +312,7 @@ return function(M, I)
 			alvoV = agua and velA or velT
 			if math.abs(d) > math.rad(50) then alvoV = agua and alvoV * 0.35 or 0 end   -- em terra vira no lugar
 		end
-		local ac = alvoV > liv.v and (agua and MC.acel_nado or MC.acel) or MC.frear * 0.7
+		local ac = (alvoV > liv.v and (agua and MC.acel_nado or MC.acel) or MC.frear * 0.7) * (ia.ovo and 2.5 or 1)
 		liv.v += math.clamp(alvoV - liv.v, -ac * dt, ac * dt); yaw += giro
 		local rot = CFrame.Angles(0, yaw, 0); local novo = pos + rot.LookVector * liv.v * dt
 		novo = afastar(novo, rot.LookVector, dt)                     -- 14/12: nao entra no corpo do vizinho
@@ -338,7 +351,7 @@ return function(M, I)
 			if liv.v < 0.3 then
 				if math.abs(wg) > 6 then anim(wg > 0 and "VirarEsquerda" or "VirarDireita", math.clamp(math.abs(wg) / 45, 0.6, 1)) else anim("Repouso") end
 			elseif liv.v <= 3.8 * S_ then anim("Andar", math.max(0.5, liv.v / MC.vel_andar_clipe))
-			else anim("Corrida", math.clamp(liv.v / MC.vel_corrida_clipe, 0.55, S_ < 1 and math.min(2.4, 1.1 / S_) or 1.1)) end
+			else anim("Corrida", math.clamp(liv.v / MC.vel_corrida_clipe, 0.55, S_ < 1 and math.min(2.4, 1.1 / S_) or ia.ovo and 2.4 or 1.1)) end
 		end
 		return parede
 	end
@@ -407,19 +420,25 @@ return function(M, I)
 	local function angulo(p) local l = I.modelo():GetPivot():PointToObjectSpace(p); return math.deg(math.atan2(-l.X, -l.Z)) end
 	local function naAgua(p) local s, f = I.medirAgua(p); return s ~= nil and s - f > 2 and p.Y < s + 3 end
 	local function alvoAFrente()
-		local melhor, dm; local t = os.clock(); local agua = est.naAgua
+		local melhor, dm; local t = os.clock(); local agua = est.naAgua; local nin = K.guarda and workspace:GetAttribute("NinhoCrocodiloPos")
 		for a, s in pairs(vistos) do
 			local c = I.alvoValido(a) and ((I.raiz:FindFirstChild("Arena") and a:IsDescendantOf(I.raiz.Arena)) or game:GetService("Players"):GetPlayerFromCharacter(a) ~= nil or K.mapa) and I.centro(a)
 			local recente = c and (t - s.moveu < K.memoria or (K.ve_parado and agua and naAgua(c)))   -- 15/12: parado na agua tambem conta
-			if c and recente and t > (ia.calma[a] or 0) and ((c - K.centro) * XZ).Magnitude < K.raio + 10 then
+			local invade = nin and c and (c - nin).Magnitude < ALARME.ninho and (game:GetService("Players"):GetPlayerFromCharacter(a) ~= nil or M.ehAnimal(a))   -- 26/12: chegou ao ninho
+			if c and (recente or invade) and t > (ia.calma[a] or 0) and ((c - K.centro) * XZ).Magnitude < K.raio + 10 then
 				local d = distCorpo(c)
 				if mesmaEspecie(a) then d = math.huge end                -- 10/12: nunca comeca briga com crocodilo
 				local serve = d <= (agua and K.ve_agua or K.ve_terra)   -- na agua: so quem esta nela ou na beirada (12 studs)
 				if agua and not naAgua(c) then local q = c + ((K.agua - c) * XZ).Unit * 12; local s2, f2 = I.medirAgua(q); serve = serve and s2 ~= nil and s2 - f2 > 2 end
+				if invade and d < 1000 then serve = true end
 				if serve and (not dm or d < dm) then melhor, dm = a, d end
 			end
 		end
 		return melhor, dm
+	end
+	local function invasor(a)                                    -- 26/12: esta em cima do ninho = a guarda nao desiste (golpes, tempo)
+		local nin = K.guarda and modo() == "selvagem" and workspace:GetAttribute("NinhoCrocodiloPos"); local c = nin and I.alvoValido(a) and I.centro(a)
+		return c and (c - nin).Magnitude < ALARME.ninho or false
 	end
 	local function agressor()
 		local a = est.agressor
@@ -854,8 +873,8 @@ return function(M, I)
 				if not vivo(tok) then return end
 				c = I.alvoValido(a) and I.centro(a) or c; dC, ang = distCabeca(c), angulo(c)
 			end
-			if not defesa and not comida and not ovo and golpes >= K.golpes_max then return desistir(tok, a, "ja atacou " .. golpes .. " vezes") end
-			if not defesa and not comida and not ovo and os.clock() - t0 > 40 then return desistir(tok, a, "tempo") end
+			if not defesa and not comida and not ovo and golpes >= K.golpes_max and not invasor(a) then return desistir(tok, a, "ja atacou " .. golpes .. " vezes") end
+			if not defesa and not comida and not ovo and os.clock() - t0 > 40 and not invasor(a) then return desistir(tok, a, "tempo") end
 			if modo() == "selvagem" and not defesa and not comida and not ovo and ((c - K.centro) * XZ).Magnitude > K.raio + 12 then return desistir(tok, a, "saiu do territorio") end   -- 21/12: com dono nao tem territorio (revidava e desistia na hora longe do lago de teste)
 			local h = M.humDe(a)
 			if a:GetAttribute("Caido") and not M.ehAnimal(a) and modo() == "selvagem" and h.Health / h.MaxHealth <= CFG.Finalizacao.vidaAlvoMax and dC < 12 then
@@ -880,15 +899,18 @@ return function(M, I)
 						golpes += 1; estado("emboscada"); podUsou("emb")      -- 21/12: agua rasa = salta da agua (sem submergir)
 						local r = usar(tok, function() return M.emboscada() end, 12); if r ~= "iniciado" then golpes -= 1; I.log("IA: emboscada na agua rasa nao saiu (%s)", tostring(r)) end
 					else
-						if dC > 5 then irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_ataque_agua, 1, 5, function() local q = I.centro(a); if not q or distCabeca(q) < 4 then return "perto" end end) end
+						if dC > 5 then irPara(tok, function() return I.centro(a) end, K.vel_andar, ovo and ALARME.agua or K.vel_ataque_agua, 1, 5, function() local q = I.centro(a); if not q or distCabeca(q) < 4 then return "perto" end end) end
 						local volta = recuarAgua(tok, a); if not vivo(tok) then return end   -- 11/12
 						if volta then continue end                             -- 21/12: deu a volta = mede tudo de novo
 						golpes += 1; morder(tok, a)
 					end
+				elseif ovo and dC > 6 then                               -- 26/12: ladrao em terra: sai da agua em disparada, sem preparar o salto
+					estado("persegue"); irPara(tok, function() return I.centro(a) end, ALARME.terra * S_, ALARME.agua, 1, 8, function() local q = I.centro(a); if not q or not I.alvoValido(a) or distCabeca(q) <= 4.5 or not est.naAgua or naAgua(q) then return "perto" end end)
+					if not vivo(tok) then return end
 				else                                                      -- presa na margem: chega nadando e salta
 					estado("emboscada")
 					if dC > 9 then
-						irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_ataque_agua, 1, 8, function() local q = I.centro(a); if not q or not I.alvoValido(a) or distCabeca(q) <= 8 or not liv.naAgua then return "perto" end end)
+						irPara(tok, function() return I.centro(a) end, K.vel_andar, ovo and ALARME.agua or K.vel_ataque_agua, 1, 8, function() local q = I.centro(a); if not q or not I.alvoValido(a) or distCabeca(q) <= 8 or not liv.naAgua then return "perto" end end)
 						if not vivo(tok) then return end
 					end
 					c = I.centro(a)
@@ -897,10 +919,11 @@ return function(M, I)
 					if r ~= "iniciado" then
 						golpes -= 1
 						I.log("IA: emboscada nao saiu (%s)", tostring(r))
-						if vivo(tok) and I.alvoValido(a) and (defesa or distCabeca(I.centro(a)) < 16) then   -- sobe a beira e morde
+						if vivo(tok) and I.alvoValido(a) and (defesa or ovo or distCabeca(I.centro(a)) < (K.guarda and 60 or 16)) then   -- sobe a beira e morde (26/12: a guarda do ninho vai mais longe)
 							irPara(tok, function() return I.centro(a) end, K.vel_andar, K.vel_nado, 1, 4, function() local q = I.centro(a); if not q or distCabeca(q) < 1.5 then return "perto" end end)
 							golpes += 1; morder(tok, a)
-						elseif defesa then RS.Heartbeat:Wait()
+						elseif defesa or ovo then RS.Heartbeat:Wait()
+						elseif invasor(a) then RS.Heartbeat:Wait()
 						else return desistir(tok, a, "fora de alcance") end
 					end
 				end
@@ -914,11 +937,18 @@ return function(M, I)
 				-- 15/12 usuario: "so desiste se a pessoa fugir". Com K.so_fuga o tempo (persegue_s) e a distancia (persegue_dist) so contam
 				-- enquanto o alvo se AFASTA da boca; alvo parado ou sendo alcancado = continua. Territorio igual. RETORNO: K.so_fuga = false.
 				estado("persegue"); local tc = os.clock(); local dAnt, tAnt = nil, os.clock()
-				irPara(tok, function() return I.centro(a) end, K.vel_corrida, K.vel_ataque_agua, 1, (defesa or ovo) and 8 or math.max(0.2, K.persegue_s - corrida), function()
+				irPara(tok, function() return I.centro(a) end, ovo and ALARME.terra * S_ or K.vel_corrida, ovo and ALARME.agua or K.vel_ataque_agua, 1, (defesa or ovo) and 8 or math.max(0.2, K.persegue_s - corrida), function()
 					local q = I.centro(a); if not q or not I.alvoValido(a) then return "sem_alvo" end
 					local dq, agora_ = distCabeca(q), os.clock()
 					if K.so_fuga and dAnt and dq > dAnt + 0.01 then corrida += agora_ - tAnt; afast += dq - dAnt end
 					dAnt, tAnt = dq, agora_
+					if ovo and dq <= 7.5 then                          -- 26/12: quem corre leva a mordida sem ele parar; parado = golpe de sempre
+						local vA = a.PrimaryPart and (a.PrimaryPart.AssemblyLinearVelocity * XZ).Magnitude or 0
+						if vA > 7 then
+							if agora_ > (ia.mordeEm or 0) and math.abs(angulo(q)) < 40 then ia.mordeEm = agora_ + 1.3; golpes += 0.5; M.mordidaCorrendo(a, function() local z = I.alvoValido(a) and I.centro(a); return z and distCabeca(z) < 8.5 end) end
+							return
+						end
+					end
 					if dq <= 5 then return "perto" end
 					if not defesa and not ovo and not levaComida() and fugiuLonge() > K.persegue_dist then return "longe" end
 					if vidaFrac() < K.vida_baixa and modo() == "selvagem" then return "vida" end
@@ -1033,6 +1063,7 @@ return function(M, I)
 			if uso == "descanso" and fnd.em then c = nil end
 			for i = 1, c and 16 or 0 do
 				local ang, r = math.random() * 2 * math.pi, uso == "travessia" and 6 + math.random() * 26 or (i - 1)
+				local np, nr = COL.ninho(); if uso == "descanso" and np and ((np - c) * XZ).Magnitude < 4 then r = nr + 12 * S_ + (i - 1) * 0.6 end   -- 26/12: descansa AO LADO do ninho, nao em cima
 				local p = Vector3.new(c.X + math.cos(ang) * r, pos.Y, c.Z + math.sin(ang) * r)
 				if planoEm(p) == quer and (not fnd.em or yFundo(p)) and caminhoLivre(pos, p, quer) then ia.meta = nil; return p, quer, uso, c end
 				if i % 8 == 0 then RS.Heartbeat:Wait(); if not vivo(tok) then return end end

@@ -1,0 +1,416 @@
+{
+  "name": "Bufalo_RPG",
+  "servePort": 34873,
+  "servePlaceIds": [
+    114230639394991
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "Choco": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Choco": {
+          "$path": "../refugio/src/compartilhado/Choco.luau"
+        },
+        "EfeitosNascer": {
+          "$path": "../refugio/src/compartilhado/EfeitosNascer.luau"
+        }
+      },
+      "Contato_Dados": {
+        "$path": "../contato/src/Contato_Dados.luau"
+      },
+      "Sons_Sincronia": {
+        "$path": "../fauna/src/replicado/Sons_Sincronia.luau"
+      },
+      "Sons_Bichos": {
+        "$path": "../fauna/src/replicado/Sons_Bichos.luau"
+      },
+      "Bufalo_Clipes": {
+        "$path": "src/replicado/Bufalo_Clipes.luau"
+      },
+      "Bufalo_Imagens": {
+        "$path": "src/replicado/Bufalo_Imagens.luau"
+      },
+      "Leao_Clipes": {
+        "$path": "../leao/src/replicado/Leao_Clipes.luau"
+      },
+      "Leao_Imagens": {
+        "$path": "../leao/src/replicado/Leao_Imagens.luau"
+      },
+      "Escorpiao_Clipes": {
+        "$path": "../escorpiao/src/replicado/Escorpiao_Clipes.luau"
+      },
+      "Escorpiao_Imagens": {
+        "$path": "../escorpiao/src/replicado/Escorpiao_Imagens.luau"
+      },
+      "Bichos_Dados": {
+        "$path": "../bichos/src/replicado/Bichos_Dados.luau"
+      },
+      "Bichos_Kit": {
+        "$path": "../bichos/src/replicado/Bichos_Kit.luau"
+      },
+      "Cerbero_Clipes": {
+        "$path": "../bichos/src/replicado/Cerbero_Clipes.luau"
+      },
+      "Lagarto_Clipes": {
+        "$path": "../bichos/src/replicado/Lagarto_Clipes.luau"
+      },
+      "Mar_Batidas": {
+        "$path": "../bichos/src/replicado/Mar_Batidas.luau"
+      },
+      "Serpente_Clipes": {
+        "$path": "../bichos/src/replicado/Serpente_Clipes.luau"
+      },
+      "Leviata_Clipes": {
+        "$path": "../bichos/src/replicado/Leviata_Clipes.luau"
+      },
+      "LoboArtico_Clipes": {
+        "$path": "../bichos/src/replicado/LoboArtico_Clipes.luau"
+      },
+      "Urso_Clipes": {
+        "$path": "../bichos/src/replicado/Urso_Clipes.luau"
+      },
+      "Urso_Efeitos": {
+        "$path": "../bichos/src/replicado/Urso_Efeitos.luau"
+      },
+      "Bichos_Visual": {
+        "$path": "../bichos/src/replicado/Bichos_Visual"
+      },
+      "Bichos_Sons": {
+        "$path": "../bichos/src/replicado/Bichos_Sons.luau"
+      },
+      "Combate_Dragoes": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "ForaDaLente": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/ForaDaLente.luau"
+        },
+        "SonsFogo": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/SonsFogo.luau"
+        },
+        "SonsGelo": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/SonsGelo.luau"
+        },
+        "SonsSombra": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/SonsSombra.luau"
+        },
+        "VFXCombate": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/VFXCombate.luau"
+        },
+        "VFXFogo": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/VFXFogo.luau"
+        },
+        "VFXGelo": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/VFXGelo.luau"
+        },
+        "VFXSombra": {
+          "$path": "../dragoes/src/replicado/Combate_Dragoes/VFXSombra.luau"
+        }
+      },
+      "Montaria_Dragoes": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "AnimCavaleiro": {
+          "$path": "../dragoes/src/replicado/Montaria_Dragoes/AnimCavaleiro.luau"
+        },
+        "ConfigMontaria": {
+          "$path": "../dragoes/src/replicado/Montaria_Dragoes/ConfigMontaria.luau"
+        },
+        "SonsConfig": {
+          "$path": "../dragoes/src/replicado/Montaria_Dragoes/SonsConfig.luau"
+        }
+      },
+      "VFX_Dragoes": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "ConfigAsas": {
+          "$path": "../dragoes/src/replicado/VFX_Dragoes/ConfigAsas.luau"
+        },
+        "EfeitosAsas": {
+          "$path": "../dragoes/src/replicado/VFX_Dragoes/EfeitosAsas.luau"
+        }
+      },
+      "Comportamento_Dragoes": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "EstadosDragao": {
+          "$path": "../dragoes/src/replicado/Comportamento_Dragoes/EstadosDragao.luau"
+        }
+      },
+      "MovimentoVivo": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Perfis": {
+          "$path": "../dragoes/src/replicado/MovimentoVivo/Perfis.luau"
+        }
+      },
+      "Animacoes_Wyvern": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Apelidos": {
+          "$path": "../dragoes/src/replicado/Animacoes_Wyvern/Apelidos.luau"
+        }
+      },
+      "Dragoes_Aparencia": {
+        "$path": "../dragoes/src/replicado/Dragoes_Aparencia.luau"
+      },
+      "HoraDoMundo": {
+        "$path": "../sistemas/graficos_src/HoraDoMundo.luau"
+      },
+      "Efeitos_Grandes": {
+        "$path": "../bichos/src/replicado/Efeitos_Grandes.luau"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "Bufalo_Mundo": {
+        "$path": "src/servidor/Bufalo_Mundo",
+        "$ignoreUnknownInstances": true
+      },
+      "Fauna_Mundo": {
+        "$className": "Script",
+        "$ignoreUnknownInstances": true,
+        "Bicho": {
+          "$path": "../fauna/src/servidor/Fauna_Mundo/Bicho.luau"
+        },
+        "Especies": {
+          "$path": "../fauna/src/servidor/Fauna_Mundo/Especies.luau"
+        }
+      },
+      "Leao_Mundo": {
+        "$path": "../leao/src/servidor/Leao_Mundo",
+        "$ignoreUnknownInstances": true
+      },
+      "Escorpiao_Mundo": {
+        "$path": "../escorpiao/src/servidor/Escorpiao_Mundo",
+        "$ignoreUnknownInstances": true
+      },
+      "Bichos_Mundo": {
+        "$path": "../bichos/src/servidor/Bichos_Mundo",
+        "$ignoreUnknownInstances": true
+      },
+      "Dragoes_Combate": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Alvos": {
+          "$path": "../dragoes/src/servidor/Dragoes_Combate/Alvos.luau"
+        },
+        "ConfigCombate": {
+          "$path": "../dragoes/src/servidor/Dragoes_Combate/ConfigCombate.luau"
+        },
+        "Nucleo": {
+          "$path": "../dragoes/src/servidor/Dragoes_Combate/Nucleo.luau"
+        },
+        "Passivas": {
+          "$path": "../dragoes/src/servidor/Dragoes_Combate/Passivas.luau"
+        }
+      },
+      "IA_Dragao": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Cerebro": {
+          "$path": "../dragoes/src/servidor/IA_Dragao/Cerebro.luau"
+        },
+        "Compartilhado": {
+          "$path": "../dragoes/src/servidor/IA_Dragao/Compartilhado.luau"
+        },
+        "Config": {
+          "$path": "../dragoes/src/servidor/IA_Dragao/Config.luau"
+        },
+        "Locomotor": {
+          "$path": "../dragoes/src/servidor/IA_Dragao/Locomotor.luau"
+        },
+        "Luta": {
+          "$path": "../dragoes/src/servidor/IA_Dragao/Luta.luau"
+        },
+        "Territorio": {
+          "$path": "../dragoes/src/servidor/IA_Dragao/Territorio.luau"
+        }
+      },
+      "Combate_Wyvern": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "ArranqueAsa": {
+          "$path": "../dragoes/src/servidor/Combate_Wyvern/ArranqueAsa.luau"
+        },
+        "Ferroada": {
+          "$path": "../dragoes/src/servidor/Combate_Wyvern/Ferroada.luau"
+        },
+        "LaminaVento": {
+          "$path": "../dragoes/src/servidor/Combate_Wyvern/LaminaVento.luau"
+        },
+        "Rasante": {
+          "$path": "../dragoes/src/servidor/Combate_Wyvern/Rasante.luau"
+        },
+        "SoproPredatorio": {
+          "$path": "../dragoes/src/servidor/Combate_Wyvern/SoproPredatorio.luau"
+        },
+        "ToxinaFerrao": {
+          "$path": "../dragoes/src/servidor/Combate_Wyvern/ToxinaFerrao.luau"
+        }
+      },
+      "Dragoes_Mundo": {
+        "$path": "../dragoes/src/servidor/Dragoes_Mundo",
+        "$ignoreUnknownInstances": true
+      },
+      "Dragao_Jogador": {
+        "$path": "../dragoes/src/servidor/Dragao_Jogador",
+        "$ignoreUnknownInstances": true
+      },
+      "Dragoes_Combate_Servidor": {
+        "$path": "../dragoes/src/servidor/Dragoes_Combate_Servidor.server.luau"
+      },
+      "IA_Dragao_Servidor": {
+        "$path": "../dragoes/src/servidor/IA_Dragao_Servidor.server.luau"
+      },
+      "Montaria_Dragao_Servidor": {
+        "$path": "../dragoes/src/servidor/Montaria_Dragao_Servidor.server.luau"
+      },
+      "RastroBreu_Servidor": {
+        "$path": "../dragoes/src/servidor/RastroBreu_Servidor.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "Choco_Cliente": {
+          "$path": "../refugio/src/cliente/Choco_Cliente.client.luau"
+        },
+        "Contato_Cliente": {
+          "$path": "../contato/src/Contato_Cliente.client.luau"
+        },
+        "Sons_Bichos_Cliente": {
+          "$path": "../fauna/src/cliente/Sons_Bichos_Cliente.client.luau"
+        },
+        "Bufalo_Cliente": {
+          "$path": "src/cliente/Bufalo_Cliente.client.luau"
+        },
+        "Bufalo_Aparencia": {
+          "$path": "src/cliente/Bufalo_Aparencia.client.luau"
+        },
+        "Bufalo_Jogador": {
+          "$path": "src/cliente/Bufalo_Jogador.client.luau"
+        },
+        "Bufalo_Efeitos": {
+          "$path": "src/cliente/Bufalo_Efeitos.client.luau"
+        },
+        "Bufalo_Aura": {
+          "$path": "src/cliente/Bufalo_Aura.client.luau"
+        },
+        "Leao_Cliente": {
+          "$path": "../leao/src/cliente/Leao_Cliente.client.luau"
+        },
+        "Leao_Aparencia": {
+          "$path": "../leao/src/cliente/Leao_Aparencia.client.luau"
+        },
+        "Leao_Jogador": {
+          "$path": "../leao/src/cliente/Leao_Jogador.client.luau"
+        },
+        "Leao_Efeitos": {
+          "$path": "../leao/src/cliente/Leao_Efeitos.client.luau"
+        },
+        "Leao_Aura": {
+          "$path": "../leao/src/cliente/Leao_Aura.client.luau"
+        },
+        "Escorpiao_Cliente": {
+          "$path": "../escorpiao/src/cliente/Escorpiao_Cliente.client.luau"
+        },
+        "Escorpiao_Aparencia": {
+          "$path": "../escorpiao/src/cliente/Escorpiao_Aparencia.client.luau"
+        },
+        "Escorpiao_Jogador": {
+          "$path": "../escorpiao/src/cliente/Escorpiao_Jogador.client.luau"
+        },
+        "Escorpiao_Efeitos": {
+          "$path": "../escorpiao/src/cliente/Escorpiao_Efeitos.client.luau"
+        },
+        "Escorpiao_Aura": {
+          "$path": "../escorpiao/src/cliente/Escorpiao_Aura.client.luau"
+        },
+        "Escorpiao_Patas": {
+          "$path": "../escorpiao/src/cliente/Escorpiao_Patas.client.luau"
+        },
+        "Bichos_Cliente": {
+          "$path": "../bichos/src/cliente/Bichos_Cliente.client.luau"
+        },
+        "Bichos_Jogador": {
+          "$path": "../bichos/src/cliente/Bichos_Jogador.client.luau"
+        },
+        "Bichos_Aparencia": {
+          "$path": "../bichos/src/cliente/Bichos_Aparencia.client.luau"
+        },
+        "Bichos_Aura": {
+          "$path": "../bichos/src/cliente/Bichos_Aura.client.luau"
+        },
+        "Bichos_Efeitos": {
+          "$path": "../bichos/src/cliente/Bichos_Efeitos.client.luau"
+        },
+        "ArranqueAsa_Cliente": {
+          "$path": "../dragoes/src/cliente/ArranqueAsa_Cliente.client.luau"
+        },
+        "Dragoes_Grandes_Cliente": {
+          "$path": "../dragoes/src/cliente/Dragoes_Grandes_Cliente.client.luau"
+        },
+        "Dragao_Jogador": {
+          "$path": "../dragoes/src/cliente/Dragao_Jogador.client.luau"
+        },
+        "EfeitosAsas_Cliente": {
+          "$path": "../dragoes/src/cliente/EfeitosAsas_Cliente.client.luau"
+        },
+        "Ferroada_Cliente": {
+          "$path": "../dragoes/src/cliente/Ferroada_Cliente.client.luau"
+        },
+        "LaminaVento_Cliente": {
+          "$path": "../dragoes/src/cliente/LaminaVento_Cliente.client.luau"
+        },
+        "MarcaSombria_Cliente": {
+          "$path": "../dragoes/src/cliente/MarcaSombria_Cliente.client.luau"
+        },
+        "Montaria_Dragao_Cliente": {
+          "$path": "../dragoes/src/cliente/Montaria_Cliente.client.luau"
+        },
+        "MovimentoVivo_Cliente": {
+          "$path": "../dragoes/src/cliente/MovimentoVivo_Cliente.client.luau"
+        },
+        "OndulacaoAgua_Cliente": {
+          "$path": "../dragoes/src/cliente/OndulacaoAgua_Cliente.client.luau"
+        },
+        "RastroBreu_Cliente": {
+          "$path": "../dragoes/src/cliente/RastroBreu_Cliente.client.luau"
+        },
+        "SonsDragao_Cliente": {
+          "$path": "../dragoes/src/cliente/SonsDragao_Cliente.client.luau"
+        },
+        "SoproPredatorio_Cliente": {
+          "$path": "../dragoes/src/cliente/SoproPredatorio_Cliente.client.luau"
+        },
+        "SuavizarDragao_Cliente": {
+          "$path": "../dragoes/src/cliente/SuavizarDragao_Cliente.client.luau"
+        },
+        "ToxinaFerrao_Cliente": {
+          "$path": "../dragoes/src/cliente/ToxinaFerrao_Cliente.client.luau"
+        },
+        "VFXCombate_Cliente": {
+          "$path": "../dragoes/src/cliente/VFXCombate_Cliente.client.luau"
+        },
+        "VentoMergulho_Cliente": {
+          "$path": "../dragoes/src/cliente/VentoMergulho_Cliente.client.luau"
+        },
+        "VentoAsas_Cliente": {
+          "$path": "../dragoes/src/cliente/VentoAsas_Cliente.client.luau"
+        }
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true
+    }
+  }
+}

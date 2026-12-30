@@ -1,5 +1,10 @@
 # Urso Silvestre — ficha-resumo do subchat (03/11/2026)
 
+> **28/12/2026 — no jogo (rpg_roblox), sem salvar; aguarda a aprovação do usuário.** Ordem dele de 27/12: "crie os animais que ainda faltam". Esta nota vale sobre os trechos antigos que dizem "não existe no Studio".
+> - Pronto: selvagem com território, ninho e roubo do ovo; ovo no Refúgio, idades, montaria no Adulto, poderes, defesa do dono, cores e pele lendária. Hoje com o corpo antigo aprovado. O Golpe Colossal acerta quando as patas chegam ao chão (1,93 s do movimento).
+> - Código: `DOCS/bichos/src/servidor/Bichos_Mundo/Especies/Urso`. Modelo final: `BLENDER/Criaturas/Envio_2712/Urso` (espera a pasta ser liberada no Studio).
+> - PROVISÓRIO: números; o ninho com ovo (em 10/11 a decisão era "sem ninho" na toca). Situação geral: `DOCS/criaturas/PROGRESSO-TODOS-OS-ANIMAIS.md`.
+
 Subchat responsável: **Urso Silvestre** (grupo Floresta Ancestral). Mapa dos chats: `DOCS/ORGANIZACAO-CHATS.md`.
 Fontes: RPG_01 e RPG_02 ATUALIZADOS (texto extraído nas notas da sessão principal). A **ATUALIZAÇÃO OFICIAL de 30/10/2026** prevalece sobre o histórico.
 Esta ficha só resume. Em caso de dúvida, vale o documento oficial.
@@ -182,6 +187,13 @@ Ficha histórica de combate (aprovada antes de 30/10, ainda não revista para o 
 - **Montanhas Altas** (`DOCS/estado/mundo-montanhas.md`, memória `bioma-montanhas-urso`): foram criadas as tocas `Toca_Urso_Norte/Sul/Cumes` (antes também Leste).
   - Na **V8 (22/10)**, por decisão do criador, **os ursos foram retirados das Montanhas** ("urso é da Floresta"). A fauna oficial de lá é só Dragão das Montanhas e Wyvern.
   - As cavernas ficaram como exploráveis/refúgio genérico. **Registrado apenas, nada mudado.**
+- **Ninho do urso (10/11/2026, AGUARDANDO AVALIAÇÃO):** `Caverna_Montanha_Urso.Ninho_Urso` no `rpg_roblox` (fundo da câmara). Raios: defesa 22, alerta 40, perseguição 60. Sem IA nem coleta. Ver `v2/LEIA-ME-v2.md`.
+- **Caverna do ninho remodelada pela foto (10/11/2026, AGUARDANDO AVALIAÇÃO):** teto rebaixado em lajes (folga 18 no corredor, 20–25 na câmara), bloco da boca retirado, laje de abrigo, luz neutra. Urso real sem toques com agente raio 5/altura 16. Ver `v2/LEIA-ME-v2.md`.
+- **Refino exterior/interior da caverna pela prancha (10/11/2026, AGUARDANDO AVALIAÇÃO):** lajes na fachada, estratos/sulcos/alcovas no interior, pilar e ninho preservados; Play ida/volta OK; urso r5 sem toques com ponto intermediário (156,−1122). Ver `v2/LEIA-ME-v2.md`.
+- **Ajuste "medo + detalhes" da caverna (10/11/2026, AGUARDANDO AVALIAÇÃO):** vestígios (estalactites, ossos, pegadas, arranhões), piso escuro, escuridão mais forte. Ver `v2/LEIA-ME-v2.md`.
+- **Desgaste da caverna (10/11/2026, AGUARDANDO AVALIAÇÃO):** umidade, erosão, rachaduras, talude, desmoronamentos; rota do urso r5 sem toques. Ver `v2/LEIA-ME-v2.md`.
+- **Sem ninho (10/11/2026, pedido do usuário):** a caverna é a toca onde a ursa cria os filhotes, como na vida real. `Ninho_Urso` → `Toca_Urso` (sem ovo/cama). Filhotes ainda não definidos. Ver `v2/LEIA-ME-v2.md`.
+- **Ovo na toca, sem ninho; sem filhotes selvagens (10/11/2026, pedido do usuário):** `Toca_Urso.Ovo_Urso` no chão, Ovos=1, reaparecimento 30–60 min. Estágios Bebê/Jovem/Pré-adulto/Ancião: ADIADOS (usuário 10/11: decidir junto com todas as próximas criaturas).
 - Observação: "Urso Gigante" (guardião/raid) aparece nos marcadores do mapa, mas **não está** no RPG_02 como forma. Tratar como [PENDENTE]: guardião adulto selvagem do Urso Silvestre ou coisa à parte? Não inventar.
 
 ## 6. Pendências
@@ -218,6 +230,9 @@ Ficha histórica de combate (aprovada antes de 30/10, ainda não revista para o 
    - **Antes de implementar:** proposta técnica (separar malha? ossos novos? pesos? como preservar o rig e os clipes) com aprovação específica.
    - **Demonstração:** sem vento × intensidades diferentes, lado a lado, fiel a `REFERENCIAS/floresta-ancestral/urso-silvestre/urso-silvestre-referencia.png`, com o custo de desempenho.
    - Detalhes em `v2/LEIA-ME-v2.md`, seção "Requisito futuro: pelo ao vento" (opção A feita no Blender em 04/11, variante `rig/vento/`, deformação dos clipes idêntica; aguardando avaliação; Roblox não testado).
+
+- **Passos por tipo de solo (pedido do usuário, repassado pelo chat do Lobo Ancestral em 10/12/2026; PENDENTE, nada feito):** "passe essa funcao a todos os outros chats, dou permissão, deve ter som de passo a cada tipo de solo". Guia e código modelo: `DOCS/PASSOS-POR-SOLO.md`. Fazer no próximo lote do urso; medir `pataSobe`, `pataBate` e `pataAr` no rig do urso e usar tom grave, calmo e baixo. O pedido não libera salvar, publicar nem mexer em arquivo compartilhado.
+- **Sons do urso (10/12/2026; pedido "Faca um video com os sons"; AGUARDA aprovação do usuário).** Só cliente: `src/ReplicatedStorage/SonsUrso.luau` (9883/446251435) e `src/StarterPlayer/StarterPlayerScripts/UrsoSons_Cliente.client.luau` (8893/680471826), instalados iguais no rpg_roblox (Edit); place NÃO salvo, sem commit. Passos em 7 solos (peso grave + solo), respiração, farejada, sacudida, ronco, bufo e estalo de dentes (aviso), rosnado, mordida, patada e rugido (urso polar + leão grave). Desligar: `S.ligado = false`. Números e sons provisórios. Vídeo: `review/urso_ia/IA_Urso_9_Sons.mp4`. Teste: Play de 1 jogador, 39/39 áudios carregados, ~0,03 ms por quadro. Achado: o chão da toca usa o material Mud, então lá o passo soa como lama. Não testado: 2 jogadores, celular real, água, som de acerto do golpe (não existe) e sons dos poderes/montaria.
 
 ## 7. Próximos passos sugeridos (aguardando aprovação; nada iniciado)
 - **A.** O criador define elemento + kit (passiva/ativas). Esta ficha é atualizada com [OFICIAL].

@@ -1088,6 +1088,37 @@ do
 		return b
 	end
 	local bS, bD = botao("subir", "SUBIR"), botao("descer", "AFUNDAR")
+	-- 22/12 lanterna do capacete: botao (L no PC) so no fundo; o servidor decide. Acesa, a agua "abre" so na tela deste jogador: sai a
+	-- nuvem de particulas, o desfoque e o escuro que o Ambiente_Biomas poe na camera submersa (ele continua rodando e volta ao apagar).
+	local bL = botao("lanterna", "LANTERNA"); local aberta = false
+	local Luz = game:GetService("Lighting"); local tirados = {}
+	local BREU = {Ambient = Color3.fromRGB(104, 118, 100), OutdoorAmbient = Color3.fromRGB(104, 118, 100), Brightness = 1, ExposureCompensation = 0.45, EnvironmentDiffuseScale = 0.45, EnvironmentSpecularScale = 0.2}
+	local antes, alvo, vigias, ySup = {}, {}, {}, nil
+	local function escurecer()                                 -- raso: quase nada; a partir de ~14 studs: penumbra (r4: o breu total nao deixava ver nada)
+		local k = math.clamp(((ySup or croc:GetPivot().Position.Y) - croc:GetPivot().Position.Y - 2) / 12, 0, 1)
+		for p, v in pairs(BREU) do local a = antes[p]; if a ~= nil then alvo[p] = typeof(v) == "Color3" and a:Lerp(v, k) or a + (v - a) * k; Luz[p] = alvo[p] end end
+	end
+	local function pedirLuz() if Cmd and lp:GetAttribute("NoFundo") == true then Cmd:FireServer("lanterna") end end
+	bL.InputBegan:Connect(function(io)                          -- encostou = pede (Activated nao dispara no toque; igual a SUBIR/AFUNDAR)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then pedirLuz() end
+	end)
+	local function abrirAgua(sim)
+		if sim == aberta then return end; aberta = sim
+		for _, n in ipairs({"Turbidez_Submersa", "Turbidez_Perto"}) do
+			local q = workspace.CurrentCamera and workspace.CurrentCamera:FindFirstChild(n); local e = q and q:FindFirstChildOfClass("ParticleEmitter")
+			if e then e.Enabled = not sim; if sim then e:Clear() else e:Emit(120) end end
+		end
+		if sim then
+			for _, e in ipairs({Luz:FindFirstChildOfClass("DepthOfFieldEffect"), Luz:FindFirstChild("Submerso_Blur")}) do if e then table.insert(tirados, e); e.Parent = nil end end
+			-- r3 (pedido do usuario: terror): a luz do ambiente some conforme desce, so nesta tela; sobra o facho. O mapa reescreve essas
+			-- propriedades ~19x/s: a resposta e na hora em que mudam (senao piscava).
+			for p in pairs(BREU) do antes[p] = Luz[p] end; escurecer()
+			for p in pairs(BREU) do table.insert(vigias, Luz:GetPropertyChangedSignal(p):Connect(function() if alvo[p] ~= nil and Luz[p] ~= alvo[p] then Luz[p] = alvo[p] end end)) end
+		else
+			for _, e in ipairs(tirados) do e.Parent = Luz end; table.clear(tirados)
+			for _, v in ipairs(vigias) do v:Disconnect() end; table.clear(vigias); table.clear(alvo); for p, v in pairs(antes) do Luz[p] = v end; table.clear(antes)
+		end
+	end
 	-- barra de ar (alto, no meio) + aviso curto embaixo dela
 	local barra = novo("Frame", {Name = "Ar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(220, 14),
 		BackgroundColor3 = COR.fundo, BackgroundTransparency = 0.25, BorderSizePixel = 0, Visible = false}, g)
@@ -1107,7 +1138,8 @@ do
 	end)
 	UIS.InputBegan:Connect(function(io, gp)
 		if UIS:GetFocusedTextBox() then return end   -- Espaco vem como 'processado' (o pulo e do PlayerModule): so ignora digitando
-		if io.KeyCode == Enum.KeyCode.Space then teclaSub = true elseif io.KeyCode == Enum.KeyCode.C then teclaDes = true end
+		if io.KeyCode == Enum.KeyCode.Space then teclaSub = true elseif io.KeyCode == Enum.KeyCode.C then teclaDes = true
+		elseif io.KeyCode == Enum.KeyCode.L and not gp then pedirLuz() end
 	end)
 	UIS.InputEnded:Connect(function(io)
 		if io.KeyCode == Enum.KeyCode.Space then teclaSub = false elseif io.KeyCode == Enum.KeyCode.C then teclaDes = false end
@@ -1119,6 +1151,10 @@ do
 		local tem = lp:GetAttribute("CapaceteAquatico") == true
 		local vis = sou and agua and tem
 		bS.Visible = vis; bD.Visible = vis
+		local noFundo = vis and lp:GetAttribute("NoFundo") == true; local acesa = noFundo and lp:GetAttribute("LanternaAcesa") == true
+		bL.Visible = noFundo; bL.BackgroundColor3 = acesa and Color3.fromRGB(214, 190, 96) or COR.fundo; bL.TextColor3 = acesa and Color3.fromRGB(30, 28, 18) or COR.creme
+		if not noFundo then ySup = croc:GetPivot().Position.Y end
+		abrirAgua(acesa and _G.CAM_SUBMERSA ~= false); if aberta then escurecer() end
 		if vis then
 			local cel = ehCelular()
 			local ts, td = cel and "SUBIR" or "SUBIR [Espaço]", cel and "AFUNDAR" or "AFUNDAR [C]"   -- "Descer" ja e o botao de sair da sela
@@ -1130,6 +1166,8 @@ do
 			local xr, y = W - 12, g.AbsoluteSize.Y * 0.4
 			if cr and cr.AbsoluteSize.X > 0 then xr = cr.AbsolutePosition.X - o.X + cr.AbsoluteSize.X; y = cr.AbsolutePosition.Y - o.Y - 10 - 48 end
 			bD.Position = UDim2.fromOffset(xr - w, y); bS.Position = UDim2.fromOffset(xr - 2 * w - 8, y)
+			local tl = cel and "LANTERNA" or "LANTERNA [L]"; if bL.Text ~= tl then bL.Text = tl end
+			bL.Size = UDim2.fromOffset(w, 48); bL.Position = UDim2.fromOffset(xr - 3 * w - 16, y)
 		end
 		-- comando: -1 descer, 1 subir, 0 parado; repete enquanto segura (o servidor solta sozinho em 0,6 s)
 		local n = 0
@@ -1146,7 +1184,7 @@ do
 			enche.BackgroundColor3 = f < 0.25 and Color3.fromRGB(235, 90, 70) or COR.turquesa
 		end
 	end)
-	script.Destroying:Connect(function() g:Destroy() end)
+	script.Destroying:Connect(function() abrirAgua(false); g:Destroy() end)
 end
 -- direcao pelo teclado relativa a camera (quando o Humanoid sentado nao da MoveDirection, ex.: place sem PlayerModule)
 local K = Enum.KeyCode

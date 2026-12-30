@@ -72,14 +72,14 @@ end
 function M.lerGaveta(uid) if not soTeste() then return false, "fora da gaveta de teste" end return chamarDS(function() return store:GetAsync("u_" .. uid) end) end
 function M.limparGaveta(uid) if not soTeste() then return false, "fora da gaveta de teste" end return chamarDS(function() return store:RemoveAsync("u_" .. uid) end) end
 function M.gravarGaveta(uid, fn) if not soTeste() then return false, "fora da gaveta de teste" end return chamarDS(function() return store:UpdateAsync("u_" .. uid, fn) end) end   -- simula outro servidor
-local function vazio() return {v = 0, lobo = false, pedra = false, ninhoVolta = 0, regioes = {}, missoes = {}, abates = {}, guardados = {}, tarefas = {}, itens = {}, pecas = {}} end
+local function vazio() return {v = 0, lobo = false, pedra = false, ninhoVolta = 0, regioes = {}, missoes = {}, abates = {}, guardados = {}, tarefas = {}, itens = {}, pecas = {}, formadas = {}} end      -- formadas (26/12): regioes que o dono ja viu nascer
 local function temTarefa(Rg, t) if type(Rg.missao) == "table" then return table.find(Rg.missao, t) ~= nil end return Rg.missao == t end   -- 15/12 lote 3
 -- 15/12 lote 2: progresso so cresce (regioes e missoes abertas, abates, ovos guardados como contadores recebidos/liberados);
 -- duas copias juntam sem perder nem duplicar ovo (o guardado sai quando lib alcanca rec)
 local function juntarProg(d, o)
 	if type(o) ~= "table" then return end
 	local function uniao(x, y) local r = {} for k, v in pairs(x or {}) do if v then r[k] = true end end for k, v in pairs(y or {}) do if v then r[k] = true end end return r end
-	d.regioes = uniao(d.regioes, o.regioes); d.missoes = uniao(d.missoes, o.missoes)
+	d.regioes = uniao(d.regioes, o.regioes); d.missoes = uniao(d.missoes, o.missoes); d.formadas = uniao(d.formadas, o.formadas)
 	local ab = {} for k, v in pairs(d.abates or {}) do ab[k] = v end
 	for k, v in pairs(o.abates or {}) do ab[k] = math.max(ab[k] or 0, v) end
 	d.abates = ab
@@ -191,7 +191,7 @@ local function salvar(uid, motivo, regX)
 			reg.d.v = r.v; reg.tent = {}; reg.tentN = 0
 			if (reg.rev or 0) == rev then
 				reg.d.lobo, reg.d.pedra, reg.d.ovo, reg.d.ninhoVolta = r.lobo, r.pedra, r.ovo, r.ninhoVolta
-				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados
+				reg.d.regioes, reg.d.missoes, reg.d.abates, reg.d.guardados = r.regioes, r.missoes, r.abates, r.guardados; reg.d.formadas = r.formadas or {}
 				reg.d.tarefas, reg.d.itens, reg.d.pecas, reg.d.pelagem, reg.d.fixada = r.tarefas, r.itens, r.pecas, r.pelagem, r.fixada
 				local cuL = reg.d.cuida                                            -- 20/12: fome/jeito andam a cada passo sem contar revisao
 				reg.d.cresc = r.cresc; reg.d.cuida = r.cuida
@@ -322,7 +322,7 @@ local function construirArea(uid)
 	local slot = 1; while slots[slot] do slot += 1 end
 	slots[slot] = uid
 	local base = CFrame.new(RP.origem + Vector3.new(slot * RP.passo, 0, 0))
-	if RP.colunas then local c, l = (slot - 1) % RP.colunas, (slot - 1) // RP.colunas; base = CFrame.new(RP.origem + Vector3.new(c * RP.passo, 0, l * RP.passo)) end
+	if RP.colunas then local c, l = (slot - 1) % RP.colunas, (slot - 1) // RP.colunas; base = CFrame.new(RP.origem + Vector3.new(c * RP.passo, 0, l * (RP.passoZ or RP.passo))) end
 	if RP.pecasMapa and M.construirComMapa then
 		local a = M.construirComMapa(uid, slot, base); if a then return a end
 	end
@@ -389,27 +389,53 @@ local function construirArea(uid)
 	log(string.format("area do %d criada (vaga %d)", uid, slot))
 	return a
 end
+local BI                                                                   -- 26/12 Refugio_Biomas: regioes de verdade, ninhos e o ovo que choca (sem o modulo, tudo segue como antes)
+local function biomas()
+	if BI == nil then local mo = game:GetService("ServerScriptService"):FindFirstChild("Refugio_Biomas"); local ok, x = pcall(function() return mo and require(mo) end); BI = ok and x or false; if not ok then warn("[REFUGIO] Refugio_Biomas: " .. tostring(x)) end end
+	return BI or nil
+end
 local function garantirArea(uid) return areas[uid] or construirArea(uid) end
 local function apagarArea(uid)
 	local a = areas[uid]; if not a then return end
 	areas[uid] = nil; slots[a.slot] = nil; a.modelo:Destroy()
+	local Bi = biomas(); if Bi then Bi.apagar(a) end                        -- 26/12: as regioes abertas saem junto
 	if a.terreno then workspace.Terrain:FillCylinder(a.base * CFrame.new(0, -4, 0), 80, RP.raio + 56, Enum.Material.Air) end   -- morro de fora vai ate R+50
 end
 
 -- ------------------------------------------------------------------ lobo no Refugio
-local function alturaPivo() local b = SS:FindFirstChild("LoboAncestral_Modelo"); return b and b:GetAttribute("AlturaPivo") or 0 end
+local function alturaPivo() local b = SS:FindFirstChild("LoboAncestral_Modelo"); local v = b and b:GetAttribute("AlturaPivo") or 0; return math.abs(v) < 0.6 and v or 0 end      -- 26/12: o modelo do jogo traz -2 e o lobo do Refugio ficava 2 studs enterrado (mesma conta do offPiv)
 local function moverLobo(L, pos, olhar)
 	C.noChao(L, pos, olhar, alturaPivo())
 	if L.ia then L.ia.mov = nil; L.ia.andando = false end
 end
-local function exibirLobo(L, a, ficar)                                     -- guardado, mas visivel ao dono dentro da clareira
+-- 26/12: acordou no meio do ninho: levanta e pula por cima dos galhos para o lado do dono (lado livre: sem agua, degrau nem planta)
+local function pularDoNinho(L, a)
+	local m = L.modelo; local de = m:GetPivot(); local c = a.ovoCF.Position; local pl = Players:GetPlayerByUserId(L.donoUid or 0); local r = pl and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+	local d0 = ((r and (r.Position - c).Magnitude < 60 and r.Position or a.spawn.Position) - c) * Vector3.new(1, 0, 1); d0 = d0.Magnitude > 0.5 and d0.Unit or Vector3.zAxis; local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = {workspace.Terrain}
+	for _, g in ipairs({35, -35, 70, -70, 105, -105, 0, 140, -140, 180}) do
+		local d = CFrame.Angles(0, math.rad(g), 0):VectorToWorldSpace(d0); local p = Vector3.new(c.X, de.Position.Y, c.Z) + d * 9.5; local h = workspace:Raycast(p + Vector3.new(0, 12, 0), Vector3.new(0, -30, 0), rp)
+		if h and h.Material ~= Enum.Material.Water and math.abs(h.Position.Y - (de.Position.Y - 1.6)) < 1.6 and #workspace:GetPartBoundsInRadius(h.Position + Vector3.new(0, 1.6, 0), 1.2) == 0 then
+			local para = CFrame.lookAt(Vector3.new(h.Position.X, h.Position.Y + alturaPivo(), h.Position.Z), Vector3.new(h.Position.X, h.Position.Y + alturaPivo(), h.Position.Z) + d); local vira = CFrame.lookAt(de.Position, de.Position + d)
+			local t0 = os.clock(); while os.clock() - t0 < 0.4 and m.Parent do local k = (os.clock() - t0) / 0.4; m:PivotTo(de:Lerp(vira, k * k * (3 - 2 * k))); game:GetService("RunService").Heartbeat:Wait() end
+			pcall(L.C.base, "Trote", 0.12); t0 = os.clock()
+			while os.clock() - t0 < 0.7 and m.Parent and L.exibidoRefugio do local k = (os.clock() - t0) / 0.7; local q = vira.Position:Lerp(para.Position, k) + Vector3.new(0, 4 * k * (1 - k) * 2.4, 0); m:PivotTo(CFrame.new(q) * vira.Rotation * CFrame.Angles(math.rad(22 * (1 - 2 * k)), 0, 0)); game:GetService("RunService").Heartbeat:Wait() end
+			if m.Parent and L.exibidoRefugio then moverLobo(L, para.Position, d); pcall(L.C.base, "Repouso", 0.25) end
+			return
+		end
+	end
+end
+local function exibirLobo(L, a, ficar, nasce)                                     -- guardado, mas visivel ao dono dentro da clareira
 	if L.estado ~= "Refugio" or not L.refugioSalvo then return end
 	if not ficar then moverLobo(L, a.loboCF.Position, (a.spawn.Position - a.loboCF.Position) * Vector3.new(1, 0, 1)) end
 	for p, v in pairs(L.refugioSalvo) do
 		if p.Parent and (p:IsA("BasePart") or p:IsA("Decal") or p:IsA("Texture")) then p.Transparency = v[1] end
 	end
-	pcall(L.C.base, "Repouso", 0.3)
-	L.exibidoRefugio = true
+	L.exibidoRefugio = true; L.offPiv = L.offPiv or 0
+	if nasce then                                                           -- 26/12: recem-nascido: enrolado dentro da casca; acorda depois
+		pcall(L.C.base, "DormirEnrolado", 0); L.modelo:SetAttribute("Dormindo", true); task.wait(3.4); L.modelo:SetAttribute("Dormindo", nil)
+		if not L.modelo.Parent or L.estado ~= "Refugio" or not L.exibidoRefugio then return end
+	end
+	pcall(L.C.base, "Repouso", nasce and 0.9 or 0.3); if nasce then task.wait(1.1); if not L.exibidoRefugio then return end; pcall(pularDoNinho, L, a); if not L.exibidoRefugio then return end; task.wait(0.5) end
 	if RP.vida and C.K.IA2 and C.K.IA2.vidaRefugio then C.K.IA2.vidaRefugio(L, a) end   -- 14/12: vive na clareira e vem ao dono
 end
 local function esconderLobo(L)
@@ -453,6 +479,7 @@ function M.entrar(plr, voltaCF, origem)
 	local L0 = C.loboDe(uid)                                                 -- 24/12 revisao: no lobo o jogador vai por solda, sem Seat (descendo tambem conta)
 	if hum.SeatPart or L0 and L0.montada then return recusar(plr, "montado: desca antes") end
 	if emCombate(plr) then return recusar(plr, "em combate") end
+	if plr:GetAttribute("OvoFuga") or plr:GetAttribute("OvoFugaCroc") then return recusar(plr, "ainda em fuga com o ovo") end      -- 26/12: o Refugio nao e atalho na fuga com o ovo
 	entrando[uid] = true
 	local okA, a = pcall(garantirArea, uid)
 	entrando[uid] = nil
@@ -472,6 +499,7 @@ function M.entrar(plr, voltaCF, origem)
 		elseif L.estado == "Livre" then moverLobo(L, (a.spawn * CFrame.new(5, 0, 2)).Position, a.spawn.LookVector) end   -- vem junto
 	end
 	M.atualizarOvo(uid)
+	task.delay(1.4, M.formarPendentes, plr)                                 -- 26/12: regioes abertas la fora nascem agora
 	return true
 end
 function M.sair(plr, motivo)
@@ -499,6 +527,12 @@ function M.bloqueioOvo(plr)
 	if not reg or not reg.carregado then return "dados do refugio nao carregaram" end
 	if reg.d.ovo then return reg.d.ovo.carregando and "ja carrega um ovo" or "ja tem um ovo no refugio" end
 	if reg.d.lobo or C.loboDe(plr.UserId) then return "ja tem lobo" end
+end
+-- 26/12 lote "Ninhos dificeis": quem cai antes de escapar perde o ovo (ele volta ao ninho e pode ser pego de novo)
+function M.perderOvo(plr)
+	local reg = dados[plr.UserId]; if not (reg and reg.d.ovo and reg.d.ovo.carregando) then return false end
+	reg.d.ovo = nil; reg.d.ninhoVolta = nil; plr:SetAttribute("OvoLoboCarregado", nil); log(plr.Name .. ": caiu na fuga e perdeu o ovo")
+	mudou(plr.UserId, "perdeu ovo"); M.atualizarOvo(plr.UserId); return true
 end
 function M.receberOvo(plr, ninhoVolta)
 	local uid = plr.UserId; local reg = dados[uid]
@@ -547,11 +581,13 @@ function M.falta(uid, id)                                                 -- o q
 	if not reg or not reg.carregado then return {"dados do refúgio não carregaram"} end
 	if not Rg then return {"região desconhecida"} end
 	if M.aberta(uid, id) then return f end
+	if id ~= "floresta" and RP.regioes.floresta and not M.aberta(uid, "floresta") then table.insert(f, "abrir a Floresta Ancestral") end      -- 26/12: a Floresta e sempre a primeira
 	local feita = reg.d.missoes and reg.d.missoes[id]
 	if not feita then
 		if type(Rg.missao) == "table" then                                    -- 15/12 lote 3: lista de missoes
 			for _, t in ipairs(Rg.missao) do local ok, pr = M.tarefaInfo(uid, t); if not ok then table.insert(f, string.lower(M.NOMES_T[t] or t) .. (pr and (" (" .. pr .. ")") or "")) end end
 		elseif Rg.missao == "ovoNoNinho" then table.insert(f, "colocar um ovo de lobo no ninho")
+		elseif Rg.historia then table.insert(f, "terminar a história \"" .. (Rg.historiaNome or Rg.nome) .. "\"")
 		else table.insert(f, "missão da região (em breve)") end
 	end
 	local ab = (reg.d.abates and reg.d.abates.lobo) or 0
@@ -569,27 +605,32 @@ end
 local function placaRegiao(a, id)                                          -- texto da passagem: nome e o que falta
 	local Rg = RP.regioes[id]; local mk = Rg.passagem and a.modelo:FindFirstChild("Passagem_Regiao" .. Rg.passagem)
 	local bb = mk and mk:FindFirstChild("Placa"); if not bb then return end
-	local uid = a.uid
-	bb.Linha.Text = M.aberta(uid, id) and "Aberta · área ainda não construída" or ("Trancada: " .. table.concat(M.falta(uid, id), ", "))
+	local uid = a.uid; local ab = M.aberta(uid, id); bb.Size = ab and UDim2.fromOffset(230, 80) or UDim2.fromOffset(440, 150); bb.MaxDistance = ab and 36 or 70      -- 26/12: regiao aberta so mostra o nome, pequeno e de perto
+	bb.Linha.Text = M.aberta(uid, id) and (Rg.aberta or "") or ("Trancada: " .. table.concat(M.falta(uid, id), ", ")); bb.Linha.Visible = bb.Linha.Text ~= ""
+end
+-- 26/12 (pedido do usuario: "em vez das arvores descerem, um solo vai se formando e a vegetacao tambem ... apos terminar a missao e ele entrar no refugio"):
+-- a regiao aberta so nasce com o dono dentro, uma de cada vez; depois disso ela ja aparece pronta (formadas, gravado)
+local function formada(uid, id) local reg = dados[uid]; return reg ~= nil and reg.d.formadas ~= nil and reg.d.formadas[id] == true end
+local function formarPendentes(plr)
+	local uid = plr.UserId; local a = areas[uid]; local Bi = biomas(); if not a or not Bi or a.formando then return end; a.formando = true
+	task.spawn(function()
+		local function vivo() return dentro[uid] ~= nil and areas[uid] == a and plr.Parent ~= nil end; local tentou = {}
+		while vivo() do
+			local id; for _, x in ipairs({"floresta", "pantano", "planicies", "montanhas"}) do if RP.regioes[x] and M.aberta(uid, x) and not formada(uid, x) and not tentou[x] then id = x; break end end; if not id then break end; tentou[id] = true
+			local ok, feito = pcall(Bi.formar, a, id, plr, vivo)
+			if not ok then log("formar " .. id .. ": " .. tostring(feito)) elseif feito then
+				if id == "floresta" then a.campoCentro = nil; a.campoRaio = nil end   -- 15/12 lote 3: o lobo volta a usar o campo todo
+				local reg = dados[uid]; if reg then local f = table.clone(reg.d.formadas or {}); f[id] = true; reg.d.formadas = f; mudou(uid, "formada " .. id) end
+				task.wait(1.5)
+			end
+		end
+		a.formando = nil
+	end)
 end
 local function abrirVisual(uid, id)
 	local a = areas[uid]; if not a then return end
-	if id ~= "floresta" then placaRegiao(a, id); return end
-	a.campoCentro = nil; a.campoRaio = nil                                  -- 15/12 lote 3: o lobo volta a usar o campo todo
-	local cerca = a.modelo:FindFirstChild("CercaClareira"); if not cerca then return end
-	cerca.Name = "CercaClareira_Abrindo"
-	for _, c in ipairs(cerca:GetChildren()) do if not c:IsA("Model") then c:Destroy() end end   -- paredes e placa saem na hora
-	local itens = {}
-	for _, c in ipairs(cerca:GetChildren()) do local _, t = c:GetBoundingBox(); table.insert(itens, {c, c:GetPivot(), t.Y}) end
-	task.spawn(function()                                                   -- as arvores da cerca afundam no chao
-		local D = (RP.clareira and RP.clareira.abrirSeg) or 2.5; local t0 = os.clock()
-		while os.clock() - t0 < D and cerca.Parent do
-			local k = (os.clock() - t0) / D; k = k * k
-			for _, it in ipairs(itens) do if it[1].Parent then it[1]:PivotTo(it[2] - Vector3.new(0, it[3] * 1.1 * k, 0)) end end
-			task.wait(0.05)
-		end
-		cerca:Destroy()
-	end)
+	if id ~= "floresta" then placaRegiao(a, id) end
+	local plr = Players:GetPlayerByUserId(uid); if plr and dentro[uid] then formarPendentes(plr) end
 end
 local function liberarGuardado(plr)                                       -- regiao aberta e mao livre: o ovo guardado volta a ser carregado
 	local uid = plr.UserId; local reg = dados[uid]
@@ -611,8 +652,9 @@ function M.tentarAbrir(plr, id, motivo)
 	local f = M.falta(uid, id); if #f > 0 then return false, f end
 	local rgs = table.clone(reg.d.regioes or {}); rgs[id] = true; reg.d.regioes = rgs
 	log(string.format("%s: %s do Refugio ABERTA (%s)", plr.Name, Rg.nome, motivo or "?"))
-	mudou(uid, "abriu " .. id)
+	mudou(uid, "abriu " .. id); plr:SetAttribute("Regiao_" .. id, true)
 	abrirVisual(uid, id)
+	if id == "floresta" then M.conferirHistorias(plr) end                    -- quem ja terminou a historia de outro bioma so esperava a Floresta
 	liberarGuardado(plr)
 	return true
 end
@@ -634,6 +676,13 @@ function M.contarAbate(uid, especie)                                       -- lo
 	local a = areas[uid]; if a then for id in pairs(RP.regioes or {}) do placaRegiao(a, id) end end
 end
 M.liberarGuardado = liberarGuardado
+M.formarPendentes = formarPendentes
+function M.conferirHistorias(plr)                                         -- 26/12: historia do bioma terminada = missao da regiao cumprida
+	for id, Rg in pairs(RP.regioes or {}) do
+		if Rg.historia and plr:GetAttribute("Historia_" .. Rg.historia) and not M.aberta(plr.UserId, id) then M.cumprirMissao(plr, id, "historia " .. Rg.historia) end
+		if M.aberta(plr.UserId, id) then plr:SetAttribute("Regiao_" .. id, true) end
+	end
+end
 
 -- ------------------------------------------------------------------ 15/12 lote 3: missoes da Floresta, coleta e armadura
 M.NOMES_T = {explorar = "Explorar a Floresta", ovoLimpo = "Pegar o ovo sem ser pego", coleta = "Coletar ervas e penas", armadura = "Uma armadura de pele completa", ovoNoNinho = "Colocar um ovo de lobo no ninho"}
@@ -1477,8 +1526,16 @@ function M.atualizarOvo(uid)
 	local a = areas[uid]; if not a then return end
 	local reg = dados[uid]; local ovo = reg and reg.d.ovo
 	if a.promptOvo then a.promptOvo.Enabled = ovo ~= nil and ovo.carregando == true end
-	local m = a.modelo:FindFirstChild("OvoRefugio")
 	if ovo and ovo.carregando then ovo = nil end
+	local Bi = biomas()
+	if Bi then                                                              -- 26/12: o ovo novo (rachas, luz, pedacos de casca) no lugar do antigo
+		local m = a.modelo:FindFirstChild("OvoNoNinho")
+		if not ovo then if m and not a.racha then m:Destroy() end return end
+		if not m then m = Bi.Ovo.novo(a.modelo, a.ninhoPe - Vector3.new(0, 0.06, 0), "lobo", uid) end
+		local fim = math.floor(ovo.fim - agora() + os.time() + 0.5); if math.abs((m:GetAttribute("Fim") or 0) - fim) > 1 then Bi.Ovo.tempo(m, fim, RP.chocarSeg) end
+		return
+	end
+	local m = a.modelo:FindFirstChild("OvoRefugio")
 	if not ovo then if m and not a.racha then m:Destroy() end return end
 	if not m then m = ovoModelo(a.modelo, a.ovoCF) end
 	local falta = math.max(0, ovo.fim - agora())
@@ -1510,7 +1567,12 @@ local function nascer(plr, reg)
 	C.K.chocado[uid] = true
 	mudou(uid, "nasceu o lobo")
 	local a = dentro[uid] and garantirArea(uid) or areas[uid]
-	if a and dentro[uid] then rachar(a) elseif a then local m = a.modelo:FindFirstChild("OvoRefugio"); if m then m:Destroy() end end
+	local Bi = biomas(); local mo = Bi and a and a.modelo:FindFirstChild("OvoNoNinho")
+	if mo then                                                              -- espera o dono chegar perto: ninguem perde o nascimento
+		a.racha = true; local t0 = os.clock()
+		while dentro[uid] and plr.Parent and os.clock() - t0 < 600 do local h = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"); if h and (h.Position - a.ovoCF.Position).Magnitude < 42 then break end; task.wait(0.5) end
+		if dentro[uid] and mo.Parent then Bi.Ovo.nascer(mo, function() end) else mo:Destroy() end; a.racha = nil
+	elseif a and dentro[uid] then rachar(a) elseif a then local m = a.modelo:FindFirstChild("OvoRefugio"); if m then m:Destroy() end end
 	if not C.loboDe(uid) then
 		local ch = plr.Character; local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
 		if hrp then
@@ -1520,7 +1582,7 @@ local function nascer(plr, reg)
 				if a then moverLobo(L, a.ovoCF.Position, (a.spawn.Position - a.ovoCF.Position) * Vector3.new(1, 0, 1)) end
 				reg.jaCriado = true
 				M.guardar(L, "nasceu no refugio")
-				if a and dentro[uid] then exibirLobo(L, a, true) end
+				if a and dentro[uid] then exibirLobo(L, a, true, mo ~= nil) end
 			end
 		end
 	end
@@ -1632,6 +1694,8 @@ local function carregar(plr, tarde)
 		local rgs = table.clone(reg.d.regioes or {}); rgs.floresta = true; reg.d.regioes = rgs; mudou(uid, "floresta aberta (ja tinha lobo)")
 	end
 	atributosOvo(uid); liberarGuardado(plr)
+	M.conferirHistorias(plr)
+	for _, Rg in pairs(RP.regioes or {}) do if Rg.historia then plr:GetAttributeChangedSignal("Historia_" .. Rg.historia):Connect(function() M.conferirHistorias(plr) end) end end
 	if tarde and reg.d.lobo and C.darLobo and not C.loboDe(uid) then          -- 24/12 revisao: a leitura so deu certo depois; antes o lobo so aparecia se o jogador morresse
 		local ch = plr.Character; local h = ch and ch:FindFirstChild("HumanoidRootPart"); local hu = ch and ch:FindFirstChildOfClass("Humanoid")
 		if h and hu and hu.Health > 0 then C.darLobo(plr, h); M.aoCriarLobo(plr) end
@@ -1753,7 +1817,8 @@ local function colocar(pai, fonte, pos, giro, escala, afundar)             -- cl
 	if escala and escala ~= 1 then pcall(c.ScaleTo, c, c:GetScale() * escala) end
 	c:PivotTo(CFrame.new(pos) * CFrame.Angles(0, giro or 0, 0))
 	local cf, tam = c:GetBoundingBox()
-	c:PivotTo(c:GetPivot() + Vector3.new(0, pos.Y - (cf.Position.Y - tam.Y / 2) - (afundar or 0), 0))
+	local Bi = tam.Y < 14 and biomas(); local pouso = Bi and Bi.pousoNoMapa and Bi.pousoNoMapa(fonte)      -- 26/12: samambaia e arbusto tortos boiavam (a caixa desce mais que a planta): usa a altura do pe que ela tem no mapa
+	c:PivotTo(c:GetPivot() + Vector3.new(0, pouso and pos.Y + pouso * c:GetScale() / fonte:GetScale() - c:GetPivot().Position.Y or pos.Y - (cf.Position.Y - tam.Y / 2) - (afundar or 0), 0))
 	c.Parent = pai
 	return c
 end
@@ -1778,12 +1843,6 @@ function M.construirComMapa(uid, slot, base)
 	for i = 1, 30 do                                                        -- barranco suave na borda (sob a mata)
 		local a = i / 30 * math.pi * 2
 		T:FillBall(L(math.sin(a) * (R + 20), -math.cos(a) * (R + 20), -13), rnd:NextNumber(16, 18), Enum.Material.Ground)
-	end
-	for i = 1, 40 do                                                        -- morro de fora atras das passagens: fecha o vazio (so ali, pelo celular)
-		local a = i / 40 * math.pi * 2
-		local perto = false
-		for j = 1, RP.passagens or 0 do local d = math.abs(a - (math.pi / 2 + (j - 1) * math.pi / 2)); if d < 0.5 then perto = true end end
-		if perto then T:FillBall(L(math.sin(a) * (R + 34), -math.cos(a) * (R + 34), -3), rnd:NextNumber(14, 16), Enum.Material.Grass) end
 	end
 	-- rio: cava uma calha (bola de ar) a cada 3 studs e enche de agua ate 1,5 abaixo do chao (agua so em blocos de 4)
 	local yAgua = base.Position.Y - 1.5
@@ -1816,6 +1875,15 @@ function M.construirComMapa(uid, slot, base)
 			end
 		end end
 		T:WriteVoxels(reg, 4, mats, occ)
+	end
+	local fechos = {}
+	do                                                                      -- 26/12: passagem de regiao que ainda nao nasceu: a terra acaba numa beira irregular, dali em diante nevoa
+		local Bi = biomas()
+		for i = 1, RP.passagens or 0 do
+			local fe = Instance.new("Folder"); fe.Name = "Fecho_" .. i; fe.Parent = m; fechos[i] = fe; local tem = false
+			for id, Rg in pairs(RP.regioes or {}) do if Rg.passagem == i and M.aberta(uid, id) and formada(uid, id) then tem = true end end
+			if Bi and not tem then Bi.beira(base, i, fe) end
+		end
 	end
 	local function chao(p)                                                  -- altura do terreno no ponto (sem agua)
 		local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = {T}; rp.IgnoreWater = true
@@ -1936,7 +2004,7 @@ function M.construirComMapa(uid, slot, base)
 	for i = 1, 10 do                                                        -- fundo: mata atras da parede (nao entra no campo)
 		local a = (i + rnd:NextNumber(-0.3, 0.3)) / 10 * math.pi * 2; local r = R + rnd:NextNumber(8, 22)
 		local x, z = math.sin(a) * r, -math.cos(a) * r
-		local perto = false; for _, p in ipairs(passagens) do if (Vector2.new(x, z) - Vector2.new(p.x, p.z)).Magnitude < 40 then perto = true end end
+		local perto = false; for _, p in ipairs(passagens) do if (Vector2.new(x, z) - Vector2.new(p.x, p.z)).Magnitude < 66 then perto = true end end   -- 26/12: 66 = nada plantado na beira recortada
 		if mae and (Vector2.new(x, z) - Vector2.new(maeX, maeZ)).Magnitude < maeRaio + 34 then perto = true end   -- a copa da Arvore Ancestral ocupa este lado
 		if not perto and not noRio(x, z, 4) then arvore(x, z, rnd:NextNumber(0.95, 1.2)) end
 	end
@@ -1965,36 +2033,11 @@ function M.construirComMapa(uid, slot, base)
 		{f.Pedra_Media_A, 0.55, 75, zRio(75) + RI.fundoMeia + RI.beira + 5}, {f.Pedra_Grande_B, 0.45, -125, -40}, {f.Pedra_Grande_A, 0.5, 120, -70},
 		{f.Tronco_Caido_A, 0.6, 60, -90}, {f.Toco_A, 0.5, -70, -95}, {f.Pedra_Media_A, 0.6, -34, 114}}
 	for _, p in ipairs(pedras) do if p[1] then pedra(p[1], p[3], p[4], p[2], 1) end end
-	-- passagens fechadas: pedras e mata (as paredes invisiveis tambem fecham); o lugar fica marcado para a regiao futura
+	-- passagens: o lugar fica marcado para a regiao; sem mata nem pedra fechando (26/12): quem fecha e a beira da terra e a parede invisivel
 	for i, p in ipairs(passagens) do
 		local mk = parte(m, "Passagem_Regiao" .. i, Vector3.new(30, 1, 6), base * CFrame.Angles(0, -p.a, 0) * CFrame.new(0, 0.5, -(R - 6)), Color3.new(), Enum.Material.SmoothPlastic)
 		mk.Transparency = 1; mk:SetAttribute("RegiaoFutura", i)
 		for id, Rg in pairs(RP.regioes or {}) do if Rg.passagem == i then mk:SetAttribute("Regiao", id); placa(mk, Rg.nome, "", 70) end end   -- 15/12 lote 2
-		local tx, tz = math.cos(p.a), math.sin(p.a)                             -- tangente da borda
-		if noRio(p.x, p.z, 8) then
-			-- o rio atravessa a passagem: pedras nas duas margens (sem nada sobre a agua), mato so em chao seco
-			local sR = (zRio(p.x) - p.z) / (math.abs(tz) > 0.5 and tz or 1)          -- posicao do rio ao longo da tangente
-			local folga = RI.rasoMeia + RI.beira
-			for _, q in ipairs({{-1, f.Pedra_Grande_A, 0.6, 11}, {1, f.Pedra_Grande_A, 0.55, 10}, {-1, f.Pedra_Media_A, 0.8, 27}, {1, f.Pedra_Media_A, 0.8, 25}}) do
-				local sq = sR + q[1] * (folga + q[4])
-				if q[2] then pedra(q[2], p.x + tx * sq, p.z + tz * sq, q[3], 1.2) end
-			end
-			for _, lado in ipairs({-1, 1}) do
-				local sq = sR + lado * (folga + 4)
-				local x, z = p.x + tx * sq - math.sin(p.a) * 5, p.z + tz * sq + math.cos(p.a) * 5
-				if not noRio(x, z, 2) then por(f.mata[rnd:NextInteger(1, #f.mata)], x, z, 1.0, 0.3) end
-			end
-		else
-			for k = -1, 1 do
-				if f.Pedra_Grande_A then pedra(k == 0 and f.Pedra_Grande_A or f.Pedra_Media_A, p.x + tx * k * 9, p.z + tz * k * 9, k == 0 and 0.75 or 0.8, 1.2) end
-				por(f.mata[rnd:NextInteger(1, #f.mata)], p.x + tx * k * 13 - math.sin(p.a) * 4, p.z + tz * k * 13 + math.cos(p.a) * 4, 1.1, 0.3)
-			end
-		end
-		for k = -2, 2 do                                                    -- mata atras da passagem (a borda nao mostra o vazio)
-			local ak = p.a + k * 0.06; local r = R + rnd:NextNumber(16, 26)
-			local x, z = math.sin(ak) * r, -math.cos(ak) * r
-			if not noRio(x, z, 1) then arvore(x, z, rnd:NextNumber(1, 1.2)) end
-		end
 	end
 	for _, c in ipairs(m:GetChildren()) do                                  -- nenhuma planta pequena dentro de pedra
 		if c:IsA("Model") and (c.Name:find("^Arbusto") or c.Name:find("^Samambaia") or c.Name:find("^Capim") or c.Name:find("^Planta") or c.Name:find("^Flor") or c.Name:find("^Cogumelo")) then
@@ -2034,18 +2077,16 @@ function M.construirComMapa(uid, slot, base)
 		local np = ninhoCF.Position
 		T:ReplaceMaterial(Region3.new(np - Vector3.new(10, 6, 10), np + Vector3.new(10, 2, 10)):ExpandToGrid(4), 4, Enum.Material.Grass, Enum.Material.Ground)
 	end
-	local ninho = colocar(m, f.Ninho_Elevado_B, ninhoCF.Position, 0, 0.85, 0.2)
-	for _, d in ipairs(ninho:GetDescendants()) do if d.Name:find("Ovos") then d:Destroy() end end   -- a peca da Biblioteca traz ovos: o ninho comeca vazio
-	local pn = ninho:FindFirstChildWhichIsA("BasePart", true)
-	local _, tamN = ninho:GetBoundingBox()
+	-- 26/12: ninho novo de galhos trancados, com o meio livre (o ovo assenta na palha, sem galho atravessando)
+	local BiN = biomas(); local ninho, assento = BiN.Ninhos.folhas(m, ninhoCF.Position); local pn = ninho.PrimaryPart
 	local spawn = saidaCF * CFrame.new(0, 3, mae and -(RP.arvoreRefugio and RP.arvoreRefugio.spawnDist or 34) or -22)
 	m.PrimaryPart = centro; m.Parent = pasta
 	local a = {modelo = m, slot = slot, base = base, spawn = spawn, terreno = true, centro = base.Position, raioCampo = R - 34, margens = margens,
-		ovoCF = ninhoCF * CFrame.new(0, tamN.Y + 1.2, 0), loboCF = CFrame.new(chao(L(22, saidaZ + 55))) * (base - base.Position)}
+		ninhoPe = assento, ovoCF = CFrame.new(assento + Vector3.new(0, 1.2, 0)) * (base - base.Position), loboCF = CFrame.new(chao(L(22, saidaZ + 55))) * (base - base.Position)}
 	M.promptNinho(a, pn, uid)
 	a.uid = uid
 	-- 15/12 lote 2: Floresta trancada = cerca de arvores, mato e parede invisivel em volta da clareira da arvore e do ninho
-	if RP.clareira and RP.regioes and RP.regioes.floresta and not M.aberta(uid, "floresta") then
+	if RP.clareira and RP.regioes and RP.regioes.floresta and not (M.aberta(uid, "floresta") and formada(uid, "floresta")) then
 		local KC = RP.clareira
 		local cerca = Instance.new("Folder"); cerca.Name = "CercaClareira"; cerca.Parent = m
 		local p1, p2 = Vector2.new(KC.de[1], KC.de[2]), Vector2.new(KC.ate[1], KC.ate[2])
@@ -2060,75 +2101,12 @@ function M.construirComMapa(uid, slot, base)
 			local a3, b3 = L(q.X, q.Y), L(q2.X, q2.Y); local meio = (a3 + b3) / 2; local comp = (b3 - a3).Magnitude
 			local w = parte(cerca, "LimiteClareira", Vector3.new(comp + 2, 60, 2), CFrame.lookAt(meio, meio + (b3 - a3).Unit) * CFrame.Angles(0, math.pi / 2, 0) + Vector3.new(0, chao(meio).Y - meio.Y + 26, 0), Color3.new(), Enum.Material.SmoothPlastic, true)
 			w.Transparency = 1
-			local fora = (q - (p1 + u * math.clamp((q - p1):Dot(u), 0, len))).Unit   -- para fora da capsula
-			local perto = tronco and (q - tronco).Magnitude < 30
-			if not perto and not noRio(q.X, q.Y, 3) then
-				local t = por(f.arvores[rnd:NextInteger(1, #f.arvores)], q.X + fora.X * 3, q.Y + fora.Y * 3, rnd:NextNumber(0.85, 1.1), 1.5, nil, 0.12); t.Parent = cerca
-			end
-			local mq = (q + q2) / 2 + fora * 2
-			if not (tronco and (mq - tronco).Magnitude < 26) and not noRio(mq.X, mq.Y, 2) then
-				local mt = por(f.mata[rnd:NextInteger(1, #f.mata)], mq.X, mq.Y, rnd:NextNumber(1.1, 1.4), 0.3); mt.Parent = cerca
-			end
 		end
-		-- 16/12 lote C (r3): onde a cerca cruza o rio ficava um vao (via-se o campo trancado). Agora, no ponto em que a linha
-		-- da cerca cruza o meio do rio: tronco caido de margem a margem (escala 0,6, a mesma ja usada no Refugio), uma arvore
-		-- em cada margem e capim alto na beira. Na faixa seca da margem (pulada antes pela folga), arbustos. Sem pedras (15/12).
-		local capins = {}; for _, x in ipairs(f.mata) do if x.Name:find("Capim_Alto", 1, true) then table.insert(capins, x) end end
-		local nP, nTravessias = #pts, 0
-		local function mundoDir(c, d) return L(c.X + d.X, c.Y + d.Y) - L(c.X, c.Y) end
-		for k = 1, nP do
-			local q, q2 = pts[k], pts[k % nP + 1]
-			if noRio(q.X, q.Y, 3) and not (tronco and (q - tronco).Magnitude < 30) then   -- r4: a cerca corre pela margem e as arvores eram puladas.
-				local sg = (q.Y - zRio(q.X)) >= 0 and 1 or -1                    -- recua o ponto para a terra firme do mesmo lado do rio
-				local fora2 = (q - (p1 + u * math.clamp((q - p1):Dot(u), 0, len))).Unit
-				local qa2 = Vector2.new(q.X, zRio(q.X) + sg * (RI.fundoMeia + 6)) + fora2 * 1.5
-				local t = por(f.arvores[rnd:NextInteger(1, #f.arvores)], qa2.X, qa2.Y, rnd:NextNumber(0.85, 1.05), 1.5, nil, 0.12); t.Parent = cerca
-				local qm = (qa2 + Vector2.new(q2.X, zRio(q2.X) + sg * (RI.fundoMeia + 6))) / 2
-				if noRio(q2.X, q2.Y, 3) then local mt = por(f.mata[rnd:NextInteger(1, #f.mata)], qm.X, qm.Y, rnd:NextNumber(1.1, 1.4), 0.3); mt.Parent = cerca end
-				for c2 = 1, 2 do                                                  -- capim alto na beira da agua
-					if #capins > 0 then
-						local xc = q.X + rnd:NextNumber(-4, 4)
-						local cp = por(capins[rnd:NextInteger(1, #capins)], xc, zRio(xc) + sg * (RI.fundoMeia + rnd:NextNumber(1, 3)), rnd:NextNumber(1.4, 1.8), 0.4); cp.Parent = cerca
-					end
-				end
-				nTravessias += 1
-			end
-			local s1, s2 = q.Y - zRio(q.X), q2.Y - zRio(q2.X)
-			if s1 * s2 < 0 and math.abs(s1 - s2) < RI.fundoMeia * 6 then      -- este trecho da cerca cruza o meio do rio
-				local c = q + (q2 - q) * (s1 / (s1 - s2))
-				local tg = Vector2.new(1, zRio(c.X + 1) - zRio(c.X)).Unit; local nm = Vector2.new(-tg.Y, tg.X)   -- tangente e normal do rio
-				local meiaL = (RI.fundoMeia + 4) / math.max(math.abs(nm.Y), 0.4)   -- meia largura medida ao longo da normal
-				local bA, bB = c + nm * meiaL, c - nm * meiaL
-				local gA, gB = chao(L(bA.X, bA.Y)), chao(L(bB.X, bB.Y)); local gy = math.min(gA.Y, gB.Y)
-				if f.Tronco_Caido_A then
-					local tc = f.Tronco_Caido_A:Clone()
-					for _, d in ipairs(tc:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true end end
-					pcall(tc.ScaleTo, tc, 0.6)
-					tc:PivotTo(CFrame.new()); local _, tm = tc:GetBoundingBox()
-					local wc, dw = L(c.X, c.Y), mundoDir(c, nm)
-					local giro = math.atan2(-dw.Z, dw.X) + 0.12 + (tm.Z > tm.X and math.pi / 2 or 0)
-					tc:PivotTo(CFrame.new(wc.X, gy, wc.Z) * CFrame.Angles(0, giro, 0))
-					local cf2, tam2 = tc:GetBoundingBox()
-					tc:PivotTo(tc:GetPivot() + Vector3.new(0, gy - (cf2.Position.Y - tam2.Y / 2) - tam2.Y * 0.45, 0))   -- quase metade dentro da agua
-					tc.Name = "TroncoTravessia"; tc.Parent = cerca
-				end
-				for _, e in ipairs({{bA, 1}, {bB, -1}}) do
-					local b, sg = e[1], e[2]
-					local fora2 = (b - (p1 + u * math.clamp((b - p1):Dot(u), 0, len))).Unit
-					local pa = b + nm * sg * 3 + fora2 * 2
-					local t = por(f.arvores[rnd:NextInteger(1, #f.arvores)], pa.X, pa.Y, rnd:NextNumber(0.9, 1.05), 1.5, nil, 0.12); t.Parent = cerca
-					for c2 = -2, 2 do                                         -- capim alto na beira, dos dois lados do tronco
-						if #capins > 0 and c2 ~= 0 then
-							local pc = b - nm * sg * rnd:NextNumber(2, 4.5) + tg * (c2 * 3.2)
-							local cp = por(capins[rnd:NextInteger(1, #capins)], pc.X, pc.Y, rnd:NextNumber(1.4, 1.8), 0.4); cp.Parent = cerca
-						end
-					end
-				end
-				nTravessias += 1
-			end
-		end
+		-- 26/12: em vez da cerca de arvores, a Floresta trancada ainda nao existe: so a ilha da Arvore Ancestral com a clareira, cercada de nevoa. O terreno e
+		-- as plantas ficam guardados e nascem em volta quando o dono cumpre as missoes
+		if BiN then a.guarda = BiN.trancarFloresta(base, m, cerca, {p1 = p1, p2 = p2, raio = r, mae = maeX and {x = maeX, z = maeZ, r = maeRaio + 4} or nil}, {[ninho] = true, [mae or ninho] = true}) end
 		local mc = (p1 + p2) / 2; a.campoCentro = L(mc.X, mc.Y); a.campoRaio = r - 4   -- o lobo que nascer aqui vive so na clareira
-		log(string.format("Floresta trancada: cerca da clareira com %d pontos, %d ponto(s) na beira do rio fechado(s)", #pts, nTravessias))
+		log(string.format("Floresta trancada: ilha da clareira, %d plantas guardadas", a.guarda and #a.guarda.lista or 0))
 	end
 	if RP.armaduras and RP.bancada then M.construirBancada(a, m, chao(L(RP.bancada.x, RP.bancada.z)), spawn.Position) end   -- 15/12 lote 3 r2
 	if RP.armaduras and RP.bancada then M.construirExpositor(a, m, chao(L(RP.bancada.x - 12, RP.bancada.z + 10)), spawn.Position) end   -- 15/12 armaduras: expositor no aberto da clareira
@@ -2137,6 +2115,8 @@ function M.construirComMapa(uid, slot, base)
 		local ok, e = pcall(K.conquista.construir, a, m, chao, L, L(4, -60)); if not ok then log("lugar das pelagens: " .. tostring(e)) end
 	end
 	areas[uid] = a
+	a.rio = {z = zRio, rasoMeia = RI.rasoMeia, rasoFundo = RI.rasoFundo}
+	local Bi = biomas(); if Bi then for id in pairs(RP.regioes or {}) do if id ~= "floresta" and M.aberta(uid, id) and formada(uid, id) then task.spawn(Bi.construir, a, id) end end end
 	M.atualizarPlacas(uid)
 	log(string.format("area do %d criada (r%d, rio, %d grupos de arvores, %d margens; vaga %d, %d pecas)", uid, R, grupos, #margens, slot, #m:GetDescendants()))
 	return a
@@ -2235,7 +2215,7 @@ function M.iniciar(ctx)
 			for uid, a in pairs(areas) do                                   -- so o dono fica na clareira
 				for _, pl in ipairs(Players:GetPlayers()) do
 					local h = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
-					if h and pl.UserId ~= uid and (h.Position - a.base.Position).Magnitude < RP.raio + 30 then
+					if h and pl.UserId ~= uid and (h.Position - a.base.Position).Magnitude < RP.raio + 160 then      -- 26/12: conta tambem as regioes abertas
 						log(pl.Name .. " estava no refugio de " .. uid .. ": volta ao inicio"); pl:LoadCharacter()
 					end
 				end

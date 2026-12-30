@@ -97,19 +97,20 @@ S.rastro.solo = {
 -- clipe -> {{segundo do clipe, som}, ...} (o segundo e o do clipe: acompanha a velocidade dele)
 local MORDE = {{0.46, "mordida"}}
 local ARRANHA = {{0.3, "garra"}}
-local FLANCO = {{0.05, "rosnaCurto"}, {1.1, "mordida"}}
+-- 29/12: {segundo, som, dura, some} = a voz dura o que a boca fica aberta no clipe (medido na mandibula); sem os dois ultimos = o do som
+local FLANCO = {{0.05, "rosnaCurto"}, {0.48, "mordida"}, {0.75, "rosnaCurto", 0.9, 0.35}}
 local LEVANTA = {{0.5, "suspira"}}
 local GOLPE = {{0, "golpeado"}, {0.15, "dor"}}
 local CAI = {{0.74, "tombo"}, {1.2, "suspira"}}
 S.clipe = {
 	Farejar = {{0.4, "fareja"}, {1.9, "fareja"}},
 	FarejarAndando = {{0.3, "fareja"}, {1.6, "fareja"}},
-	Bocejar = {{0.3, "boceja"}},
+	Bocejar = {{0.5, "boceja", 0.85, 0.3}},
 	Sacudir = {{0.3, "sacode"}, {0.75, "sacode"}, {1.2, "sacode"}},
 	SacudirAgua = {{0.3, "sacode"}, {0.75, "sacode"}, {1.2, "sacode"}, {1.55, "sacode"}},
 	Espreguicar = {{1.2, "suspira"}},
-	Rosnar = {{0.1, "rosna"}},
-	RosnadoAmeaca = {{0.4, "rosna"}}, UivoEmPe = {{1.5, "uivo"}}, UivoSentado = {{1.5, "uivo"}}, Uivo = {{0.8, "uivo"}},
+	Rosnar = {{0.2, "rosna", 1.6, 0.45}},
+	RosnadoAmeaca = {{0.3, "rosna", 2.1, 0.5}}, UivoEmPe = {{1.9, "uivo", 2.8, 1.1}}, UivoSentado = {{1.9, "uivo", 3.4, 1.1}}, Uivo = {{0.75, "uivo", 2.4, 1}},
 	Cavar = {{0.6, "folhas"}, {1.6, "folhas"}, {2.6, "folhas"}}, Saudacao = {{0.5, "fareja"}, {2, "fareja"}}, Ganido = {{0.6, "ganido"}, {1.9, "ganido"}}, LatidoAviso = {{0.75, "latido"}, {1.3, "latido"}},
 	-- 21/12: tempos lidos na propria animacao (mordida, puxao, mandibula que fecha, lingua)
 	Comer = {{1.2, "come"}},
@@ -123,7 +124,7 @@ S.clipe = {
 	QuedaLadoE = CAI, QuedaLadoD = CAI,
 	LevantarLadoE = LEVANTA, LevantarLadoD = LEVANTA,
 	Impacto = {{0.05, "golpeado"}, {0.4, "morre"}},
-	Hab_UivoAncestral = {{0.1, "ventoUivo"}, {0.5, "uivo"}},
+	Hab_UivoAncestral = {{0.1, "ventoUivo"}, {0.45, "uivo", 1.5, 1}},
 	Hab_SaltoPredatorio = {{0.3, "vento"}},
 	Hab_Investida = {{0.15, "vento"}, {0.3, "folhas"}},
 	Montar_E = {{0.3, "roupa"}, {1.3, "pegaSela"}, {2.35, "roupa"}}, Montar_D = {{0.3, "roupa"}, {1.3, "pegaSela"}, {2.35, "roupa"}},

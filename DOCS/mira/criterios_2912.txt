@@ -1,0 +1,5 @@
+Regra do usuario: sem mira o animal montado ataca a frente; com a mira travada (anel branco no peito) mordida e poderes vao no alvo marcado. Selvagens miram no alvo.
+1 Lobo: com a boca aberta nao pode haver linha ligando a parte de cima e a de baixo da boca.
+2 a 4 (Leao, Escorpiao, Cerbero): primeiro golpe no lobo da frente, sem anel; depois o anel aparece no lobo do lado e o animal vira e acerta esse.
+5 Lobo Artico: andando em outra direcao, o poder vai no alvo marcado.
+6 Leao selvagem: vira para o lobo que se mexe e acerta.

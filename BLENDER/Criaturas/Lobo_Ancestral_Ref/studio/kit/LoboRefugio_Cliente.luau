@@ -143,7 +143,7 @@ task.spawn(function()                                                      -- ma
 	local ids, visto = {}, {}                                              -- 16/12: texturas novas (SurfaceAppearance) pedidas uma a uma; so a pasta deixava a peca branca por segundos
 	for _, x in ipairs(A:GetDescendants()) do
 		pcall(function()
-			local lista = x:IsA("MeshPart") and {x.MeshId, x.TextureID} or {}
+			local lista = x:IsA("MeshPart") and {x.TextureID} or {}      -- 26/12: a malha em texto era pedida como imagem e falhava; ela vem com PreloadAsync({A})
 			local tex = x:GetAttribute("TexIds")                           -- o cliente nao le os mapas da SurfaceAppearance: a lista vem gravada na peca
 			if type(tex) == "string" then for id in tex:gmatch("[^,]+") do table.insert(lista, id) end end
 			for _, id in ipairs(lista) do if id ~= "" and not visto[id] then visto[id] = true; table.insert(ids, id) end end

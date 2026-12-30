@@ -33,6 +33,7 @@ end
 -- poderes continuam por idade. Tempo adiantado (ou a espera montado/submerso/em golpe) alcanca em passos de ate `passo` a cada
 -- `passoSeg` s; o crescimento normal so e aplicado quando passa de `minimo`. [PROVISORIO] passo, passoSeg, minimo.
 I.passo, I.passoSeg, I.minimo = 0.004, 0.12, 0.001
+I.recem = {k = 0.5, seg = 1800}                              -- 26/12 [PROVISORIO]: recem-nascido = 0,5 do Filhote (cabe na casca); 1800 s de idade ate o Filhote inteiro
 -- Cada corpo tem outra proporcao (o Filhote e curto e cabecudo); V = tamanho que se ve: comprimento^0,5 x altura^0,25 x largura^0,25 do corpo
 -- no tamanho 1 (idades/export_r1/medidas_corpo.json: focinho-Cauda8, topo, maos). O que cresce sem parar e S x V; o corpo da idade termina no
 -- tamanho em que o da proxima comeca a ser visto igual (I.fim). Medido no jogo 20/12: so por S o comprimento pulava 5% do Jovem ao Pre-adulto.
@@ -42,7 +43,8 @@ function I.tamanho(c, t)                                      -- tamanho do corp
 	local s = I.segundos(c, t); local _, n = I.de(c, t); local e, p = I.estagios[n], I.estagios[n + 1]
 	if not p then return e.S, n, 0 end
 	local f = math.clamp((s - e.desde) / (p.desde - e.desde), 0, 1)
-	return e.S + (I.fim(n) - e.S) * f, n, f
+	local novo = n == 1 and 1 - (1 - I.recem.k) * (1 - math.clamp(s / I.recem.seg, 0, 1)) or 1      -- 26/12: sai do ovo do tamanho do ovo e chega ao Filhote logo
+	return (e.S + (I.fim(n) - e.S) * f) * novo, n, f
 end
 function I.novo() return {nasc = os.time(), bonus = 0} end
 function I.legado() return {nasc = os.time() - I.estagio("Adulto").desde, bonus = 0, legado = true} end

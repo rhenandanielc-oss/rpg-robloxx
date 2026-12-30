@@ -186,3 +186,13 @@ Nada disso foi feito. Este arquivo é só leitura e organização.
 - Detalhes técnicos, coordenadas, testes, rollback das margens e pendências: `BLENDER/Criaturas/Fauna_Floresta_Ancestral/studio/ia/LEIA-ME.md` (seção 17/11 vivência).
 - O roedor é só alvo local de teste: não é fauna oficial nem recurso. O consumo é só visual, sem item nem recompensa.
 
+## 8. Pedido: som de passo por tipo de solo (anotado em 10/12/2026) — NÃO INICIADO
+
+- **Origem:** pedido do usuário repassado pelo chat "Floresta — Lobo Ancestral": "passe essa funcao a todos os outros chats, dou permissão, deve ter som de passo a cada tipo de solo".
+- **Guia e código modelo:** `DOCS/PASSOS-POR-SOLO.md` (estilo: baixo, calmo, simples; só no cliente).
+- **Quando:** no próximo lote da fauna, pelas regras 16 e 17 do `CLAUDE.md`. Não libera salvar o place, publicar nem mexer em arquivo compartilhado.
+- **A adaptar, conforme o guia:**
+  - Cervo e javali: medir a altura de apoio das patas em cada escala (cervo ×3, javali ×4,35); os números do lobo não servem.
+  - Javali, mais pesado: tom mais grave, sem exagero.
+  - Coruja: só quando estiver pisando no chão.
+  - Água rasa das margens da Lagoa_5: testar, porque o som de água ainda não foi testado no modelo (10/12).

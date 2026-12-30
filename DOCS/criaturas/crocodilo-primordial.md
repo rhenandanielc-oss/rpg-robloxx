@@ -3134,3 +3134,45 @@ Resultado (22/12, aguarda o usuário; opinião do Codex não é aprovação):
 - Teste do nascimento: 1 rodada caiu porque o DataStore do Roblox respondeu 503 e expulsou o jogador de teste; repetida.
 - Vídeo: `review/rpg_2112/video/acertos_finos_2212.mp4` (50 s). **Place salvo v351 (volta v346).**
 - **22/12: usuário aprovou o lote "Acertos finos"** ("aprovo") — visor com brilho, filhote longe do ninho, Agarrão investigado sem mudança.
+
+## 22/12 — Lote "Crocodilo atualizado no rpg_roblox" (lista aprovada: "Pode seguir"; salvar: "Não salvar")
+1. Levar ao `rpg_roblox` (Edit) as versões aprovadas de 10 scripts: PoderesTeste, IACrocodilo, EncaixeBoca, NinhoCrocodilo_Servidor, PelesArmaduras_Servidor/_Cliente/Config, CrocodiloFX_Cliente, SkinsCrocodilo_Cliente, MontariaCrocodilo_Cliente. `MissoesJogador_Cliente` fica como está (no jogo é a versão juntada com o Lobo, mais nova que a do pacote).
+2. Capacete aquático de malha (`aquatico_capacete`).
+3. Play de 1 jogador: sem erros, mergulho fundo num lago do mapa, bancada, nascimento do filhote.
+4. Vídeo. Sem salvar o `rpg_roblox` (o chat do Lobo tem trabalho não salvo lá).
+M0: `HttpService` recusa 127.0.0.1; a cópia vai por diferença de linhas, conferida por hash antes e depois.
+- **Parado no meio (22/12):** com 7 de 10 scripts já trocados em Edit (EncaixeBoca 779817425, PelesArmaduras_Cliente 294224808, Config 280739518, Servidor 793491618, CrocodiloFX_Cliente 816454284, SkinsCrocodilo_Cliente 264225874, MontariaCrocodilo_Cliente 734695802; cada um conferido por hash), o `rpg_roblox` foi fechado no Studio — o processo continuou aberto e passou a mostrar outro chat no place `Testes-loboancestral`. Faltam NinhoCrocodilo_Servidor, IACrocodilo, PoderesTeste e o capacete de malha. Cópias dos 10 antes: `ServerStorage.Crocodilo_ANTES_rpg_2212`. Patches prontos (por diferença, com hash antes/depois) no scratchpad desta sessão (`rpgp/`). Aguarda o usuário.
+- **Terminado em 22/12, 20h25 (sem salvar; aguarda o usuário).** O chat do Lobo fechou e reabriu o place com autorização do usuário; as 7 trocas estavam guardadas. Aplicados NinhoCrocodilo_Servidor 330557513, IACrocodilo 57397493, PoderesTeste 658437978 e `aquatico_capacete` (asset 90285725189151). Conferência final: 10/10 iguais ao repositório.
+- **Play no `rpg_roblox` (1 jogador, 26 crocodilos, iPhone 16 emulado):** nenhum erro de script. Bancada: capacete em 3 toques (2 peles de Crocodilo + 1 de Basilisco), o aviso some. Mergulho no lago (4800, -1280): y 6,5 → −22,0 (28,5 studs), "Fundo do lago", ar 60 → 48,8, capacete no fundo, volta a 6,5 com NoFundo e ar limpos. Ovo no ninho: nasceu em 10,3 s, Filhote, a 11,7 do centro do ninho (raio 5,0) e 10,0 do dono; guardas paradas só para o teste; dados da gaveta _TESTE devolvidos.
+- **Visto, não mudado:** o fundo do lago é quase preto (iluminação do mapa pela profundidade): mal se vê o crocodilo. 2 sons da ambientação dos biomas (71529789940414, 96905790908554) sem aprovação; não são do Crocodilo.
+- **Não testado:** 2 jogadores, celular real, mordida em jogador de armadura e ninho com as guardas ativas no `rpg_roblox`.
+- Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/croc_rpg_roblox_2212.mp4` (110 s).
+
+## 22/12 — Lanterna no Capacete Aquático (pedido do usuário: "Adicione uma lanterna ao capacete aquatico")
+- Acende sozinha no fundo (junto com o capacete) e aponta para onde o crocodilo vai; só luz, sem mudar ar, velocidade, dano nem a iluminação do mapa. Valores [PROVISÓRIO].
+- **ENTREGUE 22/12 21h10, aguarda o usuário (nada salvo, sem commit).** 4 peças novas no molde (`aquatico_capacete_E6_*`: base, corpo, aro que segue a cor da armadura, lente) e `acenderLanterna` em `PelesArmaduras_Servidor` **200937747** (repositório = place do Crocodilo solto + PACOTE = `rpg_roblox`). SpotLight 12 / alcance 60 / 55°, luz em volta 4,5 / alcance 34, facho visível de 8 feixes finos.
+- Eixo inclinado 48° na testa: medido no Play, com o cavaleiro deitado aponta 1,00 para a frente do crocodilo e 0,00 na vertical. Em pé, a lanterna fica virada para cima (só aparece assim na bancada).
+- Play no `rpg_roblox` (lago 4800, -1280): acende no fundo, some na superfície, 0 erros de script. O corpo do crocodilo passa a ser visível; adiante a água segue escura e turva (partículas e exposição do `Ambiente_Biomas`, não mexido).
+- Vídeo: `BLENDER/Criaturas/Crocodilo_Primordial_Ref/review/rpg_2112/video/lanterna_2212.mp4`. Não testado: celular real e 2 jogadores.
+- **r2 (22/12, pedido do usuário: "deve haver um botao para acender, e tres lanternas, fora que nao esta iluminando nada debaixo da agua"). A r1 foi reprovada.**
+  - Causa: com a câmera na água, `Ambiente_Biomas` põe nuvens de partículas quase opacas, desfoque a partir de ~15 studs e escurece a imagem.
+  - 3 lanternas (testa + dois lados, 28° para fora e para baixo; 10 peças novas no molde) e botão LANTERNA (toque; tecla L no PC), só no fundo; começa apagada e apaga ao subir. O servidor valida cavaleiro, fundo e capacete (`M.lanternaCmd`, atributo `LanternaAcesa`).
+  - Acesa, a água "abre" só na tela de quem mergulha (partículas, desfoque e correção de cor); apagada, volta como era. `Ambiente_Biomas` não mudou.
+  - Hashes (repositório = place do Crocodilo solto + PACOTE = `rpg_roblox`): PelesArmaduras_Servidor 51456236, PoderesTeste 731384183, MontariaCrocodilo_Cliente 145179820.
+  - Play no `rpg_roblox`: na superfície o pedido é recusado e o botão some; 3 toques = acesa, apagada, acesa; L funciona; 3/3 lanternas; efeitos do mapa voltam ao apagar e ao subir; 0 erros de script. Não testado: celular real, 2 jogadores.
+  - Vídeo: `review/rpg_2112/video/lanterna_r2_2212.mp4`. Nada salvo, sem commit; aguarda o usuário.
+- **r3 (22/12, pedido do usuário: "deixa ela iluminando somente a frente, sem iliminar o chao ou os lados, para dar mais um medo e terror").**
+  - As 3 lanternas ficam paralelas, 6° acima da frente, cone 10, sem luz em volta. Com ela acesa, a luz do ambiente some só na tela do mergulhador conforme desce (raso quase nada; a partir de ~14 studs, breu) e volta ao apagar ou subir.
+  - O mapa reescreve a luz ~19x por segundo; a resposta é na hora da mudança: 1.543 quadros escuros e 1 claro (o do acender). Com RenderStep eram 36 claros em 214 (piscava).
+  - Resta uma mancha fraca no chão, longe, onde o facho encontra o fundo. O corpo do crocodilo quase não aparece com a lanterna acesa.
+  - Hashes: PelesArmaduras_Servidor 174983179, PoderesTeste 731384183, MontariaCrocodilo_Cliente 301872668 (repositório = os dois places). 0 erros no Play do `rpg_roblox`.
+  - Vídeo: `review/rpg_2112/video/lanterna_r3_2212.mp4`. Opiniões de vídeo do Codex esgotadas neste lote (3/3). Nada salvo, sem commit; aguarda o usuário.
+- **r4 (22/12, usuário reprovou a r3: "agora não dá pra ver nada").** Penumbra no lugar do breu (ambiente 104,118,100; brilho 1; exposição 0,45) e cone 34; continua sem luz em volta. PelesArmaduras_Servidor 173106834, MontariaCrocodilo_Cliente 162588063 (repositório = os dois places). Play no `rpg_roblox`: 0 erros; chão, paredes e crocodilo visíveis. Aguarda o usuário; nada salvo, sem commit.
+
+## 26/12/2026 — Lote "Ninho e Refúgio" no rpg_roblox (ordem do usuário: "faca o ninhk dos lobos dos crocodilos e dos dragoes, mantendo dificuldade como um requisito"; modo sem aprovação) — ENTREGUE, sem salvar
+- **Pegar o ovo:** segurar 3 s a menos de 10 studs; as guardas saem da água e atacam já a 45 studs; o alarme chama reforço (mordida 19). O ovo só é seu a 270 studs do ninho; quem cai antes perde. O ninho volta depois de ~33 min.
+- **Refúgio:** o ovo vai nas costas e é posto no ninho de barro do lago, que só existe com o Pântano do Refúgio aberto (história "Águas Alteradas"). Choca em 10 min (`chocarSeg` 600) e o filhote nasce ao lado. O capim em volta virou barro, para o ninho aparecer.
+- **Agarrão em lobo pequeno** (Filhote e Jovem), como decidido; o adulto só leva mordida.
+- Montado, o contador de moedas some da tela.
+- **Testado:** roubo com o comando real (vida 600 → 438 em 16 s de fuga), ninho no Refúgio e nascimento 2x, barro pelo script instalado, Jovem preso na boca, montar, andar, Cauda e descer. 0 erro. **Não testado:** Filhote de lobo preso, 2 jogadores, celular real.
+- Volta: `ServerStorage.Croc_ANTES_2612`. Vídeo: `review/rpg_2112/video/animais_2612.mp4`. Números PROVISÓRIOS.

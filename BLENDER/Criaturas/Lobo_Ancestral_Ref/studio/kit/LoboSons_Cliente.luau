@@ -56,7 +56,7 @@ local function sumir(s, t)
 	local w = Tw:Create(s, TweenInfo.new(t), {Volume = 0}); w.Completed:Connect(function(e) if e == Enum.PlaybackState.Completed then s:Destroy() end end); w:Play()
 end
 local function longe(L, d) return (L.m:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude > d.max end
-local function tocar(L, nome, pai)
+local function tocar(L, nome, pai, dur, sai)                         -- 29/12: dur/sai do clipe (voz do tamanho da boca aberta)
 	local d = S.som[nome]; if not d or longe(L, d) then return end
 	if nome == "pouso" then                                          -- o pouso vem das patas e do evento do Salto: um so
 		if os.clock() - (L.pousoT or 0) < 0.5 then return end
@@ -68,7 +68,7 @@ local function tocar(L, nome, pai)
 	if d.entra then local v = s.Volume; s.Volume = 0; Tw:Create(s, TweenInfo.new(d.entra), {Volume = v}):Play() end
 	s.Ended:Once(function() if not s:GetAttribute("Sai") then s:Destroy() end end)
 	s:Play(); registra(L, nome)
-	if d.dur then task.delay(d.dur, function() sumir(s, d.sai) end) end
+	dur = dur or d.dur; if dur then task.delay(dur, function() sumir(s, sai or d.sai) end) end
 	game:GetService("Debris"):AddItem(s, 12)                        -- garantia: nenhum som fica preso
 	return s
 end
@@ -279,7 +279,7 @@ local function clipes(L, agora)
 				elseif t < c.t - 0.15 then c.i = 1 end                        -- recomecou (laco ou novo uso)
 				c.t = t; c.em = agora
 				while ev[c.i] and t >= ev[c.i][1] do
-					local s = tocar(L, ev[c.i][2]); if s and S.som[ev[c.i][2]].preso then c.som = s end
+					local x = ev[c.i]; local v = math.clamp(math.abs(f.Speed), 0.5, 2); local s = tocar(L, x[2], nil, x[3] and x[3] / v, x[4] and x[4] / v); if s and S.som[ev[c.i][2]].preso then c.som = s end
 					c.i += 1
 				end
 			end

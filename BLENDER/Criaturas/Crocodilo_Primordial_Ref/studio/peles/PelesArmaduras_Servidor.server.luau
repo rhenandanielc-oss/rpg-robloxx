@@ -316,6 +316,33 @@ local function esconderCabeca(ch, esconder)
 		end
 	end
 end
+-- 22/12 (pedidos do usuario): tres lanternas no Capacete Aquatico (testa e dois lados), com botao de acender e apagar.
+-- Com o cavaleiro deitado, as tres apontam so para a frente (r3, pedido do usuario: terror; nada de luz no chao ou dos lados). O botao (cliente)
+-- pede ao servidor, que poe LanternaAcesa no jogador; saiu do fundo = apaga. So luz [PROVISORIO]. RETORNO: tirar a chamada em vestir.
+local LANT = {brilho = 24, brilhoLado = 15, alcance = 60, angulo = 34, facho = 42, fachoLado = 34, larguras = {2, 4, 6, 8, 10, 12, 14, 16}}
+local function ligarLanterna(q, ligada)
+	for _, x in ipairs(q:GetChildren()) do if x:IsA("Light") or x:IsA("Beam") then x.Enabled = ligada end end
+	q.Material = ligada and Enum.Material.Neon or Enum.Material.Glass; q.Color = ligada and Color3.fromRGB(240, 252, 230) or Color3.fromRGB(120, 132, 118)
+end
+local function porLanterna(q, ligada)
+	local lado = q:GetAttribute("Lado") == true
+	local s = Instance.new("SpotLight"); s.Name = "Lanterna"; s.Face = Enum.NormalId.Right; s.Brightness = lado and LANT.brilhoLado or LANT.brilho; s.Range = LANT.alcance; s.Angle = LANT.angulo
+	s.Color = Color3.fromRGB(232, 246, 224); s.Shadows = false; s.Parent = q
+	local a0 = Instance.new("Attachment"); a0.Position = Vector3.new(0.04, 0, 0); a0.Parent = q
+	local a1 = Instance.new("Attachment"); a1.Position = Vector3.new(lado and LANT.fachoLado or LANT.facho, 0, 0); a1.Parent = q
+	for k, w in ipairs(LANT.larguras) do                         -- facho visivel: leques finos somados = borda macia (os lados usam a metade)
+		if not lado or k % 2 == 0 then
+			local b = Instance.new("Beam"); b.Attachment0 = a0; b.Attachment1 = a1; b.Width0 = 0.36; b.Width1 = lado and w * 0.6 or w; b.FaceCamera = true; b.Segments = 1; b.LightInfluence = 0; b.LightEmission = 0.7
+			b.Color = ColorSequence.new(Color3.fromRGB(225, 245, 215), Color3.fromRGB(150, 190, 150))
+			b.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.93), NumberSequenceKeypoint.new(0.5, 0.97), NumberSequenceKeypoint.new(1, 1)}); b.Parent = q
+		end
+	end
+	ligarLanterna(q, ligada)
+end
+local function lanternas(pl)                                    -- o botao mudou: liga/desliga o que ja esta vestido
+	local f = pl.Character and pl.Character:FindFirstChild("ArmaduraPele"); if not f then return end
+	for _, q in ipairs(f:GetDescendants()) do if q:IsA("BasePart") and q.Name:match("_lente$") then ligarLanterna(q, pl:GetAttribute("LanternaAcesa") == true) end end
+end
 local function vestir(pl)
 	local ch = pl.Character; if not ch then return end
 	local velho = ch:FindFirstChild("ArmaduraPele"); if velho then velho:Destroy() end
@@ -348,7 +375,8 @@ local function vestir(pl)
 							if q:IsA("BasePart") and q.Name:match("_vidro$") then
 								q.Color = Color3.fromRGB(125, 205, 165); q.Transparency = 0.3
 								local l = Instance.new("PointLight"); l.Color = Color3.fromRGB(90, 230, 170); l.Brightness = 1.4; l.Range = 7; l.Shadows = false; l.Parent = q
-							elseif q:IsA("BasePart") and q.Name:match("_brilho$") then q.Color = Color3.fromRGB(80, 220, 160) end
+							elseif q:IsA("BasePart") and q.Name:match("_brilho$") then q.Color = Color3.fromRGB(80, 220, 160)
+							elseif q:IsA("BasePart") and q.Name:match("_lente$") then porLanterna(q, pl:GetAttribute("LanternaAcesa") == true) end
 						end
 					end
 					local origem = c.PrimaryPart; c.PrimaryPart = nil; origem:Destroy()
@@ -853,6 +881,7 @@ end
 local function entrou(pl)
 	pl.CharacterAdded:Connect(function() task.wait(0.5); vestir(pl); enviar(pl) end)
 	pl.CharacterAppearanceLoaded:Connect(function() vestir(pl) end)   -- chapeu/cabelo chegam depois: esconder sob o capuz
+	pl:GetAttributeChangedSignal("LanternaAcesa"):Connect(function() lanternas(pl) end)   -- 22/12: botao da lanterna
 	pl:GetAttributeChangedSignal("NoFundo"):Connect(function() vestir(pl) end)   -- 22/12: capacete aquatico so no fundo
 	local t = os.clock(); while not J.dados(pl.UserId) and pl.Parent and os.clock() - t < 30 do task.wait(0.2) end
 	if not pl.Parent then return end
@@ -883,4 +912,6 @@ teste.OnInvoke = function(acao, nome, item, n)
 	if acao == "tirarTeste" and type(item) == "string" then d.pecas[item] = nil; J.mudou(pl.UserId); atualizarAtributos(pl); vestir(pl) end   -- 22/12: refazer a peca no teste
 	return game:GetService("HttpService"):JSONEncode(d)
 end
+-- 25/12/2026: ao vestir a armadura de um conjunto (Armas_Servidor), a armadura de pele sai do corpo (as pecas continuam do jogador). RETORNO: apagar o bloco.
+do local bf = Instance.new("BindableFunction"); bf.Name = "PelesArmaduras_Tirar"; bf.OnInvoke = function(pl) local d = dadosDe(pl); if d.vestida then d.vestida = false; J.mudou(pl.UserId); vestir(pl); atualizarAtributos(pl) end; return true end; bf.Parent = game:GetService("ServerStorage") end
 log("pronto: bancada %s, Basilisco_Teste %s", topo and "no mapa" or "sem marcador", tostring(CFG.basilisco.ligado == true))

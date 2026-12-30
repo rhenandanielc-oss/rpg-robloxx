@@ -1,5 +1,10 @@
 # Cérbero Sombrio — ficha do subchat
 
+> **28/12/2026 — no jogo (rpg_roblox), sem salvar; aguarda a aprovação do usuário.** Ordem dele de 27/12: "crie os animais que ainda faltam". Esta nota vale sobre os trechos antigos que dizem "não existe no Studio".
+> - Pronto: selvagem com território, ninho e roubo do ovo; ovo no Refúgio, idades, montaria no Adulto, poderes, defesa do dono, cores e pele lendária. Valem as decisões do laboratório (17 a 28/11): Sol Infernal, Investida Sombria, Fúria e Vigília. Corpo sem pele alaranjada: o fogo vem só das chamas. Testado com corpo de blocos.
+> - Código: `DOCS/bichos/src/servidor/Bichos_Mundo/Especies/Cerbero`. Modelo final: `BLENDER/Criaturas/Envio_2712/Cerbero` (espera a pasta ser liberada no Studio).
+> - PROVISÓRIO: números; nome da lendária ("Brasa Eterna"). Situação geral: `DOCS/criaturas/PROGRESSO-TODOS-OS-ANIMAIS.md`.
+
 Criatura **domesticável** das **Terras Corrompidas**. Espécie-base **Cérbero** (espécie própria, separada do Lobo), com uma única forma regional: **Cérbero Sombrio**. A ficha-base está marcada como **FINALIZADA** no RPG_02.
 
 Fontes: `RPG_02_Criaturas_Elementos_e_Poderes_ATUALIZADO` (topo de 30/10, §0, §2, §8 "Cérbero — Cérbero Sombrio", §10, §11, §12, §15, §18.2, §19.2) e `RPG_01` (só cita o Cérbero no catálogo). A **ATUALIZAÇÃO OFICIAL de 30/10/2026** prevalece sobre o que vem depois no documento.
@@ -229,3 +234,57 @@ Base de comparação: Chamas Tríplices v6.2 (3 × 0,6× = 1,8× total, queimadu
 - **26/11 — Vigília + Fúria no Studio (protótipo r1, Cerbero-testes):** Vigília detecta invisível a ≤15 studs (pupilas 1 s, contorno só para o dono); Fúria na tecla F com 3 rugidos de fogo, Rugido −15% a 25 studs, +20% de dano (Sol 36,7) por 8 s e vento roxo. **r1 APROVADO pelo usuário 26/11.** Fontes em `BLENDER/Criaturas/Cerbero_Sombrio_Ref/studio/vigilia/`.
 - **26/11 — DECISÕES DO USUÁRIO (mordida básica + poder ativo):** cada clique morde com a cabeça (C, E ou D) mais perto do alvo, clipe em camada (anda mordendo); na Fúria as 3 cabeças mordem por conta própria, cada uma no alvo mais perto dela, 15% mais rápidas; intervalo 0,8 s [PROPOSTA] (Fúria ~0,7 s); só mordidas (garras guardadas); um poder por vez, e a mordida fica bloqueada só na carga do Sol, no impacto/salto da Investida e no rugido da Fúria.
 - **27/11 — Mordida básica + poder ativo no Studio (protótipo r1):** cabeça mais perto morde (17), Fúria com 3 cabeças sozinhas (20,4, ~0,7 s), poder ativo recusa sobreposição e bloqueia a mordida nos momentos combinados; ensaio em Play OK. **r1 APROVADO pelo usuário 27/11.** Fontes em `BLENDER/Criaturas/Cerbero_Sombrio_Ref/studio/mordida/`.
+
+- **27/11 — Montaria no Blender (M0–M3):** Cérbero deita para subir e descer; sela de couro e ferro com costura vermelha, por cima da armadura; cavaleiro sentado com as mãos na alça; GLB da sela com 5.368 tris. **APROVADA pelo usuário 27/11** (commit e08dfce). Fontes em `BLENDER/Criaturas/Cerbero_Sombrio_Ref/montaria/`.
+- **27/11 — Montaria no Studio r2 (Cerbero-testes): APROVADA pelo usuário 27/11.**
+  - **Controles:** G monta e desce, só o dono; W trota, Shift corre, Espaço salta; poderes funcionam montado.
+  - **Colisão:** volume do corpo contra paredes e bonecos (desliza, para no canto, não passa por vão estreito).
+  - **Descida e recuperação:** descida segura pelo outro lado quando um lado está bloqueado; Cérbero removido solta o cavaleiro em pé.
+  - **Evidência:** `studio/video_2011/Cerbero_Studio_montaria_r2_etapas.mp4`, com entrada injetada pela ferramenta do Studio; as partes 4–8 foram gravadas no emulador iPhone XR.
+  - **Limitações que continuam:**
+    - no PC, sem prova de câmera girando/zoom, mordida montada por clique e perda de foco (fechamento de PC em andamento);
+    - celular físico e 2 sessões PENDENTES;
+    - clipes por id temporário + repetição no cliente são solução de teste (o jogo final precisa publicar os clipes).
+  - Fontes em `BLENDER/Criaturas/Cerbero_Sombrio_Ref/studio/montaria/`.
+- **27/11 — Fechamento de PC da montaria r2** (entrada INJETADA a pedido do usuário; vídeo `studio/video_2011/Cerbero_Studio_montaria_r2_PC.mp4`):
+  - **OK:** montar, mover, correr, saltar; zoom; câmera para antes da parede; descer devolve o controle.
+  - **FALHAS:**
+    - a mordida não alcança alvos do tamanho de gente (contato na boca em repouso, a 13–16 studs);
+    - a rampa baixa de peça bloqueia a marcha montada (colisão por caixa envolvente).
+  - Correções em proposta, aguardando aprovação.
+  - Perda de foco e teclado físico NÃO testados.
+- **27/11 — r2e da montaria:** a colisão montada passou a usar a forma real das peças (`GetPartsInPart`). A rampa baixa passa; parede, vão estreito e boneco continuam bloqueando (ensaio em Play, entrada injetada; vídeo `Cerbero_Studio_montaria_r2e_rampa.mp4`).
+  - **Mordida:** os clipes MordidaC/E/D mordem a 12,8–15 studs de altura, e alvos do tamanho de gente ficam fora de alcance também no visual. Precisa de decisão do usuário (clipe de mordida baixa ou contato estendido).
+- **27/11 — DECISÕES DO USUÁRIO (mordida baixa):**
+  - clipes novos **MordidaBaixaC/E/D**, só com pescoço e cabeça em CAMADA, para morder andando, trotando ou correndo; a boca desce até ~5 studs;
+  - escolha **automática pela altura do alvo**, com o mesmo clique esquerdo;
+  - **as três cabeças**; a mais perto morde, e na Fúria cada uma usa a baixa quando o alvo for baixo.
+- **27/11 — DECISÃO DO USUÁRIO (mordida baixa, depois das poses de teste):**
+  - só pescoço e cabeça leva o queixo a ~6–7 studs, com a cabeça enrolada no peito;
+  - escolhido **"os dois juntos"**: andando, a camada só de pescoço morde até onde dá (cabeça e ombros do alvo); parado ou bem devagar, entra um **bote baixo de corpo inteiro** (patas da frente dobram, boca a ~4–5 studs).
+- **27/11 — Poses de contato do bote baixo r3 ACEITAS** (C 4,13 / E 4,46 / D 4,60 studs; mandíbula abre e fecha sem interseção; 4 apoios estáveis). Próximo: clipes.
+- **28/11 — Mordida baixa em camada (MordidaBaixaC/E/D, Blender):**
+  - só pescoço sobre o Andar; a boca alcança 8,0–8,6 studs (alvos médios de ~9); o avatar de 5,2 fica fora → BoteBaixo parado;
+  - passada intacta, 0 interseções, reimportação OK;
+  - aguarda avaliação; seleção por altura e limiar de velocidade (≤ 2 studs/s) em [PROPOSTA].
+  - BoteBaixo: estalo das canelas traseiras no quadro 14; correção mínima proposta, não aplicada.
+- **28/11 — DECISÕES DO USUÁRIO (integração das mordidas por altura no Studio):**
+  - BoteBaixo só até **2 studs/s**;
+  - acima disso, com alvo baixo fora do alcance da camada, o servidor **freia (~0,4 s) e dá o bote**;
+  - contato = **esfera de 1,5 na boca do clipe** no quadro do contato (sem a esfera de 3,5 à frente da boca em repouso);
+  - teste com 2 sessões fica para um lote próprio.
+- **28/11 — Mordida por altura no Studio (Cerbero-testes, r2d; aguarda avaliação):**
+  - **clipes:** os 6 novos importados;
+  - **regras:** escolha Alta / Camada / Bote pela altura real do alvo; freio até 2 studs/s antes do bote; contato = esfera de 1,5 na boca do clipe no evento; parede bloqueia;
+  - **testes em Play** (entrada por script, sem entrada física): 16 de 16 na matriz de alturas, montado trotando (camada) e correndo (freio + bote), rampa e casos de falha;
+  - **ainda não feito:** entrada física, celular físico, 2 sessões, publicar os clipes;
+  - vídeo `studio/video_2011/Cerbero_Studio_mordida_altura.mp4`.
+- **28/11 — Mordida por altura r2d APROVADA pelo usuário.**
+  - Pendências: entrada física, celular físico, 2 sessões, Fúria gravada, clipes publicados (hoje id temporário + repetição no cliente, só teste).
+  - Próximo lote: servidor local com 2 jogadores.
+- **28/11 — DECISÕES DO USUÁRIO (depois do teste com 2 jogadores):**
+  - publicar só os clipes que o piloto usa (Open Cloud, como no Lobo Ancestral);
+  - a mordida só aceita pedidos do dono ou do cavaleiro (mesma regra da montaria).
+- **10/12 — PEDIDO DO USUÁRIO (repassado pelo chat "Floresta — Lobo Ancestral"; não dito neste chat):** som de passo diferente a cada tipo de solo, em todas as criaturas. Guia e modelo: `DOCS/PASSOS-POR-SOLO.md`.
+  - Estado: NÃO iniciado; entra na lista do próximo lote do Cérbero (regras 16–17 do `CLAUDE.md`).
+  - No Cérbero: medir `pataSobe`/`pataBate`/`pataAr` próprios; tom mais grave e um pouco mais alto que o do lobo, sem exagero.

@@ -1,0 +1,35 @@
+# 29/12 (usuario: "Pode aplicar"): tamanhos equilibrados. Troca so numeros de tamanho; vida e dano iguais. Ja aplicado: nao rodar de novo.
+import re,json,shutil,os,sys
+B='DOCS/bichos/src/servidor/Bichos_Mundo/Especies/';LE='DOCS/leao/src/servidor/Leao_Mundo/';BU='DOCS/bufalo/src/servidor/Bufalo_Mundo/';D='DOCS/dragoes/src/servidor/';K='BLENDER/Criaturas/Lobo_Ancestral_Ref/studio/kit/'
+S='ServerScriptService.'
+def ag(ch,a,b,pre='S'): return ('chave = "%s"'%ch,'%s = %s,'%(pre,a),'%s = %s,'%(pre,b))
+P=[]  # (arquivo, objeto, [(antes,depois)])
+def linhas(arq,obj,troc,extra=()):
+    t=open(arq,encoding='utf-8',newline='').read(); subs=[]
+    for ch,a,b in troc:
+        ls=[l for l in t.split('\n') if ch in l and a in l]; assert len(ls)==1,(arq,ch,a,len(ls)); l=ls[0].rstrip('\r'); assert l.count(a)==1; subs.append((l,l.replace(a,b)))
+    P.append((arq,obj,subs+list(extra)))
+linhas(LE+'CfgJogador.luau',S+'Leao_Mundo.CfgJogador',[ag('Jovem','0.64','0.61'),ag('PreAdulto','0.86','0.79'),ag('Adulto','1','0.9'),ag('Anciao','1.07','0.96')])
+linhas(BU+'CfgJogador.luau',S+'Bufalo_Mundo.CfgJogador',[ag('Jovem','0.625','0.61'),ag('PreAdulto','0.875','0.83'),ag('Adulto','1','0.93'),ag('Anciao','1.125','1.05')])
+linhas(B+'Urso/CfgJogador.luau',S+'Bichos_Mundo.Especies.Urso.CfgJogador',[ag('Jovem','0.75','0.79'),ag('PreAdulto','0.98','1.06'),ag('Adulto','1.15','1.265'),ag('Anciao','1.27','1.4')])
+linhas(B+'LoboArtico/CfgJogador.luau',S+'Bichos_Mundo.Especies.LoboArtico.CfgJogador',[ag('Jovem','0.65','0.68'),ag('PreAdulto','0.85','0.92'),ag('Adulto','1','1.1'),ag('Anciao','1.06','1.17')])
+P+= [(LE+'Config.luau',S+'Leao_Mundo.Config',[('corpo = "Adulto", k = 1.05, papel = "lider"','corpo = "Adulto", k = 0.945, papel = "lider"'),('corpo = "Adulto", k = 0.97, papel = "guarda"','corpo = "Adulto", k = 0.873, papel = "guarda"'),('corpo = "PreAdulto", k = 0.86, papel','corpo = "PreAdulto", k = 0.79, papel'),('corpo = "Jovem", k = 0.64, papel','corpo = "Jovem", k = 0.61, papel')]),
+(BU+'Config.luau',S+'Bufalo_Mundo.Config',[('corpo = "Adulto", k = 1.08, papel = "lider"','corpo = "Adulto", k = 1.004, papel = "lider"'),('corpo = "Adulto", k = 1.0, papel','corpo = "Adulto", k = 0.93, papel'),('corpo = "Adulto", k = 0.95, papel','corpo = "Adulto", k = 0.884, papel'),('corpo = "PreAdulto", k = 0.86, papel','corpo = "PreAdulto", k = 0.82, papel'),('corpo = "Jovem", k = 0.64, papel','corpo = "Jovem", k = 0.62, papel')]),
+(B+'Urso/Config.luau',S+'Bichos_Mundo.Especies.Urso.Config',[('corpo = "Adulto", k = 1.16, papel','corpo = "Adulto", k = 1.276, papel'),('corpo = "Adulto", k = 1.27, papel','corpo = "Adulto", k = 1.397, papel')]),
+(B+'LoboArtico/Config.luau',S+'Bichos_Mundo.Especies.LoboArtico.Config',[('corpo = "Adulto", k = 1, papel = "mae"','corpo = "Adulto", k = 1.1, papel = "mae"')]),
+(D+'Dragao_Jogador/Config.luau',S+'Dragao_Jogador.Config',[('modelo = "Silverwing", nome','modelo = "Silverwing", porte = 1.25, nome'),('modelo = "Glacial", nome','modelo = "Glacial", porte = 1.25, nome'),('modelo = "Sombrio", nome','modelo = "Sombrio", porte = 1.25, nome'),('modelo = "Wyvern", nome','modelo = "Wyvern", porte = 1.1, nome')]),
+(K+'ConfigKitLobo.luau','ReplicatedStorage.LoboAncestral.ConfigKitLobo',[('desde = 21600, tamanho = 0.65,','desde = 21600, tamanho = 0.71,'),('desde = 86400, tamanho = 0.85,','desde = 86400, tamanho = 0.95,'),('desde = 259200, tamanho = 1.0,','desde = 259200, tamanho = 1.15,'),('desde = 1296000, tamanho = 1.10,','desde = 1296000, tamanho = 1.265,')]),
+(K+'LoboKit_Servidor.luau',S+'LoboAncestral_Kit.LoboKit_Servidor',[('	noChao(L, cf.Position, f, alt)\n	IA2.ligar(L, cf.Position); return m, L','	local T = K.idade and K.idade.adulto() or 1; if T ~= 1 then m:ScaleTo(m:GetScale() * T); L.esc = T; L.caixa = nil; L.chao = nil; alt *= T; if L.idade == nil then L.assenta = true end end      -- 29/12: selvagem no tamanho do Adulto\n	noChao(L, cf.Position, f, alt)\n	IA2.ligar(L, cf.Position); return m, L')]),
+(K+'IdadeLobo.luau',S+'LoboAncestral_Kit.LoboKit_Servidor.IdadeLobo',[('function I.prender(L)\n','function I.adulto() return (estagio("Adulto") or { tamanho = 1 }).tamanho end      -- 29/12: tamanho do adulto (os selvagens tambem usam)\nfunction I.prender(L)\n')]),
+(D+'Dragao_Jogador/init.server.luau',S+'Dragao_Jogador',[('local function idadeDe(x, t) ','local function porteDe(S, f) local F = f and C.formas[f]; return S * (1 + ((F and F.porte or 1) - 1) * math.clamp((S - 0.2) / 0.8, 0, 1)) end      -- 29/12: adulto maior (usuario); o filhote continua cabendo na casca\nlocal function idadeDe(x, t, f) '),('if not p then return e, n, e.S, nil end','if not p then return e, n, porteDe(e.S, f), nil end'),('	return e, n, (e.S + (p.S - e.S) * math.clamp((s - e.desde) / (p.desde - e.desde), 0, 1)) * novo, (t','	return e, n, porteDe((e.S + (p.S - e.S) * math.clamp((s - e.desde) / (p.desde - e.desde), 0, 1)) * novo, f), (t'),('	local e, _, S = idadeDe(x); local m = Cores','	local e, _, S = idadeDe(x, nil, forma); local m = Cores'),('	local _, _, S = idadeDe(x); local q','	local _, _, S = idadeDe(x, nil, forma); local q'),('	local e, _, S = idadeDe(x); local calmo','	local e, _, S = idadeDe(x, nil, c.forma); local calmo')]),
+(D+'Dragoes_Mundo/init.server.luau',S+'Dragoes_Mundo',[('	for _, x in ipairs(m:GetDescendants()) do if x:IsA("BasePart") then x.Anchored = true; if x.Name:find("Sela") then x:Destroy() end end end                 -- selvagem nao usa sela\n','	for _, x in ipairs(m:GetDescendants()) do if x:IsA("BasePart") then x.Anchored = true; if x.Name:find("Sela") then x:Destroy() end end end                 -- selvagem nao usa sela\n	local T = F.porte or 1; if T ~= 1 then m:ScaleTo(m:GetScale() * T); m:SetAttribute("Escala", T); for _, a in ipairs({ "CorpoRaio", "CorpoAltura", "RitmoAndarBase", "RitmoCorrerBase" }) do local v = m:GetAttribute(a); if v then m:SetAttribute(a, v * T) end end end      -- 29/12: adulto maior (usuario)\n'),
+	('	local posto, dirP = lugarPosto(cn, B, d, { n, visual, m }, ent ~= nil, m:GetAttribute("Contorno"))','	local ct = m:GetAttribute("Contorno"); local posto, dirP = lugarPosto(cn, B, d, { n, visual, m }, ent ~= nil, (ct or Vector3.new(20, 27, 20)) * T); if not posto then posto, dirP = lugarPosto(cn, B, d, { n, visual, m }, ent ~= nil, ct) end')]),
+(D+'Dragoes_Mundo/Config.luau',S+'Dragoes_Mundo.Config',[('modelo = "%s"'%q,'modelo = "%s", porte = %s'%(q,v)) for q,v in (('Silverwing_Guardiao','1.25'),('Glacial_Guardiao','1.25'),('Sombrio_Guardiao','1.25'),('Wyvern','1.1'))]),
+]
+if __name__=='__main__':
+    for a,o,subs in P:
+        t=open(a,encoding='utf-8',newline='').read(); crlf='\r\n' in t; t=t.replace('\r\n','\n')
+        for x,y in subs: assert t.count(x)==1,(a,x,t.count(x)); t=t.replace(x,y)
+        q='DOCS/tamanhos/antes_2912/'+o.replace(S,'')+'.luau'; os.makedirs(os.path.dirname(q),exist_ok=True); shutil.copy(a,q)
+        open(a,'w',encoding='utf-8',newline='').write(t.replace('\n','\r\n') if crlf else t)
+    json.dump([[o,s] for _,o,s in P],open('DOCS/tamanhos/patch_2912.json','w',encoding='utf-8'),ensure_ascii=False)

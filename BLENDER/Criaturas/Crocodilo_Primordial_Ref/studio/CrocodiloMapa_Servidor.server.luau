@@ -30,7 +30,9 @@ local C = {
 	longe_croc = 40, longe_jogador = 60,
 	raio_ninho = 110,
 	guardas_ninho = 3,      -- 21/12: a mae + 2 guardas [PROVISORIO]
-	alarme = 130, alarme_seg = 90,   -- 21/12: raio do alarme do ovo e quanto tempo perseguem [PROVISORIO]
+	reforco_min = 2, reforco = 2, reforco_perto = {28, 90}, reforco_fica = 100,   -- 26/12: menos de 2 vivos no alarme = 2 emergem da agua perto do ladrao e somem depois
+	guarda_dano = 1.9,       -- 26/12 "Ninhos dificeis" [PROVISORIO]
+	alarme = 200, alarme_seg = 90,   -- 21/12: raio do alarme do ovo e quanto tempo perseguem [PROVISORIO]
 }
 local PILOTO = SS:WaitForChild("Crocodilo_Piloto")
 local MODELO = SS:WaitForChild("CrocodiloPrimordial_Modelo")
@@ -92,11 +94,24 @@ local function marcasPerto(marc, nome, centro, raio)                -- Vector3 d
 	end
 	return l
 end
-local function criar(marc, i, n, idx, guarda, mae)
+local function aguaPerto(q)                                       -- 26/12: agua funda mais perto do ladrao, longe dos outros crocodilos
+	for d = C.reforco_perto[1], C.reforco_perto[2], 5 do
+		local a0 = math.random() * 6.28
+		for k = 0, 15 do
+			local x, z = q.X + math.cos(a0 + k * 0.3927) * d, q.Z + math.sin(a0 + k * 0.3927) * d; local h, s = prof(x, z, q.Y)
+			if h >= 6 and math.abs(s - q.Y) < 30 then
+				local p, livre = Vector3.new(x, s, z), true
+				for m in pairs(crocs) do if m.Parent and ((m:GetPivot().Position - p) * Vector3.new(1, 0, 1)).Magnitude < 18 then livre = false; break end end
+				if livre then return p, s end
+			end
+		end
+	end
+end
+local function criar(marc, i, n, idx, guarda, mae, onde, supOnde)
 	local nome = guarda and (i == 1 and "Crocodilo_Ninho" or "Crocodilo_Ninho_" .. i) or string.format("Crocodilo_T%02d_%d", idx, i)   -- territorio idx (ordem dos marcadores), crocodilo i
 	local k = 1; while fauna:FindFirstChild(nome) do k += 1; nome = string.format("Crocodilo_T%02d_%d_%d", idx, i, k) end
 	local centro = posDe(marc); local raio = marc:GetAttribute("Raio") or C.raio
-	local p, sup = pontoAgua(centro, raio)
+	local p, sup = onde, supOnde; if not p then p, sup = pontoAgua(centro, raio) end
 	if not p then warn("[CrocodiloMapa] territorio sem agua funda: " .. marc:GetFullName()); return end
 	local raiz = Instance.new("Folder"); raiz.Name = nome
 	raiz:SetAttribute("IA", "selvagem"); raiz:SetAttribute("AlvoJogadores", true)
@@ -116,6 +131,7 @@ local function criar(marc, i, n, idx, guarda, mae)
 	pasta.Parent = mods
 	local ok, e = pcall(function()
 		require(pasta.ConfigPoderes_Teste).SoBonecos = false        -- no mapa os alvos sao os jogadores (nao ha bonecos)
+		if guarda then require(pasta.ConfigPoderes_Teste).Guarda = C.guarda_dano end
 		local M = require(pasta.PoderesTeste)
 		M.posicionar(rumo)
 		M.ligarVida(); M.ligarIA(); M.contrato()                     -- 20/12: contrato comum dos animais (regra 19)
@@ -134,6 +150,7 @@ local function criar(marc, i, n, idx, guarda, mae)
 		end)
 	end)
 	if not ok then warn("[CrocodiloMapa] " .. nome .. ": " .. tostring(e)) end
+	return m
 end
 
 local function iniciar()
@@ -154,10 +171,24 @@ local function jogadorMaisPerto(p)
 	return dm
 end
 
+-- 29/12 (usuario: como na vida real): briga na agua atrai ate 2 crocodilos de perto
+local function atrai(m)
+	local nome = m:GetAttribute("IAAlvo"); local ch; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character and pl.Character:GetFullName() == nome then ch = pl.Character end end; local h = ch and ch:FindFirstChild("HumanoidRootPart"); if not h or ch:GetAttribute("Protegido") then return end
+	local n = 0; for x in pairs(crocs) do if x ~= m and x:GetAttribute("IAAlvo") == nome then n += 1 end end
+	for x, o in pairs(crocs) do
+		if n >= 2 then return end
+		if x ~= m and x.Parent and not o.dorme and not x:GetAttribute("Incapacitado") and not x:GetAttribute("IAAlvo") and x:GetAttribute("EstadoChao") == "agua" and not o.raiz.Name:find("Ninho") and os.clock() > (o.tAjuda or 0) and ((x:GetPivot().Position - h.Position) * Vector3.new(1, 0, 1)).Magnitude < 160 and o.M.IA and o.M.IA.alarme then
+			o.tAjuda = os.clock() + 40; if o.M.IA.alarme(ch, h.Position, 14) == "ok" then n += 1 end
+		end
+	end
+end
 local function passo()
 	for m, c in pairs(crocs) do
 		if not m.Parent then crocs[m] = nil; continue end
 		-- renascer: o MESMO crocodilo volta curado num ponto do territorio
+		if c.reforco and (os.clock() > c.reforco and jogadorMaisPerto(m:GetPivot().Position) > 90 or m:GetAttribute("Incapacitado") and os.clock() - (c.caiuEm or os.clock()) > 25) then
+			crocs[m] = nil; pcall(c.M.encerrar); c.raiz:Destroy(); c.pasta:Destroy(); continue                     -- 26/12: o reforco nao fica no mapa
+		end
 		if m:GetAttribute("Incapacitado") then
 			c.caiuEm = c.caiuEm or os.clock()
 			if os.clock() - c.caiuEm >= C.renasce then
@@ -176,6 +207,7 @@ local function passo()
 		elseif c.dorme and d < C.acordar then
 			c.dorme = false; m:SetAttribute("Dormindo", nil); c.M.IA.retomar()
 		end
+		if not c.dorme and m:GetAttribute("IAAlvo") and m:GetAttribute("EstadoChao") == "agua" then atrai(m) end
 	end
 end
 
@@ -198,6 +230,14 @@ alarme.Event:Connect(function(personagem, ninho)
 		if m.Parent and not m:GetAttribute("Incapacitado") and ((m:GetPivot().Position - ninho) * Vector3.new(1, 0, 1)).Magnitude <= C.alarme and c.M.IA and c.M.IA.alarme then
 			if c.dorme then c.dorme = false; m:SetAttribute("Dormindo", nil); c.M.IA.retomar() end
 			if c.M.IA.alarme(personagem, ninho, C.alarme_seg) == "ok" then n += 1 end
+		end
+	end
+	local h, nn = personagem:FindFirstChild("HumanoidRootPart"), workspace:FindFirstChild("Ninho_CrocodiloPrimordial")
+	if n < C.reforco_min and h and nn and nn.PrimaryPart then
+		for i = 1, C.reforco do
+			local p, s = aguaPerto(h.Position); if not p then break end
+			local m = criar(nn.PrimaryPart, 10 + i, 0, 0, true, false, p, s); local c = m and crocs[m]
+			if c then c.reforco = os.clock() + C.reforco_fica; m:SetAttribute("Reforco", true); if c.M.IA.alarme(personagem, ninho, C.alarme_seg) == "ok" then n += 1 end end
 		end
 	end
 	print(string.format("[CrocodiloMapa] ALARME do ovo: %d crocodilos perseguem %s", n, personagem.Name))

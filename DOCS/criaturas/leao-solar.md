@@ -87,6 +87,9 @@ Ficha criada em 03/11/2026, só com leitura. Nada foi alterado no Studio, em `sr
 
 ### Sons
 - **Nenhum som próprio do Leão.** Atenção: a família "Lion" da biblioteca Pro Sound Effects **já é usada pelos dragões** em arquivos compartilhados (`SonsConfig` — Glacial usa Lion Roar Tired/Short Blast/Snarl; Montanhas e `SonsFogo` usam Lion Guttural e "Thunder With Lion Roar"). Para o Leão, escolher tomadas diferentes para não soar igual a um dragão, e combinar com o usuário antes de mexer em `SonsConfig`.
+- **[PEDIDO DO USUÁRIO, 10/12/2026 — pendente; recebido pelo chat do Lobo Ancestral]** Som de passo por tipo de solo: "passe essa funcao a todos os outros chats, dou permissão, deve ter som de passo a cada tipo de solo".
+  - Guia e modelo: `DOCS/PASSOS-POR-SOLO.md`. Medir a altura das patas no leão e adaptar o tom ao porte; mudo em `Nadar` e `Nadar_Parado`.
+  - Só dá para fazer depois que o leão estiver no Studio. Entra no próximo lote, pelas regras do `CLAUDE.md`; não libera salvar, publicar nem mexer em arquivo compartilhado.
 
 ### Código (`src/`)
 - Nada específico do Leão (IA, combate, montaria, progressão).
@@ -209,3 +212,9 @@ Ficha criada em 03/11/2026, só com leitura. Nada foi alterado no Studio, em `sr
 2. Com a linha aprovada: refino anatômico no Blender (juba, peito, boca), etapa por etapa com capturas.
 3. Rig felino + clipes básicos (Repouso, Andar, Trote, Corrida, Virar, Observar, Rugido) e, depois, as habilidades como animação sem efeito.
 4. Só com o kit oficial definido: VFX, sons próprios, IA selvagem nos bandos das Planícies e montaria.
+
+## 8. No `rpg_roblox` (27 e 28/12/2026) — ENTREGUE em vídeo, sem salvar, aguarda o usuário
+- Código em `DOCS/leao/src`. Bandos que descansam, bebem, caçam em grupo e defendem o ninho; ovo, choco no Refúgio, 4 idades, 3 cores, montaria com sela, Salto, Garra e Rugido.
+- Elemento Luz (provisório). Lendária refeita a pedido do usuário ("ficou mais pra um leao egipcio"): agora é a luz do sol, "Sol Desperto" (nome provisório).
+- Vídeo `leao_2612.mp4`. 28/12: não fica mais preso entre troncos.
+- Falta: celular de verdade, 2 jogadores e a pele deixada na morte. Pontos fracos: rosto do filhote um pouco adulto; nos bandos 1 a 3 não há água dentro do território.

@@ -131,7 +131,8 @@ function I.tamanho(s)
 	local nome, n = I.de({nasc = 0, bonus = s}, 0); local e, p = C.estagios[n], C.estagios[n + 1]
 	if not p then return e.tamanho, nome, 0 end
 	local f = math.clamp((s - e.desde) / (p.desde - e.desde), 0, 1)
-	return e.tamanho + (p.tamanho - e.tamanho) * f, nome, f
+	local novo = n == 1 and C.recem and 1 - (1 - C.recem.k) * (1 - math.clamp(s / C.recem.seg, 0, 1)) or 1      -- 26/12: sai do ovo do tamanho do ovo e chega ao Filhote logo
+	return (e.tamanho + (p.tamanho - e.tamanho) * f) * novo, nome, f
 end
 local function repousoDe(nome) local P = SS:FindFirstChild("LoboAncestral_Idades"); local g = P and P:FindFirstChild(nome); return g and g:FindFirstChild("Repouso") end
 local function porTamanho(L, s)                                                -- poe o lobo no tamanho da idade em segundos s
@@ -162,6 +163,8 @@ function I.aplicar(L, nome)
 	if L.vida >= L.vidaMax then L.recuperando = nil end
 	m:SetAttribute("VidaMax", L.vidaMax); m:SetAttribute("Vida", L.vida); m:SetAttribute("Idade", e.chave); m:SetAttribute("IdadeNome", e.rotulo)
 	m:SetAttribute("PodeMontar", e.montar); m:SetAttribute("Forca", K.CFG_Forca)   -- Forca do Adulto: quem mede o porte (classePorte) aplica a idade uma vez
+	local sela = m:FindFirstChild("Lobo_Ancestral_Sela", true); local corpo = m:FindFirstChild("Lobo_Ancestral_LOW", true)   -- 29/12: a sela aprovada aparece quando ja da para montar (como nos outros animais)
+	if sela then local t = e.montar and L.donoUid and 0 or 1; local v = L.refugioSalvo and L.refugioSalvo[sela]; if v then v[1] = t end; if not v or corpo and corpo.Transparency < 0.5 then sela.Transparency = t end end
 	local seat = m:FindFirstChild("Assento_Sela", true); local pr = seat and seat:FindFirstChildOfClass("ProximityPrompt")
 	if pr and (not e.montar) then pr.Enabled = false elseif pr and L.dono and L.mont and L.mont.fase == "livre" and not m:GetAttribute("Nadando") and L.estado == "Livre" then pr.Enabled = true end
 	if pr and L.refugioSalvo and L.refugioSalvo[pr] then L.refugioSalvo[pr] = {e.montar} end
@@ -171,6 +174,7 @@ function I.aplicar(L, nome)
 	return true
 end
 -- passada no ritmo certo: perna menor = mais passos para a mesma velocidade (o clipe foi feito para o Adulto)
+function I.adulto() return (estagio("Adulto") or { tamanho = 1 }).tamanho end      -- 29/12: tamanho do adulto (os selvagens tambem usam)
 function I.prender(L)
 	local base = L.C.base
 	L.C.base = function(nome, fade, vel) return base(nome, fade, MARCHA[nome] and (vel or 1) / (L.esc or 1) or vel) end

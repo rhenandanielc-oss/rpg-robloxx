@@ -116,6 +116,11 @@ Nenhuma receita da 25.16 nem das 75 armaduras propostas (25.22) usa material do 
 
 ## 5. O que já existe no projeto (inspeção 03/11/2026, só arquivos; Studio não aberto)
 
+- **Pedido do usuário, 10/12/2026 — som de passo por tipo de solo (A FAZER, nada feito):** palavras dele no chat do Lobo Ancestral, repassadas por esse chat: "passe essa funcao a todos os outros chats, dou permissão, deve ter som de passo a cada tipo de solo".
+  - Guia e código modelo: `DOCS/PASSOS-POR-SOLO.md`. Estilo aprovado no lobo: baixo, calmo, simples. Só no cliente.
+  - Entra no próximo lote destes animais. Não libera salvar, publicar nem mexer em arquivo compartilhado.
+  - No Pântano pesam mais água, lama e terra. O guia avisa que a água ainda não foi testada.
+  - Javali-do-Brejo: as alturas de pata precisam ser medidas nele; os números do lobo não servem. Garça: som só no chão. [PENDENTE] se o Besouro Luminoso terá passo audível.
 - **Atualização 14/11/2026 — piloto do Javali-do-Brejo (só Blender; visual v4 APROVADO pelo usuário em 14/11):** `BLENDER/Criaturas/Javali_do_Brejo_Ref/` (ver `LEIA-ME.md`).
   - Contém a variante visual v4 sobre a base do Javali Silvestre: mesma malha de 10k triângulos e rig r4 de 30 ossos. Em 14/11 os 24 clipes da base foram passados (lotes A, B, C e D aprovados; D em 15/11). Farejar, Fuçar, Derrota e Derrotado foram regerados para o focinho mais longo; o arquivo completo é `CR_JavaliBrejo_v4_LD.blend`.
   - A direção visual é PROVISÓRIA, porque não há ficha própria: pelo frio e escuro, lama oliva nas patas e no ventre, crista mais alta em tufos e focinho mais longo.

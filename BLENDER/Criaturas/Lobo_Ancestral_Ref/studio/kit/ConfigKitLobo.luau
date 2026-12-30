@@ -48,15 +48,15 @@ return {
 	-- (segundos por acao; passear = a cada passeioStuds andados juntos), ate tetoDia por dia. Ficar perto parado nao adianta mais. [PROVISORIO]
 	-- medo (Filhote): nao luta; foge para tras do dono. seg = dura apos o ultimo golpe; dist = atras do dono; raio = agressor longe: passa.
 	-- acoes (nos estagios) = habilidades liberadas [A CONFIRMAR].
-	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600, comer = 300}, passeioStuds = 500, tetoDia = 43200, passoTamanho = 0.004, passoSeg = 0.12,   -- passo: cresce no maximo 0,4% a cada 0,12 s
+	Idade = {ligado = true, perto = 60, adianta = {vencer = 600, missao = 3600, passear = 600, comer = 300}, passeioStuds = 500, tetoDia = 43200, passoTamanho = 0.004, passoSeg = 0.12, recem = {k = 0.8, seg = 1800},   -- passo: cresce no maximo 0,4% a cada 0,12 s
 		medo = {seg = 8, dist = 4, raio = 45, seguir = 2.5, parar = 1, ganido = 6},
 		ativas = {SaltoPredatorio = true, Investida = true, UivoAncestral = true},
 		estagios = {
 			{nome = "Filhote", chave = "Filhote", rotulo = "Filhote", desde = 0, tamanho = 0.27, vida = 0.30, dano = 0.30, forca = 0.30, vel = 0.82, esquiva = 1.20, montar = false, medo = true, acoes = {}},
-			{nome = "Jovem", chave = "Jovem", rotulo = "Jovem", desde = 21600, tamanho = 0.65, vida = 0.50, dano = 0.55, forca = 0.55, vel = 0.90, esquiva = 1.10, montar = false, acoes = {SaltoPredatorio = true}},
-			{nome = "PreAdulto", chave = "Pre-adulto", rotulo = "Pré-adulto", desde = 86400, tamanho = 0.85, vida = 0.75, dano = 0.80, forca = 0.80, vel = 0.96, esquiva = 1.05, montar = false, acoes = {SaltoPredatorio = true, Investida = true}},
-			{nome = "Adulto", chave = "Adulto", rotulo = "Adulto", desde = 259200, tamanho = 1.0, vida = 1.0, dano = 1.0, forca = 1.0, vel = 1.0, esquiva = 1.0, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
-			{nome = "Anciao", chave = "Anciao", rotulo = "Ancião", desde = 1296000, tamanho = 1.10, vida = 1.15, dano = 1.10, forca = 1.10, vel = 0.95, esquiva = 0.80, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
+			{nome = "Jovem", chave = "Jovem", rotulo = "Jovem", desde = 21600, tamanho = 0.71, vida = 0.50, dano = 0.55, forca = 0.55, vel = 0.90, esquiva = 1.10, montar = false, acoes = {SaltoPredatorio = true}},
+			{nome = "PreAdulto", chave = "Pre-adulto", rotulo = "Pré-adulto", desde = 86400, tamanho = 0.95, vida = 0.75, dano = 0.80, forca = 0.80, vel = 0.96, esquiva = 1.05, montar = false, acoes = {SaltoPredatorio = true, Investida = true}},
+			{nome = "Adulto", chave = "Adulto", rotulo = "Adulto", desde = 259200, tamanho = 1.15, vida = 1.0, dano = 1.0, forca = 1.0, vel = 1.0, esquiva = 1.0, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
+			{nome = "Anciao", chave = "Anciao", rotulo = "Ancião", desde = 1296000, tamanho = 1.265, vida = 1.15, dano = 1.10, forca = 1.10, vel = 0.95, esquiva = 0.80, montar = true, acoes = {SaltoPredatorio = true, Investida = true, UivoAncestral = true}},
 		},
 		padroes = {{nome = "CinzaFloresta", rotulo = "Cinza da Floresta", peso = 50}, {nome = "MarromSelvagem", rotulo = "Marrom Selvagem", peso = 35}, {nome = "AreiaBosque", rotulo = "Areia do Bosque", peso = 15}}},
 	-- 20/11 HITBOX DE CONTATO [A TESTAR]: corpo do alvo = capsulas nos OSSOS (acompanham a animacao; cauda e pelos fora) e o golpe
@@ -290,11 +290,20 @@ return {
 		distMin = 60, distMax = 320, perna = 80, alcateiaMax = 350, voltarDist = 30},
 	-- Ninho: na toca da alcateia (ou na parte "NinhoLoboAncestral"; "NinhoLobo" ja e de outro sistema no rpg_roblox); cada jogador pega 1 ovo e o ninho volta para ele em voltaSeg (oficial 30-60 min).
 	-- Guardado: com lobo selvagem vivo ate guardaRaio do ninho, nao deixa pegar. O ovo choca em chocarSeg e nasce o lobo adulto do jogador.
-	Ninho = {ligado = true, marcador = "NinhoLoboAncestral", voltaSeg = {1800, 3600}, guardaRaio = 40, chocarSeg = 10, pegarDist = 10},
+	Preso = {                                                               -- 26/12: preso na boca do crocodilo (so os pequenos); espessura no adulto, em studs
+		Filhote = {ossos = {"Coluna2"}, espessura = 3.0},
+		Jovem = {ossos = {"CanelaE", "CanelaD", "AntebracoE", "AntebracoD"}, espessura = 1.1},
+	},
+	Ninho = {ligado = true, marcador = "NinhoLoboAncestral", voltaSeg = {1800, 3600}, guardaRaio = 40, chocarSeg = 10, pegarDist = 10,
+		-- 26/12 lote "Ninhos dificeis" [PROVISORIO] (pedido do usuario; regra 20): a alcateia do ninho aguenta mais; pegar o ovo da o alarme:
+		-- todos os lobos ate alarmeRaio cacam o ladrao por alarmeSeg, ate alarmeLim studs do ninho; sobrou menos de reforcoMin, a alcateia volta da
+		-- caca (chega correndo de reforcoDist). O ovo so e do jogador depois de salvoDist do ninho (ou no Refugio): quem cai antes, perde.
+		guardaVida = 170, guardaDano = 1.7, alarmeRaio = 130, alarmeSeg = 75, alarmeLim = 330, alarmeVel = 0.35, reforcoMin = 2, reforcoDist = 48, salvoDist = 340},
 	-- 14/12 lote "Refugio com portal" [PROVISORIO]: o ovo vai ao Refugio e choca la; arvore-portal na parte "PortalRefugio"
 	-- (sem ela, semMarcador a partir do SpawnLocation); clareiras de cada jogador a partir de origem, uma a cada passo studs.
 	RefugioPortal = {ligado = true, marcador = "PortalRefugio", semMarcador = Vector3.new(-30, 0, -20),
-		origem = Vector3.new(300, 901.5, -1200), passo = 450, colunas = 6, raio = 160, chocarSeg = 180,
+		origem = Vector3.new(300, 901.5, -1200), passo = 700, passoZ = 620, colunas = 6,   -- 26/12: mais espaco entre os Refugios: cada regiao aberta vira um lugar depois da passagem (Refugio_Biomas)
+		 raio = 160, chocarSeg = 180,
 		pedraRecargaSeg = 180, pedraPortalSeg = 12, semCombateSeg = 8, dataStore = "LoboRefugio_v1",
 		-- 14/12 lote "Refugio no rpg_roblox" (decisoes do usuario): as clareiras ficam no alto, ACIMA da Floresta (a luz do mapa e
 		-- escolhida por X/Z), em grade de colunas x linhas; a area so existe com o dono dentro (apagarSeg depois de sair).
@@ -302,16 +311,17 @@ return {
 		-- portal no oco da arvore que ja existe no mapa (sem ela: arvore de pecas no marcador ou perto do SpawnLocation)
 		arvoreMapa = {"Floresta_Blender", "Arvore_Ancestral"}, ocoParte = "Oco_LOD0", troncoParte = "Colisor_Tronco",
 		-- 15/12: copia da Arvore Ancestral como saida do Refugio (escala, folga do pe ao oco, raio de chao plano e livre de mata)
-		arvoreRefugio = {escala = 0.3, peFolga = 11, raioLivre = 72, afundar = 0.4, spawnDist = 34}, arvoreDistMin = 17, semPedras = true,
+		arvoreRefugio = {escala = 0.3, peFolga = 11, raioLivre = 72, afundar = 0.4, spawnDist = 46}, arvoreDistMin = 17, semPedras = true,
 		-- 15/12 lote 2 "missoes e desbloqueios" [PROVISORIO] (decisao do usuario 15/12: missao possivel hoje): a Floresta do Refugio comeca
 		-- trancada (a cerca fecha so a clareira da arvore e do ninho) e abre ao colocar o primeiro ovo de lobo no ninho. Moedas e abates
 		-- ja sao conferidos, mas valem 0 ate existir economia/arma. As outras regioes ficam nas passagens (L=1, S=2, O=3), sem missao ainda.
 		regioes = {
 			-- 15/12 lote 3 (decisao do usuario): todas as missoes, em qualquer ordem; a lista aparece na placa do ninho
 			floresta = {nome = "Floresta Ancestral", missao = {"explorar", "ovoLimpo", "coleta", "armadura", "ovoNoNinho"}, custoMoedas = 0, abatesLobo = 0},
-			pantano = {nome = "Pântano Nebuloso", passagem = 1},
-			planicies = {nome = "Planícies Douradas", passagem = 2},
-			montanhas = {nome = "Montanhas Altas", passagem = 3},
+			-- 26/12: cada regiao abre quando a historia do bioma termina (DOCS/missoes)
+			pantano = {nome = "Pântano Nebuloso", passagem = 1, historia = "pan", historiaNome = "Águas Alteradas"},
+			planicies = {nome = "Planícies Douradas", passagem = 2, historia = "pla", historiaNome = "A Rota Interrompida"},
+			montanhas = {nome = "Montanhas Altas", passagem = 3, historia = "mon", historiaNome = "As Minas Silenciosas"},
 		},
 		clareira = {de = {0, -106}, ate = {-26, -18}, raio = 30, passo = 12, abrirSeg = 2.5},   -- capsula (x, z do centro) fechada pela cerca
 		-- 15/12 lote 3 "missoes da Floresta" [PROVISORIO]: explorar (perto da Arvore Ancestral, na agua do rio, perto de uma toca de lobos),
@@ -320,7 +330,7 @@ return {
 		missoesFloresta = {
 			explorar = {raio = 30, lugares = {"arvore", "rio", "toca"}, tocaNomes = {"^Toca_Lobo_", "^Territorio_Lobos_", "^TerritorioLobo$"}},
 			coleta = {erva = 5, pena = 3, nErvas = 12, nPenas = 8, raioMin = 35, raioSpawn = 240, voltaSeg = 90, pegarDist = 9},
-			armaduraLigada = false, peleDoAbate = true,
+			armaduraLigada = true, peleDoAbate = true,      -- 26/12: as armas existem; a missao da armadura vale (decisao do usuario de 15/12)
 		},
 		-- pecas de cada armadura (material provisorio); fabricadas na bancada do Refugio; nada muda no combate por enquanto
 		armaduras = {

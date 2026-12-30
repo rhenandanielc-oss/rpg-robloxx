@@ -26,7 +26,7 @@ local gui = Instance.new("ScreenGui"); gui.Name = "LoboKitHUD"; gui.ResetOnSpawn
 local txt = Instance.new("TextLabel"); txt.Size = UDim2.new(0, 360, 0, 92); txt.Position = UDim2.new(0, 12, 1, -104)
 txt.BackgroundTransparency = 0.45; txt.BackgroundColor3 = Color3.fromRGB(20, 26, 20); txt.TextColor3 = Color3.fromRGB(225, 235, 215)
 txt.TextXAlignment = Enum.TextXAlignment.Left; txt.TextYAlignment = Enum.TextYAlignment.Top; txt.Font = Enum.Font.Gotham; txt.TextSize = 13
-txt.Text = "Lobo Ancestral"; txt.Parent = gui
+txt.Text = "Lobo Ancestral"; txt.Visible = false; txt.Parent = gui
 -- 02/12 (decisao do usuario): tela do celular [PROVISORIO]. No TOQUE: painel compacto no topo, FINALIZAR acima do bloco 2x2
 -- da montaria (mesma conta do LoboMontaria_Cliente: acima do botao de pulo do Roblox), aviso com a largura da tela e ate
 -- 2 linhas; o rotulo do botao mostra so a tecla do aparelho em uso. PC e controle: layout de antes.
@@ -113,7 +113,10 @@ end
 task.spawn(function()
 	while true do
 		local m = meuLobo()
-		barras.Visible = m ~= nil
+		-- 26/12: a pe os 4 atalhos do jogador ficam no mesmo lugar: as barras sobem e so aparecem com o lobo ferido ou cansado (tela limpa)
+		local th = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("TelasHud"); local at = th and th.Enabled and th:FindFirstChild("Atalhos"); local ape = at and at.Visible or false
+		barras.Position = UDim2.new(0.5, 0, 1, ape and -78 or -10)
+		barras.Visible = m ~= nil and (not ape or (m:GetAttribute("Vida") or 0) < (m:GetAttribute("VidaMax") or 1) - 0.5 or (m:GetAttribute("Energia") or 0) < (m:GetAttribute("EnergiaMax") or 100) * 0.6)
 		txt.Visible = false                                                -- 12/12 lote "HUD no PC": sem o bloco de texto (celular e PC); PC usa icones com a tecla
 		if m then
 			porBarra(bVida, (m:GetAttribute("Vida") or 0) / math.max(m:GetAttribute("VidaMax") or 1, 1))
@@ -322,12 +325,7 @@ local function camVe(w, alvo)                          -- a camera ve o ponto? (
 	return workspace:Raycast(cam.CFrame.Position, w - cam.CFrame.Position, rp) == nil
 end
 local function pontoChao(m)                            -- ponto do Salto/Investida sem alvo, no chao
-	local p
-	if UIS.MouseEnabled and not ehToque() then p = mouse.Hit.Position
-	else
-		local cam = workspace.CurrentCamera; local f = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
-		p = m:GetPivot().Position + (f.Magnitude > 0.01 and f.Unit or m:GetPivot().LookVector) * 30
-	end
+	local p = m:GetPivot().Position + m:GetPivot().LookVector * Vector3.new(1, 0, 1) * 30   -- 29/12: sem alvo travado = a frente do lobo
 	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
 	local ex = {m}; for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then table.insert(ex, pl.Character) end end
 	rp.FilterDescendantsInstances = ex
@@ -364,7 +362,16 @@ local function candidatosMira()
 	for _, x in ipairs(AREA:GetChildren()) do if x:IsA("Model") then add(x) end end
 	local pa = AREA:FindFirstChild("Alvos"); if pa then for _, x in ipairs(pa:GetChildren()) do add(x) end end
 	for _, x in ipairs(workspace:GetChildren()) do if x:IsA("Model") and ehCriaturaCli(x) then add(x) end end
+	for _, x in ipairs(game:GetService("CollectionService"):GetTagged("ArmasCriatura")) do if x:IsA("Model") and x:IsDescendantOf(workspace) and (x:GetPivot().Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 160 then add(x) end end   -- 29/12: todos os animais
 	return lista
+end
+local function quemAFrente(m)                          -- 29/12: sem alvo travado, o primeiro corpo na frente do lobo (cone de 20 graus)
+	local pv = m:GetPivot(); local f = pv.LookVector * Vector3.new(1, 0, 1); local mel, md
+	for _, a in ipairs(candidatosMira()) do
+		local d = (centroCli(a) - pv.Position) * Vector3.new(1, 0, 1)
+		if d.Magnitude > 0.1 and d.Magnitude <= MIRA_RAIO and d.Unit:Dot(f.Unit) > 0.94 and (not md or d.Magnitude < md) then mel, md = a, d.Magnitude end
+	end
+	return mel
 end
 -- T: lobo montado primeiro; T de novo no mesmo lobo = o cavaleiro dele; T de novo = destrava
 local function travar(m)
@@ -400,10 +407,7 @@ end)
 local function pontoMira(m, semMouse)   -- 02/12: semMouse = pedido pelo BOTAO de toque (o ponto do toque e o proprio botao)
 	if travado and alvoValidoCli(travado) then return travado end
 	if travado then destravar("alvo invalido") end
-	if UIS.MouseEnabled and not semMouse then return alvoSobMouse() or mouse.Hit.Position end
-	local cam = workspace.CurrentCamera                                       -- celular/controle: para onde a camera olha
-	local f = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
-	return m:GetPivot().Position + (f.Magnitude > 0.01 and f.Unit or m:GetPivot().LookVector) * 30
+	return quemAFrente(m) or m:GetPivot().Position + m:GetPivot().LookVector * Vector3.new(1, 0, 1) * 30   -- 29/12 (regra do usuario): sem mira = a frente
 end
 -- ------------------------------------------------------------------ 01/12 FINALIZAR por comando do dono (decisoes 30/11)
 -- O cliente so MOSTRA e PEDE: contorno no caido mais a frente do lobo; botao "Finalizar" quando o alvo parece elegivel;
@@ -951,7 +955,7 @@ EVENTO.OnClientEvent:Connect(function(tipo, _, a, ok, por)
 end)
 local function atualizarDescanso(m, vis)
 	local fase = m and m:GetAttribute("FaseMontaria")
-	dsBtn.Visible = vis and (fase == nil or fase == "livre" or fase == "")
+	dsBtn.Visible = false      -- 26/12: ficava em cima das moedas; Descansar esta na roda do lobo (e na tecla H)
 	if m then dsBtn.Text = (m:GetAttribute("Descansando") and "LEVANTAR" or "DESCANSAR") .. (ehToque() and "" or "  H") end   -- PC: com a tecla
 end
 local pbChave = nil
@@ -1555,7 +1559,7 @@ task.spawn(function()
 		if ovo then
 			local pegou = (eu:GetAttribute("NinhoLoboVolta") or 0) > agora
 			for _, x in ipairs({ovo, table.unpack(ovo:GetChildren())}) do if x:IsA("BasePart") then x.LocalTransparencyModifier = pegou and 1 or 0 end end
-			local pr = ovo:FindFirstChildOfClass("ProximityPrompt"); if pr then pr.Enabled = not pegou end
+			ovo.CanCollide = not pegou; local pr = ovo:FindFirstChildOfClass("ProximityPrompt"); if pr then pr.Enabled = not pegou end
 		end
 		task.wait(0.4)
 	end

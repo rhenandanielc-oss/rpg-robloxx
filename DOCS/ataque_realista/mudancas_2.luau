@@ -1,0 +1,7 @@
+-- 29/12 segunda leva (ajustes achados nos testes)
+return {
+{"Leao_Mundo.Bando","if L[i]:pode(a) then L[i]:atacar(a, true) end end end","if L[i]:pode(a) then L[i]:atacar(a, true) end end; if n > 2 then self:correm(a) end end"},
+{"Bichos_Mundo.Base.Territorio","for _ = 1, 60 do local p = self.mapa:sorteio(rng, q, 48); if p and plano(p, q) > 13","for _ = 1, 40 do local g = rng:NextNumber(0, 6.28); local k0 = self.mapa:perto(q + V(math.cos(g), 0, math.sin(g)) * rng:NextNumber(14, 44), 12); local p = k0 and self.mapa:pos(k0); if p and plano(p, q) > 13"},
+{"Bichos_Mundo.Base.Territorio","\tlocal sono = (C.rotina.noturno","\tif C.matilha and s.papel ~= \"mae\" then local l = self:lider(); if l and l ~= s and U.vivo(l.m) and plano(l.c.pos, s.c.pos) > 60 then local p = self:passeio(s); if p then s.antes = \"anda\"; return { tipo = \"anda\", p = p, vel = C.trotar } end end end      -- ficou para tras: alcanca o lider\n\tlocal sono = (C.rotina.noturno"},
+{"Bichos_Mundo.Base.Territorio","if X.Poderes.cama then return X.Poderes.cama(self, s) end; for","if X.Poderes.cama then return X.Poderes.cama(self, s) end; local l = C.matilha and s.papel ~= \"mae\" and self:lider(); if l and l ~= s and U.vivo(l.m) then for _ = 1, 16 do local g = rng:NextNumber(0, 6.28); local p = self:cabe(l.c.pos + V(math.cos(g), 0, math.sin(g)) * rng:NextNumber(13, 34), s, 2.2 * B.frente * s.c.k + 2); if p then s.vaga = p return p end end end; for"},
+}

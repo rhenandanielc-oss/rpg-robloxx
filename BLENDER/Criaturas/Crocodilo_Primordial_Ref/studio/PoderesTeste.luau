@@ -18,6 +18,7 @@ local function ferir(alvo, valor, poder)
 	local h = alvo and M.humDe(alvo); if not h then return end
 	alvo:SetAttribute("UltimoDanoElemento", CFG.Elemento or "Fisico"); alvo:SetAttribute("UltimoDanoPoder", poder)
 	local antes = h.Health
+	if CFG.Guarda then valor *= CFG.Guarda end              -- 26/12: guarda do ninho bate mais forte
 	if CFG.Idade then valor *= CFG.Idade.dano end            -- 20/12 lote "Idades no jogo": forca da idade
 	h:TakeDamage(valor)
 	M.aposFerir(alvo, antes, h, poder)                        -- 20/12 lote Completo: avisos (dono atacado, quem foi derrotado)
@@ -308,13 +309,14 @@ end
 local function presaAFrente(cf)
 	if est.semBote then return nil, CFG.Submersao.deteccao end    -- 10/12 IA: fugindo para a agua nao da o bote
 	local cab = cf.Position + cf.LookVector * C_.cabeca
-	local melhor, dm = nil, CFG.Submersao.deteccao
+	local melhor, dm = nil, CFG.Submersao.deteccao; local T0 = M.alvoDaMira and M.alvoDaMira()   -- 29/12
 	for _, a in ipairs(alvosDe()) do
 		if (a:GetAttribute("BonecoTeste") or (MODS ~= PASTA and (M.ehAnimal(a) or (modelo:GetAttribute("DonoUserId") or 0) ~= 0))) and a.Parent and M.humDe(a) and M.humDe(a).Health > 0 and (not est.iaFiltro or est.iaFiltro(a)) then
 			local c = (a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart); local v = c and (c.Position - cab)
 			if v then
 				local plano = Vector3.new(v.X, 0, v.Z)
 				local ang = plano.Magnitude > 0.1 and math.deg(math.acos(math.clamp(plano.Unit:Dot(Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit), -1, 1))) or 0
+				if a == T0 and plano.Magnitude <= CFG.Submersao.deteccao and ang <= CFG.Submersao.cone then return a, plano.Magnitude end
 				if plano.Magnitude <= dm and ang <= CFG.Submersao.cone then melhor, dm = a, plano.Magnitude end
 			end
 		end
@@ -1293,7 +1295,7 @@ local function nadarAdiante(g, v0, dur, motivo)       -- P4b: errou o bote = con
 		local sAqui = medirAgua(cf.Position) or s2 or cf.Y
 		local alvoY = yEspreita(sAqui); local yy = cf.Y + (alvoY - cf.Y) * math.min(1, dt * 3)      -- assenta na espreita sem salto
 		local cfAntesS = cf
-		cf = naAltura(cf + cf.LookVector * v * dt, yy); modelo:PivotTo(cf)
+		cf = naAltura(cf + cf.LookVector * v * require(game:GetService("ServerScriptService"):WaitForChild("AgarraoPorTamanho")).fator(modelo) * dt, yy); modelo:PivotTo(cf)
 		if entrouSolido(cfAntesS) then cf = cfAntesS; v = 0 end           -- 21/12: para no obstaculo solido
 		BASE = naAltura(cf, alvoY)
 	end
@@ -1415,6 +1417,89 @@ local function arrastar(dt, cena)
 	end
 end
 -- 18/12: so aviso visual de que os dentes fecharam na presa (o cliente desenha apenas na skin lendaria)
+-- 25/12 (regra do usuario): so bloqueio perfeito ou dash livram o jogador do Agarrao; quem decide e ServerStorage.Golpe_Especial (Armas_Servidor).
+-- Aparado na hora exata, o crocodilo fica de boca aberta e nao agarra de novo por 1,5 s [PROVISORIO]. Sem o Golpe_Especial no lugar = como antes.
+function M.desviou(a, desde)
+	local f = game:GetService("ServerStorage"):FindFirstChild("Golpe_Especial"); if not f or not M.ehPessoa(a) then return false end
+	local ok, r = pcall(f.Invoke, f, a, "prende", modelo, desde); if not ok or not r then return false end
+	if r == "perfeito" then est.bocaAbertaAte = os.clock() + 1.5 end
+	log("AGARRAO EVITADO por %s: %s", a.Name, r); M.ultimoDesvio = r; return true
+end
+-- 26/12 "Ninhos dificeis": mordida SEM parar de correr (so a cabeca, por cima da corrida), atras do ladrao do ovo. Um acerto por mordida.
+function M.mordidaCorrendo(a, naBoca)
+	if est.poder or est.montadoFase then return false end
+	local p0 = T.parcial; T.parcial = true; local ok, f = pcall(T.faixa, "Crocodilo_Mordida"); T.parcial = p0; if not ok then return false end
+	f:Play(0.08, 1, 1.5)
+	task.delay(0.28, function()
+		local h = M.humDe(a); if not h or h.Health <= 0 or not naBoca() or (a:GetAttribute("EsquivaAte") or 0) > workspace:GetServerTimeNow() then return end
+		ferir(a, CFG.Agarrao.dano_contato, "Mordida"); M.avisoPega()
+	end)
+	return true
+end
+-- 29/12 regra unica de tamanho: os outros animais ficam presos na mordida, no proprio lugar (menor o tempo todo, parecido escapa antes); maior so fica lento e colossal so leva a mordida
+function M.segurarPorTamanho(g, alvo, cena)
+	local im = alvo:GetAttribute("ImuneAgarraoAte"); if im and agora() < im then return false end
+	local AG = require(game:GetService("ServerScriptService"):WaitForChild("AgarraoPorTamanho")); local c, dur = AG.prender(modelo, alvo, "crocodilo", CFG.Agarrao.animal_seg or 3); if c == "colossal" or c == "maior" then return false end
+	est.prendeAnimal = g; est.fase = "segurando_animal"; local base = modelo:GetPivot()
+	tocarPar(cena == "agua" and "Crocodilo_SegurarPresaAgua" or "Crocodilo_SegurarPresa", 0.5, 0.15); log("PRENDEU %s (%s) por %.1f s", alvo.Name, c, dur)
+	task.spawn(function()
+		local t, tk, tb, andou = 0, 0, 0, 0
+		while est.gen == g and t < dur and alvo.Parent and alvoValido(alvo) do
+			local dt = RS.Heartbeat:Wait(); if est.gen ~= g or not alvo.Parent then break end
+			t += dt; tk += dt; if tk >= 0.5 then tk -= 0.5; ferir(alvo, CFG.Agarrao.dano_por_segundo * 0.5, "MordidaAgarrao") end
+			tb += dt; if tb >= 0.06 and cena ~= "agua" and andou < 4 then tb = 0   -- 29/12: o animal preso ainda vira o corpo; a boca vai junto para nao abrir vao
+				local dd, mp = bocaNoCorpo(alvo); local c = centro(alvo); local v = mp and c and (c - mp) * Vector3.new(1, 0, 1)
+				if v and dd > CFG.Agarrao.contato_raio and v.Magnitude > 0.05 then
+					local passo = math.min(dd, 0.35, 4 - andou); local novo = base + v.Unit * passo; andou += passo
+					if girarSeguro(novo) then base = novo; BASE = novo else andou = 4 end
+				end
+			end
+			girarSeguro(base * CFrame.Angles(0, math.rad(CFG.Agarrao.luta.croc_forte_graus * 0.5) * math.sin(t * 6.5), 0))
+		end
+		AG.soltar(alvo, "crocodilo"); if alvo.Parent then alvo:SetAttribute("ImuneAgarraoAte", agora() + 8) end
+		if est.gen == g then est.prendeAnimal = nil; modelo:PivotTo(base); M.cancelar("soltou_animal") end
+	end)
+	return true
+end
+-- 26/12 (decisao do usuario de 21/12, "So lobos pequenos"): animal de outro sistema que expoe SerPreso (Filhote e Jovem do lobo) fica preso
+-- na boca por `animal_seg`. O script dele para o corpo; aqui o corpo so acompanha a boca: pequeno pelo meio do corpo, maior pela perna.
+function M.segurarAnimal(g, alvo, cena)
+	local fn = alvo:FindFirstChild("SerPreso"); if CFG.Idade and not CFG.Idade.poderes.Agarrao then return false end
+	if not (fn and fn:IsA("BindableFunction")) then return M.segurarPorTamanho(g, alvo, cena) end
+	local im = alvo:GetAttribute("ImuneAgarraoAte"); if im and agora() < im then return false end
+	local ok, ossos, esp = pcall(fn.Invoke, fn, modelo, "pode"); if not ok or type(ossos) ~= "table" then return false end
+	local d = E.DS[6]; local b = E.boca(modelo); local meio = E.pontoBoca(b, d, E.ALFA_MAX); local os_, md = nil, 5
+	for _, n in ipairs(ossos) do
+		local o = alvo:FindFirstChild(n, true); local q = o and o:IsA("Bone") and (o.TransformedWorldCFrame.Position - meio).Magnitude
+		if q and q < md then os_, md = o, q end
+	end
+	if not os_ then return false end
+	local alfa = E.ALFA_MAX; for a = 0, E.ALFA_MAX, 1 do if E.folga(a, d) >= esp - CFG.Agarrao.cravar then alfa = a; break end end
+	local dur = CFG.Agarrao.animal_seg or 3; local okP, foi = pcall(fn.Invoke, fn, modelo, dur); if not okP or not foi then return false end
+	est.prendeAnimal = g; est.fase = "segurando_animal"; local base = modelo:GetPivot(); local piv0 = alvo:GetPivot(); local esc = alvo:GetScale()
+	tocarPar(cena == "agua" and "Crocodilo_SegurarPresaAgua" or "Crocodilo_SegurarPresa", alfa / E.ALFA_MAX, 0.15)
+	log("PRENDEU %s pequeno pelo osso %s (a %.2f da boca, espessura %.2f, abertura %.0f) por %.1f s", alvo.Name, os_.Name, md, esp, alfa, dur)
+	local perna, tras = #ossos > 1, os_.Name:find("Canela") ~= nil
+	task.spawn(function()
+		local t, tk = 0, 0
+		while est.gen == g and t < dur and alvo.Parent and alvoValido(alvo) do
+			local dt = RS.Heartbeat:Wait(); if est.gen ~= g or not alvo.Parent then break end
+			t += dt; tk += dt; if tk >= 0.5 then tk -= 0.5; ferir(alvo, CFG.Agarrao.dano_por_segundo * 0.5, "MordidaAgarrao") end
+			girarSeguro(base * CFrame.Angles(0, math.rad(CFG.Agarrao.luta.croc_forte_graus) * math.sin(t * 6.5), 0))
+			local b2 = E.boca(modelo); local P = E.pontoBoca(b2, d, alfa); local pv = alvo:GetPivot(); local rot
+			if perna then                                          -- pela perna: o corpo fica para a frente da boca e desce ate o chao
+				local f = (b2.F * Vector3.new(1, 0, 1)); f = f.Magnitude > 0.05 and f.Unit or Vector3.zAxis
+				local ang = cena == "agua" and 0 or math.asin(math.clamp((P.Y - piv0.Y - 0.9 * esc) / (4.6 * esc), 0, 0.9))
+				rot = CFrame.lookAlong(Vector3.zero, tras and f or -f) * CFrame.Angles(tras and -ang or ang, 0, 0)
+			else rot = CFrame.lookAlong(Vector3.zero, b2.R * (piv0.LookVector:Dot(b2.R) >= 0 and 1 or -1)) end
+			local cf = CFrame.new(P) * rot * CFrame.new(-pv:PointToObjectSpace(os_.TransformedWorldCFrame.Position))
+			alvo:PivotTo(t < 0.25 and piv0:Lerp(cf, t / 0.25) or cf)
+		end
+		if alvo.Parent then pcall(fn.Invoke, fn, modelo, 0); alvo:SetAttribute("ImuneAgarraoAte", agora() + 8) end
+		if est.gen == g then est.prendeAnimal = nil; modelo:PivotTo(base); M.cancelar("soltou_animal") end
+	end)
+	return true
+end
 function M.avisoPega() fx("agarrao_pega", E.pontoBoca(E.boca(modelo), 3, E.ALFA_MAX)) end
 function M.agarrao(alvo, cena, opcoes)
 	opcoes = opcoes or {}
@@ -1485,7 +1570,7 @@ function M.agarrao(alvo, cena, opcoes)
 	local pegando = false
 	local aposFeito = false                                    -- 02/12: aposBote uma vez so (Stopped + chamada direta)
 	local function aposBote()
-		if est.gen ~= g or aposFeito then return end
+		if est.gen ~= g or aposFeito or est.prendeAnimal == g then return end      -- 26/12: segurando um lobo pequeno (termina no M.segurarAnimal)
 		aposFeito = true
 		if est.pvp and not est.alvo then return end           -- PvP: ja soltou no prazo durante a mordida
 		if resultado ~= "acerto" then
@@ -1560,7 +1645,7 @@ function M.agarrao(alvo, cena, opcoes)
 	local fechou = false
 	local function aoFechar()
 		if est.gen ~= g or fechou then return end
-		fechou = true
+		fechou = true; local tFecha = os.clock()
 		if not alvoValido(alvo) then resultado = "alvo_invalido"; return end
 		local P = CFG.AgarraoPvP
 		-- 10/12 lote "Mordida justa": alvo imune e colossal tambem so levam dano com os dentes no corpo (mesmo ajuste e contato
@@ -1578,6 +1663,9 @@ function M.agarrao(alvo, cena, opcoes)
 		local imune = alvo:GetAttribute("ImuneAgarraoAte")
 		if (imune and agora() < imune) or M.ehAnimal(alvo) then   -- 20/12: animal de outro sistema = so a mordida (o corpo e do script dele)   -- PvP: resistencia a repeticao (8 s depois de solto)
 			local enc = encosta(); if enc == nil then return end
+			if M.ehAnimal(alvo) and (enc or bocaNoCorpo(alvo) <= E.TOL.contato) and M.segurarAnimal(g, alvo, cena) then      -- 26/12: mesmo alcance da pegada comum
+				resultado = "andamento"; ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega(); return
+			end
 			if not enc then if not f.IsPlaying then aposBote() end return end
 			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("PvP: %s IMUNE ao agarrao (faltam %.1f s): so a mordida, dano %d", alvo.Name, (imune or agora()) - agora(), CFG.Agarrao.dano_contato)
@@ -1621,6 +1709,7 @@ function M.agarrao(alvo, cena, opcoes)
 			log("ERRO: %s nao cabe na boca e os dentes ficaram a %.2f do corpo - sem dano", alvo.Name, (bocaNoCorpo(alvo))); resultado = "erro_alcance"
 		elseif r.modo == "mordida" and cena ~= "agua" and not encosta() then   -- 10/12: em terra tambem (alvo fugindo): sem encostar = sem dano (encosta() ja registra)
 			if est.gen ~= g then return end
+		elseif r.modo ~= "mordida" and M.desviou(alvo, os.clock() - tFecha) then resultado = "erro_desviou"   -- 25/12 usuario: so bloqueio perfeito ou dash evitam o Agarrao
 		elseif r.modo == "mordida" then
 			ferir(alvo, CFG.Agarrao.dano_contato, "MordidaAgarrao"); M.avisoPega()
 			log("SO MORDIDA: %s nao cabe na boca (dano %d, sem prender)", alvo.Name, CFG.Agarrao.dano_contato); resultado = "so_mordida"
@@ -1917,13 +2006,13 @@ function M.giroEmboscada(opts)
 	-- encurtam o salto; se assim os dentes nao chegam, recusa.
 	local frente = Vector3.new(cf0.LookVector.X, 0, cf0.LookVector.Z).Unit
 	local bb = E.boca(modelo); local ponta = bb.O + bb.F * E.PONTA_D
-	local alvoE, dAlvo
+	local alvoE, dAlvo; local T0 = M.alvoDaMira and M.alvoDaMira()   -- 29/12
 	for _, a in ipairs(alvosDe()) do
 		if alvoValido(a) and not a:GetAttribute("Agarrado") then
 			local c = centro(a); local v = (c - ponta) * Vector3.new(1, 0, 1)
 			local ang = v.Magnitude > 0.1 and math.deg(math.acos(math.clamp(v.Unit:Dot(frente), -1, 1))) or 0
 			local d = contatoCorpo(a, Vector3.new(ponta.X, c.Y, ponta.Z))
-			if ang <= G.cone and d <= G.distancia and (not dAlvo or d < dAlvo) then alvoE, dAlvo = a, d end
+			if ang <= G.cone and d <= G.distancia and (a == T0 or alvoE ~= T0 or not alvoE) and (a == T0 or not dAlvo or d < dAlvo) then alvoE, dAlvo = a, d end
 		end
 	end
 	if not alvoE then
@@ -3100,7 +3189,7 @@ local function passoMont(dt)
 		if est.arrastando and A then animMont("ArrastarPresa", A.vel / A.vel_clipe, 0.25) else animMont("Repouso", 1, 0.25) end
 		mont.v = 0; return
 	end
-	local dir = mont.dir
+	local dir = mont.dir; if mont.miraGiro and mont.miraGiro.Parent then local v = (mont.miraGiro:GetPivot().Position - modelo:GetPivot().Position) * Vector3.new(1, 0, 1); if v.Magnitude > 1 then dir = v.Unit * (mont.miraCauda and -1 or 1); mont.miraPara = mont.miraCauda or v.Magnitude < 24 end else mont.miraPara = nil end   -- 29/12 mira travada: vira no lugar quando o alvo esta perto
 	if os.clock() - (mont.tIn or 0) > MC.timeout then dir = nil end            -- pacote velho = solta o comando
 	local cf = modelo:GetPivot(); local pos = cf.Position
 	local sup, fundo = medirAgua(pos)
@@ -3122,7 +3211,7 @@ local function passoMont(dt)
 		if not naAgua then local ini = MC.saida_inicio or 0.5; if ini > 0 then mont.track.TimePosition = ini; mont.transAte = os.clock() + math.max(0.3, 1.4 - ini) end end
 	end
 	local alvoV = 0
-	if dir then alvoV = naAgua and (mont.correr and MC.vel_nado * MC.nado_rapido or MC.vel_nado) or (mont.correr and MC.vel_corrida or MC.vel_andar) end
+	if dir and not mont.miraPara then alvoV = naAgua and (mont.correr and MC.vel_nado * MC.nado_rapido or MC.vel_nado) or (mont.correr and MC.vel_corrida or MC.vel_andar) end
 	local ac = (alvoV > mont.v) and (naAgua and MC.acel_nado or MC.acel) or MC.frear
 	mont.v = mont.v + math.clamp(alvoV - mont.v, -ac * dt, ac * dt)
 	-- giro com peso
@@ -3134,6 +3223,7 @@ local function passoMont(dt)
 		giro = math.clamp(d, -taxa * dt, taxa * dt); yaw += giro
 	end
 	local rot = CFrame.Angles(0, yaw, 0)
+	do local fs = require(game:GetService("ServerScriptService"):WaitForChild("AgarraoPorTamanho")).fator(modelo); if fs < 1 then mont.v *= fs end end      -- 29/12: preso por outro animal
 	local novo = pos + rot.LookVector * mont.v * dt
 	local y; local pAlvo, rAlvo = 0, 0
 	if naAgua then
@@ -3275,10 +3365,15 @@ function M.fundoCmd(plr, n)
 	if n ~= -1 and n ~= 0 and n ~= 1 then return end
 	mont.fundoCmd = n; mont.tFundo = os.clock()
 end
+function M.lanternaCmd(plr)                                     -- 22/12 botao da lanterna: so o cavaleiro, no fundo, com o capacete
+	if plr ~= mont.plr or mont.fase ~= "montado" or plr:GetAttribute("NoFundo") ~= true or plr:GetAttribute("CapaceteAquatico") ~= true then return end
+	if os.clock() - (mont.tLanterna or -9) < 0.25 then return end; mont.tLanterna = os.clock()
+	plr:SetAttribute("LanternaAcesa", plr:GetAttribute("LanternaAcesa") ~= true or nil)
+end
 function M.fundoVel() local F = Fcfg(); return (F and ((mont.prof or 0) > 0 or (mont.profAntes or 0) > 0)) and F.vel + 1 or 0 end
 function M.fundoZerar(plr)
 	mont.prof = 0; mont.profAntes = 0; mont.semAr = false; mont.fundoCmd = nil; mont.ar = nil
-	if plr and plr.Parent then plr:SetAttribute("NoFundo", nil) end
+	if plr and plr.Parent then plr:SetAttribute("NoFundo", nil); plr:SetAttribute("LanternaAcesa", nil) end
 	modelo:SetAttribute("ArCavaleiro", nil); modelo:SetAttribute("NoFundo", nil)
 end
 function M.fundoPasso(dt, plr, novo, s2, yNado)
@@ -3303,7 +3398,7 @@ function M.fundoPasso(dt, plr, novo, s2, yNado)
 	if ar <= 0 and not mont.semAr then mont.semAr = true; M.fundoAviso("Sem ar: subindo"); log("FUNDO: ar acabou a %.1f abaixo do nado -> sobe", mont.prof) end
 	if mont.semAr and mont.prof <= 0 then mont.semAr = false end
 	local fundo = mont.prof > F.capacete_em
-	if plr and plr:GetAttribute("NoFundo") ~= (fundo or nil) then plr:SetAttribute("NoFundo", fundo or nil) end
+	if plr and plr:GetAttribute("NoFundo") ~= (fundo or nil) then plr:SetAttribute("NoFundo", fundo or nil); if not fundo then plr:SetAttribute("LanternaAcesa", nil) end end
 	if modelo:GetAttribute("NoFundo") ~= (fundo or nil) then modelo:SetAttribute("NoFundo", fundo or nil) end
 	local arR = math.floor(ar * 10 + 0.5) / 10
 	if ar >= F.ar and not fundo then arR = nil end
@@ -3318,6 +3413,7 @@ function M.montariaIniciar()
 	local Cmd, Ent = remotoMont("Comando", "RemoteEvent"), remotoMont("Entrada", "UnreliableRemoteEvent")
 	ligarModelo(modelo)                                       -- 27/11: botao da sela + vigia de remocao, por modelo
 	Cmd.OnServerEvent:Connect(function(plr, acao, nome)
+		if acao == "lanterna" then M.lanternaCmd(plr); return end   -- 22/12 botao da lanterna do capacete
 		if acao == "fundo" then M.fundoCmd(plr, nome); return end   -- 22/12 lote "Mergulho fundo": Descer/Subir (segurando)
 		if acao == "poder" then                                    -- 23/11 poderes montado (o servidor valida tudo)
 			local ok, r = pcall(M.poderMontado, plr, nome)
@@ -3382,16 +3478,20 @@ end
 -- 23/11 PODERES MONTADO (decisoes do usuario): teclas 1-4 / botoes so montado; alvo = presa mais perto no cone a frente
 -- do corpo; Mordida andando (camada de cabeca); Emboscada, Cauda e Submersao (rasa) assumem o corpo e devolvem no fim.
 local NOMES_PODER = {agarrao = true, emboscada = true, submersao = true, cauda = true}
+local MiraAn = game:GetService("ServerScriptService"):FindFirstChild("MiraAnimais"); MiraAn = MiraAn and require(MiraAn)
+local function alvoDaMira() local a = MiraAn and mont.plr and mont.fase == "montado" and MiraAn.de(mont.plr); return a and alvoValido(a) and centro(a) and a or nil end   -- 29/12 regra do usuario: com a mira travada os golpes seguem a mira; sem ela, a frente
+M.alvoDaMira = alvoDaMira
 local function presaNoCone()
 	local cf = modelo:GetPivot(); local cab = cf.Position + cf.LookVector * C_.cabeca
 	local frente = (cf.LookVector * Vector3.new(1, 0, 1)).Unit; local melhor, dm = nil, nil
-	local ori = cab - frente * MC.poder_recuo                          -- vertice do cone um pouco atras da cabeca (presa colada na boca conta)
+	local T0 = alvoDaMira(); local ori = cab - frente * MC.poder_recuo                          -- vertice do cone um pouco atras da cabeca (presa colada na boca conta)
 	for _, a in ipairs(alvosDe()) do
 		local c = alvoValido(a) and centro(a)
 		if c then
 			local v = (c - ori) * Vector3.new(1, 0, 1); local d = math.max(0, v.Magnitude - MC.poder_recuo)   -- d = da cabeca
 			local ang = v.Magnitude > 0.1 and math.deg(math.acos(math.clamp(v.Unit:Dot(frente), -1, 1))) or 0
 			if d <= MC.poder_alcance and ang <= MC.poder_cone and (not dm or d < dm) then melhor, dm = a, d end
+			if a == T0 and d <= MC.poder_alcance and ang <= MC.poder_cone then return a, d end
 		end
 	end
 	return melhor, dm
@@ -3415,6 +3515,10 @@ function M.poderMontado(plr, nome)
 		if nome == "emboscada" then return "Emboscada: " .. tostring(M.giroEmboscada({doModo = true})) end
 		return "ocupado: Submersao (3 = emergir)"
 	end
+	do local T0 = nome ~= "submersao" and alvoDaMira()                    -- 29/12: de lado para o alvo da mira = vira primeiro (o controle montado gira o corpo) e o golpe sai quando encarar
+		local function fora() local l = modelo:GetPivot():PointToObjectSpace(centro(T0)); local a = math.deg(math.abs(math.atan2(-l.X, -l.Z))); return nome == "cauda" and 180 - a or a, math.sqrt(l.X * l.X + l.Z * l.Z) end   -- a cauda bate atras: ele vira ate o alvo ficar no arco dela
+		if T0 then local ang, d = fora(); if d < 60 and ang > (nome == "cauda" and 40 or 6) then local lim = os.clock() + 3.2; mont.miraGiro = T0; mont.miraCauda = nome == "cauda"
+			while os.clock() < lim do RS.Heartbeat:Wait(); if mont.fase ~= "montado" or est.poder or alvoDaMira() ~= T0 then mont.miraGiro = nil; return "cancelado" end; if fora() <= (nome == "cauda" and 40 or 5) then break end end; mont.miraGiro = nil end end end
 	local cena = mont.naAgua and "agua" or "terra"
 	if nome == "agarrao" then
 		-- a boca so alcanca ~`mordida_alcance` a frente da cabeca: com a presa no cone (ate poder_alcance), o bote sai quando
@@ -3533,7 +3637,7 @@ function M.aproximarPara(alvo, maxDist)
 		-- 09/12: removido/trocado/cancelado DURANTE a espera deste quadro (antes o passo seguinte movia o crocodilo novo)
 		if modelo ~= m0 or not m0:IsDescendantOf(workspace) then log("APROXIMACAO interrompida: crocodilo removido"); return "crocodilo_removido" end
 		if est.virar ~= tok or est.poder or est.montadoFase then break end
-		local passo = math.min(v * dt, maxDist - andou)
+		local passo = math.min(v * dt, maxDist - andou) * require(game:GetService("ServerScriptService"):WaitForChild("AgarraoPorTamanho")).fator(modelo)
 		local novo = cf.Position + Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit * passo
 		local s2, f2 = medirAgua(novo); local y; local _, yawA = cf:ToOrientation(); local pt, rl = 0, 0
 		if s2 and (s2 - f2) >= C_.olhos then y = yEspreita(s2) else

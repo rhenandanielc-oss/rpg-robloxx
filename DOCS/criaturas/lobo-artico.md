@@ -1,5 +1,10 @@
 # Lobo Ártico — ficha do subchat
 
+> **28/12/2026 — no jogo (rpg_roblox), sem salvar; aguarda a aprovação do usuário.** Ordem dele de 27/12: "crie os animais que ainda faltam". Esta nota vale sobre os trechos antigos que dizem "não existe no Studio".
+> - Pronto: selvagem com território, ninho e roubo do ovo; ovo no Refúgio, idades, montaria no Adulto, poderes, defesa do dono, cores e pele lendária. Uma cria solitária por toca (3 territórios). Combate só com mordidas; garra só em presa pequena. A IA antiga (r7e) foi desligada e guardada em `ServerStorage.LoboArtico_ANTES_2712`.
+> - Código: `DOCS/bichos/src/servidor/Bichos_Mundo/Especies/LoboArtico`. Modelo final: `BLENDER/Criaturas/Envio_2712/LoboArtico` (espera a pasta ser liberada no Studio).
+> - PROVISÓRIO: números; nome da lendária ("Coração do Inverno"). Situação geral: `DOCS/criaturas/PROGRESSO-TODOS-OS-ANIMAIS.md`.
+
 Criatura **domesticável** da **Tundra Congelada**. Espécie-base **Lobo**, que tem duas formas regionais: Lobo Ártico (este subchat) e Lobo Ancestral (Floresta Ancestral, subchat próprio, ficha em `DOCS/criaturas/lobo-ancestral.md`).
 
 Fontes: `RPG_02_Criaturas_Elementos_e_Poderes_ATUALIZADO` (§0 tabela de formas, §1, §5–7, §10, §11, §14–15) e `RPG_01` (só cita o Lobo no catálogo). A **ATUALIZAÇÃO OFICIAL de 30/10/2026** prevalece sobre o que vem depois no documento.
@@ -4516,3 +4521,28 @@ Pendente: aprovação visual → export/reimport (GLB por LOD) → JSON → KFS 
   - A IA passa a considerar teto alto (até 60 studs) como toca, e o posto que estava inalcançável é tentado de novo a cada 5 s.
   - Play: o lobo defende entre o jogador e o ovo.
   - Plano §17.5.
+
+### Pendência: som de passo por tipo de solo (anotado em 10/12/2026)
+
+**Origem:** pedido do usuário no chat "Floresta — Lobo Ancestral", repassado por aquele chat: "passe essa funcao a todos os outros chats, dou permissão, deve ter som de passo a cada tipo de solo". Guia e código modelo: `DOCS/PASSOS-POR-SOLO.md`.
+
+**O que fazer:** incluir no próximo lote do Lobo Ártico, pelas regras 16 e 17 do CLAUDE.md. Som baixo e calmo, só no cliente. Medir `pataSobe`, `pataBate` e `pataAr` neste lobo, porque os números do Lobo Ancestral não servem. Na Tundra, o solo principal é neve (Snow, Glacier, Ice, Salt).
+
+**Status:** não iniciado. Não libera salvar, publicar nem mexer em arquivo compartilhado.
+
+### Roda de ações + mochila de animais: M0 (12/12/2026, só leitura, Studio não aberto)
+
+**Pedido:** `DOCS/pedidos/2026-12-11-lobo-artico-roda-de-acoes.md`, despachado pelo chat do Lobo Ancestral. Ainda não há aprovação do usuário neste chat.
+
+**O que existe hoje (pelos scripts do repositório):**
+- **Não há sistema de dono.**
+  - O lobo da área `Teste_LoboArtico` tem só o controlador de ensaio: qualquer jogador o "assume" ou "solta" com F, ou com o botão de toque "Lobo".
+  - Fora disso há o Uivo (H) e o kit: Cometa (Q), Avalanche (E), travar alvo e ataque.
+- **Montaria oficial:** não existe. A sela leve a partir do Adulto ainda não foi feita.
+- **Não existem:** Chamar, Refúgio, estado "caído" com menu, Poção, nem "Descansar" no servidor. Os clipes Deitar, Descanso e LevantarDeitado existem e estão aprovados, mas nenhum script os aciona por pedido do jogador.
+- **Places:**
+  - **Teste-animacoes:** controlador r5 e kit.
+  - **rpg_roblox, área isolada a y=1500:** controlador mais recente (r13), IA selvagem e curvas.
+- **Tema:** o gerador comum só tem `glacial` (pedra azul + prata, do Dragão Glacial). Uma variação gelo + madeira clara exige uma cópia do gerador na pasta da criatura, ou autorização para mudar o comum.
+
+**Status:** perguntas da regra 16 e lista do lote enviadas ao usuário; nada construído.

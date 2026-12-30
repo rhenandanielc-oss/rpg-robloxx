@@ -65,6 +65,7 @@ function M.juntar(b, a, o)
 	for _, c in ipairs({"vida", "refugioDesde", "escolha", "fixada"}) do meuSeMudei(c) end
 	r.tem = a.tem == true or o.tem == true
 	r.ovo = not r.tem and (a.ovo == true or o.ovo == true)                    -- o ovo so some quando vira crocodilo
+	if not r.ovo then r.ovoFim = nil elseif a.ovoFim and o.ovoFim then r.ovoFim = math.min(a.ovoFim, o.ovoFim) end   -- 26/12: ja esta no ninho do Refugio
 	r.ninhoVolta = math.max(a.ninhoVolta or 0, o.ninhoVolta or 0)
 	r.skins, r.territorios = uniao(a.skins, o.skins), uniao(a.territorios, o.territorios)
 	for _, c in ipairs({"selvagens", "emboscadas"}) do r[c] = (o[c] or 0) + math.max(0, (a[c] or 0) - (b[c] or 0)) end

@@ -1,5 +1,10 @@
 # Wyvern — ficha-resumo do subchat (Montanhas Altas)
 
+> **28/12/2026 — no jogo (rpg_roblox), sem salvar; aguarda a aprovação do usuário.** Ordem dele de 27/12: "crie os animais que ainda faltam". Esta nota vale sobre os trechos antigos que dizem "não existe no Studio".
+> - Pronto: 5 ninhos, guardiã com o kit completo, roubo do ovo, Refúgio, idades, voo e montaria com o corpo final de adulto. Som de passo por solo feito.
+> - Código: `DOCS/dragoes/src` (`Dragoes_Mundo`, `Combate_Wyvern`). Modelo final: `BLENDER/Criaturas/Envio_2712/Wyvern` (espera a pasta ser liberada no Studio).
+> - PROVISÓRIO: números; voa 15% mais rápido que os dragões; fôlego de voo continua [PENDENTE]; nome da lendária ("Falcão da Tempestade", refeita em 28/12 porque o usuário reprovou a "Senhor dos Ventos"). Situação geral: `DOCS/criaturas/PROGRESSO-TODOS-OS-ANIMAIS.md`.
+
 Mantida pelo subchat da Wyvern (ver `DOCS/ORGANIZACAO-CHATS.md`). Criada em 03/11/2026, só com leitura: nada foi alterado no Studio, em `src/` ou nos arquivos compartilhados.
 
 Fontes: `RPG_02_Criaturas_Elementos_e_Poderes_ATUALIZADO` (seção da Wyvern, tabelas 10, 15.1–15.4 e 16; ATUALIZAÇÃO OFICIAL de 30/10/2026) e `RPG_01_Mundo_e_Sistemas_ATUALIZADO` (§8, ninhos e ovos). **A atualização de 30/10/2026 prevalece** sobre a ficha antiga quando as duas se contradizem.
@@ -216,6 +221,7 @@ Recebido do usuário em 03/11/2026: `Downloads\Ashwing_Drake_Lite_v1.0.0.zip` (2
 6. Comportamento selvagem: território (o marcador usa 220), caça, ninho e reação a jogadores.
 7. Cauda × tamanho dos ninhos e pousos (ela se enrola, o ninho cresce ou fica como está).
 8. Estágios de crescimento: escala por estágio e quais padrões aparecem em cada um.
+- **Som de passo por tipo de solo (pedido do usuário, 10/12/2026, repassado pelo chat do Lobo Ancestral):** "deve ter som de passo a cada tipo de solo". Fazer no próximo lote da Wyvern no Studio, seguindo `DOCS/PASSOS-POR-SOLO.md`: só no cliente; voadora, portanto só no chão; som baixo, calmo e simples; medir `pataSobe`/`pataBate`/`pataAr` nesta criatura. Não libera salvar, publicar nem mexer em arquivo compartilhado. **Feito em 28/12/2026** no rpg_roblox (sem salvar), em `SonsDragao_Cliente`; volume ainda não julgado pelo usuário.
 
 ## 8. Próximos passos sugeridos (aguardando aprovação)
 
