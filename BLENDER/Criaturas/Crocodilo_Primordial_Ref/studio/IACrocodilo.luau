@@ -320,6 +320,7 @@ return function(M, I)
 			alvoV = agua and velA or velT
 			if math.abs(d) > math.rad(50) then alvoV = agua and alvoV * 0.35 or 0 end   -- em terra vira no lugar
 		end
+		if liv.re and not ia.cola then alvoV = -liv.re end             -- 30/12: re para sair de arvore/pedra
 		if ia.cola and not agua then alvoV = ia.colaRe or 0 end         -- 30/12: passo para tras, para trazer a pessoa a frente da boca
 		local ac = (alvoV > liv.v and (agua and MC.acel_nado or MC.acel) or MC.frear * 0.7) * (ia.ovo and 2.5 or ia.cola and 4 or 1)
 		liv.v += math.clamp(alvoV - liv.v, -ac * dt, ac * dt); yaw += giro
@@ -371,9 +372,45 @@ return function(M, I)
 		T.tocar((est.naAgua and not fnd.em) and "Crocodilo_Espreita" or ("Crocodilo_" .. (fnd.em and poseFundo() or "Repouso")), 0.4, nil, 0.4); liv.nome = nil; est.iaAnda = false   -- 14/12: no fundo, deitado
 		return true
 	end
+	-- 30/12 (arvores solidas): focinho encostado em algo solido nao virava nem andava mais. Preso 0,6 s = da re e contorna pelo lado livre.
+	local DESV = {ligado = true, preso = 0.6, re_s = 0.9, re_v = 7, lado_s = 2.2, volta_s = 4.5, folga = 9, ang = {40, -40, 70, -70, 100, -100, 135, -135}}
+	local function ladoLivre(v, evita)                           -- direcao mais perto do alvo com espaco para o corpo
+		local cf = I.modelo():GetPivot(); local o = cf.Position + Vector3.new(0, (COL.obst_alt + 1) * S_, 0); local melhor, dm
+		for i, g in ipairs(DESV.ang) do
+			local d = CFrame.Angles(0, math.rad(g), 0):VectorToWorldSpace(v)
+			local r = workspace:Spherecast(o, 3 * S_, d * 34 * S_, obstP); local livre = r and r.Distance or 34 * S_
+			local nota = livre - i * 1.5 - (evita and evita:Dot(d) > 0.8 and 15 or 0)
+			if not dm or nota > dm then melhor, dm = d, nota end
+		end
+		return melhor
+	end
+	local function pontoVolta(alvo)                              -- ponto ao lado do que esta na frente, para dar a volta inteira
+		local pos = I.modelo():GetPivot().Position; local v = (alvo - pos) * XZ; if v.Magnitude < 1 then return nil end
+		filtroSolido(); obstP.FilterDescendantsInstances = solidEx; local o = pos + Vector3.new(0, (COL.obst_alt + 1) * S_, 0); local u = v.Unit
+		local r = workspace:Spherecast(o, 4 * S_, u * math.min(v.Magnitude + 12 * S_, 60), obstP); if not r then return nil end
+		local s = r.Instance.Size; local grande = math.max(s.X, s.Z) > 40; local c = grande and r.Position or r.Instance.Position
+		local raio = grande and 6 or math.min(math.max(s.X, s.Z) / 2, 10); local melhor, dm, lado
+		for _, l in ipairs({1, -1}) do
+			local w = c + Vector3.new(-u.Z, 0, u.X) * l * (raio + DESV.folga * S_); local d = (w - pos) * XZ
+			local q = d.Magnitude > 1 and workspace:Spherecast(o, 3 * S_, d, obstP); local nota = (q and q.Distance or d.Magnitude + 20) - d.Magnitude * 0.3
+			if liv.volta and os.clock() - liv.volta.t < 12 and liv.volta.l == l then nota += liv.volta.ruim and -60 or 60 end
+			if not dm or nota > dm then melhor, dm, lado = w, nota, l end
+		end
+		liv.volta = {l = lado, t = os.clock()}; return melhor, c + u * (raio + 8 * S_) + Vector3.new(-u.Z, 0, u.X) * lado * (raio + DESV.folga * 0.7 * S_)
+	end
+	local function espremido()                                   -- entalado (nem re): para qual lado o corpo inteiro cabe?
+		local m = I.modelo(); local old = m:GetPivot(); filtroSolido(); local melhor, dm
+		for g = 0, 315, 45 do
+			local d = CFrame.Angles(0, math.rad(g), 0):VectorToWorldSpace((old.LookVector * XZ).Unit); local n = 0
+			for i, p in ipairs({0.5, 1.2, 2.2, 3.4}) do I.mover(old + d * p * S_); if dentroSolido() then break end; n = i end
+			if n > 0 and (not dm or n > dm) then melhor, dm = d, n end
+		end
+		I.mover(old); return melhor
+	end
 	local function irPara(tok, alvo, velT, velA, tol, maxS, chk)  -- alvo: Vector3 ou funcao
 		est.iaAnda = true; M.pararVida(0.3, "IA anda"); if not liv.nome then novoMover() end
 		local t0, tp = os.clock(), os.clock(); local pAnt, yAnt = I.modelo():GetPivot().Position, select(2, I.modelo():GetPivot():ToOrientation())
+		local dv = liv.desv; liv.re = nil; local td, pD, yD, bateu = os.clock(), pAnt, yAnt, 0
 		while true do
 			local dt = RS.Heartbeat:Wait()
 			if not vivo(tok) then return "interrompido" end
@@ -381,7 +418,35 @@ return function(M, I)
 			if not p then return "sem_alvo" end
 			local v = (p - I.modelo():GetPivot().Position) * XZ
 			if v.Magnitude <= tol then return "chegou" end
-			mover(dt, v.Unit, velT, velA)
+			local dirV, ag = v.Unit, os.clock()
+			if dv and ag > dv.ate then
+				local lat = dv.re and ((I.modelo():GetPivot().Position - dv.p) * XZ).Magnitude < 1 and espremido()
+				if lat then dv = {lat = lat, ate = ag + 1, evita = dv.evita}
+				elseif dv.re or dv.lat then
+					local w, w2 = pontoVolta(p)
+					if w then dv = {ate = ag + DESV.volta_s, w = w, w2 = w2} else dv = {ate = ag + DESV.lado_s, dir = ladoLivre(dirV, dv.evita)} end
+				else dv = nil end
+				liv.desv = dv; td, bateu = ag, 0
+			end
+			if dv and dv.w then
+				local e = (dv.w - I.modelo():GetPivot().Position) * XZ
+				if e.Magnitude < 5 * S_ then if dv.w2 then dv.w, dv.w2 = dv.w2, nil; dv.ate = ag + 2.5 else dv.ate = 0 end end
+				if e.Magnitude > 0.5 then dv.dir = e.Unit end
+			end
+			liv.re = dv and dv.re and DESV.re_v * S_ or nil
+			local par
+			if dv and dv.lat then liv.v = 0; liv.w = 0; liv.ultMover = ag; est.mov = (est.mov or 0) + 1; moverSeguro(I.modelo():GetPivot() + dv.lat * 3 * S_ * math.min(dt, 0.1))
+			else par = mover(dt, dv and (dv.dir or I.modelo():GetPivot().LookVector) or dirV, velT, velA) end
+			liv.re = nil
+			if par then bateu += dt end
+			if DESV.ligado and not ia.cola and not (dv and (dv.re or dv.lat)) and ag - td > DESV.preso then
+				local cf = I.modelo():GetPivot(); local _, yw = cf:ToOrientation()
+				if bateu > DESV.preso * 0.5 and ((cf.Position - pD) * XZ).Magnitude < 0.8 and math.abs(dif(yw, yD)) < 0.3 then
+					if dv and dv.w and liv.volta then liv.volta.ruim = true end
+					dv = {re = true, p = cf.Position, ate = ag + DESV.re_s * (dv and 1.7 or 1), evita = dv and dv.dir}; liv.desv = dv
+				end
+				td, pD, yD, bateu = ag, cf.Position, yw, 0
+			end
 			if chk then local r = chk(); if r then return r end end
 			if os.clock() - t0 > maxS then return "tempo" end
 			if os.clock() - tp > 3 then                            -- travou: em 3 s nem andou nem girou
