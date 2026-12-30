@@ -362,7 +362,7 @@ local function passoDuelo(L, I, dt, mov, piv)
 			if f >= piso or f >= antes then cf, foi = t, o[2]; break end
 		end
 	end
-	if cfB and not bote and antes < piso - 0.3 then                                -- um dentro do outro (depois de salto ou queda): separa ja
+	if cfB and not bote and antes < piso - 0.3 and not game:GetService("Players"):GetPlayerFromCharacter(a) then                                -- um dentro do outro (depois de salto ou queda): separa ja
 		local meio = x and flat(piv.Position + fr * 2.196 * eA - (cfB.Position + flat(cfB.LookVector).Unit * 2.196 * eB)) or flat(piv.Position - cfB.Position)
 		local fora = meio.Magnitude > 0.1 and meio.Unit or -fr
 		cf = piv + fora * passo * 2; foi = (fora:Dot(fr) < 0 and -1 or 1) * passo

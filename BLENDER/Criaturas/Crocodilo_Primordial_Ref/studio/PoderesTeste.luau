@@ -1885,7 +1885,8 @@ function M.submersao(meio)
 						if presa then motivo = "presa_detectada"; est.presa = presa; est.presaDist = dPresa; olharPara(olharAlvo(presa)()); break end
 						fx("recusa", cf.Position, "Mordida: nenhuma presa ao alcance"); log("MODO SUBMERSO: mordida sem presa ao alcance")
 					end
-				elseif presa then motivo = "presa_detectada"; est.presa = presa; est.presaDist = dPresa; olharPara(olharAlvo(presa)()); break end   -- O2: fixa a presa
+				elseif presa then motivo = "presa_detectada"; est.presa = presa; est.presaDist = dPresa; olharPara(olharAlvo(presa)()); break   -- O2: fixa a presa
+				elseif est.sobeJa == g then motivo = "presa_ao_lado"; break end      -- 30/12: a IA pediu para subir
 				-- 28/11 usuario: "camera livre na submersao para direcionar o crocodilo": montado, o rumo segue o cavaleiro
 				-- (WASD relativo a camera; sem tecla = para onde a camera olha), girando a `giro_nado` graus/s (sem estalo)
 				local anda = true
@@ -1966,6 +1967,17 @@ local function chaoEm(pos)
 	p.FilterDescendantsInstances = ignorarMedicao()
 	local r = workspace:Raycast(Vector3.new(pos.X, pos.Y + 80, pos.Z), Vector3.new(0, -300, 0), p)
 	return r and r.Position.Y or 0
+end
+-- 30/12: empurrao que nao atravessa barranco, pedra nem o fundo (a rabada, a onda e o chacoalhao empurravam sem conferir e a pessoa caia para
+-- fora do mapa). Devolve o deslocamento que cabe: para antes do obstaculo e sobe se o chao do destino for mais alto.
+function M.empurraLivre(a, d)
+	local h = a:FindFirstChild("HumanoidRootPart") or a.PrimaryPart; if not h or d.Magnitude < 0.05 then return d end
+	local p = RaycastParams.new(); p.FilterType = Enum.RaycastFilterType.Exclude; p.RespectCanCollide = true; p.IgnoreWater = true
+	p.FilterDescendantsInstances = ignorarMedicao(a)
+	local r = workspace:Raycast(h.Position, d + d.Unit * 1.5, p) or workspace:Spherecast(h.Position, 1.2, d, p)
+	if r then d = d.Unit * math.clamp(r.Distance - 1.5, 0, d.Magnitude) end
+	local c = workspace:Raycast(h.Position + d, Vector3.new(0, -3, 0), p)
+	return c and d + Vector3.new(0, 3 - c.Distance, 0) or d
 end
 -- solas das 4 patas no pivo (20/12 Idades: medidas de cada idade)
 M.SOLAS = {Vector3.new(-4.0, -2.89, -9.6), Vector3.new(3.7, -2.89, -9.6), Vector3.new(-3.3, -2.89, -0.9), Vector3.new(3.3, -2.89, -0.9)}
@@ -2311,7 +2323,7 @@ function M.caudaDeMare()
 					atingidos[a] = true
 					local emp = naAgua and K.empurrao_agua or K.empurrao_terra
 					local dir = dirV.Magnitude > 0.01 and dirV.Unit or (c2 - Vector3.new(cf0.X, 0, cf0.Z)).Unit
-					if not M.ehAnimal(a) then a:PivotTo(a:GetPivot() + dir * emp) end
+					if not M.ehAnimal(a) then a:PivotTo(a:GetPivot() + M.empurraLivre(a, dir * emp)) end
 					ferir(a, K.dano, "CaudaDeMare")
 					log("ACERTO na trajetoria: %s, cauda a %.2f da superficie (t=%.2f), dano %d, empurrado %.0f", a.Name, d, tp, K.dano, emp)
 					M.rolarControle(a, "CaudaDeMare")
@@ -3941,7 +3953,7 @@ do
 		local h = ch:FindFirstChild("HumanoidRootPart"); local hum = ch:FindFirstChildOfClass("Humanoid"); if not h or not hum then return end
 		local lado = (h.Position - cf0.Position):Dot(cf0.RightVector) >= 0 and 1 or -1
 		local ok, e = pcall(modelo.GetExtentsSize, modelo); local meia = ok and math.min(e.X, e.Z) / 2 or 3
-		local destino = h.Position + cf0.RightVector * lado * (meia + CHAC.empurra) * 0.9
+		local destino = h.Position + M.empurraLivre(ch, cf0.RightVector * lado * (meia + CHAC.empurra) * 0.9)      -- 30/12
 		ch:PivotTo(CFrame.new(destino) * (h.CFrame - h.CFrame.Position)); hum.Sit = false
 		local dono = modelo:GetAttribute("DonoUserId") or 0
 		if dono == 0 or workspace:GetAttribute("PvPAtivo") == true then ferir(ch, CHAC.dano, "Chacoalhao") end

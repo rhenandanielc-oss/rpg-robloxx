@@ -71,10 +71,10 @@ local function outros(s)                                                    -- c
 	for _, m in ipairs(CS:GetTagged("ArmasCriatura")) do
 		if m ~= s.m and m:IsDescendantOf(workspace) and not m:GetAttribute("CarregadoPor") and s:segura(m) then
 			local b = proprios[m]; if b then
-				if (b.pos - p).Magnitude < VB and nivel(b.pos.Y) then local d = b:frente(); local morto = b.morto; if not (morto and b.sumindo) then if G and not b.fica then table.insert(G, b) end; for _, c in ipairs(b.circ) do table.insert(L, { b.pos + d * c[1] + (c[3] and V(-d.Z, 0, d.X) * c[3] or V()), c[2] * (morto and 0.8 or 0.94), de = b }) end end end
+				if (b.pos - p).Magnitude < VB and nivel(b.pos.Y) then local d = b:frente(); local morto = b.morto; if not (morto and b.sumindo) then if G and not b.fica then table.insert(G, b) end; for _, c in ipairs(b.circ) do table.insert(L, { b.pos + d * c[1] + (c[3] and V(-d.Z, 0, d.X) * c[3] or V()), c[2] * (morto and 0.8 or 0.94), de = b, jog = m:GetAttribute("CavaleiroUserId") ~= nil }) end end end
 			elseif not m:GetAttribute("Incapacitado") then local cf = m:GetPivot(); if (cf.Position - p).Magnitude < 46 and nivel(cf.Position.Y) then
 				local e = m:GetExtentsSize(); local c, l = math.max(e.X, e.Z), math.min(e.X, e.Z); local lk = cf.LookVector * XZ; lk = lk.Magnitude > 0.05 and lk.Unit or V(0, 0, 1); local n = math.max(1, math.ceil(c / l)); local rr = math.min(l / 2, 3.4)
-				for i = 0, n - 1 do table.insert(L, { cf.Position + lk * (n == 1 and 0 or (i / (n - 1) - 0.5) * (c - l)), rr }) end
+				for i = 0, n - 1 do table.insert(L, { cf.Position + lk * (n == 1 and 0 or (i / (n - 1) - 0.5) * (c - l)), rr, jog = m:GetAttribute("CavaleiroUserId") ~= nil }) end
 			end end
 		end
 	end
@@ -120,6 +120,16 @@ local function invade(viz, L, p, d)                                         -- q
 end
 local ESFERAS = B.esferas; local PB = 1e9; for _, e in ipairs(ESFERAS) do PB = math.min(PB, e[3] - e[2]) end; PB -= 0.5        -- {frente, raio, altura}; PB = o ponto mais baixo delas
 M.outros = outros
+-- 30/12 (usuario: "um jogador nao deve empurrar nenhum animal"): encostado em jogador, ou no animal que ele monta, o corpo nao cede; so nao avanca para dentro dele.
+-- Devolve o passo sem a parte que entraria na pessoa. [voltar: DOCS/empurrao/antes_3012]
+local function firme(self, o, novo, dir, L)
+	if math.abs(novo.Y - o[1].Y) >= 14 then return novo end
+	for _, c in ipairs(L) do
+		local v = (novo + dir * c[1] + V(-dir.Z, 0, dir.X) * (c[3] or 0) - o[1]) * XZ
+		if v.Magnitude > 0.05 and c[2] + o[2] + 0.25 > v.Magnitude then local u = v.Unit; local entra = ((novo - self.pos) * XZ):Dot(u); if entra < 0 then novo -= u * entra end end
+	end
+	return novo
+end
 function M:passo(dt)
 	local a = self.acao; if a then
 		a.t += dt; if a.ao and a.t >= math.min(a.tAo, a.dur - 0.05) then local fn = a.ao; a.ao = nil; fn() end
@@ -157,7 +167,7 @@ function M:passo(dt)
 		for _, b in ipairs(self.longos) do local s, atras = M.cruza(novo, dir, L, b); if s then X0 = X0 or {}; X0[b] = true; local q = self.sai; if not q or q.b ~= b or os.clock() - q.t > 0.4 then q = { b = b, v = atras and -1 or 1 }; self.sai = q end; q.t = os.clock(); novo += dir * (q.v * 13 - self.vel) * dt end end
 	end
 	-- nao sobe em ninguem: afasta os circulos
-	for _, o in ipairs(self.viz) do local mp, pen; if math.abs(novo.Y - o[1].Y) < 14 and not (X0 and o.de and X0[o.de]) then for _, c in ipairs(L) do local v = (novo + dir * c[1] - o[1]) * XZ; local p = o.fixo and self.sobreNinho and c[1] > B.ff * K and -1 or c[2] + o[2] + 0.25 - v.Magnitude; if p > 0 and (not pen or p > pen) then local ad = v:Dot(dir); if c[1] > 4 * K and ad > 0 then v -= dir * ad * 2 end; pen, mp = p, v end end end      -- da metade da frente ele sempre recua: nunca empurra a pessoa adiante
+	for _, o in ipairs(self.viz) do if o.leve or o.jog then novo = firme(self, o, novo, dir, L) continue end; local mp, pen; if math.abs(novo.Y - o[1].Y) < 14 and not (X0 and o.de and X0[o.de]) then for _, c in ipairs(L) do local v = (novo + dir * c[1] - o[1]) * XZ; local p = o.fixo and self.sobreNinho and c[1] > B.ff * K and -1 or c[2] + o[2] + 0.25 - v.Magnitude; if p > 0 and (not pen or p > pen) then local ad = v:Dot(dir); if c[1] > 4 * K and ad > 0 then v -= dir * ad * 2 end; pen, mp = p, v end end end      -- da metade da frente ele sempre recua: nunca empurra a pessoa adiante
 		if pen then novo += (mp.Magnitude > 0.05 and mp.Unit or V(dir.Z, 0, -dir.X)) * math.min(pen, (LONGO and math.max(self.vel, 0) + 5 + pen * 4 or math.max(pen > 1.5 and 10 or 6, self.vel * 1.05)) * dt) end end
 	local mexe = (novo - self.pos).Magnitude > 0.002 or math.abs(yaw - self.yaw) > 1e-4
 	if not mexe and self.assentou and not self:na() then self:marcha(K) return end      -- parado e ja assentado: nada a medir (a manada pastando quase nao pesa)

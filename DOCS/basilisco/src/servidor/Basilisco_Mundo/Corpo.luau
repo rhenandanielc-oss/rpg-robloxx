@@ -76,7 +76,7 @@ local function outros(s)                                                    -- c
 		if m ~= s.m and m:IsDescendantOf(workspace) and not m:GetAttribute("Incapacitado") and not m:GetAttribute("CarregadoPor") then
 			local cf = m:GetPivot(); if (cf.Position - p).Magnitude < 44 then
 				local e = m:GetExtentsSize(); local c, l = math.max(e.X, e.Z), math.min(e.X, e.Z); local lk = cf.LookVector * XZ; lk = lk.Magnitude > 0.05 and lk.Unit or V(0, 0, 1); local n = math.max(1, math.ceil(c / l)); local rr = math.min(l / 2, 3.4)
-				for i = 0, n - 1 do table.insert(L, { cf.Position + lk * (n == 1 and 0 or (i / (n - 1) - 0.5) * (c - l)), rr }) end
+				for i = 0, n - 1 do table.insert(L, { cf.Position + lk * (n == 1 and 0 or (i / (n - 1) - 0.5) * (c - l)), rr, jog = m:GetAttribute("CavaleiroUserId") ~= nil }) end
 			end
 		end
 	end
@@ -101,6 +101,16 @@ function M:rumo(dir, alcance)                                                -- 
 	end; if melhor then break end end
 	self.cercado = melhor == nil; self.desvio = melhor or math.rad(150 * self.lado); return self.desvio
 end
+-- 30/12 (usuario: "um jogador nao deve empurrar nenhum animal"): encostado em jogador, ou no animal que ele monta, o corpo nao cede; so nao avanca para dentro dele.
+-- Devolve o passo sem a parte que entraria na pessoa. [voltar: DOCS/empurrao/antes_3012]
+local function firme(self, o, novo, dir, L)
+	if math.abs(novo.Y - o[1].Y) >= 14 then return novo end
+	for _, c in ipairs(L) do
+		local v = (novo + dir * c[1] + V(-dir.Z, 0, dir.X) * (c[3] or 0) - o[1]) * XZ
+		if v.Magnitude > 0.05 and c[2] + o[2] + 0.25 > v.Magnitude then local u = v.Unit; local entra = ((novo - self.pos) * XZ):Dot(u); if entra < 0 then novo -= u * entra end end
+	end
+	return novo
+end
 function M:passo(dt)
 	local a = self.acao; if a then
 		a.t += dt; if a.ao and a.t >= a.tAo then local fn = a.ao; a.ao = nil; fn() end
@@ -120,7 +130,7 @@ function M:passo(dt)
 	local L = self.anel and self.roda or self.circ; local yaw = self.yaw + self.w * dt; local dir = V(-math.sin(yaw), 0, -math.cos(yaw)); local novo = self.pos + dir * self.vel * dt
 	-- nao sobe em ninguem: afasta os circulos
 	self.tOut = (self.tOut or 0) - dt; if self.tOut <= 0 then self.tOut = 0.1; self.viz = outros(self) end
-	for _, o in ipairs(self.viz) do local mp, pen; for _, c in ipairs(L) do local v = (novo + dir * c[1] + V(-dir.Z, 0, dir.X) * (c[3] or 0) - o[1]) * XZ; local p = c[2] + (o.cab and c[1] > 8 * K and o.cab or o[2]) + 0.25 - v.Magnitude; if p > 0 and (not pen or p > pen) and math.abs(novo.Y - o[1].Y) < 12 then local av = v:Dot(dir); if c[1] > 4 * K and av > 0 then v -= dir * av * 2 end; pen, mp = p, v end end      -- da metade da frente ele sempre recua: nunca empurra a pessoa adiante
+	for _, o in ipairs(self.viz) do if o.leve or o.jog then novo = firme(self, o, novo, dir, L) continue end; local mp, pen; for _, c in ipairs(L) do local v = (novo + dir * c[1] + V(-dir.Z, 0, dir.X) * (c[3] or 0) - o[1]) * XZ; local p = c[2] + (o.cab and c[1] > 8 * K and o.cab or o[2]) + 0.25 - v.Magnitude; if p > 0 and (not pen or p > pen) and math.abs(novo.Y - o[1].Y) < 12 then local av = v:Dot(dir); if c[1] > 4 * K and av > 0 then v -= dir * av * 2 end; pen, mp = p, v end end      -- da metade da frente ele sempre recua: nunca empurra a pessoa adiante
 		if pen then novo += (mp.Magnitude > 0.05 and mp.Unit or V(dir.Z, 0, -dir.X)) * math.min(pen, math.max(7, self.vel * 1.05) * dt) end end
 	-- nao atravessa nada solido: peito, cabeca, quadril e cauda
 	rPar.FilterDescendantsInstances = ignorar(); local solta = self:escala(); if solta then semTerra() end; local d0 = self:frente(); local parou = false
