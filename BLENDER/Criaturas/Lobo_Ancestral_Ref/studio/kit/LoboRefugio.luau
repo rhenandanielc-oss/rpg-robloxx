@@ -54,9 +54,9 @@ local function chamarDS(fn)
 	return ok, r
 end
 function M.usarMemoria() store = lojaMemoria(); log("TESTE: dados so em memoria nesta sessao") end   -- 15/12 lote 2: testes sem tocar o DataStore real
--- 17/12 lote "Teste de falha dos dados" (decisao do usuario: gaveta so de teste): no Studio, com workspace.RefugioGavetaTeste = true
--- (posto antes do Play) ou o comando usarTeste, usa o DataStore de verdade com outro nome; nunca toca os dados dos jogadores
-function M.gaveta() return RP.dataStore .. ((M.testeDS or (RunService:IsStudio() and workspace:GetAttribute("RefugioGavetaTeste") == true)) and "_TESTE" or "") end
+-- 17/12 lote "Teste de falha dos dados" (decisao do usuario: gaveta so de teste): no Studio, SEMPRE (31/12, como os outros animais)
+-- usa o DataStore de verdade com outro nome; nunca toca os dados dos jogadores
+function M.gaveta() return RP.dataStore .. ((M.testeDS or RunService:IsStudio()) and "_TESTE" or "") end
 function M.usarTeste()
 	if not RunService:IsStudio() then return false end
 	local nome = RP.dataStore .. "_TESTE"

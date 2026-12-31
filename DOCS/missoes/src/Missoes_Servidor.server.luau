@@ -47,13 +47,13 @@ local function salvar(plr, pressa)
 		fim = function(ok, motivo, extra)
 			if mem[uid] ~= m then return end
 			if ok then
-				for _, p in ipairs(extra.pagos) do remoto:FireClient(plr, "pago", p[1], p[2]) end
+				if plr.Parent then for _, p in ipairs(extra.pagos) do remoto:FireClient(plr, "pago", p[1], p[2]) end end
 				if m.rev ~= op.rev then salvar(plr) end
 			elseif motivo == "nao gravou" then task.delay(5, function() if mem[uid] == m then salvar(plr) end end) end
 		end }
 	Perfis.fila:pedir(uid, h, op)
 end
-table.insert(Perfis.preparar, function(uid) local plr = Players:GetPlayerByUserId(uid); if plr and mem[uid] then salvar(plr, true) end end)
+table.insert(Perfis.preparar, function(uid) if mem[uid] then salvar(Players:GetPlayerByUserId(uid) or { UserId = uid }, true) end end)
 
 -- ------------------------------------------------------------------ o que a tela recebe
 local function marcas(m)                                                -- quem tem historia nova ou o passo atual
@@ -333,7 +333,7 @@ remoto.OnServerEvent:Connect(function(plr, oque, a, b)
 end)
 local function entrou(plr)
 	plr.CharacterAdded:Connect(function(ch) personagem(plr, ch) end); if plr.Character then task.spawn(personagem, plr, plr.Character) end
-	for _ = 1, 600 do local h = Perfis.handle(plr.UserId); if h then local m = Motor.memoria(Perfis.ds:Read(h), D); mem[plr.UserId] = m; if next(m.c) == nil and next(m.feitas) == nil then Motor.comecar(m, D, "pro"); salvar(plr) end; abrir(plr); diario(plr); return end;      -- quem chega pela primeira vez ja comeca procurando Aldren
+	for _ = 1, 2000 do local h = Perfis.handle(plr.UserId); if h then local m = Motor.memoria(Perfis.ds:Read(h), D); mem[plr.UserId] = m; if next(m.c) == nil and next(m.feitas) == nil then Motor.comecar(m, D, "pro"); salvar(plr) end; abrir(plr); diario(plr); return end;      -- quem chega pela primeira vez ja comeca procurando Aldren
  task.wait(0.1); if not plr.Parent then return end end
 end
 Players.PlayerAdded:Connect(entrou); for _, p in ipairs(Players:GetPlayers()) do task.spawn(entrou, p) end
