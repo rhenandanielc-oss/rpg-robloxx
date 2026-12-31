@@ -1,0 +1,31 @@
+-- COLOCACAO parte 2: resolver cada passo e gravar
+local X=_G.MX local LG=_G.LG local P,avisos,alcanca,pt=X.P,X.avisos,X.alcanca,X.pt local function num(v) return math.round(v*100)/100 end local PL=Vector3.new(1,0,1)
+local TAB={['pan1.3']={4,13,8,62},['pan1.5']={1,5,5,30},['pan3.3']={4,13,8,66},['pan5.2']={4,5,4,26},['pan5.3']={5,13,12,84},['pan_s1.3']={3,13,10,76}}
+local function resolver(H) local b=H.bioma for _,M in H.missoes do local feitos={} for k,S in M.passos do local R={} local key=M.id..'.'..k
+ local function centroDe(o) if type(o)=='table' and o.fim then local f=feitos[o.fim] return f[#f],f[#f],{4,16} elseif type(o)=='table' then return X.ref(o[1]),X.ref(o[1]),{0,o[2]} end if o=='vila' then return X.VILA[b][1],X.VILA[b][1],{8,30} end local l=LG[o] assert(l,tostring(o)) return Vector3.new(l.x,l.y,l.z),X.ref(o),{math.max(5,l.r*.5),l.r+16} end
+ local onde=S.onde local c,base,pr if S.fim then c=feitos[S.fim][#feitos[S.fim]] base=c pr={3,14} elseif type(onde)=='string' then c,base,pr=centroDe(onde) end local evita=X.OCUP[b]
+ local function pega(n,r,esp,o) o=o or {} o.dy=o.dy or 11 o.evita=evita o.lim=o.lim or 3500 o.testa=function(p) return alcanca(base,p) end local L=X.pega(c,r[1],r[2],n,esp,o) if #L<n then table.insert(avisos,key..' '..S.t..' '..#L..'/'..n) end return L end
+ local t=S.t local L
+ if TAB[key] then local q=TAB[key] L=X.tabua(q[1],q[2],X.OCUP.pan,q[3],q[4]) R.p={} for i,p in L do R.p[i]=pt(p,X.VILA.pan[1]) end if #L<q[1] then table.insert(avisos,key..' tabua '..#L) end
+ elseif S.mesmo then R.p=P[M.id..'.'..S.mesmo].p L=feitos[S.mesmo] if S.itens and #S.itens<#R.p then local q={} for i=1,#S.itens do q[i]=R.p[i] end R.p=q end
+ elseif t=='falar' or t=='entregar' or t=='escolha' then if c then L=pega(1,S.r or pr,3) R.p={L[1] and pt(L[1],S.fim and c or base)} elseif type(onde)=='number' then R.p=P[M.id..'.'..onde].p L=feitos[onde] end
+ elseif t=='achar' or t=='identificar' or t=='habilidade' or t=='procurar' or t=='ordem' or t=='luzes' or (t=='corrida' and S.solto) then local n=S.n or #S.itens L=pega(n,S.r or pr,(t=='ordem' or t=='luzes') and 6 or 8) R.p={} for i,p in L do R.p[i]=pt(p,(t=='ordem' or t=='luzes' or t=='identificar') and base or nil) end
+ elseif t=='ir' then L={base} R.p={pt(base)}
+ elseif t=='rastro' or t=='perseguir' or t=='corrida' then local a,ab=centroDe(S.de) local z,zb=centroDe(S.ate) if type(S.de)=='table' and not S.de.fim then local v=X.VILA[b][1] local d=((v-zb)*PL).Unit local melhor for gg=0,11 do local s=(gg%2==0 and 1 or -1)*math.ceil(gg/2)*.5 local dd=CFrame.Angles(0,s,0)*d local q=zb+dd*S.de[2] local p=X.chao(q.X,q.Z,zb.Y,nil,60) if p then melhor=p break end end ab=melhor or zb+d*S.de[2] end
+   local ini=ab if S.de=='vila' then ini=ab+((zb-ab)*PL).Unit*34 elseif type(S.de)=='string' then ini=ab+((zb-ab)*PL).Unit*8 end
+   local D=((zb-ini)*PL).Magnitude local comp=S.frac and D*S.frac or D-(S.ate=='vila' and 26 or 14) L=X.trilha(ini,zb,S.passo,comp) R.p={} for i,p in L do R.p[i]=pt(p,L[i+1] or zb) end if #L<4 then table.insert(avisos,key..' trilha curta '..#L) end
+   for i=2,#L do local d=(L[i]-L[i-1]).Magnitude if d>S.passo*3.2 then table.insert(avisos,key..' vao '..math.floor(d)) end end
+ elseif t=='escolta' then local a=X.VILA[b][1] local z=X.ref(S.ate) local z2=X.ref(S.segue) local L1=X.trilha(a+((z-a)*PL).Unit*30,z,14,((z-a)*PL).Magnitude-44) local u=L1[#L1] local L2=X.trilha(u,z2,14,math.max(S.comp-((u-L1[1])*PL).Magnitude,40)) L=L1 for i=2,#L2 do table.insert(L,L2[i]) end R.p={} for i,p in L do R.p[i]=pt(p,L[i+1]) end
+ elseif t=='furtivo' or t=='luta' or t=='chefe' or t=='proteger' then L=pega(t=='furtivo' and #S.itens or 1,S.r or pr,t=='furtivo' and 9 or 4) R.p={} for i,p in L do R.p[i]=pt(p,base) end
+   local cc=t=='furtivo' and Vector3.new(c.X,(L[1] or base).Y,c.Z) or L[1] or base R.c={num(cc.X),num(cc.Y),num(cc.Z)}
+   local sp=X.pega(cc,t=='furtivo' and 10 or 16,40,t=='furtivo' and #S.guardas*3 or 8,7,{dy=14,lim=3000,testa=function(p) return alcanca(base,p) end}) R.s={} for i,p in sp do R.s[i]=pt(p,cc) end if #sp<4 then table.insert(avisos,key..' nascem '..#sp) end
+ end
+ if t=='perseguir' or t=='corrida' then local D=0 for i=2,#R.p do D+=(Vector3.new(R.p[i][1],0,R.p[i][3])-Vector3.new(R.p[i-1][1],0,R.p[i-1][3])).Magnitude end R.tempo=math.ceil(D/16*(S.folga or 1.45)+(S.solto and 14 or 9)) end
+ if R.p and #R.p==0 then R.p=nil end
+ if R.p and (S.carona or t=='furtivo' or t=='luta' or t=='chefe' or t=='proteger' or t=='escolta') then local cc=base or L[1] local r=(type(onde)=='string' and LG[onde]) and LG[onde].r or 10 local q if t=='rastro' or t=='corrida' or t=='escolta' then q=X.pega(L[1],10,28,1,4,{dy=12,lim=1500}) else q=X.pega(cc,r+34,r+74,1,4,{dy=26,alto=34,lim=2500,testa=function(p) return alcanca(cc,p) end}) end if q[1] then R.v=pt(q[1],cc) else table.insert(avisos,key..' sem volta') end end
+ feitos[k]=L or feitos[k-1] P[key]=R task.wait() end end end
+for _,H in X.H do resolver(H) end
+local function ser(v) if type(v)=='table' then if #v>0 then local t={} for i,x in v do t[i]=ser(x) end return '{'..table.concat(t,',')..'}' else local k={} for a in v do table.insert(k,a) end table.sort(k) local t={} for _,a in k do table.insert(t,(a:match('^%a[%w_]*$') and a or '["'..a..'"]')..'='..ser(v[a])) end return '{'..table.concat(t,',')..'}' end end return tostring(v) end
+local L={} for k,v in P do table.insert(L,'["'..k..'"]='..ser(v)) end table.sort(L) local m=game.ServerStorage.Missoes:FindFirstChild('Pontos') or Instance.new('ModuleScript') m.Name='Pontos' m.Source='-- gerado pela ferramenta de colocacao (24/12/2026): {x,y,z,giro}; p = alvos, c = centro, s = onde nascem os inimigos, v = chegada/volta, tempo em segundos\nreturn {\n'..table.concat(L,',\n')..'\n}\n' m.Parent=game.ServerStorage.Missoes
+local o={} for _,H in X.H do for _,M in H.missoes do for k,S in M.passos do local R=P[M.id..'.'..k] local precisa=S.itens and (S.n or #S.itens) or 0 if S.t~='entregar' and precisa>0 and (not R or not R.p or #R.p<precisa) then table.insert(o,'FALTA '..M.id..'.'..k) end end end end
+return #m.Source..' ok '..tostring(loadstring(m.Source)~=nil)..' passos '..#L..' avisos '..table.concat(avisos,'; ')..' '..table.concat(o,'; ')
